@@ -208,14 +208,14 @@ Status: accepted (owner Q-050..Q-053, 2026-12-09)
 Checked against profile revision: 3
 Skeleton / SAAM evaluation / ADRs: `proven/architecture/skeleton.md`, `proven/architecture/saam-skeleton.md`, `proven/architecture/contracts.md`, `proven/architecture/threat-model.md`, ADR-0001..ADR-0008 accepted (owner Q-050; ADR-0003 ratified Q-052); reviews `proven/architecture/reviews/design-review-1.md` … `design-review-7.md` (final PASS)
 Backend conventions: `proven/architecture/backend-conventions.md` (draft)
-Walking skeleton task: walking-skeleton (proposed)
+Walking skeleton task: walking-skeleton (contract `proven/tasks/walking-skeleton/goal.md` r1, draft; owner approval OQ-33)
 Risks settled or accepted for the skeleton, and POCs: no POC necessary (architect analysis); open: RISK-01, RISK-09..RISK-15 with agreed reduce responses
 Check result and acceptance source: design reviews 1–7, final PASS (`proven/architecture/reviews/design-review-7.md`); owner acceptance Q-050..Q-053
 
 ### Task sequence
 | # | Task ID | Title | Status |
 |---|---|---|---|
-| 1 | walking-skeleton | Walking skeleton: build, tools, sim and 4 TCP nodes reach height ≥ 1 | planned |
+| 1 | walking-skeleton | Walking skeleton: build, tools, sim and 4 TCP nodes reach height ≥ 1 | draft |
 | 2 | message-validation | Message validation and wire v1 | planned |
 | 3 | sim-faults | Simulation faults, GST, sim disk, crash hooks | planned |
 | 4 | consensus-core | Consensus core: Algorithm 1, locks, timeouts, rotation | planned |

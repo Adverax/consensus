@@ -1,7 +1,7 @@
 # Owner queue
 
 This queue is an index of the items that wait for the owner: questions, approvals, decisions and data. It is not a source of approval. The source item stays in its usual location: the profile, the requirements register, a task, a risk or a POC. The owner answers go into the answers log of the requirements register.
-Last updated: 2026-12-09, stage 1 (product), stage 2 (architecture), stage 2 complete
+Last updated: 2026-12-09, stage 4 (walking-skeleton contract r1)
 
 ## Queue
 Type: question | approval | decision | data | ratification
@@ -42,3 +42,5 @@ Due: a date (YYYY-MM-DD), or `-` if there is no date.
 | OQ-30 | ratification | Ratify the pending rows RAT-02..RAT-06 of `proven/ratification.md`. | - | - | `proven/ratification.md` (RAT-02..RAT-06) | answered | Q-052 |
 | OQ-31 | decision | Decide the durability fault model for v1: process crashes covered and tested; power loss and OS crash handled but not guaranteed (accept residual RISK-16), or full power-loss guarantee. | ADR-0005, profile r3, RISK-16 | - | RISK-16, ADR-0005 r6 | answered | Q-046 |
 | OQ-32 | decision | Accept the residual risk: a double signature is possible only on a disk, OS or Docker layer that does not honor fsync, or that falsely reports success for a directory fsync after an earlier directory fsync error (RISK-16). | ADR-0005 r10, profile r3 | - | RISK-16 | answered | Q-053 |
+| OQ-33 | approval | Approve the task contract of the walking skeleton: the first task that builds the project, the checks and the simulation, and starts 4 TCP nodes that commit height 1 or more. | walking-skeleton (start of code) | - | `proven/tasks/walking-skeleton/goal.md` r1 | open | - |
+| OQ-34 | ratification | Ratify the pending rows RAT-08..RAT-10 of `proven/ratification.md`: shared contracts accepted as r11 with the `/status` height clarification; compose, test-linux, keygen and the TCP test in the skeleton; the start barrier. | - | - | `proven/ratification.md` (RAT-08..RAT-10) | open | - |

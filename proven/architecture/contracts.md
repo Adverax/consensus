@@ -1,6 +1,6 @@
 # Shared interface contracts (v1)
 
-Status: proposed (revision 10: atomic file replacement, owner Q-046; repairs of design reviews 6 and 7 and of the revision 9 confirmation)
+Status: accepted (delegated) — revision 11 = revision 10 (design review 7 PASS; sha256 fa37b667ae918b4098bca96e95b4dc28a814d5b50cf4c71ffd5f4c5268eddb1f recorded in `reviews/owner-package-manifest.txt`) plus one clarification in C6 (`height` of `GET /status`); coordinator under the standing delegation (Q-024), RAT-08, 2026-12-09, pending owner ratification
 Date: 2026-12-09
 Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
 Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
@@ -189,7 +189,7 @@ Crash points. PC = process crash (the page cache stays). PL = power loss (unsync
 |---|---|
 | `POST /tx` | JSON `{key, value}` → 202 `{tx_hash}` |
 | `GET /kv/{key}` | 200 `{key, value, height}` or 404 |
-| `GET /status` | `{validator_index, height, last_block_hash, state_hash}` |
+| `GET /status` | `{validator_index, height, last_block_hash, state_hash}`; `height` is the last committed height (`BlockStore.Height()`), and `last_block_hash` is the hash of the block at that height (revision 11, RAT-08) |
 | `GET /evidence` | JSON list of Evidence (C7 format) |
 
 Errors: RFC 9457 `application/problem+json`. POST needs `Content-Type: application/json` (else 415). Non-loopback Host header: 421. Body over the limit: 413.

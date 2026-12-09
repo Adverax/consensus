@@ -1,7 +1,7 @@
 # Requirements register
 
 This register is a traceability index. It is not a source of approval. The approved profile and `goal.md` give the requirements. The code and the evidence show what actually operates.
-Last reconciled: 2026-12-09, no code (after profile approval Q-032, Q-035)
+Last reconciled: 2026-12-09, no code (walking-skeleton contract r1 draft)
 
 ## Register
 Requirement status: proposed | approved | assumed | deferred | rejected | superseded
@@ -65,6 +65,8 @@ For task requirements, use qualified IDs: `<task-id>/R-01`.
 | X-04 | Gap: TZ §3.10 names "step" for equivocation; TZ §5 row 1 is a proposal equivocation. Effect: it is not clear if proposal equivocation makes Evidence, and if Evidence goes into blocks. | TZ §3.10, §5 | resolved by Q-010 | not applicable | none |
 | X-05 | Gap: no time limit for 1000+ seeds with `-race`. | TZ §7 | resolved by Q-012 | not applicable | none |
 | X-06 | Issue: the repository name `concensus` differs from the English word "consensus". It becomes the public module path. | repository | resolved by Q-004 (rename to `consensus`) | not applicable | none |
+| walking-skeleton/R-01..R-16 | Walking skeleton: build and LICENSE (R-01), Makefile targets (R-02), C3/C4/C10 codecs (R-03), core happy path (R-04), node (R-05), sim without faults (R-06), TCP runtime (R-07), `GET /status` (R-08), `make demo` (R-09), Docker and compose (R-10), architecture test and stdlib guard (R-11), security tools (R-12), ADR-0005 file system checks (R-13), NFR-04 measurement (R-14), owner core review (R-15), in-process TCP test under `-race` (R-16) — `proven/tasks/walking-skeleton/goal.md` | profile r3; skeleton.md row 1; contracts r11; ADR-0001..0008; 2026-12-09 | proposed / goal r1 | not started | walking-skeleton |
+| walking-skeleton/C-01..C-07 | Walking-skeleton constraints: contract freeze, start barrier only in the runtime, no non-goal features, key files, no TZ and no push, NFR-04 limits unchanged, stop on a file system check failure — goal.md | goal r1 | proposed / goal r1 | not applicable | walking-skeleton |
 
 ## Answers and decisions
 Only add new entries. Do not change or remove the current entries.
@@ -124,3 +126,8 @@ Only add new entries. Do not change or remove the current entries.
 | Q-051 | 2026-12-09 | owner | profile r3 (sha256 37678424…ee6) | Approve profile r3 (OQ-29) | "Утвердить r3". | profile r3 |
 | Q-052 | 2026-12-09 | owner | RAT-02..RAT-06 | Ratification batch (OQ-30) | "Подтвердить все" — RAT-02..RAT-06 ratified; ADR-0003 accepted. | RAT-02..06, ADR-0003 |
 | Q-053 | 2026-12-09 | owner | RISK-16 | Residual risk acceptance (OQ-32) | "Принимаю" — residual RISK-16 accepted. | RISK-16, ADR-0005 |
+| Q-054 | 2026-12-09 | coordinator | profile r3 | Repository rename (Q-004, Q-034) | Verified: `origin` is `git@github.com:Adverax/consensus.git` and the local folder is `consensus`. RISK-07 closed. The profile lines "folder name `concensus` changes" and "Owner actions: rename the local folder" are out of date; the next profile revision corrects them (not material). | RISK-07, PC-12 |
+| Q-055 | 2026-12-09 | coordinator | contracts r10 → r11 | Delegated acceptance of the shared contracts | Accepted (delegated) as r11: r10 unchanged (design review 7 PASS; sha256 fa37b667ae918b4098bca96e95b4dc28a814d5b50cf4c71ffd5f4c5268eddb1f, as in the owner package) plus the C6 clarification "`height` = last committed height". RAT-08. | contracts, C6, walking-skeleton |
+| Q-056 | 2026-12-09 | coordinator | walking-skeleton r1 | Owner of the wire freeze | ADR-0004 (accepted) says that the walking skeleton freezes C3, C4 and C10; `skeleton.md` (draft) says that task 2 owns "wire v1". The accepted ADR applies: the walking skeleton freezes the layouts; message-validation adds strict validation and fuzz work for all bodies. | ADR-0004, C3, C4, C10, message-validation |
+| Q-057 | 2026-12-09 | coordinator | ADR-0001..ADR-0008 | Identity of the accepted ADRs | Each accepted ADR differs from its last reviewed copy (`reviews/design-review-7b-candidate/adr/`, ADR-0005 r9 → r10 by revision line) only in the Status, approval and review record lines. No change of a decision after the owner package. | ADR-0001..0008, Q-050 |
+| Q-058 | 2026-12-09 | coordinator | walking-skeleton r1 | Delegated decisions of the task contract | RAT-09 (scope additions: compose, test-linux, keygen, in-process TCP test), RAT-10 (start barrier, RISK-17). RISK-18 identified from the go1.27.4 source: `File.Sync` on darwin falls back to `fsync` on `ENOTSUP`; AC-14 checks `F_FULLFSYNC` on a directory descriptor directly. gitleaks 8.30.1 baseline: no finding on history (2 commits) and working tree. | walking-skeleton, RISK-17, RISK-18, ADR-0005 |
