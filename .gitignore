@@ -1,0 +1,6 @@
+# The verbatim TZ is never committed (owner Q-021). A redacted version replaces it.
+docs/source/tz-bft-consensus.md
+# Local copies of approved revisions that contain wording the owner removed from public files.
+.proven-local/
+# IDE files can hold local paths (T-26).
+.idea/

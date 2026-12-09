@@ -1,0 +1,29 @@
+# ADR-0008: Deployment shape: local processes and docker-compose, no hosting
+
+Status: proposed
+Revision: 1
+Date: 2026-12-09
+Task / contract revision: stage 2 skeleton check, profile r2
+Decision authority / approval: pending — owner only (input contract, section 2: stack and hosting ADRs)
+Related requirements / constraints: Q-015, NG-07, NFR-09
+Related ADRs / supersedes / superseded by: ADR-0001
+
+## Context and problem
+The product is not operated as a service. The demo must run with one command (TZ §9.4).
+
+## Considered alternatives
+SAAM evaluation: Not necessary: there are no hosting candidates.
+- Local processes and docker-compose, no hosting (selected).
+- Any hosting: no requirement, costs money and operations.
+
+## Decision and rationale
+`make demo` (4 local processes) and docker-compose with one named volume per node (not bind mounts) (R6-10); no hosting; no staging or production. CI only if the owner enables it.
+
+## Consequences and verification
+- Verification: demo-smoke and compose-smoke.
+
+## Review and follow-up
+Adversarial design review: recommended (owner ADR)
+Risks: —
+POC: none.
+Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: PASS. Review 2: PASS (not changed).

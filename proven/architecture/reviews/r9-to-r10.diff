@@ -1,0 +1,76 @@
+--- reviews/design-review-7b-candidate/contracts.md	2026-12-09 17:03:52
++++ contracts.md	2026-12-09 17:03:52
+@@ -1,6 +1,6 @@
+ # Shared interface contracts (v1)
+ 
+-Status: proposed (revision 9: atomic file replacement, owner Q-046; repairs of design reviews 6 and 7)
++Status: proposed (revision 10: atomic file replacement, owner Q-046; repairs of design reviews 6 and 7 and of the revision 9 confirmation)
+ Date: 2026-12-09
+ Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
+ Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
+@@ -37,7 +37,7 @@
+ 2. The node checks the signature before the core. The node also makes sure that hash(Block) = Proposal.Value and that the height is the current height.
+ 3. The core accepts a ProposalIn only from proposer(H, R) (Algorithm 1 proposal rule).
+ 4. The core counts not more than one vote per validator per (H, R, type): the first vote that it receives. A duplicate or invalid input gives no action. The core does not panic on any input.
+-5. `Snap` in a send action is the snapshot directly after the transition that made that action.
++5. `Snap` in a send action is the snapshot after the `Handle` call that returned the action; when one `Handle` returns several sends, they carry the same Snap (R7-05).
+ 6. Decide occurs only with the proposal of round R for Block and 2f+1 precommits of different validators for hash(Block) in the same round R. `Commit` contains only those precommits of round R. `VerifyCommit` (C10) accepts it. After Decide, the core gives no action for H until StartHeight(H+1).
+ 7. `New(nil)` gives no action, and `Height()` = 0 until the first StartHeight; the node then sends StartHeight. `New(restored)` has `Height()` = restored.H (R4-03).
+ 8. `New(restored)` never calls `GetValue`. It returns one ScheduleTimeout for the restored step: propose → timeoutPropose(R), prevote → timeoutPrevote(R), precommit → timeoutPrecommit(R). These handlers are safe at any time in Algorithm 1: they prevote nil, precommit nil, or start round R+1.
+@@ -90,7 +90,7 @@
+ 3. If a segment above B+1 exists, refuse to start. `DropBelow(B+1)` (an error is logged; the node ignores segments ≤ B). Step 1 made the block files 1..B durable before this deletion (R6-01).
+ 4. If segment B+1 exists: `Load(B+1)` — any damage (C5 validation) refuses the start, and the node never truncates (step 1 already made the segment durable); restored = the segment Snap (the Snap of the last intent); if restored.H ≠ B+1, refuse to start; the guard loads all intents of the segment as its recorded state for rules (1), (2) and (3). If segment B+1 does not exist: restored = nil. (The restart `Rewrite` of revisions 7–8 is removed: step 1 makes the same rename durable, R7-01.)
+ 5. `New(restored)`. If restored is nil, push StartHeight(B+1).
+-6. Only after the directory syncs of step 1 returned nil: re-sign each loaded intent through step 0 (rule (1) passes) without `Persist` (identical signature). Push the signed messages to Q in segment order, and add the proposals to the retransmission set.
++6. Only after the directory syncs of step 1 returned nil: re-sign each loaded intent through step 0 — the height check uses the intent H and the segment Snap, which step 4 already checked; the guard passes it by rule (1) — without `Persist` (identical signature). Push the signed messages to Q in segment order, and add the proposals to the retransmission set.
+ 
+ Retransmission: on each `RetransmitTick` (period P, configured), broadcast (1) the own signed proposals of all rounds of the current height and (2) `core.KnownVotes()`. The node does not relay proposals of other validators.
+ 
+@@ -147,7 +147,7 @@
+ - Snap record (always after the last intent record): `u32 len | u32 CRC-32C | Snap (C1)` — the Snap of the last intent only (R6-09; the size of a segment is linear in the number of intents plus two blocks).
+ - `Persist(i)`: `WriteAtomic("wal", "<i.H>.wal", header + the recorded intents of i.H, which include i as the last one + Snap of i + trailer)` (R6-05).
+ 
+-Validation at `Load` (the node refuses to start; it never truncates): wrong magic or version; header H ≠ the H in the file name; a record or the Snap record with a bad length or a bad CRC; trailer count ≠ number of intent records; count = 0; Snap (H, R, step) that does not agree with the last intent (R7-04); bad trailer CRC; bytes after the trailer. With atomic replacement, a damaged final file is not a crash result: it is media corruption, or a disk or OS that did not honor fsync (RISK-16, runbook).
++Validation at `Load` (the node refuses to start; it never truncates): wrong magic or version; header H ≠ the H in the file name; a record or the Snap record with a bad length or a bad CRC; trailer count ≠ number of intent records; count = 0; Snap.H ≠ header H (R7-04, R7-05). The Snap (R, step) can be ahead of the last intent, because one `Handle` can return several sends that carry the same Snap (C1 inv. 5); restoring it is safe (inv. 14). bad trailer CRC; bytes after the trailer. With atomic replacement, a damaged final file is not a crash result: it is media corruption, or a disk or OS that did not honor fsync (RISK-16, runbook).
+ 
+ Block file `blocks/<H>.blk`:
+ - Content: header `magic "CNSBLK" | u8 version | u64 H`, the block record (C10), the commit record (C10), the trailer `u32 CRC-32C` over all bytes before it.
+@@ -180,8 +180,9 @@
+ | PL after the block `Rename`, before the directory `Sync` | block h present or absent; segment h present | Absent: as "Decide, before the block write". Present: start h+1. |
+ | Block h durable, before or during `DropBelow` | B = h; old segments partly left | Segments ≤ B are ignored. |
+ | Block h durable, before the first intent of h+1 | B = h; no segment h+1 | Start h+1 with no lock. |
++| One `Handle` returned two sends; crash between their `Persist` calls | segment holds the first intent with the Snap of the whole `Handle` (step ahead) | Start succeeds; the restored lock is safe (inv. 14); the second send is made again by timeouts or the core (R7-05). |
+ | Guard refused an intent, then a crash | the refused intent was never written | Restore the last durable lock. No second signature. |
+-| Second crash after a restart with restored intents | segment B+1 rewritten | Restore the same lock again. |
++| Second crash after a restart with restored intents | segment B+1 unchanged (durable since step 1) | Restore the same lock again. |
+ 
+ ## C6. HTTP API (stdlib `net/http`; default bind `127.0.0.1:<port>`)
+ | Endpoint | Result |
+--- reviews/design-review-7b-candidate/skeleton.md	2026-12-09 17:03:52
++++ skeleton.md	2026-12-09 17:03:52
+@@ -67,7 +67,7 @@
+ | Quick mode | 100 random seeds with `-race`; base seed printed and settable; ≤ 2 min (NFR-04) | in `go test -race ./...` |
+ | Determinism | Same seed twice → same event digest (fixed subset; each failure repeat) | in `go test` |
+ | Crash/restart | Sim disk model (`internal/sim`, deterministic): inodes with synced and current content; directories with synced entries and an ordered list of unsynced operations; rename is one atomic directory operation; process crash keeps the current state; power loss returns inodes to synced content (seeded torn part: prefix, zero region or garbage) and the directory to synced entries plus a subset of unsynced operations in some order — named tests pin the subset or enumerate all subsets (at most 3 unsynced operations) (R6-04); fault injection on any operation; fsync-error mode for file `Sync` only (a later `Sync` returns nil without durability); directory fsync-after-error is a named residual (RISK-16, R6-02); corruption injection (bit flip; cut at a record boundary; removal of a middle block file); enumeration of each operation boundary of `WriteAtomic` and the commit path for both crash types. Tests W1–W7, B1, B2 and T-15 (a)–(g), each with its mutant and a test-double core where a conflicting action is needed; file-store tests in `t.TempDir()`: leftover temp, no segment B+1, gap and damaged files | in `go test` |
+-| Review-driven sims | DRV-01 trace with a Byzantine sync server; S-F3 with one silent node; Byzantine vote at h+10^9; Decide and sync at the same height; R2-03 stall; R2-02 forged sync block with a real commit; R2-04 double crash; R2-05 multi-round re-signature; R2-06 equivocation through the h+1 buffer; R2-01 impostor inbound connection (TCP); R3-01 restart with B > 0 and no segment B+1 decides B+1; R3-02 refused conflicting intent, crash, restart: no second signature; leftover temp, restart, next intent: segment valid; R3-05 impostor gets only a BlockResponse to its own request; R4-01 Sync error then conflicting intent (fail-stop, no second signature); R4-02 restore with intents, then decide B+1 and B+2; durability tests W1–W7, B1, B2, T-15 (a)–(g) with mutants (Q-046, R6-01); R7-02 step-0 height check with a test-double core (mutant: check removed) | in `go test` |
++| Review-driven sims | DRV-01 trace with a Byzantine sync server; S-F3 with one silent node; Byzantine vote at h+10^9; Decide and sync at the same height; R2-03 stall; R2-02 forged sync block with a real commit; R2-04 double crash; R2-05 multi-round re-signature; R2-06 equivocation through the h+1 buffer; R2-01 impostor inbound connection (TCP); R3-01 restart with B > 0 and no segment B+1 decides B+1; R3-02 refused conflicting intent, crash, restart: no second signature; leftover temp, restart, next intent: segment valid; R3-05 impostor gets only a BlockResponse to its own request; R4-01 Sync error then conflicting intent (fail-stop, no second signature); R4-02 restore with intents, then decide B+1 and B+2; durability tests W1–W7, B1, B2, T-15 (a)–(g) with mutants (Q-046, R6-01); R7-02 step-0 height check with a test-double core (mutant: check removed); R7-05 one `Handle` with two sends, crash between their `Persist` calls, start succeeds (mutant: strict Snap step equality) | in `go test` |
+ | Architecture test | Import allowlist; `go` statements only in permitted packages; package-level `var` ban | in `go test` |
+ | Liveness non-vacuity | A sim run with retransmission off must fail the liveness oracle in a loss scenario (RISK-13) | in `go test` |
+ | TCP integration | 4 nodes in one test process, real TCP on `127.0.0.1:0`, real files; wait for conditions | in `go test -race` |
+--- reviews/design-review-7b-candidate/adr/ADR-0005-wal-sign-order.md	2026-12-09 17:03:52
++++ adr/ADR-0005-wal-sign-order.md	2026-12-09 17:03:52
+@@ -1,7 +1,7 @@
+ # ADR-0005: WAL, sign order and durable consensus state
+ 
+ Status: proposed
+-Revision: 9 (repairs of design review 7; earlier revisions in `../reviews/` candidates)
++Revision: 10 (repairs of the revision 9 confirmation; earlier revisions in `../reviews/` candidates)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2; commit certificate wording per profile r3 (pending OQ-29)
+ Decision authority / approval: pending — the owner, after the adversarial design review (Q-039)
+@@ -36,4 +36,4 @@
+ Adversarial design review: required (high impact)
+ Risks: RISK-10 (medium until the wal-signguard crash evidence), RISK-14
+ POC: none.
+-Review record: `design-review-1.md` … `design-review-7.md`. Review 7: no safety defect; CHANGES_REQUIRED for redundancy and test killability (R7-01) and minors. Revision 9: confirmation pending.
++Review record: `design-review-1.md` … `design-review-7.md`. Review 7: no safety defect. Confirmation of revision 9: R7-05 (Snap agreement rule), R7-06, R7-07 fixed in revision 10.

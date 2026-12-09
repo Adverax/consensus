@@ -1,0 +1,244 @@
+# Project profile
+
+Status: approved
+Revision: 2
+Approval/source: r1 approved by the owner, Q-032 (2026-12-09; r1 sha256 90cc28d7c9ab6afc04b93c766fbd6a5573aedeae9b3fa2fc513c9766617febb7; local copy `.proven-local/project-r1-approved.md`, not in Git). r2 = r1 plus the wording change that the owner gave in the same message (Q-032); the exact r2 text was ratified by the owner (RAT-01, Q-035).
+
+## Owner communication
+Language of the conversation: Russian. Language of the documents: English (documents in `proven/`). Public repository documents (README, design doc, code comments, logs): English (Q-007).
+Technical level: technical. Detail: detailed
+Other preferences: none. Source: owner answers Q-001, Q-002, Q-003
+Documentation standard: ASD-STE100 (communication rules, section 5)
+
+## Glossary
+Project terms, one meaning each. Use them in all documents and messages.
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| Validator | One of the n fixed nodes that sign proposals and votes. | Client (sends transactions only) |
+| Honest node | A validator that obeys the protocol and the code of this project. | Correct block (a block that the application accepts) |
+| Byzantine node | A validator that can send any message, or no message. Up to f validators. | Crashed node (an honest node that stopped) |
+| f | The maximum number of Byzantine validators. n = 3f+1. Default: n = 4, f = 1. | — |
+| Quorum | Votes of 2f+1 different validators for the same value in the same height, round and step. | Majority (n/2+1) |
+| Height | The index of a block in the chain. | Round |
+| Round | One attempt to decide a block at a height: propose, prevote, precommit. | Step |
+| Step | One of propose, prevote, precommit in a round. | — |
+| Proposer | The validator that proposes a block for a given height and round. | Leader in CFT protocols (stable leader) |
+| Lock | The pair lockedValue/lockedRound of Algorithm 1. | Valid value (validValue/validRound) |
+| Commit certificate | The set of 2f+1 signed precommits for one block. It is stored with the block. | Evidence |
+| Equivocation | Two signed, conflicting messages of one validator for the same height, round and step. | Invalid message (bad signature, unknown sender) |
+| Evidence | A data object that contains an equivocation. A third party can verify it without the node. | Slashing (punishment; out of scope) |
+| GST | Global Stabilization Time: the unknown time after which the network delivers messages within a bound. | — |
+| WAL | Write-ahead log: the durable record that a node writes before it signs or acts. | Block store |
+| Retransmission | The periodic resend of own messages and known votes of the current height (F-22). | Gossip (relay through neighbors; after v1) |
+| Block sync | The fetch of missed committed blocks with commit certificates by a known validator (F-20). | State sync (snapshots; non-goal) |
+| Simulation run | One execution of the in-memory network with one seed. | Demo (real processes over TCP) |
+| Seed | The number that sets all random choices of one simulation run. | — |
+| Algorithm 1 | The pseudocode in Buchman, Kwon, Milosevic, "The latest gossip on BFT consensus" (2018). | — |
+
+## Purpose and baseline
+The product is an implementation of Byzantine fault tolerant (BFT) consensus in Go, on the base of Tendermint (Algorithm 1). Honest validators must decide the same blocks when up to f validators lie. The repository is public. It shows a complete and verifiable implementation of consensus in the Byzantine model.
+Baseline: greenfield. The repository contains only a placeholder `README.md` and `CLAUDE.md`. Source: `docs/source/tz-bft-consensus.md` (owner input, not approved).
+
+## Product baseline coverage
+Disposition: settled | not applicable (reason) | deferred (owner, impact, decide by). Write the deferred topics in a different list.
+| Area | Disposition | Source / reason / deferral |
+|---|---|---|
+| Users and scenarios | settled | TZ §1, §5, §9; Q-005, Q-006, Q-007 |
+| v1 feature map | settled — F-01..F-17, F-19..F-22 in v1; F-18 deferred to after v1; CS-01..CS-07 with owner weights | TZ §3, §4, §5, §6, §7, §9; Q-008..Q-011, Q-025 |
+| Nonfunctional requirements | settled — NFR-01..NFR-10; ASVS not applicable with STRIDE threat model in its place | TZ §2, §6, §7; Q-012, Q-014, Q-015, Q-022 |
+| Data and legal | settled — no personal data; Apache-2.0; publish all with a redacted TZ | TZ §9; Q-016, Q-017, Q-021 |
+| Budget and schedule | settled — no deadline, no money limit | TZ §10; Q-018 |
+| Integrations and operations | settled — no external systems; local processes and docker-compose; no hosting; CI decision in stage 2 | TZ §4; Q-015 |
+| User interface | settled — no graphical user interface; CLI, logs, simulator output, HTTP API | Q-023 |
+
+Deferred topics:
+- F-18 gossip layer: owner; no effect on v1 boundaries (transport interface stays); after v1 (Q-009, CS-01).
+- Numeric liveness bound (NFR-02): coordinator and architect; task level; decide by the contract of the invariant check task (F-13).
+- CI: owner; decide in stage 2 (input contract, section 2).
+
+## Users and scenarios
+| ID | Actor and goal | Main flow, result and important failures | Source |
+|---|---|---|---|
+| S-01 | Reader (engineer who evaluates the implementation) wants to understand what the system guarantees. | Opens the repository. Reads the README (fault model, architecture diagram, limits) and the design doc. Result: the reviewer understands what the system guarantees and how it is built. | TZ §1, §9.2, §9.3 |
+| S-02 | Reviewer or developer wants to see the cluster work. | Starts 4 validators as separate processes with one command; one validator is Byzantine. Result: the logs show the detection of the Byzantine node and that the height continues to increase. | TZ §9.4, §4 |
+| S-03 | Developer wants to see one Byzantine scenario. | Runs one named scenario from TZ §5 with one command. Result: the expected result of TZ §5 occurs, and the invariant check passes. | TZ §5, §9.2 |
+| S-04 | Developer wants to find and repeat a failure. | Runs 1000 or more simulation runs with random seeds. If a run fails, the output gives its seed. One command repeats the same run. | TZ §7, §4 |
+| S-05 | Client wants to change the application state. | Sends a transaction to a validator. The validator broadcasts it to the other validators, a proposer puts it in a block, honest validators commit the block and apply it to the key-value store. The client uses the HTTP API of a node or the CLI tool (Q-006). Result: all honest validators show the same state hash at the same height. | TZ §3.7, §3.8 |
+| S-06 | Honest validator crashes and starts again. | After restart, it signs nothing that conflicts with its previous signatures. It continues from the last durable state. Then it fetches the missed blocks with their commit certificates from other validators, verifies them and applies them in order (block sync, Q-005). | TZ §3.11, §5 |
+| S-07 | Reader wants to compare the implementation with the paper. | Uses the specification map (F-19) to find, for each line of Algorithm 1, the code and the tests. | TZ preamble; Q-011; Q-019 |
+
+Failure scenarios (TZ §5). Each gives the expected result.
+| ID | Failure | Expected result | Source |
+|---|---|---|---|
+| S-F1 | The proposer sends different blocks to different validators. | Honest validators do not commit different blocks. The round completes or goes to the next round. | TZ §5 row 1 |
+| S-F2 | A validator votes for two blocks. | The validator is detected; Evidence is made. | TZ §5 row 2 |
+| S-F3 | A validator sends no messages. | The network continues (3 of 4 is 2f+1). | TZ §5 row 3 |
+| S-F4 | A validator sends messages with bad signatures. | The messages are discarded and do not change the state. | TZ §5 row 4 |
+| S-F5 | The network divides into 2 and 2. | No progress and no fork. After the network heals, progress continues. | TZ §5 row 5 |
+| S-F6 | An honest validator crashes and starts again. | No double signature; the validator catches up by block sync (Q-005). | TZ §5 row 6 |
+
+## v1 feature map
+| ID | Feature and observable result | Scenarios | Priority / dependencies | Source |
+|---|---|---|---|---|
+| F-01 | Consensus state machine: rounds with propose → prevote → precommit as in Algorithm 1; proposer rotation by height and round; step timeouts that increase with the round. The state machine has no network and no timers: input messages and timeout events, output actions. | S-02..S-06, S-F1..S-F5 | must / F-04 | TZ §3.1, §3.2, §3.4, §7 |
+| F-02 | Locks: lockedValue/lockedRound and validValue/validRound, with full tests. | S-F1, S-F5 | must / F-01 | TZ §3.3 |
+| F-03 | Commit after 2f+1 precommits for one block; the commit certificate is stored with the block. | S-02, S-05 | must / F-01, F-06 | TZ §3.5 |
+| F-04 | Signed messages (ed25519) and message validation: signature, sender in the validator set, valid height and round. Invalid messages are discarded. | S-F4 | must / — | TZ §2, §3.9 |
+| F-05 | Equivocation detection for double prevote, precommit and proposal (same validator, height, round, step). Evidence that a third party can verify: the node keeps it, logs it and gives it through the HTTP API; a CLI command verifies it without the node. Blocks do not contain Evidence. | S-F1, S-F2, S-02 | must / F-04, F-21 | TZ §3.10; Q-010 |
+| F-06 | Hash-linked chain: height, previous block hash, transactions, commit certificate of the previous block. | S-02, S-05 | must / F-03 | TZ §3.6 |
+| F-07 | Deterministic key-value application; the state hash is in the block; the application validates blocks. | S-05 | must / F-06 | TZ §3.7, §6 Validity |
+| F-08 | Minimal mempool: accept transactions, broadcast them to the other validators, include them in blocks. | S-05 | must / F-10 | TZ §3.8 |
+| F-09 | WAL: no conflicting signature after restart; continue from the last durable state. | S-06, S-F6 | must / F-01 | TZ §3.11 |
+| F-10 | Transport interface and deterministic in-memory network simulation: delays, losses, reorders, partitions; the same seed gives the same run. | S-03, S-04 | must / — | TZ §4 |
+| F-11 | TCP transport: 4 validators as separate processes. | S-02 | must / F-10 interface | TZ §4 |
+| F-12 | Byzantine test nodes for the six scenarios of TZ §5. | S-03, S-F1..S-F6 | must / F-01..F-10 | TZ §5 |
+| F-13 | Invariant check after each simulation run: Agreement, Validity, Integrity, Liveness. | S-03, S-04 | must / F-10, F-12 | TZ §6 |
+| F-14 | Mass simulation runner: 1000+ random seeds; one command repeats a failed seed. | S-04 | must / F-13 | TZ §7 |
+| F-15 | Demo in two forms: `make demo` (4 local processes, needs Go) and docker-compose (needs only Docker). 4 validators, one Byzantine; logs show detection and progress. | S-02 | must / F-11, F-12 | TZ §9.4 |
+| F-16 | README: fault model, architecture with a diagram, one-command cluster start, how to repeat a Byzantine scenario, limits, out-of-scope list. | S-01 | must / — | TZ §8, §9.2 |
+| F-17 | Design doc "CFT vs BFT: what changes when nodes cannot be trusted". The owner writes or rewrites it (Q-019). | S-01 | must / — | TZ §9.3; Q-019 |
+| F-18 | Gossip layer (libp2p gossipsub or own implementation). | S-02, S-05 | deferred: after v1 (CS-01) | TZ §4; Q-009 |
+| F-19 | Specification map: each line of Algorithm 1 → code and tests; a link to the official Tendermint TLA+ specification with a name map. | S-01, S-07 | must / F-01, F-02 | TZ §7; Q-011 |
+| F-20 | Block sync for a known validator that is behind: after a restart, and also when an honest validator without a crash missed a decided height because of message loss (it sees messages or blocks of a higher height). It fetches missed blocks with commit certificates, verifies 2f+1 signatures and applies them in order. No state snapshots (non-goal stays). | S-06, S-F6, S-04, S-F3 | must / F-03, F-06, F-09 | TZ §5 row 6; Q-005; coordinator proposal for the "behind without crash" trigger (see change history) |
+| F-22 | Retransmission: the simulation can lose messages at any time; each node periodically sends again its own messages and the known votes of the current height, so that after GST all messages of honest nodes arrive. | S-04, S-F5 | must / F-10 | Q-008 |
+| F-21 | Client interface: HTTP API on each node (submit transaction, read key, height and state hash), a CLI tool, and a load generator for the demo. | S-05, S-02 | must / F-07, F-08 | Q-006 |
+
+Non-goals (TZ §8; the README states them): PoS economics and slashing as punishment (detection only); validator set changes; state sync for new nodes; BLS aggregation; smart contracts; DoS protection; production readiness.
+
+## Anticipated changes
+| ID | Change scenario | Weight (owner) | Timeframe | Source |
+|---|---|---|---|---|
+| CS-01 | Add a gossip layer (own or libp2p) in place of direct broadcast. | high | within 3 months after v1 | TZ §4; Q-009; Q-025 |
+| CS-02 | Increase n (for example 7 or 10 validators, f = 2 or 3). | medium | after v1, no date | Q-025 |
+| CS-03 | Add a second protocol (for example HotStuff) on the same chain, application and simulation. | low | after v1, no date | Q-025 |
+| CS-04 | Add an own TLA+ specification of the core with a model check. | medium | after v1, no date | TZ §7; Q-011; Q-025 |
+| CS-05 | Add validator set changes or state sync (now non-goals). | low | after v1, no date | TZ §8; Q-025 |
+| CS-06 | Replace the application (a different deterministic state machine). | low | after v1, no date | Q-025 |
+| CS-07 | Add a web dashboard with node status, heights and Evidence. | low | after v1, no date | Q-023; Q-025 |
+
+## Nonfunctional requirements
+| ID | Requirement, metric and conditions | Measurement | Source |
+|---|---|---|---|
+| NFR-01 | Safety: Agreement, Validity and Integrity hold in each simulation run with not more than f Byzantine validators, with any delays, losses, reorders and partitions. | Invariant check of F-13 after each run; zero violations in the mass run. | TZ §6 |
+| NFR-02 | Liveness: after GST, with not more than f Byzantine validators, the height increases. Losses can occur before and after GST; retransmission (F-22) gives eventual delivery. Numeric bound: TBD (task level). | Invariant check of F-13. | TZ §6 |
+| NFR-03 | Determinism: two simulation runs with the same seed give the same sequence of events and the same result. | Run one seed two times; compare the event logs. | TZ §4 |
+| NFR-04 | Mass run in two modes. Quick mode: 100 random seeds with `-race`, as a part of `go test`, not more than 2 minutes on a developer laptop. Full mode: 1000 random seeds without `-race`, not more than 10 minutes on a developer laptop or in CI. The first task measures the targets. | Duration of each mode command. | TZ §7; Q-012 |
+| NFR-05 | `go test -race` passes with no data race and no failure. It includes the quick mode of NFR-04. | `go test -race ./...` exit 0. | TZ §7; Q-012 |
+| NFR-06 | Fault model: n = 3f+1 fixed validators, default n = 4, f = 1; partial synchrony. | Configuration and tests. | TZ §2 |
+| NFR-07 | Observability: the demo logs show the detection of the Byzantine validator and the height increase. | Demo log inspection. | TZ §9.4 |
+| NFR-08 | Security: OWASP ASVS not applicable; STRIDE threat model, fuzzing of message decoders, govulncheck, staticcheck; HTTP API reachable only from the local host. | Security baseline checks; threat model check before the first public push. | Q-022 |
+| NFR-09 | Platforms: Linux and macOS with the latest stable Go; Windows only through Docker. | Demo and tests run on Linux (CI) and macOS (owner laptop). | Q-015 |
+| NFR-10 | Performance: no threshold, not a goal. The demo load generator prints transactions per second and mean time to commit on 4 local validators. The README says that performance is not a goal. | Load generator output. | Q-014 |
+
+## Security baseline
+Security level: OWASP ASVS not applicable (Q-022): the product has no end users, no accounts, no sessions and no personal data. In its place: the STRIDE threat model of stage 2, fuzzing of message decoders, govulncheck and staticcheck.
+Applicable lists: none of the OWASP Top 10 lists as a whole; the threat model selects the applicable items (for example input validation of network messages).
+HTTP API: reachable only from the local host (for docker-compose: ports published to the host loopback interface only); the README marks it as a demo interface (Q-022).
+Threat model: `proven/architecture/threat-model.md` (not made; stage 2)
+| Check | Tool and command | Blocking threshold | Status |
+|---|---|---|---|
+| Static analysis | staticcheck, `go vet` (stage 2 sets the commands) | high and critical | proposed |
+| Dependency vulnerabilities | govulncheck (stage 2 sets the command) | reachable known vulnerability | proposed |
+| Secret scanning | gitleaks (stage 2 sets the command) | one or more findings | proposed |
+| Fuzzing of message decoders | Go native fuzzing (stage 2 sets the time) | one or more crashes | proposed |
+
+Exceptions (owner only): none
+Release gate security items: threat model check, all checks above satisfactory, redacted TZ in place (Q-021), before the first public push.
+
+## Integrations and operations
+| System / API | Purpose | Quotas, prices, terms, SLA | Source |
+|---|---|---|---|
+| none | — | — | TZ; Q-013 |
+
+API consumers: the CLI tool, the demo load generator and persons with curl on the local host (Q-006, Q-022); no external partners.
+Background processes: validator processes only (consensus, retransmission, block sync). Data volumes and growth: small (demo and tests); not a goal (NG-07).
+Hosting and region: none; local processes (`make demo`) and docker-compose (Q-015). Managed services: none. Operating budget: none (Q-018).
+Operations: the developer or reviewer who runs the demo; no on-call, no alerts. Recovery: F-09 (WAL) and F-20 (block sync) only; no RPO or RTO targets (production readiness is a non-goal).
+Public repository: GitHub; the owner does each push.
+
+## User interface
+Interfaces: no graphical user interface (owner, Q-023). CLI tool, structured node logs, simulator output and the HTTP API.
+| ID | Screen and role | Scenarios / features | Key states | Source |
+|---|---|---|---|---|
+| UI-01 | Validator log output (developer, reviewer) | S-02, S-03 / F-15 | normal progress, detection of a Byzantine validator, partition stall, block sync | TZ §9.4 |
+| UI-02 | Simulation runner output (developer) | S-04 / F-14 | all pass, failed seed with the repeat command, invariant that failed | TZ §7 |
+| UI-03 | CLI tool and HTTP API responses (developer, reviewer) | S-05, S-F2 / F-21, F-05 | transaction accepted, key value, height and state hash, Evidence list, Evidence verification result | Q-006, Q-010 |
+
+Platforms: Linux and macOS terminals; Windows through Docker (Q-015). Accessibility: not applicable (no graphical interface). Localization and tone: English, plain technical text (Q-007).
+Brand and style: not applicable. Frontend performance: not applicable. SEO and consent: not applicable.
+
+## Data and legal
+Data: test keys, synthetic transactions, key-value state. No personal data in the source. License of the public repository: Apache-2.0 (Q-016). The public repository contains `proven/` and `docs/source/` (Q-017). Legal check: not done; an agent analysis is not legal advice.
+
+## Budget and schedule
+Schedule estimate (TZ §10): about 5–5.5 weeks; with F-20, F-21, F-22 and F-19, about 6–7 weeks at human pace (coordinator estimate). Deadline: none. Money limit for agents: none. Quality is more important than speed (Q-018). Owner time: review of each core task and the design doc (Q-019).
+
+## Authoritative sources
+| Path and section (repository-relative) | Revision/status | Authority / purpose |
+|---|---|---|
+| `docs/source/tz-bft-consensus.md` (sha256 `bc5f791d42f9b9e176d10a98413c5a2d6d6d8c92cf35f7aa63df50d00d72aa2a`; local only, excluded in `.gitignore`) | 2026-12-09, owner input; this profile interprets it with owner answers Q-004..Q-025 | Technical assignment (TZ). Product scope. The profile takes precedence where they differ. A redacted version replaces it before the first public push (Q-021). |
+| Buchman, Kwon, Milosevic, "The latest gossip on BFT consensus", 2018 (arXiv:1807.04938), Algorithm 1 | external, published | Protocol behavior. Reference for line-by-line comparison. |
+
+## Project constraints and invariants
+| ID | Binding rule / preference / delegated choice | Source |
+|---|---|---|
+| PC-01 | Language: Go. | TZ title |
+| PC-02 | The core obeys Algorithm 1 of the paper. | TZ §3.1 |
+| PC-03 | Message signatures use ed25519 from the Go standard library. | TZ §2 |
+| PC-04 | No third-party consensus libraries. | TZ §9.1 |
+| PC-14 | Backend development uses Domain-Driven Design (domain model, ubiquitous language from the glossary, bounded contexts that the architect defines). Each feature has tests, also property-based tests for invariants. With PC-13, property tests use `testing/quick` and Go native fuzzing, unless the owner approves a library. | Q-020 |
+| PC-15 | License: Apache-2.0. | Q-016 |
+| PC-13 | Product code uses only the Go standard library. Check tools (for example govulncheck, staticcheck) run separately and are not in go.mod. Each new dependency needs owner approval. | Q-013 |
+| PC-05 | The core does not know the network; the transport is behind an interface. | TZ §4 |
+| PC-06 | Unit tests of the state machine use no network and no timers. | TZ §7 |
+| PC-07 | The repository is public. | TZ §1, §9.1 |
+| PC-08 | Public documents describe only this project. They do not call the project a teaching or training project. | TZ §9.3; Q-032 |
+| PC-16 | The public repository contains `proven/` and `docs/source/`. Do not commit the verbatim TZ at any time: it is excluded in `.gitignore`, because a push publishes the full Git history. The redacted TZ that the owner gives is the committed source. | Q-017, Q-021 |
+| PC-09 | The README lists the non-goals of TZ §8. | TZ §8 |
+| PC-10 | The validator set is fixed and known before start. | TZ §2 |
+| PC-11 | Delegated to the architect: message encoding, storage format, the minimum Go version in go.mod (in the limit of NFR-09), simulation design, package layout. | coordinator proposal |
+| PC-12 | Repository and module name: `consensus` (`github.com/adverax/consensus`). The owner renames the repository and the folder before the first code commit. | Q-004 |
+
+## Architecture baseline
+Status: pending (stage 2 started 2026-12-09)
+Checked against profile revision: 2
+Skeleton / SAAM evaluation / ADRs: `proven/architecture/skeleton.md`, `proven/architecture/saam-skeleton.md`, `proven/architecture/contracts.md`, `proven/architecture/threat-model.md`, ADR-0001..ADR-0008 (all proposed; design review in progress)
+Backend conventions: `proven/architecture/backend-conventions.md` (draft)
+Walking skeleton task: walking-skeleton (proposed)
+Risks settled or accepted for the skeleton, and POCs: —
+Check result and acceptance source: —
+
+### Task sequence
+| # | Task ID | Title | Status |
+|---|---|---|---|
+
+## Design baseline
+Status: not applicable (no user interface; owner Q-023)
+
+## Technical and operational environment
+Greenfield. Go module path: `github.com/adverax/consensus` (PC-12). The current folder name `concensus` changes before the first code commit.
+
+## Verification
+No build or test commands exist yet. Stage 2 proposes them.
+
+## Working boundaries
+Protected paths and branches: `main`; agents do not push. Local scoped commits: permitted; merge of done tasks into local `main`: permitted (Q-024). Push: only the owner.
+Permitted resources and side effects: local processes, local ports, local Docker. No external services. No spend (Q-018 gives no limit, but no task needs spend).
+Before the first code commit: the owner renames the repository and the folder to `consensus` (Q-004).
+Do not commit the verbatim TZ (`.gitignore`, PC-16). Before the first public push: the owner gives the redacted TZ (Q-021, OQ-23).
+POC delegation: the coordinator can give approval for POCs without spend, without external side effects and without real data, with a timebox of 1 day or less (Q-024).
+Standing delegation: the default classes of input contract section 2 — reversible ADRs that change no requirement, budget or accepted decision; interface contracts that change no approved requirement; versions, pins and thresholds in the limits of the approved NFRs and of the security baseline; weights and scenarios of a SAAM evaluation (Q-024).
+Reserved for the owner (added items): new third-party dependencies (PC-13).
+Standing permissions: agents can install govulncheck, staticcheck and gitleaks. No environment variables with secrets (Q-024).
+Candidate identity exclusions: none
+Check baseline: none (new project)
+Stale after: 7 days
+
+## Open material questions
+None for the product stage. Profile r1 waits for owner approval (OQ-05).
+Owner actions outside the profile: rename the repository (Q-004); give the redacted TZ before the first public push (OQ-23).
+Risk register: `proven/risks.md`. Open high-impact risks: RISK-01 (simulation determinism), RISK-09 (lock edge cases), RISK-10 (crash between signature and WAL). Their decide-by points are in stage 2 and in the related tasks; each has an agreed reduce response.
+
+## Change history
+- r1 — draft from the TZ (2026-12-09). Batch 1 answers added (Q-004..Q-007). Batch 2 answers added (Q-008..Q-011). Batch 3 answers added (Q-012..Q-015). Batch 4 answers and the method rule added (Q-016..Q-020). Batch 5 answers added (Q-021..Q-025). All baseline areas have a disposition. Pre-approval corrections: verbatim TZ excluded from Git; HTTP API wording "local host"; F-20 also covers a validator that is behind without a crash (beyond Q-005: without it, one lost decision plus one silent Byzantine validator leaves 2 live validators and NFR-02 fails); S-07, F-08, S-05, PC-11 wording. Sent for owner approval.
+- r2 — owner-directed wording change with the approval of r1 (Q-032): the word "teaching" removed from the purpose; each reference to a previous project removed; PC-08 restated. No requirement, scope, constraint meaning or decision changed.

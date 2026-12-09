@@ -1,0 +1,285 @@
+--- reviews/design-review-6-candidate/contracts.md	2026-12-09 16:45:30
++++ contracts.md	2026-12-09 16:46:01
+@@ -1,10 +1,10 @@
+ # Shared interface contracts (v1)
+ 
+-Status: proposed (revision 6, after design review 5; coordinator adjudication of R5-01..R5-08)
++Status: proposed (revision 7: atomic file replacement for WAL and block files, owner Q-046)
+ Date: 2026-12-09
+-Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 6), ADR-0006 (revision 4), ADR-0003 (revision 2).
++Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 7), ADR-0006 (revision 5), ADR-0003 (revision 2).
+ Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
+-Revision 1 (reviewed): `reviews/design-review-1-candidate/contracts.md`. Revision 2 (reviewed): `reviews/design-review-2-candidate/contracts.md`. Revision 3 (reviewed): `reviews/design-review-3-candidate/contracts.md`. Revision 4 (reviewed): `reviews/design-review-4-candidate/contracts.md`. Revision 5 (reviewed): `reviews/design-review-5-candidate/contracts.md`.
++Revision 1 (reviewed): `reviews/design-review-1-candidate/contracts.md`. Revision 2 (reviewed): `reviews/design-review-2-candidate/contracts.md`. Revision 3 (reviewed): `reviews/design-review-3-candidate/contracts.md`. Revision 4 (reviewed): `reviews/design-review-4-candidate/contracts.md`. Revision 5 (reviewed): `reviews/design-review-5-candidate/contracts.md`. Revision 6 (review stopped, superseded by Q-046): `reviews/design-review-6-candidate/contracts.md`.
+ 
+ ## C1. Core port (package `internal/consensus`)
+ ```go
+@@ -55,8 +55,8 @@
+ | `Network.Reply(conn, frame)` | Sends on the connection `conn` that carried a request (used only for BlockResponse). Non-blocking, can drop; a closed `conn` drops the frame. The sim gives the same port (R3-04). |
+ | `Timers.After(d, ev)` | The runtime later calls `OnTimer(ev)` on the node goroutine. |
+ | `Clock.Now()` | For logs only. Virtual time in the sim. |
+-| `WAL.Open(h)`, `Recover(h)`, `Append(rec)`, `Sync()`, `ReadSegment(h)`, `DropBelow(h)` | C5. Data is durable only after `Sync` returns nil. Fault model: process crashes (kill -9) are covered and tested; power loss and OS crashes are handled with the same fsyncs, but tests cannot prove them, and an fsync after an earlier failed fsync can return nil on some systems without durability (RISK-16, owner decision OQ-31). `Open` fsyncs the directory. `Recover` truncates a torn tail (C5), then always fsyncs the segment, also when it truncated nothing (R4-04, R5-01). An error of `Append`, `Sync`, `Open` or `Recover` stops the node (fail-stop, R4-01). |
+-| `BlockStore.Append(block, commit)`, `Height()`, `LastHash()`, `Load(h)` | `Append` is durable on return (record + fsync). Directory fsync when the file is created. |
++| `WAL.Persist(intent)`, `Load(h)`, `Rewrite(h)`, `Segments()`, `CleanTemps()`, `DropBelow(h)` | C5. `Persist` writes all of segment `intent.H` (the recorded intents of H, then this intent) by atomic file replacement (C5 `WriteAtomic`). The intent is durable only when `Persist` returns nil. `Rewrite(h)` writes segment h again with its loaded content by the same procedure. Each write makes a new file; no write goes into a file that was already written. Fault model: process crashes and power loss are covered, if the disk and the OS honor fsync and directory fsync; the sim disk model gives the evidence, not real hardware (RISK-16). An error of `Persist`, `Rewrite`, `Load`, `CleanTemps` or `Segments` stops the node (fail-stop). A `DropBelow` error is logged and the node continues (restart step 3 ignores old segments). |
++| `BlockStore.Append(block, commit)`, `Height()`, `LastHash()`, `Load(h)`, `CleanTemps()` | `Append` writes `blocks/<H>.blk` by the C5 atomic procedure; durable when it returns nil. Any error stops the node. |
+ | `App.Apply(block)`, `App.StateHash()` | In memory. Rebuilt from the block store at start. |
+ | `Signer.Sign(signBytes)` | ed25519 is deterministic: the same bytes give the same signature. |
+ | Node methods `Start`, `OnMessage(from, conn, frame)`, `OnTimer`, `SubmitTx`, `Query` | One goroutine only. Each call pushes to the input queue Q, then processes Q until it is empty. `from` is the peer index for frames on an outbound connection that the node dialed, and `unknown` for frames on an inbound connection; `conn` identifies the connection for a reply. The sim gives the same values (R2-01). |
+@@ -72,7 +72,7 @@
+ 6. H ≥ h+2: sync trigger (a).
+ 
+ Action processing, in the returned order:
+-- SendProposal / SendVote: (0) sign guard check (C5) on the sign bytes; if it refuses: nothing is logged, no signature, the node logs an error and continues; if it passes: the guard records the intent at once, before `Append` (R4-01); (1) `WAL.Append(SignIntent)`; (2) `WAL.Sync`; an error in (1) or (2) stops the node (fail-stop: no signature and no further action until a restart; the real runtime exits with an error; the sim marks the node crashed) (R4-01); (3) sign; (4) push the own signed message to the back of Q; (5) `Network.Broadcast`. Thus each logged SignIntent passed the guard, and no two logged intents conflict (R2-05, R3-02, R4-01).
++- SendProposal / SendVote: (0) sign guard check (C5) on the sign bytes; if it refuses: nothing is written, no signature, the node logs an error and continues; if it passes: the guard records the intent at once, before `Persist`; (1) `WAL.Persist(SignIntent)`; (2) an error in (1) stops the node: no signature and no other action until a restart (the real runtime exits with an error; the sim marks the node crashed); (3) sign — only after the directory fsync of (1) returned nil; (4) push the own signed message to the back of Q; (5) `Network.Broadcast`. Thus each intent in a durable segment passed the guard, and no two such intents conflict (R2-05, R3-02, R4-01, Q-046).
+ - ScheduleTimeout: `Timers.After`.
+ - Decide: the commit path.
+ 
+@@ -80,16 +80,17 @@
+ 1. If H ≤ `BlockStore.Height()`, ignore. H must be `Height()+1`.
+ 2. `BlockStore.Append(block, commit)`.
+ 3. `App.Apply(block)`.
+-4. `WAL.Open(H+1)`, then `WAL.DropBelow(H+1)`.
++4. `WAL.DropBelow(H+1)`. The node does not create segment H+1 here; `Persist` creates it at the first intent of H+1.
+ 5. Stop `SyncDelay`.
+ 6. Push `StartHeight{H+1}` and then the h+1 buffer (sorted by round, kind, validator index) to the front of Q; then clear the buffer (R3-11).
+ 
+ Restart:
+-1. B = `BlockStore.Height()` (after torn-tail recovery of `blocks.log`, C5). Replay blocks 1..B into App.
+-2. If a segment above B+1 exists: refuse to start. If segment B+1 is missing: `Open(B+1)`. If it exists: `Recover(B+1)` first (C5: truncate only a torn tail; then always fsync the segment, so that each record that the restart loads and re-signs is durable; an fsync error stops the node), then open it for append; never truncate whole records (R2-04, R3-03, R4-04, R5-01, R5-05).
+-3. If segment B+1 has SignIntents: restored = the Snap of the last logged SignIntent; if restored.H ≠ B+1, refuse to start (R4-03). The sign guard loads all SignIntents of that segment as its recorded state for rules (1), (2) and (3) (R4-01). If not: restored = nil.
+-4. `New(restored)`. If restored is nil, push StartHeight(B+1).
+-5. Only after step 2 fsync: re-sign each SignIntent of segment B+1 through step 0 (it passes by rule (1)) without a new `Append` (identical signature). Push the signed messages to Q in WAL order, and add the proposals to the retransmission set (R4-01).
++1. `WAL.CleanTemps()` and `BlockStore.CleanTemps()` delete each `*.tmp` file (never renamed, so their intents were never signed). An error stops the node.
++2. B = `BlockStore.Height()`. Block files 1..B must be present with no gap, and each must be valid (C5). A damaged block file, or a block file after a gap, refuses the start. Replay blocks 1..B into App.
++3. If a segment above B+1 exists, refuse to start. `DropBelow(B+1)` (an error is logged; the node ignores segments ≤ B).
++4. If segment B+1 exists: `Load(B+1)` — any damage (C5 validation) refuses the start, and the node never truncates; then `Rewrite(B+1)` — an error stops the node; restored = the Snap of the last intent; if restored.H ≠ B+1, refuse to start; the guard loads all intents of the segment as its recorded state for rules (1), (2) and (3). If segment B+1 does not exist: restored = nil.
++5. `New(restored)`. If restored is nil, push StartHeight(B+1).
++6. Only after the `Rewrite` of step 4 returned nil: re-sign each loaded intent through step 0 (rule (1) passes) without `Persist` (identical signature). Push the signed messages to Q in segment order, and add the proposals to the retransmission set.
+ 
+ Retransmission: on each `RetransmitTick` (period P, configured), broadcast (1) the own signed proposals of all rounds of the current height and (2) `core.KnownVotes()`. The node does not relay proposals of other validators.
+ 
+@@ -128,32 +129,60 @@
+ - TCP: each node dials each peer at its genesis `p2p_addr` and sends only on these outbound connections. Inbound connections are receive-only, with one exception: a `BlockResponse` goes back on the connection that carried the `BlockRequest` (R2-01). Hello is not trusted: it only refuses a peer with a different chain ID or genesis hash. Message authenticity comes from C3 signatures.
+ - The sim carries the same frames.
+ 
+-## C5. WAL (one segment per height)
+-- File `wal/<H>.wal`. Header: magic + u8 version + u64 H.
+-- Record: `u32 len | u32 CRC-32C (Castagnoli) | payload`.
++## C5. WAL and block files (atomic file replacement, owner Q-046)
++Atomic procedure `WriteAtomic(dir, name, content)`:
++1. If `name.tmp` exists, remove it.
++2. Create `name.tmp` with `O_CREATE|O_EXCL|O_WRONLY`, mode 0600.
++3. Write all content.
++4. `Sync` the file.
++5. `Close` the file.
++6. `Rename(name.tmp, name)`.
++7. Open the directory, `Sync` it, close it.
++
++Any step error: the procedure returns the error, and the caller stops the node. The procedure never does a second `Sync` on a file whose `Sync` failed: a new write uses a new file. A file under the final name exists only after a complete, fsynced write.
++
++WAL segment `wal/<H>.wal`:
++- Content: header `magic "CNSWAL" | u8 version | u64 H`, then records, then the trailer `u32 count | u32 CRC-32C (Castagnoli) over the header and all records`.
++- Record: `u32 len | u32 CRC-32C | payload`. `len` ≥ the minimum SignIntent size.
+ - Payload: `SignIntent{signBytes, Snap (C1), ProposalBlock (only for kind proposal)}`.
+-- `Open(H)` creates the file with its header, fsyncs it and fsyncs the directory. `Open` of an existing segment with a full header opens it for append and never truncates whole records; `Recover(H)` runs first (R4-04). A segment whose header is shorter than the full header and that has no records is treated as empty and created again (R2-04). `DropBelow(H)` deletes older segments after the commit; a missing delete has no effect (restart step 2 ignores segments ≤ B).
+-- Sign order: (1) Append, (2) Sync, (3) Sign, (4) Send.
+-- Sign guard (runs before `WAL.Append`, C2). State: the recorded intents of the current height (sign bytes per (H, R, step)) and the highest recorded (H, R, step); an intent is recorded when it passes, before `Append`; at restart, the SignIntents of segment B+1 are loaded as the recorded state (R4-01). Rules, in this order: (1) permit sign bytes identical to a recorded intent; such an intent is not appended again: the node uses the same signature again (restart re-signature, or a core that emits the same message again) (R5-06); (2) refuse a lower (H, R, step) than the highest recorded (step order proposal < prevote < precommit); (3) refuse the same (H, R, step) with different sign bytes. A refusal gives no signature; the node logs an error and continues (R2-05).
+-- Record framing: `len` ≥ the minimum payload size of the file kind (SignIntent for WAL, block record for `blocks.log`); a smaller `len` is a bad record (R5-02).
+-- Segment recovery and `blocks.log` recovery, from the last whole valid record boundary to EOF: (1) if the region has only zero bytes, it is torn (some file systems extend the size before the data is durable); (2) else, if the region does not hold a complete record (a partial `len` or CRC field, or `len` longer than the remaining bytes), it is torn; (3) a torn region is truncated, and the file is fsynced. A complete record with a bad CRC refuses the start, also at the tail. A full-length header of zeros with no records counts as a short header (created again). Residual, accepted only by the owner (RISK-16): a bit flip in `len` of the last synced record can look torn and lose that intent; a torn write after a power loss can look like a complete record with a bad CRC and lock the node out (R2-10, R4-04, R5-02, R5-03).
++- `Persist(i)`: `WriteAtomic("wal", "<i.H>.wal", header + recorded intents of i.H + i + trailer)`.
++- `Rewrite(h)`: `WriteAtomic` with the loaded content of segment h.
+ 
+-Crash points:
+-| Crash after | State at restart | Result |
++Validation at `Load` (the node refuses to start; it never truncates): wrong magic or version; header H ≠ the H in the file name; a record with a bad length or a bad CRC; trailer count ≠ number of records; bad trailer CRC; bytes after the trailer. With atomic replacement, a damaged final file is not a crash result: it is media corruption, or a disk or OS that did not honor fsync (RISK-16, runbook).
++
++Block file `blocks/<H>.blk`:
++- Content: header `magic "CNSBLK" | u8 version | u64 H`, the block record (C10), the commit record (C10), the trailer `u32 CRC-32C` over all bytes before it.
++- `Append` = `WriteAtomic("blocks", "<H>.blk", …)`. Validation as for a segment; the block height must equal H.
++- `Height()` = the highest H such that files 1..H are all present and valid. A file above a gap refuses the start.
++
++`CleanTemps` removes each `*.tmp` file in the directory. `DropBelow(h)` removes segments below h; no directory fsync is necessary (restart step 3 ignores them).
++
++Sign order: (1) guard; (2) `Persist` (returns only after the directory fsync); (3) sign; (4) send.
++
++Sign guard (runs before `Persist`):
++- State: the recorded intents of the current height (sign bytes per (H, R, step)) and the highest recorded (H, R, step). The guard records an intent when it passes, before `Persist`. At restart, the intents of segment B+1 are its recorded state.
++- Rules, in this order: (1) permit sign bytes identical to a recorded intent; such an intent is not persisted again, and the node uses the same signature again; (2) refuse a lower (H, R, step) than the highest recorded (step order proposal < prevote < precommit); (3) refuse the same (H, R, step) with different sign bytes.
++- A refusal gives no signature; the node logs an error and continues.
++
++Crash points. PC = process crash (the page cache stays). PL = power loss (unsynced data and unsynced directory operations can be lost, as any subset in any order).
++| Crash or event | State at restart | Result |
+ |---|---|---|
+-| SignIntent synced, before Sign | segment h has the record | Restore the snapshot; re-signature is identical. |
+-| Sign, before Send | same | Same; retransmission sends the message. |
+-| Decide, before Append | B = h−1, segment h | Restore the lock; the node decides again through retransmission or catches up through sync. |
+-| Append, before Open(h+1) | B = h, segment h ignored | Start h+1 with no lock. Correct, because h is decided. |
+-| Open(h+1), before the first SignIntent | B = h, empty segment h+1 | Start h+1 with no lock. |
+-| During BlockStore.Append (torn record) | torn tail truncated; B = h−1, segment h | Same as "Decide, before Append". |
+-| During Open(h+1) (partial header) | B = h, segment h+1 with a short header | Segment created again; start h+1 with no lock. |
+-| During DropBelow | B = h, old segments partly left | Old segments ≤ B are ignored. |
+-| Second crash after a restart with restored SignIntents | segment B+1 opened for append, records kept | Restore the same lock again (no truncation). |
+-| Torn SignIntent, restart, new append, crash | recovery truncated the torn tail before the open for append | Start succeeds; the lock of the last whole SignIntent is restored (R3-03). |
+-| Guard refused an intent, then crash | the refused intent was never logged | Restore the last logged lock; no second signature (R3-02). |
+-| Append returned, process crash before Sync, restart without power loss, later power loss | the intent is in the page cache at restart | Restart step 2 fsyncs the segment before step 5 re-signs, so a re-signed intent is durable; a later power loss cannot remove it (R5-01). |
+-| `Append` or `Sync` error | node stopped (fail-stop) before any signature of that intent | At restart the intent is either whole and synced (loaded into the guard state) or torn (truncated, never signed); no conflicting intent was logged after it (R4-01). |
++| PC or PL during the temp write, or before the temp `Sync` | partial `<H>.wal.tmp`; `<H>.wal` is the previous version or absent | Step 1 deletes the temp. Restore from the previous version. The new intent was never signed. |
++| PC or PL after the temp `Sync`, before `Rename` | complete temp; previous target | Same. |
++| PC after `Rename`, before the directory `Sync` | new target visible (page cache) | Step 4 `Rewrite` makes it durable before step 6 re-signs. The intent was not signed before the crash. |
++| PL after `Rename`, before the directory `Sync` | target is the previous or the new version | Both hold only guarded intents. The new intent was not signed. |
++| PC or PL after the directory `Sync` (before Sign, after Sign, or after Send) | new target durable | Restore the snapshot; the re-signature is identical; retransmission sends it. |
++| PC during the restart `Rewrite` | as the rows above, for the rewrite | The next restart repeats steps 1–6 with the same content. |
++| Error from create, write, `Sync`, `Close`, `Rename` or directory `Sync` | node stopped before the signature of that intent | Target is the previous or the new version, each with only guarded intents. The failed temp is deleted and never used again. |
++| Leftover temp of any height | `*.tmp` present | Deleted in step 1. |
++| Damaged `<H>.wal` or `<H>.blk` (bad CRC, wrong count, wrong H, extra bytes) | not a crash result | Refuse the start. RISK-16 runbook. |
++| Decide, before or during the block write | B = h−1; segment h present (`DropBelow` not run) | Restore the lock. Decide again through retransmission, or catch up through sync. |
++| PC after the block `Rename`, before the directory `Sync` | block h visible | B = h. Start h+1 with no lock (h is decided). |
++| PL after the block `Rename`, before the directory `Sync` | block h present or absent; segment h present | Absent: as "Decide, before the block write". Present: start h+1. |
++| Block h durable, before or during `DropBelow` | B = h; old segments partly left | Segments ≤ B are ignored. |
++| Block h durable, before the first intent of h+1 | B = h; no segment h+1 | Start h+1 with no lock. |
++| Guard refused an intent, then a crash | the refused intent was never written | Restore the last durable lock. No second signature. |
++| Second crash after a restart with restored intents | segment B+1 rewritten | Restore the same lock again. |
+ 
+ ## C6. HTTP API (stdlib `net/http`; default bind `127.0.0.1:<port>`)
+ | Endpoint | Result |
+--- reviews/design-review-6-candidate/threat-model.md	2026-12-09 16:45:30
++++ threat-model.md	2026-12-09 16:46:39
+@@ -1,6 +1,6 @@
+ # Threat model: consensus
+ 
+-Status: draft revision 6 (after design review 5)
++Status: draft revision 7 (atomic file replacement, owner Q-046)
+ Date: 2026-12-09
+ Profile revision / architecture baseline: r2 / `proven/architecture/skeleton.md`, ADR-0001..ADR-0008 (proposed)
+ Security level and lists: OWASP ASVS not applicable (Q-022). STRIDE items below replace it. Applicable OWASP API Security Top 10 items: API4 (resource consumption, limited to decoder bounds; NG-06) and API8 (misconfiguration of the bind address).
+@@ -45,8 +45,8 @@
+ | T-11 | TB-1 | tampering | Invalid block proposal | `Valid()`: header fields, PrevHash, `VerifyCommit` of LastCommit for block H−1, TxsHash, StateHash after execution, application rules | Unit tests per field; sim with an invalid-proposal variant | open |
+ | T-12 | TB-2 | spoofing/tampering | Forged sync block, also a mixed-round certificate (DRV-01) | `VerifyCommit` (C10: same H, R and hash; distinct ascending indexes; 2f+1); PrevHash link; `Valid()` | Negative unit tests (2f signatures, duplicate signer, non-validator, wrong height, mixed rounds, wrong hash); DRV-01 trace replay in the sim; fuzz BlockResponse; a block whose hash differs from `commit.blockHash`; a body that differs from the header hashes (R2-02) | open |
+ | T-13 | TB-2 | denial of service | A Byzantine peer stalls the sync or makes it loop | Timeout per request; rotation; the attempt ends after one full rotation; consensus continues. A Byzantine h+1 message in the buffer can repeat failed attempts once per SyncDelay; bounded load under NG-06 (R3-10) | Sim: silent sync peer; far-future trigger from a Byzantine node | open |
+-| T-14 | TB-3 | tampering | Torn write at a crash | CRC framing; truncate only the torn tail (C5) | Sim disk: crash at each write offset | open |
+-| T-15 | TB-3 / A2 | tampering | Double signature after a crash (RISK-10) | C5 sign order; guard before Append, intents recorded at pass, rule order; fail-stop on WAL errors; guard state loaded at restart; restart fsync before re-signature (ADR-0005 r6) | Crash at each point of the C5 table, then restart: no honest equivocation. Sim disk with two crash types: process crash (unsynced data survives) and power loss (unsynced data dropped). With a test-double core and a fault-injection WAL, each test has its own mutant and must fail on it: (a) refused conflicting intent, crash, restart: no WAL record, no second signature — mutant: guard after Append; (b) `Sync` error on A, then conflicting A′: node stops — mutant: ignore the Sync error; (c) conflicting intent after restart at the same (H, R, step) as a loaded intent: refused — mutant: guard without loaded state; (d) Append, process crash, restart re-signs, power loss, restart: no equivocation — mutant: no fsync at restart (R3-02, R4-01, R4-05, R5-01, R5-04) | open |
++| T-14 | TB-3 | tampering | Torn or partial file after a process crash or a power loss | Atomic file replacement (C5 `WriteAtomic`): final names hold only complete, fsynced files; temps deleted at restart; any damage of a final file refuses the start (no truncation); whole-file trailer CRC and count (ADR-0005 r7, ADR-0006 r5) | Sim disk: PC and PL at each operation boundary of `WriteAtomic`; restart succeeds with the previous or the new version. Mutants: no temp fsync before rename (W2); write in place (W3); temp without `O_EXCL` and no `CleanTemps` (W5); no trailer check, file cut at a record boundary (W7); block `Height()` = number of files, with a gap (B2) | open |
++| T-15 | TB-3 / A2 | tampering | Double signature after a crash or a power loss (RISK-10) | Guard before `Persist`; intents recorded at pass; rule order; sign only after the directory fsync; fail-stop on each sign-path I/O error; guard state loaded at restart; restart `Rewrite` before re-signature (ADR-0005 r7) | Each test has its own mutant and must fail on it: (a) refused conflicting intent, crash, restart: no record, no second signature — mutant: guard after `Persist`; (b) `Sync` error on the temp of A, then conflicting A′: node stops — mutant: ignore the error, or `Sync` again on the same file (model returns nil without durability) (W4); (c) conflicting intent after restart at a loaded (H, R, step): refused — mutant: guard without loaded state; (d) PL after `Rename`, before directory `Sync` — mutant: sign before the directory fsync (W1); (e) PC after `Rename`, restart re-signs, then PL — mutant: no restart `Rewrite` (W6); (f) PL after the block `Rename`, before directory `Sync` — mutant: `DropBelow` before `Append` returns (B1) | open |
+ | T-16 | TB-3 | tampering | Lock, valid value or own proposal lost after a restart | Snapshot with full blocks; ProposalBlock in SignIntent (ADR-0005) | Crash after a precommit and after a proposal: restored state equal; resent proposal identical | open |
+ | T-17 | TB-3 | information disclosure | Key disclosure | Mode 0600; keys never logged or committed; keys generated at demo start | Log redaction test; gitleaks | open |
+ | T-18 | TB-4 | spoofing/elevation | Remote access to the API | Default bind 127.0.0.1; compose publishes `127.0.0.1:` only | Config test; demo-smoke checks compose port lines | open |
+@@ -73,3 +73,4 @@
+ - 2026-12-09 — revision 4 after design review 3: T-13, T-15, T-29 (R3-02, R3-05, R3-10).
+ - 2026-12-09 — revision 5 after design review 4: T-15 (R4-01, R4-05).
+ - 2026-12-09 — revision 6 after design review 5: T-15 (R5-01, R5-04).
++- 2026-12-09 — revision 7: T-14 and T-15 for atomic file replacement (Q-046).
+--- reviews/design-review-6-candidate/skeleton.md	2026-12-09 16:45:30
++++ skeleton.md	2026-12-09 16:46:39
+@@ -66,8 +66,8 @@
+ | Sim scenarios | Happy path, S-F1..S-F6, fixed seeds, F-13 invariants | in `go test` |
+ | Quick mode | 100 random seeds with `-race`; base seed printed and settable; ≤ 2 min (NFR-04) | in `go test -race ./...` |
+ | Determinism | Same seed twice → same event digest (fixed subset; each failure repeat) | in `go test` |
+-| Crash/restart | Sim disk with two crash types (process crash keeps unsynced data; power loss drops it); crash at each point of the C5 crash table and each write offset; file-store truncation tests in `t.TempDir()` | in `go test` |
+-| Review-driven sims | DRV-01 trace with a Byzantine sync server; S-F3 with one silent node; Byzantine vote at h+10^9; Decide and sync at the same height; R2-03 stall; R2-02 forged sync block with a real commit; R2-04 double crash; R2-05 multi-round re-signature; R2-06 equivocation through the h+1 buffer; R2-01 impostor inbound connection (TCP); R3-01 restart with B > 0 and empty segment B+1 decides B+1; R3-02 refused conflicting intent, crash, restart: no second signature; R3-03 torn SignIntent, restart, append, crash, restart succeeds; R3-05 impostor gets only a BlockResponse to its own request; R4-01 Sync error then conflicting intent (fail-stop, no second signature); R4-02 restore with intents, then decide B+1 and B+2; R4-05/R5-04 guard tests, each with its own mutant; R5-01 process crash, restart, power loss (two-crash-type sim disk) | in `go test` |
++| Crash/restart | Sim disk model (`internal/sim`, deterministic): inodes with synced and current content; directories with synced entries and an ordered list of unsynced operations; process crash keeps the current state; power loss returns inodes to synced content (seeded torn part: prefix, zero region or garbage) and the directory to synced entries plus a seeded subset of unsynced operations in seeded order; fault injection on any operation; fsync-error mode (later `Sync` returns nil without durability); corruption injection; enumeration of each operation boundary of `WriteAtomic` and the commit path for both crash types. Tests W1–W7, B1, B2 and T-15 (a)–(f), each with its mutant; file-store truncation tests in `t.TempDir()` | in `go test` |
++| Review-driven sims | DRV-01 trace with a Byzantine sync server; S-F3 with one silent node; Byzantine vote at h+10^9; Decide and sync at the same height; R2-03 stall; R2-02 forged sync block with a real commit; R2-04 double crash; R2-05 multi-round re-signature; R2-06 equivocation through the h+1 buffer; R2-01 impostor inbound connection (TCP); R3-01 restart with B > 0 and empty segment B+1 decides B+1; R3-02 refused conflicting intent, crash, restart: no second signature; R3-03 torn SignIntent, restart, append, crash, restart succeeds; R3-05 impostor gets only a BlockResponse to its own request; R4-01 Sync error then conflicting intent (fail-stop, no second signature); R4-02 restore with intents, then decide B+1 and B+2; durability tests W1–W7, B1, B2, T-15 (a)–(f) with mutants (Q-046) | in `go test` |
+ | Architecture test | Import allowlist; `go` statements only in permitted packages; package-level `var` ban | in `go test` |
+ | Liveness non-vacuity | A sim run with retransmission off must fail the liveness oracle in a loss scenario (RISK-13) | in `go test` |
+ | TCP integration | 4 nodes in one test process, real TCP on `127.0.0.1:0`, real files; wait for conditions | in `go test -race` |
+--- reviews/design-review-6-candidate/risks.md	2026-12-09 16:45:30
++++ ../risks.md	2026-12-09 16:46:39
+@@ -22,9 +22,9 @@
+ | RISK-11 | The real runtime differs from the sim (TCP reconnects, concurrency) → the demo fails while the sim passes. | F-11, F-15, S-02 | medium (separate adapter code) | medium (demo, not safety) | Does one node code path keep the two runtimes equal? | reduce: one node code path (ADR-0002); TCP integration tests under -race; demo-smoke in the smoke set | architect / walking-skeleton, tcp-transport | open |
+ | RISK-12 | The retransmission tick multiplies sim events → NFR-04 time limits are exceeded. | F-22, NFR-04 | medium (event volume not known) | medium (slower checks, not wrong code) | Event count and time per seed with the tick. | reduce: measure in the walking skeleton and the retransmission task; configured period | architect / retransmission task | open |
+ | RISK-13 | Weak liveness oracle (GST at the end of the run, long bound, no non-vacuity check) → the oracle passes a liveness bug → NFR-02 is not really checked. | NFR-02, F-13, ADR-0007 | medium (an easy oracle is tempting) | high (a core promise) | The oracle form. | reduce: invariants contract inputs (skeleton.md) and the non-vacuity test | architect / invariants task | open |
+-| RISK-14 | WAL and block store disagree after a crash → wrong start height or lost or stale lock → stall, or an honest node acts like a Byzantine one. | F-09, ADR-0005, C5 | medium (two stores) | high (safety) | Behavior at each crash point. | reduce: C5 crash table and its tests | architect / wal-signguard task | open |
++| RISK-14 | WAL and block store disagree after a crash → wrong start height or lost or stale lock → stall, or an honest node acts like a Byzantine one. | F-09, ADR-0005, C5 | medium (two stores) | high (safety) | Behavior at each crash point. | reduce: C5 crash table and its tests; both stores use atomic files (Q-046); `DropBelow` only after `Append` returns | architect / wal-signguard task | open |
+ | RISK-15 | Two ways to commit a height (Decide and sync) → double apply or two different stored blocks → state divergence. | F-20, C2, ADR-0007 | medium | high | Order of events. | reduce: single idempotent commit path (C2); sim test with both paths at one height | architect / block-sync task | open |
+-| RISK-16 | Power loss or an OS crash (not a process crash) → (a) a torn write looks like a complete record with a bad CRC → the node refuses to start; four nodes on one host (ADR-0008) can be locked out at the same time, more than f; or (b) an fsync after a failed fsync returns nil without durability, or a bit flip in the last record's `len` looks torn → a signed intent is lost → possible double signature. | F-09, C5, ADR-0005, ADR-0008, NFR-01 | low for a laptop demo (power loss during an append is rare; tests use process crashes) | high (correlated lockout stops the cluster until an operator acts; (b) can break safety) | Behavior of `os.File.Sync` and of APFS and Docker volumes after power loss and after an fsync error. | reduce: restart fsync before re-signature (R5-01); refusal on a complete bad record; zero region treated as torn; runbook: if height B+1 is decided on the other nodes, remove segment B+1 and sync; never truncate when B+1 is not decided. Accept the residual for v1 (power loss outside the tested fault model): owner only (OQ-31) | owner / profile r3 approval | open |
++| RISK-16 | The disk, the OS or a virtualization layer does not honor fsync or directory fsync (for example a Docker Desktop volume and the VM disk cache at a host power loss), or the media corrupts data → (a) a durable intent is lost and a double signature becomes possible; (b) a final file is damaged and the node refuses to start (detected; can occur on four nodes on one host at the same time). | F-09, C5, ADR-0005, ADR-0006, ADR-0008, NFR-01 | low on native APFS and ext4 (Go `Sync` uses `F_FULLFSYNC` on macOS, to be verified; power loss during a demo is rare); not known for Docker Desktop volumes | high ((a) can break safety; (b) stops the cluster until an operator acts) | fsync and directory-fsync semantics of APFS, ext4 and Docker volumes after a power loss | reduce: atomic replacement, a new file for each write and the restart `Rewrite` remove torn records and the dependency on a second fsync (Q-046); trailer CRC detects damage; compose uses named volumes (proposed). Runbook: a node that refuses because of a damaged file stays stopped; wipe its data only when each other honest node's height (`GET /status`) is above the highest height in the damaged node's segments and block files. Accept residual (a) on a disk or OS that does not honor fsync: owner only (OQ-32) | owner / profile r3 approval | open |
+ | RISK-10 | A crash between a signature and its durable WAL record → after restart the node signs a different value → double signature. | F-09, S-06, S-F6 | medium (a common error in real systems) | high (an honest node becomes Byzantine) | The order of WAL write, sync and signature, and how the simulation models crashes. | reduce: architecture rule "durable WAL record before each signed message"; crash tests at each step | architect / stage 2; task for F-09 | open |
+ 
+ ## History
+@@ -52,3 +52,5 @@
+ | 2026-12-09 | RISK-16 | identified | design review 4 residual (bit rot at the WAL tail); coordinator rule in C5 r5. |
+ | 2026-12-09 | RISK-16 | rating changed | design review 5 (R5-03): impact high (correlated lockout on one host; fsync-after-error residual); runbook added; owner acceptance asked (OQ-31). |
+ | 2026-12-09 | RISK-16 | response changed | owner Q-046: atomic file replacement for WAL segments removes torn-record lockout and the fsync-after-error residual; remaining residual: disk/OS/VM honor of fsync (Docker Desktop volumes weaker). Rating to be revised after the redesign and review 6. |
++| 2026-12-09 | RISK-16 | rewritten | ADR-0005 r7 / ADR-0006 r5 (atomic replacement, Q-046); residual = fsync honored by disk/OS/VM; owner acceptance OQ-32. |
++| 2026-12-09 | RISK-10, RISK-14 | response updated | atomic replacement; likelihood stays medium until crash evidence. |
+--- reviews/design-review-6-candidate/adr/ADR-0005-wal-sign-order.md	2026-12-09 16:45:30
++++ adr/ADR-0005-wal-sign-order.md	2026-12-09 16:46:39
+@@ -1,7 +1,7 @@
+ # ADR-0005: WAL, sign order and durable consensus state
+ 
+ Status: proposed
+-Revision: 6 (after design review 5, coordinator adjudication; earlier revisions in `../reviews/design-review-{1,2,3,4,5}-candidate/adr/`)
++Revision: 7 (atomic file replacement, owner Q-046; earlier revisions in `../reviews/design-review-{1..6}-candidate/adr/`)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2; commit certificate wording per profile r3 (pending OQ-29)
+ Decision authority / approval: pending — the owner, after the adversarial design review (Q-039)
+@@ -17,23 +17,23 @@
+ - (b) SignIntent with a consensus snapshot before each signature (selected).
+ - (c) Full input-replay WAL: more code and more replay time.
+ - (d) A `HeightDone` WAL record: rejected. It is a second height marker that can disagree with the block store. The block store height is the one marker (C5 crash table).
++- Persistence variants of (b): (b1) append + fsync with torn-tail recovery (revision 6): rejected — after a power loss a torn write can look like a complete record with a bad CRC and lock the node out (four nodes on one host at the same time); depends on a second fsync of a file whose earlier fsync failed; complex tail rules. (b2) atomic replacement of the segment for each intent: selected — final names hold only complete, fsynced files; each write is a new file; recovery is "delete temps, then validate"; cost O(k²) bytes per height for k intents, small at demo scale (NG-07, NFR-10). (b3) one file per intent: same safety, but gap rules and more files; no value at this scale.
+ 
+ ## Decision and rationale
+-- Option (b), contracts C5 and C2: one WAL segment per height; SignIntent{signBytes, Snap, ProposalBlock} is appended and synced before each signature; the snapshot is the one directly after the transition that made the action; the snapshot holds full blocks for the locked and valid values.
+-- Commit order: Decide → BlockStore.Append (durable) → App.Apply → WAL.Open(H+1) → StartHeight.
+-- Restart: start at B+1 (B = block store height); restore the snapshot of segment B+1 if it exists; a segment above B+1 refuses the start; `New(restored)` returns the timeout of the restored step and never calls `GetValue`; re-sign the own messages of segment B+1 (identical signatures) and feed them back to the core; no round is lost.
+-- The directory is fsynced when a segment or the block file is created.
+-- Revision 6: restart always fsyncs segment B+1 after `Recover` and before re-signature (R5-01); recovery order and framing rules (`len` minimum, zero region test first, zero header) (R5-02); guard rule order (1) before (2), (3), and no second append for an identical intent (R5-06). Fault model: process crashes covered and tested; power loss and OS crash handled with the same fsyncs but not provable by tests; residual RISK-16 for the owner (OQ-31).
+-- Revision 5: the guard records each intent when it passes, before `Append`; an error of `Append`, `Sync`, `Open` or `Recover` stops the node (fail-stop); at restart the loaded SignIntents are the guard state for all rules; restart re-signature goes through the guard without a new `Append`; `WAL.Recover(h)` truncates only an incomplete or zero-filled tail and fsyncs; a complete non-zero record with a bad CRC refuses the start (R4-01, R4-04; RISK-16).
+-- Revision 4: the sign guard runs before `WAL.Append`, so a refused intent is never logged and the restored snapshot is always a guarded one (R3-02); restart runs segment recovery (torn tail only) before the open for append (R3-03).
+-- Revision 3: restart opens segment B+1 if it is missing, and opens an existing segment for append without truncation; a short header with no records is created again (R2-04). The sign guard first permits sign bytes identical to any logged SignIntent of the segment; a refusal gives no signature, logs an error and continues (R2-05). `blocks.log` truncates a torn tail and refuses a bad CRC that is not at the tail; C5 has crash rows for Append, Open, DropBelow and a second crash (R2-10).
++- Option (b2), contracts C5 and C2: one segment per height; the guard runs first and records the intent when it passes; `Persist` writes the whole segment with `WriteAtomic` (temp with `O_EXCL`, write, fsync, close, rename, directory fsync); the node signs only after `Persist` returns nil; each I/O error on the sign path stops the node; the snapshot is the one directly after the transition that made the action and holds full blocks for the locked and valid values; guard rule order (1) identical → reuse, (2) lower → refuse, (3) same step, other bytes → refuse.
++- Commit order: Decide → `BlockStore.Append` (atomic block file) → `App.Apply` → `WAL.DropBelow(H+1)` → StartHeight.
++- Restart (C2): delete temps; B = the contiguous valid block files; a segment above B+1 refuses the start; load and validate segment B+1 (damage refuses the start, no truncation), then `Rewrite` it; restored = the last intent; the guard loads the intents; `New(restored)` returns the restored timeout and never calls `GetValue`; re-sign through the guard without `Persist`; no round is lost.
++- Guarantee: no double signature after a process crash or a power loss, if the disk and the OS honor fsync and directory fsync. Go on macOS uses `F_FULLFSYNC` for `File.Sync` (the walking skeleton verifies it). Docker Desktop volumes can be weaker: residual RISK-16.
++- History: revision 6 — restart fsync, framing rules; revision 5 — guard records at pass, fail-stop; revision 4 — guard before append; revision 3 — restart open and guard rule (1); revision 2 — segments per height, snapshots with blocks.
+ 
+ ## Consequences and verification
+-- Crash at each point of the C5 crash table and at each write offset. After restart, check: no honest equivocation in the full run; lock and valid value restored, the next prevote obeys the lock (T-16); start height = B+1; a segment above B+1 refuses the start.
+-- Limit: a `kill -9` test does not show power-loss durability. The coordinator verifies `os.File.Sync` semantics on macOS and on Docker volumes, and records the limit.
++- Sim tests with the disk model of `skeleton.md` (two crash types, fault injection, fsync-error mode, corruption injection, enumeration of each operation boundary): after each restart — no honest equivocation in the full run; the start succeeds unless the test injected corruption; lock and valid value restored, the next prevote obeys the lock (T-16); start height B+1; a segment above B+1 refuses the start; injected corruption refuses the start.
++- Each test has one mutant that must make it fail (W1–W7, B1, B2, T-15 (a)–(f)).
++- Limit: the tests prove the protocol against the disk model, not real hardware. A `kill -9` demo test shows only the process-crash path.
++- The walking skeleton verifies: directory `Sync` works on APFS, Linux ext4 and a Docker named volume (if it fails, fail-stop makes the node unusable and the design changes before code continues); Go `Sync` on darwin uses `F_FULLFSYNC`; `os.Rename` replaces atomically on the same file system.
+ 
+ ## Review and follow-up
+ Adversarial design review: required (high impact)
+ Risks: RISK-10 (medium until the wal-signguard crash evidence), RISK-14
+ POC: none.
+-Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Reviews 1–5: CHANGES_REQUIRED (DRV-02, 03; R2-04, 05, 10; R3-02, 03; R4-01, 04, 05; R5-01..06). Repairs in revision 6; review 6 pending.
++Review record: `proven/architecture/reviews/design-review-1.md` … `design-review-5.md`. Reviews 1–5: CHANGES_REQUIRED (durability path). Review 6 of revision 6 stopped (owner Q-046 changed the persistence). Revision 7: review 6 pending.
+--- reviews/design-review-6-candidate/adr/ADR-0006-storage-files.md	2026-12-09 16:45:30
++++ adr/ADR-0006-storage-files.md	2026-12-09 16:46:39
+@@ -1,7 +1,7 @@
+ # ADR-0006: Storage files
+ 
+ Status: proposed
+-Revision: 4 (after design review 5; earlier revisions in `../reviews/design-review-{1,2,5}-candidate/adr/`)
++Revision: 5 (block files with atomic replacement, owner Q-046; earlier revisions in `../reviews/design-review-{1,2,5,6}-candidate/adr/`)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2
+ Decision authority / approval: pending — the owner (OQ-28), because "Evidence in memory only" narrows Q-010
+@@ -15,17 +15,19 @@
+ SAAM evaluation: Not necessary: reversible.
+ - Framed files per node, app state rebuilt by replay (selected).
+ - Application state snapshots: more code, no requirement.
++- `blocks.log` append + fsync with torn-tail truncation (revision 4): rejected — a torn tail after a power loss can look like a complete bad record (lockout); truncation of any damaged tail is safe only for a block whose `Append` never returned, not for a confirmed block damaged later (segment h already removed); the node cannot tell the cases apart.
++- Rewrite all of `blocks.log` for each block: rejected — cost grows with the chain.
++- One block per file with `WriteAtomic`: selected.
+ 
+ ## Decision and rationale
+-Per node: `wal/<H>.wal` segments (C5); `blocks.log` (C5 framing, version header, fsync on each Append, directory fsync at creation); no `evidence.log`: Evidence is kept in memory, emitted in full in the `equivocation_detected` log event, and given through `GET /evidence`. The application state is rebuilt at start by replay from genesis. No migrations: a version mismatch refuses start.
++Per node: `wal/<H>.wal` segments (C5); `blocks/<H>.blk` block files (C5, atomic, trailer CRC); no `evidence.log`: Evidence is kept in memory, emitted in full in the `equivocation_detected` log event, and given through `GET /evidence`. Application state is rebuilt by replay of blocks 1..B. A version mismatch refuses the start.
+ 
+ ## Consequences and verification
+-- Verification: file-store truncation tests; restart tests.
+-- Evidence is not kept after a restart. F-05 needs "keeps, logs, gives"; it does not need durability.
+-- `blocks.log` recovery: as C5 (zero region or incomplete tail record = torn, truncated and fsynced; a complete record with a bad CRC refuses the start, also at the tail) (C5, R2-10, R5-05).
++- Evidence is not kept after a restart. F-05 needs "keeps, logs, gives"; durability across restarts is an owner decision (OQ-28).
++- Block recovery: delete temps; B = the contiguous valid files; a damaged file, or a file after a gap, refuses the start (RISK-16 runbook). One file per block; the count is small (NG-07).
+ 
+ ## Review and follow-up
+ Adversarial design review: recommended
+ Risks: —
+ POC: none.
+-Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: PASS (notes DRV-22). Review 2: CHANGES_REQUIRED (R2-10, minor). Reviews 3, 4: PASS. Review 5: CHANGES_REQUIRED (R5-05, minor). Repairs in revision 4.
++Review record: `design-review-1.md` … `design-review-5.md`. Reviews 1, 3, 4: PASS; reviews 2, 5: CHANGES_REQUIRED (minor). Revision 5: review 6 pending.

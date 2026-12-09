@@ -1,0 +1,396 @@
+--- reviews/design-review-2-candidate/contracts.md	2026-12-09 16:07:59
++++ contracts.md	2026-12-09 16:08:32
+@@ -1,10 +1,10 @@
+ # Shared interface contracts (v1)
+ 
+-Status: proposed (revision 2, after design review 1)
++Status: proposed (revision 3, after design review 2; coordinator adjudication of R2-01..R2-15)
+ Date: 2026-12-09
+ Profile revision: r2. Related ADRs: ADR-0002, ADR-0004, ADR-0005, ADR-0006, ADR-0007 (revision 2).
+ Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
+-Revision 1 (reviewed): `reviews/design-review-1-candidate/contracts.md`.
++Revision 1 (reviewed): `reviews/design-review-1-candidate/contracts.md`. Revision 2 (reviewed): `reviews/design-review-2-candidate/contracts.md`.
+ 
+ ## C1. Core port (package `internal/consensus`)
+ ```go
+@@ -42,6 +42,10 @@
+ 7. `New(nil)` gives no action; the node then sends StartHeight.
+ 8. `New(restored)` never calls `GetValue`. It returns one ScheduleTimeout for the restored step: propose → timeoutPropose(R), prevote → timeoutPrevote(R), precommit → timeoutPrecommit(R). These handlers are safe at any time in Algorithm 1: they prevote nil, precommit nil, or start round R+1.
+ 9. The timeout for round r is `base + r*delta` for each step. Config gives the values.
++10. The core discards each input with H ≠ `Height()` (R2-07).
++11. `StartHeight{Height()+1}` clears all state of H, also when the core did not decide H (sync path). The core ignores any other StartHeight (R2-08).
++12. The core stores votes and proposals of future rounds of the current height, so that the round skip (Algorithm 1, f+1 messages of a higher round) and a decision at a higher round work. Memory residual: T-09, NG-06 (R2-13).
++13. Restore at the prevote step schedules timeoutPrevote at once (inv. 8); Algorithm 1 starts it only after 2f+1 prevotes of any value. This is an intended deviation (safe: an earlier nil precommit); the F-19 spec map records it (R2-14).
+ 
+ ## C2. Node (package `internal/node`)
+ | Port | Contract |
+@@ -53,7 +57,7 @@
+ | `BlockStore.Append(block, commit)`, `Height()`, `LastHash()`, `Load(h)` | `Append` is durable on return (record + fsync). Directory fsync when the file is created. |
+ | `App.Apply(block)`, `App.StateHash()` | In memory. Rebuilt from the block store at start. |
+ | `Signer.Sign(signBytes)` | ed25519 is deterministic: the same bytes give the same signature. |
+-| Node methods `Start`, `OnMessage`, `OnTimer`, `SubmitTx`, `Query` | One goroutine only. Each call pushes to the input queue Q, then processes Q until it is empty. |
++| Node methods `Start`, `OnMessage(from, conn, frame)`, `OnTimer`, `SubmitTx`, `Query` | One goroutine only. Each call pushes to the input queue Q, then processes Q until it is empty. `from` is the peer index for frames on an outbound connection that the node dialed, and `unknown` for frames on an inbound connection; `conn` identifies the connection for a reply. The sim gives the same values (R2-01). |
+ 
+ Current height: h = `BlockStore.Height()+1` = `core.Height()`.
+ 
+@@ -62,11 +66,11 @@
+ 2. The sender index must be in the validator set, and the signature over the C3 sign bytes must be valid. For a proposal, hash(block) must equal Value and block.Height must equal H. If not, discard.
+ 3. H < h: discard.
+ 4. H = h: give the message to the Evidence detector, then push it to Q for the core.
+-5. H = h+1: put the message in the h+1 buffer. The buffer keeps not more than one message per validator per (R, kind), and not more than M lowest rounds per validator (M configured; the consensus-core task sets it). If the `SyncDelay` timer does not run, start it. If it fires and the height is still h, sync trigger (b) occurs.
++5. H = h+1: give the message to the Evidence detector (R2-06), then put it in the h+1 buffer. The buffer keeps not more than one message per validator per (R, kind), and not more than M lowest rounds per validator (M configured; the consensus-core task sets it). Each authenticated h+1 message, also a duplicate or a message that the buffer drops, starts the `SyncDelay` timer if it does not run. If it fires and the height is still h, sync trigger (b) occurs. At the end of a failed sync attempt, if the buffer is not empty, start `SyncDelay` again (R2-03).
+ 6. H ≥ h+2: sync trigger (a).
+ 
+ Action processing, in the returned order:
+-- SendProposal / SendVote: (1) `WAL.Append(SignIntent)`; (2) `WAL.Sync`; (3) sign; (4) push the own signed message to Q; (5) `Network.Broadcast`.
++- SendProposal / SendVote: (1) `WAL.Append(SignIntent)`; (2) `WAL.Sync`; (3) sign; (4) push the own signed message to the back of Q; (5) `Network.Broadcast`. If the sign guard refuses: no signature, the node logs an error and continues (R2-05).
+ - ScheduleTimeout: `Timers.After`.
+ - Decide: the commit path.
+ 
+@@ -79,8 +83,8 @@
+ 6. Push `StartHeight{H+1}` and then the h+1 buffer (sorted by round, kind, validator index) to the front of Q.
+ 
+ Restart:
+-1. B = `BlockStore.Height()`. Replay blocks 1..B into App.
+-2. If a segment above B+1 exists: refuse to start.
++1. B = `BlockStore.Height()` (after torn-tail recovery of `blocks.log`, C5). Replay blocks 1..B into App.
++2. If a segment above B+1 exists: refuse to start. If segment B+1 is missing: `Open(B+1)`. If it exists: open it for append; never truncate it (R2-04).
+ 3. If segment B+1 has SignIntents: restored = the last Snap, and the sign guard loads all SignIntents of that segment. If not: restored = nil.
+ 4. `New(restored)`. If restored is nil, push StartHeight(B+1).
+ 5. Re-sign each SignIntent of segment B+1 (identical signature). Push the signed messages to Q in WAL order, and add the proposals to the retransmission set.
+@@ -88,13 +92,13 @@
+ Retransmission: on each `RetransmitTick` (period P, configured), broadcast (1) the own signed proposals of all rounds of the current height and (2) `core.KnownVotes()`. The node does not relay proposals of other validators.
+ 
+ Sync (ADR-0007):
+-- Triggers (a) and (b) above. One attempt at a time; a trigger during an attempt does nothing.
++- Triggers (a) and (b) above. One attempt at a time; a trigger during an attempt does nothing. Each attempt has an ID; each request timeout event carries the attempt ID and the height, and a timeout of another attempt has no effect (R2-15).
+ - The node sends `BlockRequest{Height()+1}`, first to the validator that caused the trigger, then to the others in index order. Each request has a timeout.
+-- A response is accepted only if: its height = `Height()+1`; `block.PrevHash` = `LastHash()`; `VerifyCommit` (C10) accepts the commit; `Valid(block)` is true.
++- A response is accepted only if: it arrives on the outbound connection to the peer that the node asked; its height = `Height()+1`; `block.PrevHash` = `LastHash()`; `VerifyCommit(vs, chainID, H, hash(block), commit)` is true; `Valid(block)` is true (R2-01, R2-02). A response on any other connection has no effect on the attempt.
+ - An accepted response goes to the commit path, and the node sends the next request to the same peer.
+ - A missing, late or invalid response moves the request to the next peer. The attempt ends after one full rotation with no new block.
+ - Consensus continues during an attempt.
+-- A node answers `BlockRequest{x}` with the stored block and commit for x, or with `found=0`.
++- A node answers `BlockRequest{x}` on the connection that carried the request (also an inbound connection: only public stored data goes out), with the stored block and commit for x, or with `found=0` (R2-01).
+ 
+ ## C3. Sign bytes (canonical binary, big-endian)
+ | Field | Encoding |
+@@ -119,17 +123,17 @@
+   - `BlockRequest{height u64}`: one height.
+   - `BlockResponse{height u64, found u8, Block, Commit}`: one block.
+   - `Hello{chainID, genesisHash[32]}`.
+-- TCP: each node dials each peer at its genesis `p2p_addr` and sends only on these outbound connections. Inbound connections are receive-only. Hello is not trusted: it only refuses a peer with a different chain ID or genesis hash. Message authenticity comes from C3 signatures.
++- TCP: each node dials each peer at its genesis `p2p_addr` and sends only on these outbound connections. Inbound connections are receive-only, with one exception: a `BlockResponse` goes back on the connection that carried the `BlockRequest` (R2-01). Hello is not trusted: it only refuses a peer with a different chain ID or genesis hash. Message authenticity comes from C3 signatures.
+ - The sim carries the same frames.
+ 
+ ## C5. WAL (one segment per height)
+ - File `wal/<H>.wal`. Header: magic + u8 version + u64 H.
+ - Record: `u32 len | u32 CRC-32C (Castagnoli) | payload`.
+ - Payload: `SignIntent{signBytes, Snap (C1), ProposalBlock (only for kind proposal)}`.
+-- `Open(H)` creates the file, fsyncs it and fsyncs the directory. `DropBelow(H)` deletes older segments after the commit; a missing delete has no effect (restart step 2 ignores segments ≤ B).
++- `Open(H)` creates the file with its header, fsyncs it and fsyncs the directory. `Open` of an existing segment with a full header opens it for append and never truncates it. A segment whose header is shorter than the full header and that has no records is treated as empty and created again (R2-04). `DropBelow(H)` deletes older segments after the commit; a missing delete has no effect (restart step 2 ignores segments ≤ B).
+ - Sign order: (1) Append, (2) Sync, (3) Sign, (4) Send.
+-- Sign guard: step order proposal < prevote < precommit. Refuse a lower (H, R, step) than the last signed. Refuse the same (H, R, step) with different sign bytes. Permit identical sign bytes again.
+-- Segment recovery: a torn tail record is truncated. A bad CRC not at the tail refuses the start.
++- Sign guard: (1) permit sign bytes identical to any logged SignIntent of the segment (restart re-signature); (2) refuse a lower (H, R, step) than the last signed (step order proposal < prevote < precommit); (3) refuse the same (H, R, step) with different sign bytes. A refusal gives no signature; the node logs an error and continues (R2-05).
++- Segment recovery and `blocks.log` recovery: a torn tail record is truncated. A bad CRC not at the tail refuses the start (R2-10).
+ 
+ Crash points:
+ | Crash after | State at restart | Result |
+@@ -139,6 +143,10 @@
+ | Decide, before Append | B = h−1, segment h | Restore the lock; the node decides again through retransmission or catches up through sync. |
+ | Append, before Open(h+1) | B = h, segment h ignored | Start h+1 with no lock. Correct, because h is decided. |
+ | Open(h+1), before the first SignIntent | B = h, empty segment h+1 | Start h+1 with no lock. |
++| During BlockStore.Append (torn record) | torn tail truncated; B = h−1, segment h | Same as "Decide, before Append". |
++| During Open(h+1) (partial header) | B = h, segment h+1 with a short header | Segment created again; start h+1 with no lock. |
++| During DropBelow | B = h, old segments partly left | Old segments ≤ B are ignored. |
++| Second crash after a restart with restored SignIntents | segment B+1 opened for append, records kept | Restore the same lock again (no truncation). |
+ 
+ ## C6. HTTP API (stdlib `net/http`; default bind `127.0.0.1:<port>`)
+ | Endpoint | Result |
+@@ -176,9 +184,8 @@
+ | Chain ID | u16 length + bytes |
+ | Height | u64 |
+ | PrevHash | 32 bytes (at height 1: the genesis hash) |
+-| Proposer | u16 |
+ | TxsHash | 32 bytes: SHA-256 of the transaction list encoding |
+-| LastCommitHash | 32 bytes: SHA-256 of the LastCommit encoding; 32 zero bytes at height 1 |
++| LastCommitHash | 32 bytes: SHA-256 of the LastCommit encoding; at height 1, 32 zero bytes, and LastCommit is the empty encoding (height 0, round 0, 32 zero bytes, count 0) |
+ | StateHash | 32 bytes: application state hash after the transactions of this block (execute before propose; `Valid` executes again and compares) |
+ 
+ - Block hash = SHA-256(header encoding).
+@@ -186,5 +193,8 @@
+ - Transaction list: `u32 count`, then for each transaction `u32 len + bytes`. Content is opaque to the chain; the kv-app task defines content and limits.
+ - Commit: `u64 height | u32 round | 32-byte blockHash | u16 count | entries`. Each entry: `u16 index + sig[64]`. Entries in strictly ascending index order.
+ - `VerifyCommit(vs, chainID, H, blockHash, c)` is true only if: c.height = H; c.blockHash = blockHash; indexes strictly ascending (so distinct) and each in the set; each signature valid over the C3 precommit sign bytes (chainID, kind 3, H, c.round, Value = blockHash, index); count ≥ 2f+1.
+-- `VerifyCommit` is used by Decide output tests, by `Valid()` (LastCommit against block H−1), by sync and by the F-13 Integrity oracle.
++- `Valid(b)` checks, in addition to the application rules: b.Height = H; b.PrevHash = hash of block H−1 (genesis hash at H = 1); TxsHash = SHA-256(transaction list encoding); LastCommitHash = SHA-256(LastCommit encoding), or the height-1 rule; for H > 1, `VerifyCommit(vs, chainID, H−1, PrevHash, LastCommit)`; StateHash after execution (R2-02).
++- Sync always calls `VerifyCommit(vs, chainID, H, hash(block), commit)`; it never takes the hash from the commit (R2-02).
++- `VerifyCommit` is used by Decide output tests, by `Valid()`, by sync and by the F-13 Integrity oracle.
++- Honest nodes can store different commits for one height (other 2f+1 subsets or a later round); the block hash fixes the LastCommit in block H. The invariants contract compares block hashes for Agreement and applies `VerifyCommit` to each stored commit and each LastCommit for Integrity (R2-12).
+ - Genesis hash: SHA-256 of `consensus.gen.v1 | chainID (u16 length + bytes) | u16 n | for each validator in index order: u16 index + 32-byte public key`.
+--- reviews/design-review-2-candidate/threat-model.md	2026-12-09 16:07:59
++++ threat-model.md	2026-12-09 16:08:59
+@@ -1,6 +1,6 @@
+ # Threat model: consensus
+ 
+-Status: draft revision 2 (after design review 1; waits for review round 2)
++Status: draft revision 3 (after design review 2)
+ Date: 2026-12-09
+ Profile revision / architecture baseline: r2 / `proven/architecture/skeleton.md`, ADR-0001..ADR-0008 (proposed)
+ Security level and lists: OWASP ASVS not applicable (Q-022). STRIDE items below replace it. Applicable OWASP API Security Top 10 items: API4 (resource consumption, limited to decoder bounds; NG-06) and API8 (misconfiguration of the bind address).
+@@ -43,7 +43,7 @@
+ | T-09 | TB-1 | denial of service | Messages with very high round or height | Retransmission sends votes of others only for rounds ≤ the own round. The h+1 buffer keeps ≤ 1 per (validator, R, kind) and ≤ M rounds per validator. Height ≥ h+2 only triggers sync; one attempt at a time; consensus continues. Core memory for future rounds of the current height: residual under NG-06. | Unit tests for the ingress rule and buffer limits; sim with a vote at h+10^9 | open |
+ | T-10 | TB-1 | tampering | Proposer sends different blocks (S-F1) | Algorithm 1 locks | S-F1 sim with Agreement invariant | open |
+ | T-11 | TB-1 | tampering | Invalid block proposal | `Valid()`: header fields, PrevHash, `VerifyCommit` of LastCommit for block H−1, TxsHash, StateHash after execution, application rules | Unit tests per field; sim with an invalid-proposal variant | open |
+-| T-12 | TB-2 | spoofing/tampering | Forged sync block, also a mixed-round certificate (DRV-01) | `VerifyCommit` (C10: same H, R and hash; distinct ascending indexes; 2f+1); PrevHash link; `Valid()` | Negative unit tests (2f signatures, duplicate signer, non-validator, wrong height, mixed rounds, wrong hash); DRV-01 trace replay in the sim; fuzz BlockResponse | open |
++| T-12 | TB-2 | spoofing/tampering | Forged sync block, also a mixed-round certificate (DRV-01) | `VerifyCommit` (C10: same H, R and hash; distinct ascending indexes; 2f+1); PrevHash link; `Valid()` | Negative unit tests (2f signatures, duplicate signer, non-validator, wrong height, mixed rounds, wrong hash); DRV-01 trace replay in the sim; fuzz BlockResponse; a block whose hash differs from `commit.blockHash`; a body that differs from the header hashes (R2-02) | open |
+ | T-13 | TB-2 | denial of service | A Byzantine peer stalls the sync or makes it loop | Timeout per request; rotation; the attempt ends after one full rotation; consensus continues | Sim: silent sync peer; far-future trigger from a Byzantine node | open |
+ | T-14 | TB-3 | tampering | Torn write at a crash | CRC framing; truncate only the torn tail (C5) | Sim disk: crash at each write offset | open |
+ | T-15 | TB-3 / A2 | tampering | Double signature after a crash (RISK-10) | C5 sign order and sign guard (ADR-0005) | Crash at each point of the C5 table, then restart; invariant: no honest equivocation | open |
+@@ -60,7 +60,7 @@
+ | T-26 | TB-7 | information disclosure | IDE files leak local paths | `.idea/` in `.gitignore` | `git ls-files .idea` gives no output | mitigated (2026-12-09, `.gitignore`) |
+ | T-27 | TB-8 | elevation of privilege | Attack modes go into the honest node binary | `internal/byzantine` imported only by the sim and `cmd/byznode` | Architecture test: `go list -deps ./cmd/node` does not contain `internal/byzantine` | open |
+ | T-28 | TB-1 | spoofing | A validator that is not the proposer sends a signed proposal | The core accepts a proposal only from proposer(H, R) (C1) | Unit test: proposal ignored, no action | open |
+-| T-29 | TB-1 | spoofing/denial of service | A local process sends Hello with a claimed index and captures routing | Send only on outbound connections to the genesis `p2p_addr`; inbound connections receive-only (C4) | TCP integration test: an impostor inbound connection gets no frames | open |
++| T-29 | TB-1 | spoofing/denial of service | A local process sends Hello with a claimed index and captures routing | Send only on outbound connections to the genesis `p2p_addr`; inbound connections receive-only (C4) | TCP integration test: an impostor inbound connection gets no frames; a BlockResponse injected on an impostor inbound connection does not move the sync attempt (R2-01) | open |
+ | T-30 | TB-1 | denial of service | Evidence flood from many conflicting messages | ≤ 1 Evidence per (validator, H, R, kind) (C7) | Unit test: N conflicting votes give one Evidence | open |
+ | T-31 | TB-1 | tampering/denial of service | Any peer process injects or loops transactions | No relay of relayed transactions; dedupe by hash; mempool size and count limits; wider DoS under NG-06 | Unit tests: relayed tx not relayed again; full mempool rejects new tx | open |
+ | T-32 | TB-2 | denial of service | A large BlockRequest range for amplification | One height per request, one block per response (C4) | Decoder rejects other forms; unit test | open |
+@@ -69,3 +69,4 @@
+ ## Change history
+ - 2026-12-09 — draft from the stage 2 skeleton check of proven:architect.
+ - 2026-12-09 — revision 2 after design review 1 (DRV-01, 07, 09–11, 15, 16): T-09, T-11, T-12, T-13, T-15, T-16 changed; T-28..T-33 added.
++- 2026-12-09 — revision 3 after design review 2: T-12 and T-29 test cases extended (R2-01, R2-02).
+--- reviews/design-review-2-candidate/skeleton.md	2026-12-09 16:07:59
++++ skeleton.md	2026-12-09 16:08:59
+@@ -1,6 +1,6 @@
+ # Architecture skeleton
+ 
+-Status: draft revision 2 (after design review 1; waits for review round 2 and owner decisions)
++Status: draft revision 3 (after design review 2; waits for owner decisions)
+ Date: 2026-12-09
+ Profile revision checked: r2. Author: proven:architect; recorded by the coordinator.
+ Related: `saam-skeleton.md`, `contracts.md`, `threat-model.md`, `backend-conventions.md`, ADR-0001..ADR-0008.
+@@ -67,7 +67,7 @@
+ | Quick mode | 100 random seeds with `-race`; base seed printed and settable; ≤ 2 min (NFR-04) | in `go test -race ./...` |
+ | Determinism | Same seed twice → same event digest (fixed subset; each failure repeat) | in `go test` |
+ | Crash/restart | Sim crash at each point of the C5 crash table and each write offset; file-store truncation tests in `t.TempDir()` | in `go test` |
+-| Review-driven sims | DRV-01 trace with a Byzantine sync server; S-F3 with one silent node; Byzantine vote at h+10^9; Decide and sync at the same height | in `go test` |
++| Review-driven sims | DRV-01 trace with a Byzantine sync server; S-F3 with one silent node; Byzantine vote at h+10^9; Decide and sync at the same height; R2-03 stall; R2-02 forged sync block with a real commit; R2-04 double crash; R2-05 multi-round re-signature; R2-06 equivocation through the h+1 buffer; R2-01 impostor inbound connection (TCP) | in `go test` |
+ | Architecture test | Import allowlist; `go` statements only in permitted packages; package-level `var` ban | in `go test` |
+ | Liveness non-vacuity | A sim run with retransmission off must fail the liveness oracle in a loss scenario (RISK-13) | in `go test` |
+ | TCP integration | 4 nodes in one test process, real TCP on `127.0.0.1:0`, real files; wait for conditions | in `go test -race` |
+@@ -133,10 +133,10 @@
+ | 16 | mass-runner | F-14, NFR-04 | — | 14, 15 |
+ | 17 | client-api | F-21, NFR-10 | T-18..T-22 | 8, 11 |
+ | 18 | demo | F-15, NFR-07 | T-18 | 12, 15, 17 |
+-| 19 | spec-map | F-19 | — | 4, 5 |
++| 19 | spec-map | F-19; records the intended deviation of C1 inv. 13 (R2-14) | — | 4, 5 |
+ | 20 | readme | F-16, PC-09 | — | 18, 19 |
+ | 21 | design-doc | F-17 (owner writes) | — | 4 |
+-The `invariants` contract must define (DRV-23): run length in virtual time; GST placement (inside the run, not at its end); fault model after GST (losses permitted, partitions healed); liveness oracle (height increase after GST within a bound from the timeouts and P); non-vacuity check (retransmission off → the oracle fails); Byzantine count ≤ f; Validity oracle from the kv-app rules; Integrity oracle with `VerifyCommit`; no honest equivocation across restarts.
++The `invariants` contract must define (DRV-23): run length in virtual time; GST placement (inside the run, not at its end); fault model after GST (losses permitted, partitions healed); liveness oracle (height increase after GST within a bound from the timeouts and P); non-vacuity check (retransmission off → the oracle fails); Byzantine count ≤ f; Validity oracle from the kv-app rules; Integrity oracle with `VerifyCommit` on each stored commit and each LastCommit; Agreement compares block hashes, not stored commits (R2-12); the R2-03 stall scenario as a liveness scenario; no honest equivocation across restarts.
+ Parallel work: not more than 2 workers. Task 1 is sequential (owner review). Core tasks 4, 5, 10, 11 stay sequential for owner review (Q-019). Single writers: `internal/types` and the codec ("wire v1" = C3 + C4, owned by task 2, then frozen); `go.mod`, Makefile and CI (integrator).
+ 
+ ## Design risks for the review (counterexamples)
+--- reviews/design-review-2-candidate/backend-conventions.md	2026-12-09 16:07:59
++++ backend-conventions.md	2026-12-09 16:08:59
+@@ -19,7 +19,7 @@
+ 
+ ## Asynchronous work
+ - No queues. One event loop per node.
+-- Goroutines only in runtime adapters (TCP, HTTP, signals). Channels are bounded; outbound sends drop on overflow (the fault model permits loss).
++- Goroutines only in the real-runtime packages (`transport`, `runtime`, `api`, `cmd/*`) and in `internal/sim/runner` (one goroutine per seed). Channels are bounded; outbound sends drop on overflow (the fault model permits loss).
+ 
+ ## Configuration and secrets
+ - Flags plus `genesis.json` (C9), validated at start (fail fast).
+@@ -28,14 +28,15 @@
+ ## Observability
+ - `log/slog` JSON to stderr. Fixed keys: `node`, `height`, `round`, `step`, `event`, `validator`.
+ - Named events: `decided`, `equivocation_detected`, `invalid_message`, `sync_started`, `sync_done`, `partition_stall`.
+-- Never log keys. Sim logs carry virtual time. Metrics and tracing: not applicable. `/status` is the health check.
++- Never log keys. Sim logs carry virtual time. The logger is injected per node and per seed; no package-level default logger. Metrics and tracing: not applicable. `/status` is the health check.
+ 
+ ## Integrations
+ - None. Adapters: transport, storage, clock.
+ 
+ ## Code rules
+-- ADR-0002 bans in `consensus`, `node`, `app`, `sim`: no `go` statements, no `time.Now`, no global random source, no order-dependent map iteration.
++- The ban list of ADR-0002 (revision 3) applies; ADR-0002 is the authority. The determinism test is the oracle for map-order faults.
+ - Wrap errors with `%w`. Panic only on programmer invariants, never on input.
+ 
+ ## Change history
+ - 2026-12-09 — draft from the stage 2 skeleton check.
++- 2026-12-09 — aligned with ADR-0002 r3 (R2-11).
+--- reviews/design-review-2-candidate/adr/ADR-0001-backend-stack.md	2026-12-09 16:07:59
++++ adr/ADR-0001-backend-stack.md	2026-12-09 16:14:20
+@@ -32,3 +32,4 @@
+ Adversarial design review: required (high impact, owner ADR)
+ Risks: —
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: PASS. Review 2: PASS (not changed).
+--- reviews/design-review-2-candidate/adr/ADR-0002-execution-model.md	2026-12-09 16:07:59
++++ adr/ADR-0002-execution-model.md	2026-12-09 16:14:20
+@@ -1,7 +1,7 @@
+ # ADR-0002: Execution model: deterministic reactive node
+ 
+ Status: proposed
+-Revision: 2 (after design review 1; revision 1 is in `../reviews/design-review-1-candidate/adr/`)
++Revision: 3 (after design review 2, coordinator adjudication; earlier revisions in `../reviews/design-review-1-candidate/adr/` and `../reviews/design-review-2-candidate/adr/`)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2
+ Decision authority / approval: pending — the owner, after the adversarial design review (Q-039)
+@@ -19,7 +19,7 @@
+ 
+ ## Decision and rationale
+ Candidate A, contracts C1 and C2. The sim writes a canonical event log with a SHA-256 digest. The repeat guarantee covers the same Go version and the same commit.
+-- The architecture test (`go/parser`) bans these items in `consensus`, `node`, `app`, `chain`, `evidence`, `mempool`, `wal` and `sim` (except `sim/runner`): `go` statements; `time.Now`; the global random source; package-level `var` declarations other than error values and read-only tables.
++- The architecture test (`go/parser`) bans these items in `consensus`, `node`, `app`, `chain`, `evidence`, `mempool`, `wal` and `sim` (except `sim/runner`): `go` statements; wall-clock and timer functions of `time` (`Now`, `Since`, `Until`, `After`, `AfterFunc`, `Sleep`, `NewTimer`, `NewTicker`, `Tick`); `crypto/rand` (also `ed25519.GenerateKey(nil)`); the global random source; the package-level `slog` default logger (a logger is injected per node and per seed); package-level `var` declarations other than error values and read-only tables (R2-11).
+ - `go` statements are permitted only in `internal/sim/runner` (one goroutine per seed) and in the real-runtime packages (`transport`, `runtime`, `api`, `cmd/*`).
+ - Go randomizes map order on each iteration. Thus the determinism test (the same seed two times in one process) is the oracle for map-order faults.
+ - The digest content is defined in contract C8.
+@@ -33,3 +33,4 @@
+ Adversarial design review: required (high impact, hard to change)
+ Risks: RISK-01 (medium until the walking-skeleton determinism evidence), RISK-11, RISK-12
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: CHANGES_REQUIRED (DRV-14). Review 2: CHANGES_REQUIRED (R2-11, minor). Repairs in revision 3; review 3 pending.
+--- reviews/design-review-2-candidate/adr/ADR-0003-bounded-contexts.md	2026-12-09 16:07:59
++++ adr/ADR-0003-bounded-contexts.md	2026-12-09 16:14:20
+@@ -1,10 +1,10 @@
+ # ADR-0003: Bounded contexts and package layout
+ 
+-Status: proposed
+-Revision: 1
++Status: accepted (delegated)
++Revision: 2 (package list extended after design review 2, R2-11)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2
+-Decision authority / approval: pending — standing delegation (Q-024): the coordinator can accept as `accepted (delegated)` with a RAT row, after the review
++Decision authority / approval: coordinator under the standing delegation (Q-024), 2026-12-09, after design reviews 1 and 2 (RAT-06, pending ratification)
+ Related requirements / constraints: PC-11, PC-14, T-27
+ Related ADRs / supersedes / superseded by: ADR-0002
+ 
+@@ -17,7 +17,7 @@
+ - One flat package: weak boundaries for PC-14.
+ 
+ ## Decision and rationale
+-`cmd/{node,byznode,consensusctl,sim}`, `internal/{types,consensus,chain,app,mempool,evidence,wal,node,transport,sim,byzantine,api}`, `e2e/`. Dependency direction: `types` ← domain packages ← `node` ← runtimes and `cmd`. `internal/byzantine` is imported only by `internal/sim` and `cmd/byznode`.
++`cmd/{node,byznode,consensusctl,sim}`, `internal/{types,consensus,chain,app,mempool,evidence,wal,node,transport,runtime,sim,sim/runner,byzantine,api}`, `e2e/`. Dependency direction: `types` ← domain packages ← `node` ← runtimes and `cmd`. `internal/byzantine` is imported only by `internal/sim` and `cmd/byznode`.
+ 
+ ## Consequences and verification
+ - Verification: architecture test (import allowlist; `go list -deps ./cmd/node` does not contain `internal/byzantine`).
+@@ -26,3 +26,4 @@
+ Adversarial design review: recommended
+ Risks: —
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: PASS. Review 2: PASS (note R2-11, packages added).
+--- reviews/design-review-2-candidate/adr/ADR-0004-canonical-encoding.md	2026-12-09 16:07:59
++++ adr/ADR-0004-canonical-encoding.md	2026-12-09 16:14:20
+@@ -1,7 +1,7 @@
+ # ADR-0004: Canonical encoding of signed messages and wire frames
+ 
+ Status: proposed
+-Revision: 2 (after design review 1; revision 1 is in `../reviews/design-review-1-candidate/adr/`)
++Revision: 3 (after design review 2, coordinator adjudication; earlier revisions in `../reviews/design-review-1-candidate/adr/` and `../reviews/design-review-2-candidate/adr/`)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2
+ Decision authority / approval: pending — the owner, after the adversarial design review (Q-039)
+@@ -27,8 +27,10 @@
+ - The walking skeleton freezes C3, C4 and C10.
+ - A change of C3 or C10 makes old Evidence, WAL and block files invalid. No compatibility applies before the first release.
+ - Verification: round-trip, canonical-encoding and bit-flip properties for C3 and C10; fuzz targets for the block and commit decoders.
++- Revision 3: the C10 header has no `Proposer` field (not used, R2-09); `Valid` binds the body to the header (TxsHash, LastCommitHash) and checks LastCommit of H−1 against PrevHash; the height-1 LastCommit has one empty encoding (R2-02); C4 permits a BlockResponse on the inbound connection that carried the request (R2-01).
+ 
+ ## Review and follow-up
+ Adversarial design review: required for C3
+ Risks: DR-4
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: CHANGES_REQUIRED (DRV-07, 08, 12, 13). Review 2: CHANGES_REQUIRED (R2-01, R2-02, R2-09). Repairs in revision 3; review 3 pending.
+--- reviews/design-review-2-candidate/adr/ADR-0005-wal-sign-order.md	2026-12-09 16:07:59
++++ adr/ADR-0005-wal-sign-order.md	2026-12-09 16:14:20
+@@ -1,7 +1,7 @@
+ # ADR-0005: WAL, sign order and durable consensus state
+ 
+ Status: proposed
+-Revision: 2 (after design review 1; revision 1 is in `../reviews/design-review-1-candidate/adr/`)
++Revision: 3 (after design review 2, coordinator adjudication; earlier revisions in `../reviews/design-review-1-candidate/adr/` and `../reviews/design-review-2-candidate/adr/`)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2
+ Decision authority / approval: pending — the owner, after the adversarial design review (Q-039)
+@@ -23,6 +23,7 @@
+ - Commit order: Decide → BlockStore.Append (durable) → App.Apply → WAL.Open(H+1) → StartHeight.
+ - Restart: start at B+1 (B = block store height); restore the snapshot of segment B+1 if it exists; a segment above B+1 refuses the start; `New(restored)` returns the timeout of the restored step and never calls `GetValue`; re-sign the own messages of segment B+1 (identical signatures) and feed them back to the core; no round is lost.
+ - The directory is fsynced when a segment or the block file is created.
++- Revision 3: restart opens segment B+1 if it is missing, and opens an existing segment for append without truncation; a short header with no records is created again (R2-04). The sign guard first permits sign bytes identical to any logged SignIntent of the segment; a refusal gives no signature, logs an error and continues (R2-05). `blocks.log` truncates a torn tail and refuses a bad CRC that is not at the tail; C5 has crash rows for Append, Open, DropBelow and a second crash (R2-10).
+ 
+ ## Consequences and verification
+ - Crash at each point of the C5 crash table and at each write offset. After restart, check: no honest equivocation in the full run; lock and valid value restored, the next prevote obeys the lock (T-16); start height = B+1; a segment above B+1 refuses the start.
+@@ -32,3 +33,4 @@
+ Adversarial design review: required (high impact)
+ Risks: RISK-10 (medium until the wal-signguard crash evidence), RISK-14
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: CHANGES_REQUIRED (DRV-02, 03). Review 2: CHANGES_REQUIRED (R2-04, R2-05, R2-10). Repairs in revision 3; review 3 pending.
+--- reviews/design-review-2-candidate/adr/ADR-0006-storage-files.md	2026-12-09 16:07:59
++++ adr/ADR-0006-storage-files.md	2026-12-09 16:14:20
+@@ -1,10 +1,10 @@
+ # ADR-0006: Storage files
+ 
+ Status: proposed
+-Revision: 2 (after design review 1; revision 1 is in `../reviews/design-review-1-candidate/adr/`)
++Revision: 3 (after design review 2, coordinator adjudication; earlier revisions in `../reviews/design-review-1-candidate/adr/` and `../reviews/design-review-2-candidate/adr/`)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2
+-Decision authority / approval: pending — standing delegation (Q-024): the coordinator can accept as `accepted (delegated)` with a RAT row, after the review
++Decision authority / approval: pending — the owner (OQ-28), because "Evidence in memory only" narrows Q-010
+ Related requirements / constraints: PC-11, NG-07
+ Related ADRs / supersedes / superseded by: ADR-0001, ADR-0005
+ 
+@@ -22,8 +22,10 @@
+ ## Consequences and verification
+ - Verification: file-store truncation tests; restart tests.
+ - Evidence is not kept after a restart. F-05 needs "keeps, logs, gives"; it does not need durability.
++- `blocks.log` recovery: torn tail truncated; bad CRC not at the tail refuses the start (C5, R2-10).
+ 
+ ## Review and follow-up
+ Adversarial design review: recommended
+ Risks: —
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: PASS (notes DRV-22). Review 2: CHANGES_REQUIRED (R2-10, minor). Repairs in revision 3.
+--- reviews/design-review-2-candidate/adr/ADR-0007-retransmission-block-sync.md	2026-12-09 16:07:59
++++ adr/ADR-0007-retransmission-block-sync.md	2026-12-09 16:14:20
+@@ -1,10 +1,10 @@
+ # ADR-0007: Retransmission and block sync trigger
+ 
+ Status: proposed
+-Revision: 2 (after design review 1; revision 1 is in `../reviews/design-review-1-candidate/adr/`)
++Revision: 3 (after design review 2, coordinator adjudication; earlier revisions in `../reviews/design-review-1-candidate/adr/` and `../reviews/design-review-2-candidate/adr/`)
+ Date: 2026-12-09
+ Task / contract revision: stage 2 skeleton check, profile r2
+-Decision authority / approval: pending — standing delegation (Q-024): the coordinator can accept as `accepted (delegated)` with a RAT row, after the review
++Decision authority / approval: pending — the owner (coordinator recommendation: the decision is safety-relevant; OQ-28)
+ Related requirements / constraints: F-20, F-22, NFR-02, T-09, T-13
+ Related ADRs / supersedes / superseded by: ADR-0002
+ 
+@@ -31,11 +31,14 @@
+   - A Byzantine proposer gives its proposal to only some honest nodes: rounds rotate to an honest proposer. If other honest nodes decide, the node that is behind gets h+1 messages, trigger (b) occurs, and L3 lets it fetch the block.
+   - Honest nodes at different heights: lower nodes receive h+1 or higher messages through retransmission; trigger (a) or (b) occurs; one rotation reaches a decided honest node (L3).
+ - Safety of sync: `VerifyCommit` with the same-round rule (C10, DRV-01).
++- Revision 3: a BlockResponse goes back on the connection that carried the request; the requester accepts it only on its outbound connection to the asked peer (R2-01, makes L3 work over TCP). Each authenticated h+1 message (also a duplicate or a dropped one) starts SyncDelay; a failed attempt starts it again while the buffer is not empty (R2-03). h+1 messages go to the Evidence detector at ingress (R2-06). Request timeouts carry the attempt ID and the height (R2-15).
+ 
+ ## Consequences and verification
+ Sim tests: a lost decision without a crash; S-F3 with one silent node; a silent sync peer; a Byzantine vote at height h+10^9 (consensus continues; the attempt ends after one rotation); a Byzantine sync server with a mixed-round certificate (DRV-01 trace: rejected); Decide and sync responses at the same height (one apply only); T-12, T-13, T-32.
++Additional sim tests (R2): the stall scenario (n = 4, one silent node, the first attempt loses all requests, more than M rounds at h+1) — the node catches up; a forged sync block with the real commit of a different block — rejected; equivocation through the h+1 buffer — Evidence made; TCP BlockRequest/BlockResponse with an impostor inbound connection — the attempt does not move.
+ 
+ ## Review and follow-up
+ Adversarial design review: required (safety-relevant block acceptance and liveness reasoning)
+ Risks: RISK-02, RISK-12, RISK-13, RISK-15
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: CHANGES_REQUIRED (DRV-01, 04, 05, 09, 20). Review 2: CHANGES_REQUIRED (R2-01, R2-03, R2-06, R2-15). Repairs in revision 3; review 3 pending.
+--- reviews/design-review-2-candidate/adr/ADR-0008-deployment-shape.md	2026-12-09 16:07:59
++++ adr/ADR-0008-deployment-shape.md	2026-12-09 16:14:20
+@@ -26,3 +26,4 @@
+ Adversarial design review: recommended (owner ADR)
+ Risks: —
+ POC: none.
++Review record: `proven/architecture/reviews/design-review-1.md`, `design-review-2.md`. Review 1: PASS. Review 2: PASS (not changed).
