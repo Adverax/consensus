@@ -62,3 +62,4 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-09 | RISK-17, RISK-18 | identified | walking-skeleton elicitation; RISK-18 from the go1.27.4 source of `internal/poll/fd_fsync_darwin.go` (fallback to `fsync` on `ENOTSUP`). |
 | 2026-12-09 | RISK-17 | response agreed: reduce | coordinator under the standing delegation (RAT-10): start barrier. |
 | 2026-12-10 | RISK-18 | evidence (worker run; recorded run pending) | walking-skeleton S3: APFS directory `Sync` nil and direct `F_FULLFSYNC` on a directory returned 0; Docker named volume (ext4) all calls nil. Closes when the recorded AC-14 run on the candidate passes. |
+| 2026-12-10 | RISK-05 | response change decided (pending profile r4) | owner Q-065: one core review checkpoint after consensus-core and lock-properties; wal-signguard and evidence reviewed at the end with explanation notes. |
