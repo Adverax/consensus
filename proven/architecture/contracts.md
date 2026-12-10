@@ -1,6 +1,6 @@
 # Shared interface contracts (v1)
 
-Status: accepted (delegated) — revision 11 = revision 10 (design review 7 PASS; sha256 fa37b667ae918b4098bca96e95b4dc28a814d5b50cf4c71ffd5f4c5268eddb1f recorded in `reviews/owner-package-manifest.txt`) plus one clarification in C6 (`height` of `GET /status`); coordinator under the standing delegation (Q-024), RAT-08, 2026-12-09, pending owner ratification
+Status: accepted — revision 11 = revision 10 (design review 7 PASS; sha256 fa37b667ae918b4098bca96e95b4dc28a814d5b50cf4c71ffd5f4c5268eddb1f recorded in `reviews/owner-package-manifest.txt`) plus one clarification in C6 (`height` of `GET /status`); coordinator under the standing delegation (Q-024), RAT-08, 2026-12-09; ratified by the owner (Q-060, 2026-12-10)
 Date: 2026-12-09
 Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
 Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.

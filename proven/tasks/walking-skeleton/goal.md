@@ -2,8 +2,8 @@
 
 Task ID: walking-skeleton
 Contract revision: 1
-Status: draft
-Approval: pending (owner; OQ-33)
+Status: ready
+Approval: owner, Q-059 (OQ-33, 2026-12-10), revision 1 (sha256 af726d912737967677c9b8d46854fc6ba65136ed390c714c44f7d01e686fdb79 before this status change)
 Project profile: `proven/project.md` revision 3 (approved, Q-051)
 Features / scenarios / NFRs / screens: F-01 (happy path only), F-04 (codec and signature only), F-10 (sim without faults), F-11 (minimal TCP), F-15 (`make demo` and compose stub), F-21 (`GET /status` only); S-02, S-04 (partial); NFR-03, NFR-04 (measure), NFR-05, NFR-08 (tools), NFR-09; PC-12, PC-13, PC-15; UI-01 (`decided` log event only)
 Approved prototypes for UI changes: N/A (no user interface, Q-023)
@@ -140,7 +140,7 @@ Risks:
 - RISK-11 (sim and real runtime differ): AC-11, AC-13, AC-17; open.
 - RISK-17 (TCP start order without retransmission or sync): reduced by RAT-10; AC-11 tests random start order.
 - RISK-18 (file system API on APFS and Docker volumes; Go falls back to `fsync` on `ENOTSUP`): AC-14; stops the task if it fails (C-07).
-Open questions: none. Delegated decisions in this contract: RAT-08, RAT-09, RAT-10 (pending ratification, OQ-34).
+Open questions: none. Delegated decisions in this contract: RAT-08, RAT-09, RAT-10 (ratified by the owner, Q-060).
 Scope additions to `skeleton.md` row 1, each with its source: Dockerfile, `docker-compose.yml` and `make compose-smoke` (input contract §2 "a local run"; ADR-0005 named volume check; regression step compose-smoke); `make test-linux` (regression step; NFR-09); `consensusctl keygen` (C9 key files for `make demo`); the in-process TCP test (RISK-11 response). RAT-09 records them.
 
 ## Stop and resource limits

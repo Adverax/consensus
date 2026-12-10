@@ -4,3 +4,5 @@ docs/source/tz-bft-consensus.md
 .proven-local/
 # IDE files can hold local paths (T-26).
 .idea/
+# Local Russian explainer of the project; not public (owner Q-061, Q-007).
+docs/description.md
