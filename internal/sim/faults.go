@@ -36,7 +36,11 @@ type Partition struct {
 	Start, End time.Duration
 }
 
-// Crash stops node Node at At. RestartAt > At starts it again; 0 means no restart.
+// Crash stops node Node at At. RestartAt > At starts it again; 0 means no
+// restart. A crash at time 0 comes after the Start actions of all nodes (the
+// run starts all nodes before it takes the first event). The crashes of one
+// node must not overlap or touch: a restart at the time of the next crash is
+// refused (stricter than the half-open windows need).
 type Crash struct {
 	Node      int
 	At        time.Duration
@@ -57,6 +61,10 @@ type Faults struct {
 	TimeLimit  time.Duration // 0: no limit; events at or after the limit are not processed (A-08)
 }
 
+// maxSpan is the largest delay, delta or GST (about 13 days). Sums of a few
+// such values and a send time stay far below the range of a Duration.
+const maxSpan = time.Duration(1) << 50
+
 var defaultDelay = Delay{Min: time.Millisecond, Max: 20*time.Millisecond - 1}
 
 // validate refuses a configuration that has no defined meaning, before the run.
@@ -64,8 +72,12 @@ func (f Faults) validate(n int) error {
 	if (f.Delay != Delay{}) && (f.Delay.Min < time.Millisecond || f.Delay.Max < f.Delay.Min) {
 		return fmt.Errorf("delay range [%v, %v] must satisfy 1ms <= min <= max", f.Delay.Min, f.Delay.Max)
 	}
-	if f.PreLoss < 0 || f.PreLoss > 1 || f.PostLoss < 0 || f.PostLoss > 1 {
+	// The negated form also refuses NaN.
+	if !(f.PreLoss >= 0 && f.PreLoss <= 1 && f.PostLoss >= 0 && f.PostLoss <= 1) {
 		return fmt.Errorf("loss rates must be in [0, 1]")
+	}
+	if f.Delay.Max > maxSpan || f.Delta > maxSpan || f.GST > maxSpan {
+		return fmt.Errorf("delay, delta and GST must not exceed %v (a larger value can overflow the virtual time)", maxSpan)
 	}
 	if f.TimeLimit < 0 {
 		return fmt.Errorf("negative time limit")
@@ -194,15 +206,17 @@ func (m *network) route(sent time.Duration, from, to int) route {
 	}
 	r := route{at: at}
 	lostByRate := loss > 0 && m.rng.Float64() < loss
+	// The crash reasons come last: a crash schedule must not change the reason
+	// or the record time of a loss that has another reason (R-04).
 	switch {
-	case m.down(to, sent):
-		r.lost, r.reason = true, LossCrash
-	case m.down(to, at):
-		r.lost, r.reason, r.late = true, LossCrash, true
 	case m.partitioned(from, to, sent) || m.partitioned(from, to, at):
 		r.lost, r.reason = true, LossPartition
 	case lostByRate:
 		r.lost, r.reason = true, LossRate
+	case m.down(to, sent):
+		r.lost, r.reason = true, LossCrash
+	case m.down(to, at):
+		r.lost, r.reason, r.late = true, LossCrash, true
 	}
 	return r
 }

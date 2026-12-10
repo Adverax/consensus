@@ -13,21 +13,10 @@ import (
 
 // This file is the sim disk model (skeleton.md, test strategy, row
 // "Crash/restart"; goal sim-faults R-05..R-07). It implements the disk port of
-// contract C11 (wal.Disk) and adds the test API below. The model is
-// deterministic: all choices come from the seed, and it never iterates a map.
-//
-// Test API (internal to the sim, not part of C11):
-//   - NewDisk(seed), Mkdir (durable empty directory, test setup), Clone.
-//   - ProcessCrash (PC): keep the current state, invalidate all handles.
-//   - PowerLoss (PL): files return to synced content with a torn part of the
-//     unsynced range; each directory returns to its synced entries plus a subset
-//     of its unsynced operations in some order (A-06). PowerLossPlan pins the
-//     choices; Arrangements enumerates the directory choices.
-//   - Inject: one-shot fault on any port operation (A-07), also the fsync-error
-//     mode SyncLost for a file Sync (R-06).
-//   - FlipBit, Cut, Delete: corruption injection (not port operations).
-//   - Log: the log of port calls. Boundaries and CrashStates: enumeration of
-//     each operation boundary of a procedure for both crash types (R-07).
+// contract C11 (wal.Disk) and adds a test API. The package comment of sim.go
+// lists the test API. The model is deterministic: all choices come from the
+// seed, and map order never affects a result (maps are read through sorted
+// names, and the loops over a map do not depend on the order).
 
 var _ wal.Disk = (*Disk)(nil)
 
@@ -59,7 +48,8 @@ const (
 )
 
 // Fault is a one-shot injected error. N > 0 selects the call by its 1-based
-// number in the log; N = 0 selects the first call with this Op and Path.
+// number in the log, and if Op is set the call must also have this Op; N = 0
+// selects the first call with this Op and Path.
 // Path is "dir/name"; handle operations use the path of the open; Rename uses
 // "dir/from"; directory operations use dir.
 type Fault struct {
@@ -105,38 +95,89 @@ type PowerLossPlan struct {
 	Dirs map[string][]int
 }
 
+// span is the byte range [lo, hi).
 type span struct{ lo, hi int }
 
-func (s span) empty() bool { return s.hi <= s.lo }
+// spans is a set of bytes: sorted, disjoint, not touching, not empty. The
+// methods return a new value and never change the slice that they get.
+type spans []span
 
-func union(a, b span) span {
-	if a.empty() {
-		return b
+// add returns the set with the bytes of s.
+func (ss spans) add(s span) spans {
+	if s.hi <= s.lo {
+		return ss
 	}
-	if b.empty() {
-		return a
+	var out spans
+	placed := false
+	for _, x := range ss {
+		switch {
+		case x.hi < s.lo:
+			out = append(out, x)
+		case x.lo > s.hi:
+			if !placed {
+				out, placed = append(out, s), true
+			}
+			out = append(out, x)
+		default: // overlaps or touches
+			s = span{min(s.lo, x.lo), max(s.hi, x.hi)}
+		}
 	}
-	return span{min(a.lo, b.lo), max(a.hi, b.hi)}
+	if !placed {
+		out = append(out, s)
+	}
+	return out
+}
+
+// addAll returns the union of two sets.
+func (ss spans) addAll(o spans) spans {
+	for _, x := range o {
+		ss = ss.add(x)
+	}
+	return ss
+}
+
+// remove returns the set without the bytes of s.
+func (ss spans) remove(s span) spans {
+	var out spans
+	for _, x := range ss {
+		if x.hi <= s.lo || x.lo >= s.hi {
+			out = append(out, x)
+			continue
+		}
+		if x.lo < s.lo {
+			out = append(out, span{x.lo, s.lo})
+		}
+		if x.hi > s.hi {
+			out = append(out, span{s.hi, x.hi})
+		}
+	}
+	return out
+}
+
+// clip returns the set without the bytes at or after n.
+func (ss spans) clip(n int) spans { return ss.remove(span{n, 1 << 62}) }
+
+// size is the number of bytes in the set.
+func (ss spans) size() int {
+	t := 0
+	for _, x := range ss {
+		t += x.hi - x.lo
+	}
+	return t
 }
 
 type inode struct {
 	id     int
 	cur    []byte
 	synced []byte
-	dirty  span // written since the last Sync
-	lost   span // data of a failed Sync (SyncLost): never durable
-	gone   bool // removed by Delete
+	dirty  spans // bytes written since the last Sync
+	lost   spans // bytes of a failed Sync (SyncLost): never durable unless written again
+	gone   bool  // removed by Delete
 }
 
-// unsynced is the unsynced range of the file.
-func (n *inode) unsynced() span {
-	s := union(n.dirty, n.lost)
-	s.hi = min(s.hi, len(n.cur))
-	if s.lo >= s.hi {
-		return span{}
-	}
-	return s
-}
+// unsynced is the set of the unsynced bytes of the file: written since the last
+// Sync, or lost by a failed Sync.
+func (n *inode) unsynced() spans { return n.dirty.addAll(n.lost).clip(len(n.cur)) }
 
 type opKind int
 
@@ -286,7 +327,7 @@ func (d *Disk) begin(op Op, p, to string) (idx int, f *Fault, blocked bool) {
 	d.log = append(d.log, OpRecord{Op: op, Path: p, To: to})
 	idx = len(d.log) - 1
 	for i, ft := range d.faults {
-		if (ft.N > 0 && ft.N == idx+1) || (ft.N == 0 && ft.Op == op && ft.Path == p) {
+		if (ft.N > 0 && ft.N == idx+1 && (ft.Op == 0 || ft.Op == op)) || (ft.N == 0 && ft.Op == op && ft.Path == p) {
 			d.faults = append(d.faults[:i:i], d.faults[i+1:]...)
 			return idx, &ft, false
 		}
@@ -379,7 +420,7 @@ func (d *Disk) OpenWrite(dir, name string, truncate bool) (wal.File, error) {
 		} else if truncate {
 			// A truncation is not durable until a durable Sync.
 			n.cur = nil
-			n.dirty = span{}
+			n.dirty, n.lost = nil, nil
 		}
 		h = &fileHandle{d: d, epoch: d.epoch, ino: n, path: p}
 		return nil
@@ -514,7 +555,9 @@ func (h *fileHandle) Write(p []byte) (int, error) {
 		}
 		copy(ino.cur[h.pos:], p[:n])
 		if n > 0 {
-			ino.dirty = union(ino.dirty, span{h.pos, h.pos + n})
+			w := span{h.pos, h.pos + n}
+			ino.dirty = ino.dirty.add(w)
+			ino.lost = ino.lost.remove(w) // written again: the normal rule applies
 		}
 		h.pos += n
 		return nil
@@ -528,8 +571,8 @@ func (h *fileHandle) Sync() error {
 			return err
 		}
 		if f != nil && f.Mode == SyncLost {
-			h.ino.lost = union(h.ino.lost, h.ino.dirty)
-			h.ino.dirty = span{}
+			h.ino.lost = h.ino.lost.addAll(h.ino.dirty)
+			h.ino.dirty = nil
 			return ErrInjected
 		}
 		h.ino.sync()
@@ -540,19 +583,22 @@ func (h *fileHandle) Sync() error {
 // sync makes the current content durable, except the data of a failed Sync.
 func (n *inode) sync() {
 	size := len(n.cur)
-	if l := n.lost; !l.empty() && l.lo < size && l.hi >= size {
-		size = max(l.lo, min(len(n.synced), size))
+	lost := n.lost.clip(size)
+	if k := len(lost); k > 0 && lost[k-1].hi >= size { // the end of the file is lost
+		size = max(lost[k-1].lo, min(len(n.synced), size))
 	}
 	ns := make([]byte, size)
 	copy(ns, n.cur)
-	for i := n.lost.lo; i < min(n.lost.hi, size); i++ {
-		ns[i] = 0
-		if i < len(n.synced) {
-			ns[i] = n.synced[i]
+	for _, l := range lost {
+		for i := l.lo; i < min(l.hi, size); i++ {
+			ns[i] = 0
+			if i < len(n.synced) {
+				ns[i] = n.synced[i]
+			}
 		}
 	}
 	n.synced = ns
-	n.dirty = span{}
+	n.dirty = nil
 }
 
 func (h *fileHandle) Close() error {
@@ -612,8 +658,7 @@ func (d *Disk) ProcessCrash() { d.epoch++ }
 func (d *Disk) UnsyncedLen(dir, name string) int {
 	if ds := d.dirs[dir]; ds != nil {
 		if n := ds.cur[name]; n != nil {
-			s := n.unsynced()
-			return s.hi - s.lo
+			return n.unsynced().size()
 		}
 	}
 	return 0
@@ -640,6 +685,11 @@ func (d *Disk) PowerLoss(p PowerLossPlan) {
 		for _, i := range idx {
 			apply(m, ds.ops[i])
 		}
+		for k, v := range m { // an inode that Delete removed does not come back
+			if v.gone {
+				delete(m, k)
+			}
+		}
 		ds.cur, ds.ops = m, nil
 		ds.synced = make(map[string]*inode, len(m))
 		for k, v := range m {
@@ -665,33 +715,41 @@ func (d *Disk) seededChoice(m int) []int {
 
 func (n *inode) powerLoss(rng *rand.Rand, t Torn) {
 	res := append([]byte(nil), n.synced...)
-	if s := n.unsynced(); !s.empty() {
-		m := s.hi - s.lo
+	if s := n.unsynced(); len(s) > 0 {
+		m := s.size()
 		form, k := t.Form, t.K
 		if form == TornSeeded {
 			form = TornForm(1 + rng.IntN(3))
 			k = rng.IntN(m + 1)
 		}
 		k = min(max(k, 0), m)
-		var kept []byte
-		switch form {
-		case TornPrefix:
-			kept = n.cur[s.lo : s.lo+k]
-		case TornZero:
-			kept = make([]byte, m)
-		case TornGarbage:
-			kept = make([]byte, m)
-			for i := range kept {
-				kept[i] = byte(rng.UintN(256))
+		// The torn part is the unsynced bytes only, in file order. Prefix keeps
+		// the first k of them; the other bytes keep their synced value, or are
+		// absent past the synced length. The file ends at the larger of the
+		// synced length and the end of the last kept byte.
+		idx := 0
+		for _, sp := range s {
+			for i := sp.lo; i < sp.hi; i++ {
+				var b byte
+				switch form {
+				case TornPrefix:
+					if idx >= k {
+						continue
+					}
+					b = n.cur[i]
+				case TornGarbage:
+					b = byte(rng.UintN(256))
+				}
+				idx++
+				if i >= len(res) {
+					res = append(res, make([]byte, i+1-len(res))...)
+				}
+				res[i] = b
 			}
 		}
-		if end := s.lo + len(kept); end > len(res) {
-			res = append(res, make([]byte, end-len(res))...)
-		}
-		copy(res[s.lo:], kept)
 	}
 	n.cur, n.synced = res, append([]byte(nil), res...)
-	n.dirty, n.lost = span{}, span{}
+	n.dirty, n.lost = nil, nil
 }
 
 // Arrangements lists the directory choices of a power loss: the product over

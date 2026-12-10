@@ -23,7 +23,10 @@
 //
 // Observer. Config.Observer is a test hook. It gets an Observation for each
 // send, delivery, loss (with the reason and the drawn delivery time), timer
-// schedule and fire, crash and restart. It must not change the run. A send
+// schedule and fire, crash and restart. It must not change the run. It is
+// called on the goroutine of the run and belongs to one run: it is not safe
+// for concurrent use, so parallel seeds (package runner) need one observer for
+// each seed, or a lock in a shared one. A send
 // before a crash whose drawn delivery time is in the crash window is a loss that
 // the observer sees at that delivery time (with the send time in At), so the
 // records before the crash are the records of the run without the crash.
@@ -32,7 +35,25 @@
 // other events of the same virtual time. A crash discards the timers of the
 // node instance; a restart builds a new node with node.New on the same block
 // store and WAL, and calls Node.Start. The digest has a record for each crash
-// (time, node, type) and each restart (time, node).
+// (time, node, type) and each restart (time, node). A crash at time 0 comes
+// after the Start actions of all nodes.
+//
+// Disk model (files disk.go, contract C11). type Disk is the sim disk: an
+// implementation of wal.Disk with a test API that is not part of C11. It is
+// deterministic for a seed, and map order never affects a result. The test API:
+//   - NewDisk(seed), Mkdir (durable empty directory, test setup), Clone.
+//   - ProcessCrash (PC): keep the current state, invalidate all handles.
+//   - PowerLoss (PL): files return to synced content with a torn part of the
+//     bytes written since the last Sync; each directory returns to its synced
+//     entries plus a subset of its unsynced operations in some order (A-06).
+//     PowerLossPlan pins the choices (Torn, Dirs); Arrangements enumerates the
+//     directory choices.
+//   - Inject: a one-shot fault (type Fault) on any port operation (A-07), also
+//     the fsync-error mode SyncLost for a file Sync (R-06). A fault with a
+//     number N and an Op selects the call only if both match.
+//   - FlipBit, Cut, Delete: corruption injection (not port operations).
+//   - Log: the log of port calls. Boundaries and CrashStates: enumeration of
+//     each operation boundary of a procedure for both crash types (R-07).
 package sim
 
 import (
@@ -252,11 +273,14 @@ func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, 
 		switch e.kind {
 		case evDeliver:
 			if e.doomed {
-				s.observe(Observation{Kind: ObsLoss, At: e.sent, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame)), Reason: LossCrash, DeliverAt: e.at})
+				if s.obs != nil {
+					s.obs(Observation{Kind: ObsLoss, At: e.sent, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame)), Reason: LossCrash, DeliverAt: e.at})
+				}
 				continue
 			}
-			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame))})
-			s.record(recDeliver, e.node, sum(e.frame))
+			fh := sum(e.frame)
+			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(fh)})
+			s.record(recDeliver, e.node, fh)
 			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
 		case evTimer:
 			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
@@ -417,10 +441,14 @@ func (n *simNet) Broadcast(frame []byte) {
 // deliver asks the network model for the fate of one send and queues the delivery.
 func (s *sim) deliver(from int, to types.ValidatorIndex, frame []byte) {
 	r := s.net.route(s.now, from, int(to))
-	h := [32]byte(sum(frame))
-	s.observe(Observation{Kind: ObsSend, At: s.now, Node: int(to), From: from, Frame: h, DeliverAt: r.at})
+	if s.obs != nil { // the frame hash is for the observer only
+		h := [32]byte(sum(frame))
+		s.obs(Observation{Kind: ObsSend, At: s.now, Node: int(to), From: from, Frame: h, DeliverAt: r.at})
+		if r.lost && !r.late {
+			s.obs(Observation{Kind: ObsLoss, At: s.now, Node: int(to), From: from, Frame: h, Reason: r.reason, DeliverAt: r.at})
+		}
+	}
 	if r.lost && !r.late {
-		s.observe(Observation{Kind: ObsLoss, At: s.now, Node: int(to), From: from, Frame: h, Reason: r.reason, DeliverAt: r.at})
 		return
 	}
 	// A send before a crash with the delivery in the crash window is lost at the

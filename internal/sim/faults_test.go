@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"math/rand/v2"
 	"reflect"
 	"sort"
@@ -398,6 +399,8 @@ func TestAC07_CrashRestart(t *testing.T) {
 		var obs []Observation
 		var heightAtCrash types.Height
 		crashed := false
+		var afterRestart bool
+		var firstKind byte // digest record kind of the first action of node 2 after the restart
 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: crashFaults(2, at, CrashProcess, restart),
 			Observer: func(o Observation) {
 				clock.observe(o)
@@ -406,6 +409,11 @@ func TestAC07_CrashRestart(t *testing.T) {
 			}}, func(kind byte, n int, data []byte) {
 			if kind == recDecide && n == 2 && !crashed {
 				heightAtCrash = types.Height(be64(data))
+			}
+			if kind == recRestart && n == 2 {
+				afterRestart = true
+			} else if afterRestart && firstKind == 0 && n == 2 && (kind == recSendPropose || kind == recSendVote || kind == recSendOther || kind == recSchedule) {
+				firstKind = kind
 			}
 		})
 		if res.Failure != "" && res.Failure != InvLiveness {
@@ -513,10 +521,15 @@ func TestAC07_CrashRestart(t *testing.T) {
 		if first == nil {
 			t.Fatalf("seed %d: no action of node 2 after the restart", seed)
 		}
+		if first.At != restart {
+			t.Errorf("seed %d: first action at %v, want the restart time %v", seed, first.At, restart)
+		}
 		if consensus.Proposer(s.vs, next, 0) == 2 {
-			if first.Kind != ObsSend {
-				t.Errorf("seed %d: first action %v, want the proposal of height %d", seed, first.Kind, next)
+			if first.Kind != ObsSend || first.From != 2 || firstKind != recSendPropose {
+				t.Errorf("seed %d: first action %v (record kind %#x), want the proposal of height %d", seed, first.Kind, firstKind, next)
 			}
+		} else if firstKind != recSchedule {
+			t.Errorf("seed %d: first record kind %#x, want a timer schedule", seed, firstKind)
 		} else if want := (node.ConsensusTimeout{In: consensus.TimeoutIn{H: next, R: 0, Step: consensus.StepPropose}}); first.Kind != ObsSchedule || first.Timer != node.TimerEvent(want) {
 			t.Errorf("seed %d: first action %+v, want the propose timer of height %d", seed, *first, next)
 		}
@@ -572,6 +585,137 @@ func TestAC08_CrashDigest(t *testing.T) {
 			if digests[name] == digests["base"] {
 				t.Errorf("seed %d: a change of %s does not change the digest", seed, name)
 			}
+		}
+	}
+}
+
+// SF-R1-01: a crash schedule does not change a loss that has another reason.
+// A send that a partition or the loss rate loses keeps its reason and its
+// record at the send time, also when the drawn delivery is in a crash window.
+func TestAC07_CrashDoesNotChangeEarlierLossReasons(t *testing.T) {
+	var lostBoth int
+	for name, base := range map[string]Faults{
+		"partition": {Delay: Delay{Min: ms, Max: 300 * ms}, Partitions: []Partition{{Groups: halves, Start: 0, End: time.Second}}},
+		"loss rate": {Delay: Delay{Min: ms, Max: 300 * ms}, PreLoss: 0.5},
+	} {
+		crashed := base
+		crashed.Crashes = []Crash{{Node: 2, At: 100 * ms, Type: CrashProcess, RestartAt: 600 * ms}}
+		for _, seed := range fixedSeeds {
+			m0 := newNetwork(base, nodes, rand.New(rand.NewPCG(seed, 7)))
+			m1 := newNetwork(crashed, nodes, rand.New(rand.NewPCG(seed, 7)))
+			for i := 0; i < 400; i++ {
+				sent := time.Duration(i) * ms / 4 // before the crash
+				from := i % 2
+				r0, r1 := m0.route(sent, from, 2), m1.route(sent, from, 2)
+				if r0.at != r1.at {
+					t.Fatalf("%s seed %d: the crash schedule moved a draw", name, seed)
+				}
+				if !r0.lost {
+					continue
+				}
+				lostBoth++
+				if !r1.lost || r1.reason != r0.reason || r1.late {
+					t.Fatalf("%s seed %d: send at %v: without crash %+v, with crash %+v", name, seed, sent, r0, r1)
+				}
+			}
+		}
+	}
+	if lostBoth == 0 {
+		t.Error("vacuous: no loss")
+	}
+}
+
+// SF-R1-01, at run level: the observations before the crash equal those of the
+// same faults with no crash schedule.
+func TestAC07_CrashKeepsRecordsOfPartitionedRun(t *testing.T) {
+	var losses int
+	for _, seed := range fixedSeeds {
+		f := Faults{Delay: Delay{Min: ms, Max: 300 * ms}, PreLoss: 0.3, TimeLimit: 3 * time.Second,
+			Partitions: []Partition{{Groups: halves, Start: 0, End: time.Second}}}
+		var base, pre []Observation
+		Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: func(o Observation) { base = append(base, o) }})
+		f.Crashes = []Crash{{Node: 2, At: 100 * ms, Type: CrashProcess, RestartAt: 600 * ms}}
+		Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: func(o Observation) { pre = append(pre, o) }})
+		var a, b []Observation
+		for _, o := range pre {
+			if o.Kind == ObsCrash {
+				break
+			}
+			a = append(a, o)
+		}
+		for _, o := range base {
+			if o.At < 100*ms {
+				b = append(b, o)
+				losses += b2i(o.Kind == ObsLoss)
+			}
+		}
+		if !reflect.DeepEqual(a, b) {
+			t.Errorf("seed %d: records before the crash differ from the run without the crash schedule (%d vs %d)", seed, len(a), len(b))
+		}
+	}
+	if losses == 0 {
+		t.Error("vacuous: no loss record before the crash")
+	}
+}
+
+// SF-R1-02: the limit is exclusive. A crash at 499 ms is processed, and a crash
+// at 500 ms (the limit) is not.
+func TestAC05_TimeLimitBoundary(t *testing.T) {
+	for _, seed := range fixedSeeds {
+		for at, want := range map[time.Duration]bool{499 * ms: true, 500 * ms: false} {
+			crashes := 0
+			Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3,
+				Faults:   Faults{PreLoss: 1, TimeLimit: 500 * ms, Crashes: []Crash{{Node: 1, At: at, Type: CrashProcess}}},
+				Observer: func(o Observation) { crashes += b2i(o.Kind == ObsCrash) }})
+			if (crashes == 1) != want || crashes > 1 {
+				t.Errorf("seed %d: crash at %v with limit 500ms: %d crash records, processed want %v", seed, at, crashes, want)
+			}
+		}
+	}
+}
+
+// SF-R1-03: a crash comes before the other events of the same time. Node x is
+// a non-proposer of height 1 round 0 and crashes at the time of its propose
+// timer (1 s); the timer of the old instance must not fire.
+func TestAC07_CrashBeforeSameTimeEvents(t *testing.T) {
+	for _, seed := range fixedSeeds {
+		vs, _ := validators(seed)
+		x := (int(consensus.Proposer(vs, 1, 0)) + 1) % nodes
+		var firesAtCrash, othersFire, crashes int
+		Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3,
+			Faults: Faults{PreLoss: 1, TimeLimit: 3 * time.Second, Crashes: []Crash{{Node: x, At: time.Second, Type: CrashProcess}}},
+			Observer: func(o Observation) {
+				crashes += b2i(o.Kind == ObsCrash)
+				if o.Kind == ObsFire && o.At == time.Second {
+					if o.Node == x {
+						firesAtCrash++
+					} else {
+						othersFire++
+					}
+				}
+			}})
+		if crashes != 1 || firesAtCrash != 0 || othersFire == 0 {
+			t.Errorf("seed %d: %d crash records, %d fires of node %d at 1s, %d fires of other nodes", seed, crashes, firesAtCrash, x, othersFire)
+		}
+	}
+}
+
+// SF-R1-06: values with no defined meaning are refused.
+func TestAC04c_NaNOverflowAndTouchingRefused(t *testing.T) {
+	nan := math.NaN()
+	huge := time.Duration(math.MaxInt64 / 2)
+	bad := map[string]Faults{
+		"NaN pre loss":                   {PreLoss: nan},
+		"NaN post loss":                  {HasGST: true, GST: time.Second, Delta: 20 * ms, PostLoss: nan},
+		"huge delay":                     {Delay: Delay{Min: ms, Max: huge}},
+		"huge delta":                     {HasGST: true, GST: time.Second, Delta: huge},
+		"huge GST":                       {HasGST: true, GST: huge, Delta: 20 * ms},
+		"restart equals next crash time": {Crashes: []Crash{{Node: 1, At: ms, Type: CrashProcess, RestartAt: 5 * ms}, {Node: 1, At: 5 * ms, Type: CrashProcess}}},
+	}
+	for name, f := range bad {
+		res := Run(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f})
+		if res.Failure != "usage" || res.Events != 0 {
+			t.Errorf("%s: failure %q, %d events", name, res.Failure, res.Events)
 		}
 	}
 }

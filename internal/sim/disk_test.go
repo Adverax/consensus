@@ -4,9 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/adverax/consensus/internal/wal"
 )
 
 func dskMust(t *testing.T, err error) {
@@ -788,5 +791,250 @@ func TestDiskSortedListing(t *testing.T) {
 	want := []string{"B", "a", "b", "c"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ReadDir: %v", got)
+	}
+}
+
+// dskOpenAt opens a file for writing with no truncation; the position is 0.
+func dskOpenAt(t *testing.T, d *Disk, dir, name string) wal.File {
+	t.Helper()
+	f, err := d.OpenWrite(dir, name, false)
+	dskMust(t, err)
+	return f
+}
+
+// SF-R2-01: the torn part covers only the bytes that were written since the
+// last Sync, not the synced bytes between them.
+func TestDiskTornPartIsTheWrittenBytes(t *testing.T) { // AC-09 (c)
+	build := func() *Disk {
+		d := NewDisk(3)
+		dskMust(t, d.Mkdir("d"))
+		f, err := d.CreateExcl("d", "f")
+		dskMust(t, err)
+		_, err = f.Write([]byte("AAAAAAAAAA"))
+		dskMust(t, err)
+		dskMust(t, f.Sync())
+		dskDirSync(t, d, "d")
+		_, err = f.Write([]byte("BBBB")) // bytes 10..13
+		dskMust(t, err)
+		g := dskOpenAt(t, d, "d", "f")
+		_, err = g.Write([]byte("XY")) // bytes 0..1; bytes 2..9 stay synced
+		dskMust(t, err)
+		if n := d.UnsyncedLen("d", "f"); n != 6 {
+			t.Fatalf("unsynced length %d, want 6", n)
+		}
+		return d
+	}
+	pin := func(torn Torn) string {
+		d := build()
+		d.PowerLoss(PowerLossPlan{Torn: torn})
+		return dskRead(d, "d", "f")
+	}
+	if got := pin(Torn{Form: TornZero}); got != "\x00\x00AAAAAAAA\x00\x00\x00\x00" {
+		t.Errorf("zero: %q", got)
+	}
+	if got := pin(Torn{Form: TornPrefix, K: 3}); got != "XYAAAAAAAAB" {
+		t.Errorf("prefix 3: %q", got)
+	}
+	if got := pin(Torn{Form: TornPrefix, K: 0}); got != "AAAAAAAAAA" {
+		t.Errorf("prefix 0: %q", got)
+	}
+	if got := pin(Torn{Form: TornGarbage}); len(got) != 14 || got[2:10] != "AAAAAAAA" {
+		t.Errorf("garbage: %q", got)
+	}
+	for seed := uint64(1); seed <= 40; seed++ {
+		d := build()
+		d.rng = rand.New(rand.NewPCG(seed, 1))
+		d.PowerLoss(PowerLossPlan{})
+		if got := dskRead(d, "d", "f"); len(got) < 10 || got[2:10] != "AAAAAAAA" {
+			t.Fatalf("seed %d: synced bytes outside the written bytes changed: %q", seed, got)
+		}
+	}
+}
+
+// SF-R2-02: data written after a failed Sync follows the normal rule, and a
+// rewrite of the bytes of the failed Sync followed by a good Sync is durable.
+func TestDiskFsyncErrorThenRewrite(t *testing.T) { // AC-10
+	build := func() (*Disk, wal.File) {
+		d := NewDisk(5)
+		dskMust(t, d.Mkdir("d"))
+		f, err := d.CreateExcl("d", "f")
+		dskMust(t, err)
+		_, err = f.Write([]byte("EEEE"))
+		dskMust(t, err)
+		dskMust(t, f.Sync())
+		dskDirSync(t, d, "d")
+		_, err = f.Write([]byte("DDDD"))
+		dskMust(t, err)
+		d.Inject(Fault{Op: OpSync, Path: "d/f", Mode: SyncLost})
+		if err := f.Sync(); !errors.Is(err, ErrInjected) {
+			t.Fatalf("first Sync: %v", err)
+		}
+		return d, f
+	}
+	zero := PowerLossPlan{Torn: Torn{Form: TornZero}}
+
+	d, _ := build()
+	g := dskOpenAt(t, d, "d", "f")
+	_, err := g.Write([]byte("NNNNNNNN"))
+	dskMust(t, err)
+	dskMust(t, g.Sync())
+	d.PowerLoss(zero)
+	if got := dskRead(d, "d", "f"); got != "NNNNNNNN" {
+		t.Errorf("rewrite and good Sync: %q", got)
+	}
+
+	// Data written after the failed Sync follows the normal rule: durable after a Sync.
+	d, f := build()
+	_, err = f.Write([]byte("FFFF"))
+	dskMust(t, err)
+	dskMust(t, f.Sync())
+	d.PowerLoss(zero)
+	if got := dskRead(d, "d", "f"); got != "EEEE\x00\x00\x00\x00FFFF" {
+		t.Errorf("data after the failed Sync: %q", got)
+	}
+
+	// A partial rewrite: the bytes that are not written again stay lost.
+	d, _ = build()
+	g = dskOpenAt(t, d, "d", "f")
+	_, err = g.Write([]byte("NN"))
+	dskMust(t, err)
+	dskMust(t, g.Sync())
+	d.PowerLoss(zero)
+	if got := dskRead(d, "d", "f"); got != "NNEE\x00\x00\x00\x00" {
+		t.Errorf("partial rewrite: %q", got)
+	}
+}
+
+// SF-R2-03: a fault with a number and an operation selects the call only if
+// both match. A SyncLost fault never hits a Write.
+func TestDiskFaultNumberAndOpMustMatch(t *testing.T) { // AC-11, A-07
+	d := NewDisk(1)
+	dskMust(t, d.Mkdir("d"))
+	f, err := d.CreateExcl("d", "f") // call 1
+	dskMust(t, err)
+	d.Inject(Fault{N: 2, Op: OpSync, Mode: SyncLost}) // call 2 is a Write
+	n, err := f.Write([]byte("abc"))
+	if n != 3 || err != nil {
+		t.Fatalf("write hit by a Sync fault: n %d, err %v", n, err)
+	}
+	if got := dskRead(d, "d", "f"); got != "abc" {
+		t.Errorf("content %q", got)
+	}
+	// The same number with the matching operation selects the call.
+	d.Inject(Fault{N: 4, Op: OpSync, Mode: SyncLost}) // call 3 is Sync, call 4 is Sync
+	dskMust(t, f.Sync())
+	if err := f.Sync(); !errors.Is(err, ErrInjected) {
+		t.Errorf("fault by number and op: %v", err)
+	}
+}
+
+// SF-R2-04: an inode that Delete removed does not come back at a power loss.
+func TestDiskDeleteSurvivesPowerLoss(t *testing.T) { // AC-11
+	for _, pinned := range [][]int{nil, {0}} {
+		d := NewDisk(1)
+		dskMust(t, d.Mkdir("d"))
+		dskPut(t, d, "d", "f.tmp", "new", true)
+		dskDirSync(t, d, "d")
+		dskMust(t, d.Rename("d", "f.tmp", "f")) // not durable
+		dskMust(t, d.Delete("d", "f"))
+		d.PowerLoss(PowerLossPlan{Dirs: map[string][]int{"d": pinned}})
+		if got := dskDump(d); got != "" {
+			t.Errorf("subset %v: the deleted file came back: %q", pinned, got)
+		}
+	}
+}
+
+// SF-R2-05 (a): the seeded choice of a directory reaches each arrangement state.
+func TestDiskSeededDirectoryChoiceCoverage(t *testing.T) { // AC-09 (d)
+	want := map[string]bool{}
+	for _, p := range threeOps(t, 1).Arrangements() {
+		want[expectA06(p.Dirs["d"])] = true
+	}
+	got := map[string]bool{}
+	for seed := uint64(1); seed <= 300; seed++ {
+		d := threeOps(t, seed)
+		d.PowerLoss(PowerLossPlan{})
+		s := dskLabels(d, "d")
+		if !want[s] {
+			t.Fatalf("seed %d: state %q is not an arrangement state", seed, s)
+		}
+		got[s] = true
+	}
+	if len(got) != len(want) {
+		t.Errorf("seeded choice reached %d of %d states: %v", len(got), len(want), got)
+	}
+}
+
+// SF-R2-05 (b): a process crash keeps the current state after a truncating
+// open and after a failed Sync.
+func TestDiskProcessCrashAfterTruncateAndFailedSync(t *testing.T) { // AC-09 (a)
+	d := NewDisk(1)
+	dskMust(t, d.Mkdir("d"))
+	dskPut(t, d, "d", "f", "AAAA", true)
+	dskDirSync(t, d, "d")
+	f, err := d.OpenWrite("d", "f", true)
+	dskMust(t, err)
+	d.ProcessCrash()
+	if got := dskRead(d, "d", "f"); got != "" {
+		t.Errorf("after the truncating open and PC: %q", got)
+	}
+	if _, err := f.Write([]byte("x")); !errors.Is(err, fs.ErrClosed) {
+		t.Errorf("handle of an earlier epoch: %v", err)
+	}
+
+	e := NewDisk(1)
+	dskMust(t, e.Mkdir("d"))
+	g, err := e.CreateExcl("d", "f")
+	dskMust(t, err)
+	_, err = g.Write([]byte("DDDD"))
+	dskMust(t, err)
+	e.Inject(Fault{Op: OpSync, Path: "d/f", Mode: SyncLost})
+	if err := g.Sync(); !errors.Is(err, ErrInjected) {
+		t.Fatalf("Sync: %v", err)
+	}
+	e.ProcessCrash()
+	if got := dskRead(e, "d", "f"); got != "DDDD" {
+		t.Errorf("after the failed Sync and PC: %q", got)
+	}
+}
+
+// SF-R2-05 (c): a write fault selected by the call number, in both modes.
+func TestDiskWriteFaultByNumber(t *testing.T) { // AC-11
+	for _, effect := range []bool{false, true} {
+		d := NewDisk(1)
+		dskMust(t, d.Mkdir("d"))
+		f, err := d.CreateExcl("d", "f") // call 1
+		dskMust(t, err)
+		mode, want, wn := NoEffect, "", 0
+		if effect {
+			mode, want, wn = EffectOccurred, "ab", 2
+		}
+		d.Inject(Fault{N: 2, Op: OpWrite, Mode: mode, Prefix: 2})
+		n, err := f.Write([]byte("abcd")) // call 2
+		if !errors.Is(err, ErrInjected) || n != wn || dskRead(d, "d", "f") != want {
+			t.Errorf("effect %v: n %d, err %v, content %q", effect, n, err, dskRead(d, "d", "f"))
+		}
+		if n, err := f.Write([]byte("z")); err != nil || n != 1 {
+			t.Errorf("one shot: %d, %v", n, err)
+		}
+	}
+}
+
+// SF-R2-05 (d): a truncation is durable after a Sync, with the torn part pinned.
+func TestDiskTruncationDurableAfterSync(t *testing.T) { // AC-09 (c)
+	for _, form := range []TornForm{TornZero, TornPrefix, TornGarbage} {
+		d := NewDisk(1)
+		dskMust(t, d.Mkdir("d"))
+		dskPut(t, d, "d", "f", "AAAAAAAA", true)
+		dskDirSync(t, d, "d")
+		f, err := d.OpenWrite("d", "f", true)
+		dskMust(t, err)
+		_, err = f.Write([]byte("BB"))
+		dskMust(t, err)
+		dskMust(t, f.Sync())
+		d.PowerLoss(PowerLossPlan{Torn: Torn{Form: form, K: 1}})
+		if got := dskRead(d, "d", "f"); got != "BB" {
+			t.Errorf("form %v: %q, want the truncated and synced content", form, got)
+		}
 	}
 }

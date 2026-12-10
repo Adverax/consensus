@@ -28,13 +28,28 @@ func TestAC06_ParallelFaultRuns(t *testing.T) {
 	for i, r := range parallel {
 		c := cfg
 		c.Seed = first + uint64(i)
+		var crashes, restarts int // the observer is per run: this run is on one goroutine
+		c.Observer = func(o sim.Observation) {
+			crashes += b2i(o.Kind == sim.ObsCrash)
+			restarts += b2i(o.Kind == sim.ObsRestart)
+		}
 		if single := sim.Run(c); !reflect.DeepEqual(single, r) {
 			t.Errorf("seed %d: parallel %+v, single %+v", c.Seed, r, single)
+		}
+		if crashes != 2 || restarts != 2 {
+			t.Errorf("seed %d: %d crash and %d restart records, want 2 and 2", c.Seed, crashes, restarts)
 		}
 		if r.Failure == "usage" || r.Failure == "internal" {
 			t.Errorf("seed %d: %s: %s", r.Seed, r.Failure, r.Detail)
 		}
 	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 var base = flag.Uint64("base", 0, "base seed of the quick-mode test (0: random); repeat a run with the printed value")
