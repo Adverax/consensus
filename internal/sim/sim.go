@@ -52,7 +52,6 @@ type Result struct {
 	Scenario string
 	Digest   [sha256.Size]byte
 	Events   int            // events processed
-	Discards uint64         // messages of height h+2 or more that the nodes discarded (sync trigger (a))
 	Heights  []types.Height // committed height of each node
 	Failure  string         // name of the violated invariant, or ""
 	Detail   string
@@ -63,6 +62,19 @@ type eventKind byte
 const (
 	evDeliver eventKind = iota + 1
 	evTimer
+)
+
+// Record kinds of the event digest (C8). Inputs and timer fires, then one kind
+// per core action, then the final chain.
+const (
+	recDeliver     byte = byte(evDeliver)
+	recTimerFire   byte = byte(evTimer)
+	recSendPropose byte = 0x11 // SendProposal: the signed frame
+	recSendVote    byte = 0x12 // SendVote: the signed frame
+	recSendOther   byte = 0x13 // any other frame type sent by the node
+	recSchedule    byte = 0x20 // ScheduleTimeout: H, R, Step, Delay
+	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
+	recFinal       byte = 0xFF
 )
 
 type event struct {
@@ -123,7 +135,7 @@ func Run(cfg Config) Result {
 				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 			}},
 			node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i}, Clock: s, WAL: wal.NewMem(),
-				Store: s.stores[i], App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
+				Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
 	}
 
 	fail := func(inv, detail string) Result {
@@ -144,10 +156,10 @@ func Run(cfg Config) Result {
 		var err error
 		switch e.kind {
 		case evDeliver:
-			s.record(byte(e.kind), e.node, sum(e.frame))
+			s.record(recDeliver, e.node, sum(e.frame))
 			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
 		case evTimer:
-			s.record(byte(e.kind), e.node, nil)
+			s.recordTimerFire(e.node, e.timer)
 			err = s.nodes[e.node].OnTimer(e.timer)
 		}
 		if err != nil {
@@ -196,13 +208,10 @@ func (s *sim) finish(res Result) Result {
 		h, _ := s.stores[i].Height()
 		for k := types.Height(1); k <= h; k++ {
 			bh := s.blockHash(i, k)
-			s.record(0xFF, i, bh[:])
+			s.record(recFinal, i, bh[:])
 		}
 	}
 	res.Events, res.Heights = s.events, s.heights()
-	for _, n := range s.nodes {
-		res.Discards += n.SyncDiscards()
-	}
 	s.digest.Sum(res.Digest[:0])
 	return res
 }
@@ -214,6 +223,48 @@ func (s *sim) record(kind byte, node int, data []byte) {
 	binary.BigEndian.PutUint64(b[2:], uint64(s.now))
 	s.digest.Write(b[:])
 	s.digest.Write(data)
+}
+
+func (s *sim) recordSend(node int, frame []byte) {
+	kind := recSendOther
+	if t, _, err := types.DecodeFrame(frame); err == nil {
+		switch t {
+		case types.FrameProposal:
+			kind = recSendPropose
+		case types.FrameVote:
+			kind = recSendVote
+		}
+	}
+	s.record(kind, node, sum(frame))
+}
+
+func (s *sim) recordTimerFire(node int, ev node.TimerEvent) {
+	s.record(recTimerFire, node, timerBytes(ev, 0))
+}
+
+func (s *sim) recordSchedule(node int, d time.Duration, ev node.TimerEvent) {
+	s.record(recSchedule, node, timerBytes(ev, d))
+}
+
+// timerBytes is H, R, Step and the delay of a consensus timeout.
+func timerBytes(ev node.TimerEvent, d time.Duration) []byte {
+	ct, ok := ev.(node.ConsensusTimeout)
+	if !ok {
+		return binary.BigEndian.AppendUint64([]byte{0}, uint64(d))
+	}
+	b := binary.BigEndian.AppendUint64([]byte{1}, uint64(ct.In.H))
+	b = binary.BigEndian.AppendUint32(b, uint32(ct.In.R))
+	b = append(b, byte(ct.In.Step))
+	return binary.BigEndian.AppendUint64(b, uint64(d))
+}
+
+func (s *sim) recordDecide(node int, b types.Block, c types.Commit) {
+	enc, _ := c.Encode()
+	bh := b.Hash()
+	d := binary.BigEndian.AppendUint64(nil, uint64(b.Header.Height))
+	d = binary.BigEndian.AppendUint32(d, uint32(c.Round))
+	d = append(d, bh[:]...)
+	s.record(recDecide, node, append(d, enc...))
 }
 
 func (s *sim) schedule(after time.Duration, e event) {
@@ -235,17 +286,25 @@ type simNet struct {
 	self int
 }
 
+// Send records one send action and queues the delivery.
 func (n *simNet) Send(to types.ValidatorIndex, frame []byte) {
-	n.s.record(0x10, n.self, sum(frame))
-	n.s.schedule(n.s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
+	n.s.recordSend(n.self, frame)
+	n.s.deliver(to, frame)
 }
 
+// Broadcast records one send action (the core action is one broadcast) and
+// queues a delivery to each other node.
 func (n *simNet) Broadcast(frame []byte) {
+	n.s.recordSend(n.self, frame)
 	for i := 0; i < nodes; i++ {
 		if i != n.self {
-			n.Send(types.ValidatorIndex(i), frame)
+			n.s.deliver(types.ValidatorIndex(i), frame)
 		}
 	}
+}
+
+func (s *sim) deliver(to types.ValidatorIndex, frame []byte) {
+	s.schedule(s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
 }
 
 // Reply has no caller in the skeleton (BlockResponse is a later task).
@@ -257,8 +316,21 @@ type simTimers struct {
 }
 
 func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
-	t.s.record(0x20, t.self, binary.BigEndian.AppendUint64(nil, uint64(d)))
+	t.s.recordSchedule(t.self, d, ev)
 	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev})
+}
+
+// recStore records the Decide action of the core: the node appends the block
+// and the commit at the moment of the decision.
+type recStore struct {
+	*chain.MemStore
+	s    *sim
+	self int
+}
+
+func (r *recStore) Append(b types.Block, c types.Commit) error {
+	r.s.recordDecide(r.self, b, c)
+	return r.MemStore.Append(b, c)
 }
 
 type signer struct{ key ed25519.PrivateKey }

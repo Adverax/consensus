@@ -1,8 +1,12 @@
 package sim
 
 import (
+	"crypto/sha256"
 	"testing"
+	"time"
 
+	"github.com/adverax/consensus/internal/consensus"
+	"github.com/adverax/consensus/internal/node"
 	"github.com/adverax/consensus/internal/types"
 )
 
@@ -38,5 +42,61 @@ func TestDeterminismPair(t *testing.T) {
 func TestUnknownScenario(t *testing.T) {
 	if r := Run(Config{Seed: 1, Scenario: "nope", TargetHeight: 1}); r.Failure == "" {
 		t.Error("unknown scenario accepted")
+	}
+}
+
+// digestOf runs f on a fresh recorder and returns its digest (C8 records).
+func digestOf(f func(s *sim)) [32]byte {
+	s := &sim{digest: sha256.New()}
+	f(s)
+	var d [32]byte
+	s.digest.Sum(d[:0])
+	return d
+}
+
+// WS-R1-02: each core action changes the digest through its own fields.
+func TestDigestRecordsActions(t *testing.T) {
+	var bh types.Hash
+	blk := func(h types.Height) types.Block { return types.Block{Header: types.Header{Height: h, PrevHash: bh}} }
+	decide := func(at time.Duration, b types.Block, c types.Commit) [32]byte {
+		return digestOf(func(s *sim) { s.now = at; s.recordDecide(1, b, c) })
+	}
+	base := decide(time.Second, blk(3), types.Commit{Height: 3, Round: 0})
+	for name, d := range map[string][32]byte{
+		"round":  decide(time.Second, blk(3), types.Commit{Height: 3, Round: 1}),
+		"time":   decide(2*time.Second, blk(3), types.Commit{Height: 3, Round: 0}),
+		"height": decide(time.Second, blk(4), types.Commit{Height: 4, Round: 0}),
+		"hash":   decide(time.Second, types.Block{Header: types.Header{Height: 3, StateHash: types.Hash{1}}}, types.Commit{Height: 3, Round: 0}),
+	} {
+		if d == base {
+			t.Errorf("decide: a change of %s does not change the digest", name)
+		}
+	}
+
+	sched := func(step consensus.Step, delay time.Duration, r types.Round, h types.Height) [32]byte {
+		return digestOf(func(s *sim) {
+			s.recordSchedule(0, delay, node.ConsensusTimeout{In: consensus.TimeoutIn{H: h, R: r, Step: step}})
+		})
+	}
+	sb := sched(consensus.StepPrevote, time.Second, 0, 1)
+	for name, d := range map[string][32]byte{
+		"step":   sched(consensus.StepPrecommit, time.Second, 0, 1),
+		"delay":  sched(consensus.StepPrevote, 2*time.Second, 0, 1),
+		"round":  sched(consensus.StepPrevote, time.Second, 1, 1),
+		"height": sched(consensus.StepPrevote, time.Second, 0, 2),
+	} {
+		if d == sb {
+			t.Errorf("schedule: a change of %s does not change the digest", name)
+		}
+	}
+
+	pf, _ := types.EncodeFrame(types.FrameProposal, []byte{1})
+	vf, _ := types.EncodeFrame(types.FrameVote, []byte{1})
+	if digestOf(func(s *sim) { s.recordSend(0, pf) }) == digestOf(func(s *sim) { s.recordSend(0, vf) }) {
+		t.Error("a proposal send and a vote send give one record")
+	}
+	if digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 1}}) }) ==
+		digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 2}}) }) {
+		t.Error("timer fires of two steps give one record")
 	}
 }
