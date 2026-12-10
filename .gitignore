@@ -6,3 +6,8 @@ docs/source/tz-bft-consensus.md
 .idea/
 # Local Russian explainer of the project; not public (owner Q-061, Q-007).
 docs/description.md
+# Demo data directory, generated keys and built binaries (C-04, T-17).
+/.demo/
+/bin/
+*.key
+*.seed
