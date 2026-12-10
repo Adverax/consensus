@@ -96,6 +96,6 @@ Last review: round 1 CHANGES_REQUIRED (2 major, fixed in 5156e6c); round 2 PASS 
 Issue session files committed on `main` in 935a8cc: `proven/tasks/sim-faults/{goal.md,review.md,state.md,outcome.json}`, `proven/ratification.md`, `proven/requirements.md`, `proven/risks.md`, `proven/plan.md`, `proven/project.md` (task sequence status). Driver records in `proven/factory/` stay for the driver.
 
 ## Blockers and next action
-No blocker. Next: the integrator merges `factory/sim-faults` into `main` and runs the smoke set (delivery policy section 13); then the checkout goes back to `main`. Ratification batch: OQ-41 (RAT-18..RAT-27).
+No blocker. Merge (delivery policy 13): `proven:integrator` fast-forwarded `main` 23a6b6c → bbc52a1 (`git merge --ff-only factory/sim-faults`, exit 0); code outside `proven/` = 4fdff55 (empty diff). Smoke set on `main` (commit 7f3ca66): SMOKE.build, SMOKE.vet, SMOKE.sim42a, SMOKE.sim42b (digest e251557a… equal in the pair and to C.sim42), SMOKE.demo (`make demo-smoke`, TestDemoSmoke PASS) exit 0. The S-F1..S-F6 scenario flags do not exist yet (later tasks). Checkout left on `main`; branch `factory/sim-faults` kept. Ratification batch: OQ-41 (RAT-18..RAT-27). Next task in the plan: consensus-core (M2) after the M1 checkpoint.
 
 Resume: `/proven:deliver sim-faults` from a new Opus session in the specified checkout.
