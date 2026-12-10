@@ -1,7 +1,7 @@
 # Factory plan
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
-Mandate: `proven/project.md` revision 4 (approved, Q-068)
+Mandate: `proven/project.md` revision 5 (mandate approved Q-068; run environment Q-069)
 Last updated: 2026-12-10, factory readiness
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn

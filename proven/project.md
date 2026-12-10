@@ -1,8 +1,8 @@
 # Project profile
 
 Status: approved
-Revision: 4
-Approval/source: r4 approved by the owner, Q-068 (OQ-39, 2026-12-10; sha256 8983eed1e7c70b8e3af511f1a859f3e689777f06be899583dfb12d158066d44d before this status change). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
+Revision: 5
+Approval/source: r5 = r4 with one change, the run environment line of the factory mandate, as the owner selected it in Q-069 (2026-12-10); owner decision Q-069. r4 approved by the owner, Q-068 (OQ-39, 2026-12-10; sha256 8983eed1e7c70b8e3af511f1a859f3e689777f06be899583dfb12d158066d44d before this status change). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
 
 ## Owner communication
 Language of the conversation: Russian. Language of the documents: English (documents in `proven/`). Public repository documents (README, design doc, code comments, logs): English (Q-007).
@@ -305,7 +305,7 @@ Stale after: 7 days
 
 ## Factory mandate
 Only for factory mode (input contract, section 5.2). The driver reads this section. Keys, milestone IDs, values and commands stay in English.
-Mandate status: approved (owner Q-068, profile r4)
+Mandate status: approved (owner Q-068, profile r4; run environment Q-069, profile r5)
 Scope and milestones:
 | Milestone | Features (`F-` IDs) | Checkpoint (`stop` / `continue`) |
 |---|---|---|
@@ -334,7 +334,7 @@ Time limits: run 72h, session 240m
 Release version: v1.0.0
 Stop conditions: the defaults of delivery policy section 13; also stop when a task needs a change of a frozen contract (C1, C2, C3, C4, C10).
 Local commits and merge into the local trunk: permitted. Push: not permitted.
-Run environment: a separate macOS user account or a container without GitHub SSH keys or other secrets, with Go, Docker and Claude Code (owner Q-067); the driver filter is not a sandbox.
+Run environment: the owner's account, in an isolated clone `~/factory/consensus` made from the local repository, with no GitHub remote and a disabled push URL; Docker Desktop of the same account (owner Q-069, replaces the separate account of Q-067: Docker Desktop serves one macOS user). Residual: SSH key files in `~/.ssh` are readable by code that the agents run; the driver filter is not a sandbox. The owner fetches results from the clone.
 The driver reads the lines above that start with "Mandate status:", "Stop after named tasks:", "Issue rule:", "Budget:", "Time limits:", "Release version:" and "Local commits", the milestone rows, and the commands in backticks in the Bash row. Keep their form.
 
 ## Open material questions
@@ -342,6 +342,7 @@ None. Stages 1 and 2 are complete; stage 3 is not applicable; the walking skelet
 Owner actions outside the profile: approve the redacted TZ before the first public push (OQ-23).
 Risk register: `proven/risks.md`. Open high-impact risks with agreed reduce responses: RISK-01, RISK-09, RISK-10, RISK-13, RISK-14, RISK-15 (RISK-18 closed by the walking skeleton). RISK-16 residual accepted by the owner (Q-053).
 ## Change history
+- r5 — the run environment line of the factory mandate: isolated clone in the owner's account (owner Q-069; Docker Desktop serves one macOS user). r4 sha256 before this change: e804de2a0a03d973b81c2f3fa5201a18ead21e213c554edbacba832d84abff91.
 - r4 — draft (factory readiness, 2026-12-10): owner core review per Q-065 (budget and schedule section); environment and verification text after the walking skeleton; stale folder-rename lines removed (Q-054); permitted network for agents; factory mandate section (budget, time limits, release version and run environment from owner Q-067). Not changed: requirements, NFRs, scope, constraints.
 - r1 — draft from the TZ (2026-12-09). Batch 1 answers added (Q-004..Q-007). Batch 2 answers added (Q-008..Q-011). Batch 3 answers added (Q-012..Q-015). Batch 4 answers and the method rule added (Q-016..Q-020). Batch 5 answers added (Q-021..Q-025). All baseline areas have a disposition. Pre-approval corrections: verbatim TZ excluded from Git; HTTP API wording "local host"; F-20 also covers a validator that is behind without a crash (beyond Q-005: without it, one lost decision plus one silent Byzantine validator leaves 2 live validators and NFR-02 fails); S-07, F-08, S-05, PC-11 wording. Sent for owner approval.
 - r3 — draft (stage 2): commit certificate wording with "same round" in the glossary, F-03, F-20 and NFR-01 (design review 1, DRV-01); NFR-04 and NFR-09 without CI (Q-038); security tooling baseline, test strategy, smoke set and regression steps (stage 2); CI: none.
