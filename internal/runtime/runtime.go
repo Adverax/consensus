@@ -59,10 +59,7 @@ type Runtime struct {
 	snap    atomic.Pointer[snapshot]
 }
 
-type snapshot struct {
-	status   api.Status
-	discards uint64
-}
+type snapshot struct{ status api.Status }
 
 // New builds a runtime. The key must belong to validator Self.
 func New(cfg Config) (*Runtime, error) {
@@ -150,10 +147,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 // publish stores the status snapshot. Only the loop (and New) calls it.
 func (r *Runtime) publish() {
 	h := r.node.Height()
-	r.snap.Store(&snapshot{
-		status:   api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash()),
-		discards: r.node.SyncDiscards(),
-	})
+	r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash())})
 }
 
 // Status implements api.Source. It reads the published snapshot and is safe
@@ -162,19 +156,15 @@ func (r *Runtime) Status(context.Context) (api.Status, error) { return r.snap.Lo
 
 // Diag is a view of the runtime for test diagnostics.
 type Diag struct {
-	Started  bool
-	Height   uint64
-	Up       int    // outbound connections that are up now
-	Dropped  uint64 // outbound frames dropped
-	Refused  uint64 // inbound peers refused by the Hello check
-	Discards uint64 // frames of height h+2 or more that the node discarded
+	Started bool
+	Height  uint64
+	Up      int // outbound connections that are up now (AC-17(b))
 }
 
 // Diag returns the diagnostics. It is safe for concurrent use.
 func (r *Runtime) Diag() Diag {
 	s := r.snap.Load()
-	return Diag{Started: r.started.Load(), Height: s.status.Height, Up: r.tr.Up(), Dropped: r.tr.Dropped(),
-		Refused: r.tr.Refused(), Discards: s.discards}
+	return Diag{Started: r.started.Load(), Height: s.status.Height, Up: r.tr.Up()}
 }
 
 type timers struct{ r *Runtime }

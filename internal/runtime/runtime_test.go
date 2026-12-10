@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -27,20 +28,27 @@ const (
 
 // decisions records the `decided` log events of one node: height -> block hash.
 type decisions struct {
-	mu sync.Mutex
-	m  map[uint64]string
+	mu  sync.Mutex
+	m   map[uint64]string
+	log strings.Builder // every record of the node: message and attributes (T-17)
 }
 
 func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
 func (d *decisions) WithAttrs([]slog.Attr) slog.Handler       { return d }
 func (d *decisions) WithGroup(string) slog.Handler            { return d }
 func (d *decisions) Handle(_ context.Context, r slog.Record) error {
-	if r.Message != "decided" {
-		return nil
-	}
 	var h uint64
 	var hash string
+	d.mu.Lock()
+	d.log.WriteString(r.Message)
+	d.mu.Unlock()
 	r.Attrs(func(a slog.Attr) bool {
+		d.mu.Lock()
+		fmt.Fprintf(&d.log, " %s=%v", a.Key, a.Value)
+		d.mu.Unlock()
+		if r.Message != "decided" {
+			return true
+		}
 		switch a.Key {
 		case "height":
 			h = uint64(a.Value.Any().(types.Height))
@@ -49,10 +57,19 @@ func (d *decisions) Handle(_ context.Context, r slog.Record) error {
 		}
 		return true
 	})
+	if r.Message != "decided" {
+		return nil
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.m[h] = hash
 	return nil
+}
+
+func (d *decisions) logText() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.log.String()
 }
 
 func (d *decisions) at(h uint64) string {
@@ -173,6 +190,21 @@ func (c *cluster) agree(h uint64) {
 	}
 }
 
+// status reads GET /status of node i.
+func (c *cluster) status(i int) api.Status {
+	c.t.Helper()
+	resp, err := http.Get(c.nodes[i].http.URL + "/status")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var st api.Status
+	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil || resp.StatusCode != http.StatusOK {
+		c.t.Fatalf("GET /status: %d, %v", resp.StatusCode, err)
+	}
+	return st
+}
+
 func listen(t *testing.T, addr string) net.Listener {
 	t.Helper()
 	ln, err := net.Listen("tcp", addr)
@@ -233,6 +265,24 @@ func TestInProcessCluster(t *testing.T) {
 	close(stop)
 	wg.Wait()
 	c.agree(3)
+	// WS-R1-07: after a commit, last_block_hash is the block hash of the
+	// `decided` event at the status height (the event is logged before the
+	// snapshot is published, so the height of a status has its event).
+	for i := range c.nodes {
+		st := c.status(i)
+		if st.Height < 1 || st.LastBlockHash != c.nodes[i].dec.at(st.Height) {
+			t.Errorf("node %d: height %d last_block_hash %s, decided %q", i, st.Height, st.LastBlockHash, c.nodes[i].dec.at(st.Height))
+		}
+	}
+	// WS-R1-10 (T-17): no log record contains the hex key seed.
+	for i, n := range c.nodes {
+		if strings.Contains(n.dec.logText(), hex.EncodeToString(c.keys[i].Seed())) {
+			t.Errorf("node %d: the log contains the key seed", i)
+		}
+		if n.dec.logText() == "" {
+			t.Errorf("node %d: no log records, the seed scan checks nothing", i)
+		}
+	}
 	if bad.Load() != 0 || calls.Load() == 0 {
 		t.Fatalf("GET /status: %d calls, %d not 200 (first: %v)", calls.Load(), bad.Load(), firstBad.Load())
 	}
@@ -280,9 +330,17 @@ func TestStartBarrier(t *testing.T) {
 	})
 	hold := time.After(500 * time.Millisecond) // the fixed hold time of the scenario, not an oracle
 	<-hold
+	gh, err := c.g.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 3; i++ {
 		if d := c.nodes[i].rt.Diag(); d.Started || d.Height != 0 {
 			t.Fatalf("node %d started while node 3 is held back: %+v", i, d)
+		}
+		// WS-R1-07: at height 0 last_block_hash is the genesis hash.
+		if st := c.status(i); st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
+			t.Errorf("node %d at height 0: %+v, genesis hash %x", i, st, gh)
 		}
 	}
 
