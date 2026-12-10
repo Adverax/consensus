@@ -1,0 +1,931 @@
+diff --git a/internal/sim/disk.go b/internal/sim/disk.go
+index 885c030..dc02d9a 100644
+--- a/internal/sim/disk.go
++++ b/internal/sim/disk.go
+@@ -13,21 +13,10 @@ import (
+ 
+ // This file is the sim disk model (skeleton.md, test strategy, row
+ // "Crash/restart"; goal sim-faults R-05..R-07). It implements the disk port of
+-// contract C11 (wal.Disk) and adds the test API below. The model is
+-// deterministic: all choices come from the seed, and it never iterates a map.
+-//
+-// Test API (internal to the sim, not part of C11):
+-//   - NewDisk(seed), Mkdir (durable empty directory, test setup), Clone.
+-//   - ProcessCrash (PC): keep the current state, invalidate all handles.
+-//   - PowerLoss (PL): files return to synced content with a torn part of the
+-//     unsynced range; each directory returns to its synced entries plus a subset
+-//     of its unsynced operations in some order (A-06). PowerLossPlan pins the
+-//     choices; Arrangements enumerates the directory choices.
+-//   - Inject: one-shot fault on any port operation (A-07), also the fsync-error
+-//     mode SyncLost for a file Sync (R-06).
+-//   - FlipBit, Cut, Delete: corruption injection (not port operations).
+-//   - Log: the log of port calls. Boundaries and CrashStates: enumeration of
+-//     each operation boundary of a procedure for both crash types (R-07).
++// contract C11 (wal.Disk) and adds a test API. The package comment of sim.go
++// lists the test API. The model is deterministic: all choices come from the
++// seed, and map order never affects a result (maps are read through sorted
++// names, and the loops over a map do not depend on the order).
+ 
+ var _ wal.Disk = (*Disk)(nil)
+ 
+@@ -59,7 +48,8 @@ const (
+ )
+ 
+ // Fault is a one-shot injected error. N > 0 selects the call by its 1-based
+-// number in the log; N = 0 selects the first call with this Op and Path.
++// number in the log, and if Op is set the call must also have this Op; N = 0
++// selects the first call with this Op and Path.
+ // Path is "dir/name"; handle operations use the path of the open; Rename uses
+ // "dir/from"; directory operations use dir.
+ type Fault struct {
+@@ -105,38 +95,89 @@ type PowerLossPlan struct {
+ 	Dirs map[string][]int
+ }
+ 
++// span is the byte range [lo, hi).
+ type span struct{ lo, hi int }
+ 
+-func (s span) empty() bool { return s.hi <= s.lo }
++// spans is a set of bytes: sorted, disjoint, not touching, not empty. The
++// methods return a new value and never change the slice that they get.
++type spans []span
++
++// add returns the set with the bytes of s.
++func (ss spans) add(s span) spans {
++	if s.hi <= s.lo {
++		return ss
++	}
++	var out spans
++	placed := false
++	for _, x := range ss {
++		switch {
++		case x.hi < s.lo:
++			out = append(out, x)
++		case x.lo > s.hi:
++			if !placed {
++				out, placed = append(out, s), true
++			}
++			out = append(out, x)
++		default: // overlaps or touches
++			s = span{min(s.lo, x.lo), max(s.hi, x.hi)}
++		}
++	}
++	if !placed {
++		out = append(out, s)
++	}
++	return out
++}
+ 
+-func union(a, b span) span {
+-	if a.empty() {
+-		return b
++// addAll returns the union of two sets.
++func (ss spans) addAll(o spans) spans {
++	for _, x := range o {
++		ss = ss.add(x)
+ 	}
+-	if b.empty() {
+-		return a
++	return ss
++}
++
++// remove returns the set without the bytes of s.
++func (ss spans) remove(s span) spans {
++	var out spans
++	for _, x := range ss {
++		if x.hi <= s.lo || x.lo >= s.hi {
++			out = append(out, x)
++			continue
++		}
++		if x.lo < s.lo {
++			out = append(out, span{x.lo, s.lo})
++		}
++		if x.hi > s.hi {
++			out = append(out, span{s.hi, x.hi})
++		}
+ 	}
+-	return span{min(a.lo, b.lo), max(a.hi, b.hi)}
++	return out
++}
++
++// clip returns the set without the bytes at or after n.
++func (ss spans) clip(n int) spans { return ss.remove(span{n, 1 << 62}) }
++
++// size is the number of bytes in the set.
++func (ss spans) size() int {
++	t := 0
++	for _, x := range ss {
++		t += x.hi - x.lo
++	}
++	return t
+ }
+ 
+ type inode struct {
+ 	id     int
+ 	cur    []byte
+ 	synced []byte
+-	dirty  span // written since the last Sync
+-	lost   span // data of a failed Sync (SyncLost): never durable
+-	gone   bool // removed by Delete
++	dirty  spans // bytes written since the last Sync
++	lost   spans // bytes of a failed Sync (SyncLost): never durable unless written again
++	gone   bool  // removed by Delete
+ }
+ 
+-// unsynced is the unsynced range of the file.
+-func (n *inode) unsynced() span {
+-	s := union(n.dirty, n.lost)
+-	s.hi = min(s.hi, len(n.cur))
+-	if s.lo >= s.hi {
+-		return span{}
+-	}
+-	return s
+-}
++// unsynced is the set of the unsynced bytes of the file: written since the last
++// Sync, or lost by a failed Sync.
++func (n *inode) unsynced() spans { return n.dirty.addAll(n.lost).clip(len(n.cur)) }
+ 
+ type opKind int
+ 
+@@ -286,7 +327,7 @@ func (d *Disk) begin(op Op, p, to string) (idx int, f *Fault, blocked bool) {
+ 	d.log = append(d.log, OpRecord{Op: op, Path: p, To: to})
+ 	idx = len(d.log) - 1
+ 	for i, ft := range d.faults {
+-		if (ft.N > 0 && ft.N == idx+1) || (ft.N == 0 && ft.Op == op && ft.Path == p) {
++		if (ft.N > 0 && ft.N == idx+1 && (ft.Op == 0 || ft.Op == op)) || (ft.N == 0 && ft.Op == op && ft.Path == p) {
+ 			d.faults = append(d.faults[:i:i], d.faults[i+1:]...)
+ 			return idx, &ft, false
+ 		}
+@@ -379,7 +420,7 @@ func (d *Disk) OpenWrite(dir, name string, truncate bool) (wal.File, error) {
+ 		} else if truncate {
+ 			// A truncation is not durable until a durable Sync.
+ 			n.cur = nil
+-			n.dirty = span{}
++			n.dirty, n.lost = nil, nil
+ 		}
+ 		h = &fileHandle{d: d, epoch: d.epoch, ino: n, path: p}
+ 		return nil
+@@ -514,7 +555,9 @@ func (h *fileHandle) Write(p []byte) (int, error) {
+ 		}
+ 		copy(ino.cur[h.pos:], p[:n])
+ 		if n > 0 {
+-			ino.dirty = union(ino.dirty, span{h.pos, h.pos + n})
++			w := span{h.pos, h.pos + n}
++			ino.dirty = ino.dirty.add(w)
++			ino.lost = ino.lost.remove(w) // written again: the normal rule applies
+ 		}
+ 		h.pos += n
+ 		return nil
+@@ -528,8 +571,8 @@ func (h *fileHandle) Sync() error {
+ 			return err
+ 		}
+ 		if f != nil && f.Mode == SyncLost {
+-			h.ino.lost = union(h.ino.lost, h.ino.dirty)
+-			h.ino.dirty = span{}
++			h.ino.lost = h.ino.lost.addAll(h.ino.dirty)
++			h.ino.dirty = nil
+ 			return ErrInjected
+ 		}
+ 		h.ino.sync()
+@@ -540,19 +583,22 @@ func (h *fileHandle) Sync() error {
+ // sync makes the current content durable, except the data of a failed Sync.
+ func (n *inode) sync() {
+ 	size := len(n.cur)
+-	if l := n.lost; !l.empty() && l.lo < size && l.hi >= size {
+-		size = max(l.lo, min(len(n.synced), size))
++	lost := n.lost.clip(size)
++	if k := len(lost); k > 0 && lost[k-1].hi >= size { // the end of the file is lost
++		size = max(lost[k-1].lo, min(len(n.synced), size))
+ 	}
+ 	ns := make([]byte, size)
+ 	copy(ns, n.cur)
+-	for i := n.lost.lo; i < min(n.lost.hi, size); i++ {
+-		ns[i] = 0
+-		if i < len(n.synced) {
+-			ns[i] = n.synced[i]
++	for _, l := range lost {
++		for i := l.lo; i < min(l.hi, size); i++ {
++			ns[i] = 0
++			if i < len(n.synced) {
++				ns[i] = n.synced[i]
++			}
+ 		}
+ 	}
+ 	n.synced = ns
+-	n.dirty = span{}
++	n.dirty = nil
+ }
+ 
+ func (h *fileHandle) Close() error {
+@@ -612,8 +658,7 @@ func (d *Disk) ProcessCrash() { d.epoch++ }
+ func (d *Disk) UnsyncedLen(dir, name string) int {
+ 	if ds := d.dirs[dir]; ds != nil {
+ 		if n := ds.cur[name]; n != nil {
+-			s := n.unsynced()
+-			return s.hi - s.lo
++			return n.unsynced().size()
+ 		}
+ 	}
+ 	return 0
+@@ -640,6 +685,11 @@ func (d *Disk) PowerLoss(p PowerLossPlan) {
+ 		for _, i := range idx {
+ 			apply(m, ds.ops[i])
+ 		}
++		for k, v := range m { // an inode that Delete removed does not come back
++			if v.gone {
++				delete(m, k)
++			}
++		}
+ 		ds.cur, ds.ops = m, nil
+ 		ds.synced = make(map[string]*inode, len(m))
+ 		for k, v := range m {
+@@ -665,33 +715,41 @@ func (d *Disk) seededChoice(m int) []int {
+ 
+ func (n *inode) powerLoss(rng *rand.Rand, t Torn) {
+ 	res := append([]byte(nil), n.synced...)
+-	if s := n.unsynced(); !s.empty() {
+-		m := s.hi - s.lo
++	if s := n.unsynced(); len(s) > 0 {
++		m := s.size()
+ 		form, k := t.Form, t.K
+ 		if form == TornSeeded {
+ 			form = TornForm(1 + rng.IntN(3))
+ 			k = rng.IntN(m + 1)
+ 		}
+ 		k = min(max(k, 0), m)
+-		var kept []byte
+-		switch form {
+-		case TornPrefix:
+-			kept = n.cur[s.lo : s.lo+k]
+-		case TornZero:
+-			kept = make([]byte, m)
+-		case TornGarbage:
+-			kept = make([]byte, m)
+-			for i := range kept {
+-				kept[i] = byte(rng.UintN(256))
++		// The torn part is the unsynced bytes only, in file order. Prefix keeps
++		// the first k of them; the other bytes keep their synced value, or are
++		// absent past the synced length. The file ends at the larger of the
++		// synced length and the end of the last kept byte.
++		idx := 0
++		for _, sp := range s {
++			for i := sp.lo; i < sp.hi; i++ {
++				var b byte
++				switch form {
++				case TornPrefix:
++					if idx >= k {
++						continue
++					}
++					b = n.cur[i]
++				case TornGarbage:
++					b = byte(rng.UintN(256))
++				}
++				idx++
++				if i >= len(res) {
++					res = append(res, make([]byte, i+1-len(res))...)
++				}
++				res[i] = b
+ 			}
+ 		}
+-		if end := s.lo + len(kept); end > len(res) {
+-			res = append(res, make([]byte, end-len(res))...)
+-		}
+-		copy(res[s.lo:], kept)
+ 	}
+ 	n.cur, n.synced = res, append([]byte(nil), res...)
+-	n.dirty, n.lost = span{}, span{}
++	n.dirty, n.lost = nil, nil
+ }
+ 
+ // Arrangements lists the directory choices of a power loss: the product over
+diff --git a/internal/sim/disk_test.go b/internal/sim/disk_test.go
+index 415ce80..ca59ab5 100644
+--- a/internal/sim/disk_test.go
++++ b/internal/sim/disk_test.go
+@@ -4,9 +4,12 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"io/fs"
++	"math/rand/v2"
+ 	"reflect"
+ 	"strings"
+ 	"testing"
++
++	"github.com/adverax/consensus/internal/wal"
+ )
+ 
+ func dskMust(t *testing.T, err error) {
+@@ -790,3 +793,248 @@ func TestDiskSortedListing(t *testing.T) {
+ 		t.Fatalf("ReadDir: %v", got)
+ 	}
+ }
++
++// dskOpenAt opens a file for writing with no truncation; the position is 0.
++func dskOpenAt(t *testing.T, d *Disk, dir, name string) wal.File {
++	t.Helper()
++	f, err := d.OpenWrite(dir, name, false)
++	dskMust(t, err)
++	return f
++}
++
++// SF-R2-01: the torn part covers only the bytes that were written since the
++// last Sync, not the synced bytes between them.
++func TestDiskTornPartIsTheWrittenBytes(t *testing.T) { // AC-09 (c)
++	build := func() *Disk {
++		d := NewDisk(3)
++		dskMust(t, d.Mkdir("d"))
++		f, err := d.CreateExcl("d", "f")
++		dskMust(t, err)
++		_, err = f.Write([]byte("AAAAAAAAAA"))
++		dskMust(t, err)
++		dskMust(t, f.Sync())
++		dskDirSync(t, d, "d")
++		_, err = f.Write([]byte("BBBB")) // bytes 10..13
++		dskMust(t, err)
++		g := dskOpenAt(t, d, "d", "f")
++		_, err = g.Write([]byte("XY")) // bytes 0..1; bytes 2..9 stay synced
++		dskMust(t, err)
++		if n := d.UnsyncedLen("d", "f"); n != 6 {
++			t.Fatalf("unsynced length %d, want 6", n)
++		}
++		return d
++	}
++	pin := func(torn Torn) string {
++		d := build()
++		d.PowerLoss(PowerLossPlan{Torn: torn})
++		return dskRead(d, "d", "f")
++	}
++	if got := pin(Torn{Form: TornZero}); got != "\x00\x00AAAAAAAA\x00\x00\x00\x00" {
++		t.Errorf("zero: %q", got)
++	}
++	if got := pin(Torn{Form: TornPrefix, K: 3}); got != "XYAAAAAAAAB" {
++		t.Errorf("prefix 3: %q", got)
++	}
++	if got := pin(Torn{Form: TornPrefix, K: 0}); got != "AAAAAAAAAA" {
++		t.Errorf("prefix 0: %q", got)
++	}
++	if got := pin(Torn{Form: TornGarbage}); len(got) != 14 || got[2:10] != "AAAAAAAA" {
++		t.Errorf("garbage: %q", got)
++	}
++	for seed := uint64(1); seed <= 40; seed++ {
++		d := build()
++		d.rng = rand.New(rand.NewPCG(seed, 1))
++		d.PowerLoss(PowerLossPlan{})
++		if got := dskRead(d, "d", "f"); len(got) < 10 || got[2:10] != "AAAAAAAA" {
++			t.Fatalf("seed %d: synced bytes outside the written bytes changed: %q", seed, got)
++		}
++	}
++}
++
++// SF-R2-02: data written after a failed Sync follows the normal rule, and a
++// rewrite of the bytes of the failed Sync followed by a good Sync is durable.
++func TestDiskFsyncErrorThenRewrite(t *testing.T) { // AC-10
++	build := func() (*Disk, wal.File) {
++		d := NewDisk(5)
++		dskMust(t, d.Mkdir("d"))
++		f, err := d.CreateExcl("d", "f")
++		dskMust(t, err)
++		_, err = f.Write([]byte("EEEE"))
++		dskMust(t, err)
++		dskMust(t, f.Sync())
++		dskDirSync(t, d, "d")
++		_, err = f.Write([]byte("DDDD"))
++		dskMust(t, err)
++		d.Inject(Fault{Op: OpSync, Path: "d/f", Mode: SyncLost})
++		if err := f.Sync(); !errors.Is(err, ErrInjected) {
++			t.Fatalf("first Sync: %v", err)
++		}
++		return d, f
++	}
++	zero := PowerLossPlan{Torn: Torn{Form: TornZero}}
++
++	d, _ := build()
++	g := dskOpenAt(t, d, "d", "f")
++	_, err := g.Write([]byte("NNNNNNNN"))
++	dskMust(t, err)
++	dskMust(t, g.Sync())
++	d.PowerLoss(zero)
++	if got := dskRead(d, "d", "f"); got != "NNNNNNNN" {
++		t.Errorf("rewrite and good Sync: %q", got)
++	}
++
++	// Data written after the failed Sync follows the normal rule: durable after a Sync.
++	d, f := build()
++	_, err = f.Write([]byte("FFFF"))
++	dskMust(t, err)
++	dskMust(t, f.Sync())
++	d.PowerLoss(zero)
++	if got := dskRead(d, "d", "f"); got != "EEEE\x00\x00\x00\x00FFFF" {
++		t.Errorf("data after the failed Sync: %q", got)
++	}
++
++	// A partial rewrite: the bytes that are not written again stay lost.
++	d, _ = build()
++	g = dskOpenAt(t, d, "d", "f")
++	_, err = g.Write([]byte("NN"))
++	dskMust(t, err)
++	dskMust(t, g.Sync())
++	d.PowerLoss(zero)
++	if got := dskRead(d, "d", "f"); got != "NNEE\x00\x00\x00\x00" {
++		t.Errorf("partial rewrite: %q", got)
++	}
++}
++
++// SF-R2-03: a fault with a number and an operation selects the call only if
++// both match. A SyncLost fault never hits a Write.
++func TestDiskFaultNumberAndOpMustMatch(t *testing.T) { // AC-11, A-07
++	d := NewDisk(1)
++	dskMust(t, d.Mkdir("d"))
++	f, err := d.CreateExcl("d", "f") // call 1
++	dskMust(t, err)
++	d.Inject(Fault{N: 2, Op: OpSync, Mode: SyncLost}) // call 2 is a Write
++	n, err := f.Write([]byte("abc"))
++	if n != 3 || err != nil {
++		t.Fatalf("write hit by a Sync fault: n %d, err %v", n, err)
++	}
++	if got := dskRead(d, "d", "f"); got != "abc" {
++		t.Errorf("content %q", got)
++	}
++	// The same number with the matching operation selects the call.
++	d.Inject(Fault{N: 4, Op: OpSync, Mode: SyncLost}) // call 3 is Sync, call 4 is Sync
++	dskMust(t, f.Sync())
++	if err := f.Sync(); !errors.Is(err, ErrInjected) {
++		t.Errorf("fault by number and op: %v", err)
++	}
++}
++
++// SF-R2-04: an inode that Delete removed does not come back at a power loss.
++func TestDiskDeleteSurvivesPowerLoss(t *testing.T) { // AC-11
++	for _, pinned := range [][]int{nil, {0}} {
++		d := NewDisk(1)
++		dskMust(t, d.Mkdir("d"))
++		dskPut(t, d, "d", "f.tmp", "new", true)
++		dskDirSync(t, d, "d")
++		dskMust(t, d.Rename("d", "f.tmp", "f")) // not durable
++		dskMust(t, d.Delete("d", "f"))
++		d.PowerLoss(PowerLossPlan{Dirs: map[string][]int{"d": pinned}})
++		if got := dskDump(d); got != "" {
++			t.Errorf("subset %v: the deleted file came back: %q", pinned, got)
++		}
++	}
++}
++
++// SF-R2-05 (a): the seeded choice of a directory reaches each arrangement state.
++func TestDiskSeededDirectoryChoiceCoverage(t *testing.T) { // AC-09 (d)
++	want := map[string]bool{}
++	for _, p := range threeOps(t, 1).Arrangements() {
++		want[expectA06(p.Dirs["d"])] = true
++	}
++	got := map[string]bool{}
++	for seed := uint64(1); seed <= 300; seed++ {
++		d := threeOps(t, seed)
++		d.PowerLoss(PowerLossPlan{})
++		s := dskLabels(d, "d")
++		if !want[s] {
++			t.Fatalf("seed %d: state %q is not an arrangement state", seed, s)
++		}
++		got[s] = true
++	}
++	if len(got) != len(want) {
++		t.Errorf("seeded choice reached %d of %d states: %v", len(got), len(want), got)
++	}
++}
++
++// SF-R2-05 (b): a process crash keeps the current state after a truncating
++// open and after a failed Sync.
++func TestDiskProcessCrashAfterTruncateAndFailedSync(t *testing.T) { // AC-09 (a)
++	d := NewDisk(1)
++	dskMust(t, d.Mkdir("d"))
++	dskPut(t, d, "d", "f", "AAAA", true)
++	dskDirSync(t, d, "d")
++	f, err := d.OpenWrite("d", "f", true)
++	dskMust(t, err)
++	d.ProcessCrash()
++	if got := dskRead(d, "d", "f"); got != "" {
++		t.Errorf("after the truncating open and PC: %q", got)
++	}
++	if _, err := f.Write([]byte("x")); !errors.Is(err, fs.ErrClosed) {
++		t.Errorf("handle of an earlier epoch: %v", err)
++	}
++
++	e := NewDisk(1)
++	dskMust(t, e.Mkdir("d"))
++	g, err := e.CreateExcl("d", "f")
++	dskMust(t, err)
++	_, err = g.Write([]byte("DDDD"))
++	dskMust(t, err)
++	e.Inject(Fault{Op: OpSync, Path: "d/f", Mode: SyncLost})
++	if err := g.Sync(); !errors.Is(err, ErrInjected) {
++		t.Fatalf("Sync: %v", err)
++	}
++	e.ProcessCrash()
++	if got := dskRead(e, "d", "f"); got != "DDDD" {
++		t.Errorf("after the failed Sync and PC: %q", got)
++	}
++}
++
++// SF-R2-05 (c): a write fault selected by the call number, in both modes.
++func TestDiskWriteFaultByNumber(t *testing.T) { // AC-11
++	for _, effect := range []bool{false, true} {
++		d := NewDisk(1)
++		dskMust(t, d.Mkdir("d"))
++		f, err := d.CreateExcl("d", "f") // call 1
++		dskMust(t, err)
++		mode, want, wn := NoEffect, "", 0
++		if effect {
++			mode, want, wn = EffectOccurred, "ab", 2
++		}
++		d.Inject(Fault{N: 2, Op: OpWrite, Mode: mode, Prefix: 2})
++		n, err := f.Write([]byte("abcd")) // call 2
++		if !errors.Is(err, ErrInjected) || n != wn || dskRead(d, "d", "f") != want {
++			t.Errorf("effect %v: n %d, err %v, content %q", effect, n, err, dskRead(d, "d", "f"))
++		}
++		if n, err := f.Write([]byte("z")); err != nil || n != 1 {
++			t.Errorf("one shot: %d, %v", n, err)
++		}
++	}
++}
++
++// SF-R2-05 (d): a truncation is durable after a Sync, with the torn part pinned.
++func TestDiskTruncationDurableAfterSync(t *testing.T) { // AC-09 (c)
++	for _, form := range []TornForm{TornZero, TornPrefix, TornGarbage} {
++		d := NewDisk(1)
++		dskMust(t, d.Mkdir("d"))
++		dskPut(t, d, "d", "f", "AAAAAAAA", true)
++		dskDirSync(t, d, "d")
++		f, err := d.OpenWrite("d", "f", true)
++		dskMust(t, err)
++		_, err = f.Write([]byte("BB"))
++		dskMust(t, err)
++		dskMust(t, f.Sync())
++		d.PowerLoss(PowerLossPlan{Torn: Torn{Form: form, K: 1}})
++		if got := dskRead(d, "d", "f"); got != "BB" {
++			t.Errorf("form %v: %q, want the truncated and synced content", form, got)
++		}
++	}
++}
+diff --git a/internal/sim/faults.go b/internal/sim/faults.go
+index cddfc16..a50b6ac 100644
+--- a/internal/sim/faults.go
++++ b/internal/sim/faults.go
+@@ -36,7 +36,11 @@ type Partition struct {
+ 	Start, End time.Duration
+ }
+ 
+-// Crash stops node Node at At. RestartAt > At starts it again; 0 means no restart.
++// Crash stops node Node at At. RestartAt > At starts it again; 0 means no
++// restart. A crash at time 0 comes after the Start actions of all nodes (the
++// run starts all nodes before it takes the first event). The crashes of one
++// node must not overlap or touch: a restart at the time of the next crash is
++// refused (stricter than the half-open windows need).
+ type Crash struct {
+ 	Node      int
+ 	At        time.Duration
+@@ -57,6 +61,10 @@ type Faults struct {
+ 	TimeLimit  time.Duration // 0: no limit; events at or after the limit are not processed (A-08)
+ }
+ 
++// maxSpan is the largest delay, delta or GST (about 13 days). Sums of a few
++// such values and a send time stay far below the range of a Duration.
++const maxSpan = time.Duration(1) << 50
++
+ var defaultDelay = Delay{Min: time.Millisecond, Max: 20*time.Millisecond - 1}
+ 
+ // validate refuses a configuration that has no defined meaning, before the run.
+@@ -64,9 +72,13 @@ func (f Faults) validate(n int) error {
+ 	if (f.Delay != Delay{}) && (f.Delay.Min < time.Millisecond || f.Delay.Max < f.Delay.Min) {
+ 		return fmt.Errorf("delay range [%v, %v] must satisfy 1ms <= min <= max", f.Delay.Min, f.Delay.Max)
+ 	}
+-	if f.PreLoss < 0 || f.PreLoss > 1 || f.PostLoss < 0 || f.PostLoss > 1 {
++	// The negated form also refuses NaN.
++	if !(f.PreLoss >= 0 && f.PreLoss <= 1 && f.PostLoss >= 0 && f.PostLoss <= 1) {
+ 		return fmt.Errorf("loss rates must be in [0, 1]")
+ 	}
++	if f.Delay.Max > maxSpan || f.Delta > maxSpan || f.GST > maxSpan {
++		return fmt.Errorf("delay, delta and GST must not exceed %v (a larger value can overflow the virtual time)", maxSpan)
++	}
+ 	if f.TimeLimit < 0 {
+ 		return fmt.Errorf("negative time limit")
+ 	}
+@@ -194,15 +206,17 @@ func (m *network) route(sent time.Duration, from, to int) route {
+ 	}
+ 	r := route{at: at}
+ 	lostByRate := loss > 0 && m.rng.Float64() < loss
++	// The crash reasons come last: a crash schedule must not change the reason
++	// or the record time of a loss that has another reason (R-04).
+ 	switch {
+-	case m.down(to, sent):
+-		r.lost, r.reason = true, LossCrash
+-	case m.down(to, at):
+-		r.lost, r.reason, r.late = true, LossCrash, true
+ 	case m.partitioned(from, to, sent) || m.partitioned(from, to, at):
+ 		r.lost, r.reason = true, LossPartition
+ 	case lostByRate:
+ 		r.lost, r.reason = true, LossRate
++	case m.down(to, sent):
++		r.lost, r.reason = true, LossCrash
++	case m.down(to, at):
++		r.lost, r.reason, r.late = true, LossCrash, true
+ 	}
+ 	return r
+ }
+diff --git a/internal/sim/faults_test.go b/internal/sim/faults_test.go
+index 555cdfc..77d05a1 100644
+--- a/internal/sim/faults_test.go
++++ b/internal/sim/faults_test.go
+@@ -1,6 +1,7 @@
+ package sim
+ 
+ import (
++	"math"
+ 	"math/rand/v2"
+ 	"reflect"
+ 	"sort"
+@@ -398,6 +399,8 @@ func TestAC07_CrashRestart(t *testing.T) {
+ 		var obs []Observation
+ 		var heightAtCrash types.Height
+ 		crashed := false
++		var afterRestart bool
++		var firstKind byte // digest record kind of the first action of node 2 after the restart
+ 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: crashFaults(2, at, CrashProcess, restart),
+ 			Observer: func(o Observation) {
+ 				clock.observe(o)
+@@ -407,6 +410,11 @@ func TestAC07_CrashRestart(t *testing.T) {
+ 			if kind == recDecide && n == 2 && !crashed {
+ 				heightAtCrash = types.Height(be64(data))
+ 			}
++			if kind == recRestart && n == 2 {
++				afterRestart = true
++			} else if afterRestart && firstKind == 0 && n == 2 && (kind == recSendPropose || kind == recSendVote || kind == recSendOther || kind == recSchedule) {
++				firstKind = kind
++			}
+ 		})
+ 		if res.Failure != "" && res.Failure != InvLiveness {
+ 			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
+@@ -513,10 +521,15 @@ func TestAC07_CrashRestart(t *testing.T) {
+ 		if first == nil {
+ 			t.Fatalf("seed %d: no action of node 2 after the restart", seed)
+ 		}
++		if first.At != restart {
++			t.Errorf("seed %d: first action at %v, want the restart time %v", seed, first.At, restart)
++		}
+ 		if consensus.Proposer(s.vs, next, 0) == 2 {
+-			if first.Kind != ObsSend {
+-				t.Errorf("seed %d: first action %v, want the proposal of height %d", seed, first.Kind, next)
++			if first.Kind != ObsSend || first.From != 2 || firstKind != recSendPropose {
++				t.Errorf("seed %d: first action %v (record kind %#x), want the proposal of height %d", seed, first.Kind, firstKind, next)
+ 			}
++		} else if firstKind != recSchedule {
++			t.Errorf("seed %d: first record kind %#x, want a timer schedule", seed, firstKind)
+ 		} else if want := (node.ConsensusTimeout{In: consensus.TimeoutIn{H: next, R: 0, Step: consensus.StepPropose}}); first.Kind != ObsSchedule || first.Timer != node.TimerEvent(want) {
+ 			t.Errorf("seed %d: first action %+v, want the propose timer of height %d", seed, *first, next)
+ 		}
+@@ -575,3 +588,134 @@ func TestAC08_CrashDigest(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// SF-R1-01: a crash schedule does not change a loss that has another reason.
++// A send that a partition or the loss rate loses keeps its reason and its
++// record at the send time, also when the drawn delivery is in a crash window.
++func TestAC07_CrashDoesNotChangeEarlierLossReasons(t *testing.T) {
++	var lostBoth int
++	for name, base := range map[string]Faults{
++		"partition": {Delay: Delay{Min: ms, Max: 300 * ms}, Partitions: []Partition{{Groups: halves, Start: 0, End: time.Second}}},
++		"loss rate": {Delay: Delay{Min: ms, Max: 300 * ms}, PreLoss: 0.5},
++	} {
++		crashed := base
++		crashed.Crashes = []Crash{{Node: 2, At: 100 * ms, Type: CrashProcess, RestartAt: 600 * ms}}
++		for _, seed := range fixedSeeds {
++			m0 := newNetwork(base, nodes, rand.New(rand.NewPCG(seed, 7)))
++			m1 := newNetwork(crashed, nodes, rand.New(rand.NewPCG(seed, 7)))
++			for i := 0; i < 400; i++ {
++				sent := time.Duration(i) * ms / 4 // before the crash
++				from := i % 2
++				r0, r1 := m0.route(sent, from, 2), m1.route(sent, from, 2)
++				if r0.at != r1.at {
++					t.Fatalf("%s seed %d: the crash schedule moved a draw", name, seed)
++				}
++				if !r0.lost {
++					continue
++				}
++				lostBoth++
++				if !r1.lost || r1.reason != r0.reason || r1.late {
++					t.Fatalf("%s seed %d: send at %v: without crash %+v, with crash %+v", name, seed, sent, r0, r1)
++				}
++			}
++		}
++	}
++	if lostBoth == 0 {
++		t.Error("vacuous: no loss")
++	}
++}
++
++// SF-R1-01, at run level: the observations before the crash equal those of the
++// same faults with no crash schedule.
++func TestAC07_CrashKeepsRecordsOfPartitionedRun(t *testing.T) {
++	var losses int
++	for _, seed := range fixedSeeds {
++		f := Faults{Delay: Delay{Min: ms, Max: 300 * ms}, PreLoss: 0.3, TimeLimit: 3 * time.Second,
++			Partitions: []Partition{{Groups: halves, Start: 0, End: time.Second}}}
++		var base, pre []Observation
++		Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: func(o Observation) { base = append(base, o) }})
++		f.Crashes = []Crash{{Node: 2, At: 100 * ms, Type: CrashProcess, RestartAt: 600 * ms}}
++		Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: func(o Observation) { pre = append(pre, o) }})
++		var a, b []Observation
++		for _, o := range pre {
++			if o.Kind == ObsCrash {
++				break
++			}
++			a = append(a, o)
++		}
++		for _, o := range base {
++			if o.At < 100*ms {
++				b = append(b, o)
++				losses += b2i(o.Kind == ObsLoss)
++			}
++		}
++		if !reflect.DeepEqual(a, b) {
++			t.Errorf("seed %d: records before the crash differ from the run without the crash schedule (%d vs %d)", seed, len(a), len(b))
++		}
++	}
++	if losses == 0 {
++		t.Error("vacuous: no loss record before the crash")
++	}
++}
++
++// SF-R1-02: the limit is exclusive. A crash at 499 ms is processed, and a crash
++// at 500 ms (the limit) is not.
++func TestAC05_TimeLimitBoundary(t *testing.T) {
++	for _, seed := range fixedSeeds {
++		for at, want := range map[time.Duration]bool{499 * ms: true, 500 * ms: false} {
++			crashes := 0
++			Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3,
++				Faults:   Faults{PreLoss: 1, TimeLimit: 500 * ms, Crashes: []Crash{{Node: 1, At: at, Type: CrashProcess}}},
++				Observer: func(o Observation) { crashes += b2i(o.Kind == ObsCrash) }})
++			if (crashes == 1) != want || crashes > 1 {
++				t.Errorf("seed %d: crash at %v with limit 500ms: %d crash records, processed want %v", seed, at, crashes, want)
++			}
++		}
++	}
++}
++
++// SF-R1-03: a crash comes before the other events of the same time. Node x is
++// a non-proposer of height 1 round 0 and crashes at the time of its propose
++// timer (1 s); the timer of the old instance must not fire.
++func TestAC07_CrashBeforeSameTimeEvents(t *testing.T) {
++	for _, seed := range fixedSeeds {
++		vs, _ := validators(seed)
++		x := (int(consensus.Proposer(vs, 1, 0)) + 1) % nodes
++		var firesAtCrash, othersFire, crashes int
++		Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3,
++			Faults: Faults{PreLoss: 1, TimeLimit: 3 * time.Second, Crashes: []Crash{{Node: x, At: time.Second, Type: CrashProcess}}},
++			Observer: func(o Observation) {
++				crashes += b2i(o.Kind == ObsCrash)
++				if o.Kind == ObsFire && o.At == time.Second {
++					if o.Node == x {
++						firesAtCrash++
++					} else {
++						othersFire++
++					}
++				}
++			}})
++		if crashes != 1 || firesAtCrash != 0 || othersFire == 0 {
++			t.Errorf("seed %d: %d crash records, %d fires of node %d at 1s, %d fires of other nodes", seed, crashes, firesAtCrash, x, othersFire)
++		}
++	}
++}
++
++// SF-R1-06: values with no defined meaning are refused.
++func TestAC04c_NaNOverflowAndTouchingRefused(t *testing.T) {
++	nan := math.NaN()
++	huge := time.Duration(math.MaxInt64 / 2)
++	bad := map[string]Faults{
++		"NaN pre loss":                   {PreLoss: nan},
++		"NaN post loss":                  {HasGST: true, GST: time.Second, Delta: 20 * ms, PostLoss: nan},
++		"huge delay":                     {Delay: Delay{Min: ms, Max: huge}},
++		"huge delta":                     {HasGST: true, GST: time.Second, Delta: huge},
++		"huge GST":                       {HasGST: true, GST: huge, Delta: 20 * ms},
++		"restart equals next crash time": {Crashes: []Crash{{Node: 1, At: ms, Type: CrashProcess, RestartAt: 5 * ms}, {Node: 1, At: 5 * ms, Type: CrashProcess}}},
++	}
++	for name, f := range bad {
++		res := Run(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f})
++		if res.Failure != "usage" || res.Events != 0 {
++			t.Errorf("%s: failure %q, %d events", name, res.Failure, res.Events)
++		}
++	}
++}
+diff --git a/internal/sim/runner/runner_test.go b/internal/sim/runner/runner_test.go
+index b06e12c..e9a807d 100644
+--- a/internal/sim/runner/runner_test.go
++++ b/internal/sim/runner/runner_test.go
+@@ -28,15 +28,30 @@ func TestAC06_ParallelFaultRuns(t *testing.T) {
+ 	for i, r := range parallel {
+ 		c := cfg
+ 		c.Seed = first + uint64(i)
++		var crashes, restarts int // the observer is per run: this run is on one goroutine
++		c.Observer = func(o sim.Observation) {
++			crashes += b2i(o.Kind == sim.ObsCrash)
++			restarts += b2i(o.Kind == sim.ObsRestart)
++		}
+ 		if single := sim.Run(c); !reflect.DeepEqual(single, r) {
+ 			t.Errorf("seed %d: parallel %+v, single %+v", c.Seed, r, single)
+ 		}
++		if crashes != 2 || restarts != 2 {
++			t.Errorf("seed %d: %d crash and %d restart records, want 2 and 2", c.Seed, crashes, restarts)
++		}
+ 		if r.Failure == "usage" || r.Failure == "internal" {
+ 			t.Errorf("seed %d: %s: %s", r.Seed, r.Failure, r.Detail)
+ 		}
+ 	}
+ }
+ 
++func b2i(b bool) int {
++	if b {
++		return 1
++	}
++	return 0
++}
++
+ var base = flag.Uint64("base", 0, "base seed of the quick-mode test (0: random); repeat a run with the printed value")
+ 
+ const quickSeeds = 100
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index e10c37b..0ab8015 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -23,7 +23,10 @@
+ //
+ // Observer. Config.Observer is a test hook. It gets an Observation for each
+ // send, delivery, loss (with the reason and the drawn delivery time), timer
+-// schedule and fire, crash and restart. It must not change the run. A send
++// schedule and fire, crash and restart. It must not change the run. It is
++// called on the goroutine of the run and belongs to one run: it is not safe
++// for concurrent use, so parallel seeds (package runner) need one observer for
++// each seed, or a lock in a shared one. A send
+ // before a crash whose drawn delivery time is in the crash window is a loss that
+ // the observer sees at that delivery time (with the send time in At), so the
+ // records before the crash are the records of the run without the crash.
+@@ -32,7 +35,25 @@
+ // other events of the same virtual time. A crash discards the timers of the
+ // node instance; a restart builds a new node with node.New on the same block
+ // store and WAL, and calls Node.Start. The digest has a record for each crash
+-// (time, node, type) and each restart (time, node).
++// (time, node, type) and each restart (time, node). A crash at time 0 comes
++// after the Start actions of all nodes.
++//
++// Disk model (files disk.go, contract C11). type Disk is the sim disk: an
++// implementation of wal.Disk with a test API that is not part of C11. It is
++// deterministic for a seed, and map order never affects a result. The test API:
++//   - NewDisk(seed), Mkdir (durable empty directory, test setup), Clone.
++//   - ProcessCrash (PC): keep the current state, invalidate all handles.
++//   - PowerLoss (PL): files return to synced content with a torn part of the
++//     bytes written since the last Sync; each directory returns to its synced
++//     entries plus a subset of its unsynced operations in some order (A-06).
++//     PowerLossPlan pins the choices (Torn, Dirs); Arrangements enumerates the
++//     directory choices.
++//   - Inject: a one-shot fault (type Fault) on any port operation (A-07), also
++//     the fsync-error mode SyncLost for a file Sync (R-06). A fault with a
++//     number N and an Op selects the call only if both match.
++//   - FlipBit, Cut, Delete: corruption injection (not port operations).
++//   - Log: the log of port calls. Boundaries and CrashStates: enumeration of
++//     each operation boundary of a procedure for both crash types (R-07).
+ package sim
+ 
+ import (
+@@ -252,11 +273,14 @@ func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim,
+ 		switch e.kind {
+ 		case evDeliver:
+ 			if e.doomed {
+-				s.observe(Observation{Kind: ObsLoss, At: e.sent, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame)), Reason: LossCrash, DeliverAt: e.at})
++				if s.obs != nil {
++					s.obs(Observation{Kind: ObsLoss, At: e.sent, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame)), Reason: LossCrash, DeliverAt: e.at})
++				}
+ 				continue
+ 			}
+-			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame))})
+-			s.record(recDeliver, e.node, sum(e.frame))
++			fh := sum(e.frame)
++			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(fh)})
++			s.record(recDeliver, e.node, fh)
+ 			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
+ 		case evTimer:
+ 			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
+@@ -417,10 +441,14 @@ func (n *simNet) Broadcast(frame []byte) {
+ // deliver asks the network model for the fate of one send and queues the delivery.
+ func (s *sim) deliver(from int, to types.ValidatorIndex, frame []byte) {
+ 	r := s.net.route(s.now, from, int(to))
+-	h := [32]byte(sum(frame))
+-	s.observe(Observation{Kind: ObsSend, At: s.now, Node: int(to), From: from, Frame: h, DeliverAt: r.at})
++	if s.obs != nil { // the frame hash is for the observer only
++		h := [32]byte(sum(frame))
++		s.obs(Observation{Kind: ObsSend, At: s.now, Node: int(to), From: from, Frame: h, DeliverAt: r.at})
++		if r.lost && !r.late {
++			s.obs(Observation{Kind: ObsLoss, At: s.now, Node: int(to), From: from, Frame: h, Reason: r.reason, DeliverAt: r.at})
++		}
++	}
+ 	if r.lost && !r.late {
+-		s.observe(Observation{Kind: ObsLoss, At: s.now, Node: int(to), From: from, Frame: h, Reason: r.reason, DeliverAt: r.at})
+ 		return
+ 	}
+ 	// A send before a crash with the delivery in the crash window is lost at the
