@@ -27,66 +27,6 @@
       "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
     },
     {
-      "id": "B.test",
-      "kind": "check",
-      "command": "go test -race -count=1 ./...",
-      "commit": "6b34af19cc36ca0c94a19fb8a4098cd78a9a4e0a",
-      "exit": 0,
-      "log": "proven/tasks/sim-faults/evidence/B.test.log",
-      "at": "2026-12-10T19:25:36.105Z",
-      "duration_ms": 10818,
-      "recorder": "proven-check",
-      "log_sha256": "b15689e010902977be31ff3df4f4e8cd28aa239dfb33a197619fd33d94348c28"
-    },
-    {
-      "id": "B.check",
-      "kind": "check",
-      "command": "make check",
-      "commit": "6b34af19cc36ca0c94a19fb8a4098cd78a9a4e0a",
-      "exit": 0,
-      "log": "proven/tasks/sim-faults/evidence/B.check.log",
-      "at": "2026-12-10T19:25:49.150Z",
-      "duration_ms": 394,
-      "recorder": "proven-check",
-      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
-    },
-    {
-      "id": "AC13.sim42",
-      "kind": "check",
-      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
-      "commit": "3512fcb320e177a0dafb7111cc3084b759e7f226",
-      "exit": 0,
-      "log": "proven/tasks/sim-faults/evidence/AC13.sim42.log",
-      "at": "2026-12-10T19:26:42.005Z",
-      "duration_ms": 502,
-      "recorder": "proven-check",
-      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
-    },
-    {
-      "id": "AC13.quick",
-      "kind": "check",
-      "command": "go run -buildvcs=true ./cmd/sim -mode quick",
-      "commit": "3512fcb320e177a0dafb7111cc3084b759e7f226",
-      "exit": 0,
-      "log": "proven/tasks/sim-faults/evidence/AC13.quick.log",
-      "at": "2026-12-10T19:26:44.995Z",
-      "duration_ms": 435,
-      "recorder": "proven-check",
-      "log_sha256": "e6290175837c667670079aad0e0eb824f68d6f593688e02d4e891d69dc5d9c9d"
-    },
-    {
-      "id": "AC13.deps",
-      "kind": "check",
-      "command": "go list -deps ./cmd/node",
-      "commit": "3512fcb320e177a0dafb7111cc3084b759e7f226",
-      "exit": 0,
-      "log": "proven/tasks/sim-faults/evidence/AC13.deps.log",
-      "at": "2026-12-10T19:26:47.713Z",
-      "duration_ms": 107,
-      "recorder": "proven-check",
-      "log_sha256": "6cf0a565cf830bb6dbf7d2f76a1f933c4b38494f931bef6b9fa6307d34126d7c"
-    },
-    {
       "id": "REG.static",
       "kind": "full-regression",
       "step": "static",
@@ -272,8 +212,8 @@
     "approval": "mandate r6"
   },
   "candidate": {
-    "commit": "777e48ccba56c083fedd72cef4562c0cfc821172",
-    "tree": "2407e8ef7c349b3023af0e0e9adeeaef89e64891"
+    "commit": "4fdff5525805720dbe30971c42f8886bdac43fd2",
+    "tree": "04ff0021bbe68a256b6c1df6a671db10bec8a3e7"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",

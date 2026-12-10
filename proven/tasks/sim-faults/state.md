@@ -10,7 +10,7 @@ Contract: `goal.md` revision 5, approval/source mandate r6, issue rule, contract
 Project profile revision / architecture baseline: r6 (Q-068, Q-069, Q-073) / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r14 (sha256 b591a3d8…9836; RAT-11..RAT-16 pending); threat model r9 (sha256 4d1aa15f…645b); skeleton.md §Test strategy row "Crash/restart"; ADR-0002 r4, ADR-0003 r2, ADR-0005 r10, ADR-0007 r4
 Base commit: 6707574356cb30e373993d677c6eb1cee517acaa (`main`; code outside `proven/` = 0aa0de2 = 943ee54, `git diff --stat 943ee54 6707574 -- . ':!proven'` empty). Contract issue base was 0aa0de2.
-Candidate: 777e48ccba56c083fedd72cef4562c0cfc821172 (code commit 6b34af1; commits above it change only `proven/`)
+Candidate: 4fdff5525805720dbe30971c42f8886bdac43fd2 (code commit 5156e6c, review round 1 repairs; commits above it change only `proven/`)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/`
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/sim-faults` (from `main` 6707574)
@@ -40,7 +40,11 @@ Sequential writer: one integrator at a time in the checkout; slice B starts afte
 - Disk port Go form: `proven:architect` design; accepted (mandate) as contracts r15 §C11, RAT-26, Q-076; test API in `design.md` (commit 87d5392).
 - Slice A committed 32b180e: `internal/sim/{sim.go,faults.go,faults_test.go}`, `internal/sim/runner/runner_test.go`. AC-01..AC-08 tests pass (worker run A.test `go test -race -count=1 ./...` exit 0, A.check exit 0). `cmd/sim -seed 42` PASS with the base digest (C-04). Integrator choices (for review): loss record of a pre-crash send lost by the crash window is emitted at its delivery time; pre-GST arrival clamped at GST + Δ before partition and crash checks; loss reason order crash, partition, rate; extra refusals (post-GST values without GST, rates outside [0,1], delays < 1 ms, overlapping crash windows of one node).
 - Slice B committed 6b34af1: `internal/wal/disk.go` (C11 port), `internal/sim/{disk.go,disk_test.go,disk_enum_test.go}`, `internal/archtest/arch_test.go` (cmd/node must not depend on `internal/sim`). AC-09..AC-12 tests pass; B.test exit 0, B.check exit 0; `cmd/sim -seed 42` digest unchanged. Integrator notes (for review): unsynced range kept as one interval (hull); `N > 0` fault selects by number only; `Delete` corruption marks the inode gone; test-API doc in the `disk.go` header; `CrashStates` returns `[]CrashState` and reuses slice A `CrashProcess`/`CrashPower`.
-- Candidate set 777e48c (2026-12-10T19:26Z). Next: full regression `proven-check regress` and AC-13 checks in the foreground, then review gate and last review.
+- Candidate 1 = 777e48c (code 6b34af1): AC13.sim42, AC13.quick (100 seeds, 0.4 s), AC13.deps (0 `internal/sim`) exit 0; full regression REG all 9 steps exit 0 (sim-full 1.5 s; fuzz-long about 65 min). Review gate PASS after `--drop A.test A.check` (slice A runs on earlier code). Evidence package `review-evidence.md`, `evidence/review-diff.patch`.
+- Diagnostic outside the profile seed range: seed 1328081 `happy` fails `liveness` (heights [3 4 4 4], 117 events) identically on base 6707574 and on the candidate → pre-existing, RISK-21 (not a regression of this task).
+- Last review round 1 (two Opus reviewers by concern area): CHANGES_REQUIRED, 0 blocker, 2 major (SF-R2-01, SF-R2-02), minors and notes; `review.md`.
+- Repair round 1: code commit 5156e6c (`internal/sim/{sim.go,faults.go,disk.go,faults_test.go,disk_test.go}`, `internal/sim/runner/runner_test.go`). Each defect has a regression test that failed on 6b34af1 and passes now; mutation checks for SF-R1-02, SF-R1-03, SF-R2-05 fail as expected and were reverted. SF-R2-08 (note) not done. C.test, C.check, C.sim42 (digest e251557a, unchanged), C.quick, C.deps exit 0 on 5156e6c. B.* and AC13.* dropped (replaced by C.*).
+- Candidate 2 = 4fdff55 (code 5156e6c). Next: full regression again (foreground), review gate, review round 2 (new reviewer: repairs and related areas).
 
 ## Current design and decisions
 - Assumptions A-01..A-08 (`goal.md`), accepted under the mandate: RAT-18..RAT-25 (pending ratification).
