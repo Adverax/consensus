@@ -9,7 +9,7 @@ Contract: `goal.md` revision 4, approval/source mandate r5, issue rule, contract
 Project profile revision / architecture baseline: r5 (Q-068, Q-069) / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r14 (sha256 b591a3d8…9836; r14 accepted (mandate), RAT-13..RAT-16 pending); ADR-0002 r4, ADR-0003 r2, ADR-0004 r4; threat model r9
 Base commit: 7e2c3c5e92a95ce4e6d533ad2d4e9f31d409ab49 (`main`; the code is the same as at abf0f9c and 4a754a4; later commits change only `proven/`)
-Candidate: none (no code yet)
+Candidate: 943ee54c70da96a15e14a51daab33ecf0f92577c
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/`
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/message-validation` (from `main` 7e2c3c5)
@@ -39,10 +39,24 @@ Linked risks: RISK-01 open (AC-06, AC-08 compare action sequences)
 Parallel work: not used. The codec and the ingress are small and the ingress depends on the codecs.
 
 ## Evidence
-Baseline run: pending (integrator, on base 7e2c3c5).
+Environment: owner macOS laptop, factory clone; Linux through the pinned `golang` container (`make test-linux`). All runs through `proven-check run`; logs in `evidence/<ID>.log`.
+| ID | Kind | Command | Identity | Exit | Result |
+|---|---|---|---|---|---|
+| BASE | baseline | `go test -race ./...` | base 7e2c3c5 (HEAD d23fc09, `proven/` only) | 0 | pass, no baseline failure |
+| BASE.check | baseline | `make check` | base 7e2c3c5 | 0 | pass |
+| TEST | check | `go test -race ./...` | 943ee54 | 0 | pass, no data race (AC-01, AC-02, AC-04..AC-10, AC-11) |
+| CHECK | check | `make check` | 943ee54 | 0 | gofmt, vet, staticcheck, stdlib guard: no finding (AC-11) |
+| VULN | security | `make vuln` | 943ee54 | 0 | no vulnerability |
+| SECRETS | security | `make secrets` | 943ee54 | 0 | no leak |
+| FUZZ30 | security | `make fuzz FUZZTIME=30s` | 943ee54 | 0 | 12 `internal/types` targets + 2 runtime targets, no crash (AC-03, between candidates) |
+| LINUX | check | `make test-linux` | 943ee54 | 0 | pass (AC-11) |
+| SMOKE | check | `make demo-smoke` | 943ee54 | 0 | pass (smoke set) |
+| VECTORS | check | `git diff --numstat 7e2c3c5… HEAD -- internal/types/testdata/vectors.txt` | 943ee54 | 0 | `4 0`: 4 lines added, 0 removed (AC-11, C-01) |
+Not run yet: full regression (`proven-check regress`, includes `make fuzz FUZZTIME=5m`, sim-full, compose-smoke) — next, before the review (factory mode).
+Candidate commits: a4e890f (types codecs, vectors, fuzz), 943ee54 (node ingress and tests). Changed paths: `internal/types/messages.go` (new), `internal/types/messages_test.go` (new), `internal/types/golden_test.go`, `internal/types/fuzz_test.go`, `internal/types/testdata/vectors.txt`, `internal/node/node.go`, `internal/node/ingress_test.go` (new).
 
 ## Blockers
 none
 
 ## Next action
-Integrator: baseline runs, then the codecs and ingress, then the checks on the candidate.
+Full regression on 943ee54 (integrator, foreground), then review gate (clerk), then the independent review.

@@ -1,12 +1,137 @@
 {
   "schema": 1,
   "task": "message-validation",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "d23fc09707f88d47daf89b3f1caf9648edbc7ccd",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/BASE.log",
+      "at": "2026-12-10T16:54:55.750Z",
+      "duration_ms": 3821,
+      "recorder": "proven-check",
+      "log_sha256": "4813641ed11e0ed743aa66b41cc2e594be90cedfa9a6bc931a937a3ac62089bd"
+    },
+    {
+      "id": "BASE.check",
+      "kind": "baseline",
+      "command": "make check",
+      "commit": "d23fc09707f88d47daf89b3f1caf9648edbc7ccd",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/BASE.check.log",
+      "at": "2026-12-10T16:55:01.927Z",
+      "duration_ms": 1091,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "TEST",
+      "kind": "check",
+      "command": "go test -race ./...",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/TEST.log",
+      "at": "2026-12-10T17:03:01.116Z",
+      "duration_ms": 3518,
+      "recorder": "proven-check",
+      "log_sha256": "929188af877725b23e480312001727c37f327bcce40e9aca3070743390092b4d"
+    },
+    {
+      "id": "CHECK",
+      "kind": "check",
+      "command": "make check",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/CHECK.log",
+      "at": "2026-12-10T17:03:04.825Z",
+      "duration_ms": 437,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "VULN",
+      "kind": "security",
+      "command": "make vuln",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/VULN.log",
+      "at": "2026-12-10T17:03:08.298Z",
+      "duration_ms": 1730,
+      "recorder": "proven-check",
+      "log_sha256": "8ab522a426c2484da7a6e5d139353b2b5e1d0945647a8ce0615f77d17d3d1614"
+    },
+    {
+      "id": "SECRETS",
+      "kind": "security",
+      "command": "make secrets",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/SECRETS.log",
+      "at": "2026-12-10T17:03:10.215Z",
+      "duration_ms": 284,
+      "recorder": "proven-check",
+      "log_sha256": "ef8a654e3933b9f62726b2ce9df805f5d91f40860754a426789a5d04c4f8835c"
+    },
+    {
+      "id": "FUZZ30",
+      "kind": "security",
+      "command": "make fuzz FUZZTIME=30s",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/FUZZ30.log",
+      "at": "2026-12-10T17:03:10.681Z",
+      "duration_ms": 401380,
+      "recorder": "proven-check",
+      "log_sha256": "630ab5c1d3fdccd01d2abe2a1b84eb1f16260c193eef014cf1695302ee159c6e"
+    },
+    {
+      "id": "LINUX",
+      "kind": "check",
+      "command": "make test-linux",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/LINUX.log",
+      "at": "2026-12-10T17:10:00.404Z",
+      "duration_ms": 7402,
+      "recorder": "proven-check",
+      "log_sha256": "ad636bec98f2a092ac98f906fdc635fdf2583d446aa0774dd4215d7cd794030d"
+    },
+    {
+      "id": "SMOKE",
+      "kind": "check",
+      "command": "make demo-smoke",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/SMOKE.log",
+      "at": "2026-12-10T17:10:10.279Z",
+      "duration_ms": 7719,
+      "recorder": "proven-check",
+      "log_sha256": "1486c2c6eb9dd4831ec11d72076e870b8baaf34280168a401d75eb0a2ab05939"
+    },
+    {
+      "id": "VECTORS",
+      "kind": "check",
+      "command": "git diff --numstat 7e2c3c5e92a95ce4e6d533ad2d4e9f31d409ab49 HEAD -- internal/types/testdata/vectors.txt",
+      "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+      "exit": 0,
+      "log": "proven/tasks/message-validation/evidence/VECTORS.log",
+      "at": "2026-12-10T17:10:23.358Z",
+      "duration_ms": 8,
+      "recorder": "proven-check",
+      "log_sha256": "9cdcb26f61c0e1dcfbaba039246f39ace6f8d0597a413cf3a019f930ec2ba567"
+    }
+  ],
   "base": {
     "commit": "7e2c3c5e92a95ce4e6d533ad2d4e9f31d409ab49"
   },
   "contract": {
     "revision": 4,
     "approval": "mandate r5"
+  },
+  "candidate": {
+    "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+    "tree": "2f901f89b77b764805265bf4dabc3c6fd913e00e"
   }
 }

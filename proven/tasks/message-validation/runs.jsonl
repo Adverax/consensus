@@ -1,0 +1,10 @@
+{"at":"2026-12-10T16:54:55.750Z","id":"BASE","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":3821,"commit":"d23fc09707f88d47daf89b3f1caf9648edbc7ccd"}
+{"at":"2026-12-10T16:55:01.927Z","id":"BASE.check","kind":"baseline","command":"make check","exit":0,"duration_ms":1091,"commit":"d23fc09707f88d47daf89b3f1caf9648edbc7ccd"}
+{"at":"2026-12-10T17:03:01.116Z","id":"TEST","kind":"check","command":"go test -race ./...","exit":0,"duration_ms":3518,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
+{"at":"2026-12-10T17:03:04.825Z","id":"CHECK","kind":"check","command":"make check","exit":0,"duration_ms":437,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
+{"at":"2026-12-10T17:03:08.298Z","id":"VULN","kind":"security","command":"make vuln","exit":0,"duration_ms":1730,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
+{"at":"2026-12-10T17:03:10.215Z","id":"SECRETS","kind":"security","command":"make secrets","exit":0,"duration_ms":284,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
+{"at":"2026-12-10T17:03:10.681Z","id":"FUZZ30","kind":"security","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":401380,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
+{"at":"2026-12-10T17:10:00.404Z","id":"LINUX","kind":"check","command":"make test-linux","exit":0,"duration_ms":7402,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
+{"at":"2026-12-10T17:10:10.279Z","id":"SMOKE","kind":"check","command":"make demo-smoke","exit":0,"duration_ms":7719,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
+{"at":"2026-12-10T17:10:23.358Z","id":"VECTORS","kind":"check","command":"git diff --numstat 7e2c3c5e92a95ce4e6d533ad2d4e9f31d409ab49 HEAD -- internal/types/testdata/vectors.txt","exit":0,"duration_ms":8,"commit":"943ee54c70da96a15e14a51daab33ecf0f92577c"}
