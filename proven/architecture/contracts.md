@@ -1,6 +1,6 @@
 # Shared interface contracts (v1)
 
-Status: accepted (delegated) — revision 12 = revision 11 (accepted, Q-060) plus the C3/C4/C10 encoding clarifications of the walking skeleton (section "Encoding clarifications (revision 12)"); coordinator under the standing delegation (Q-024), RAT-11, 2026-12-10, pending owner ratification
+Status: accepted (delegated) — revision 13 = revision 12 (RAT-11, pending ratification) plus two clarifications found in slice S3 (section "Clarifications (revision 13)"); coordinator under the standing delegation (Q-024), RAT-12, 2026-12-10, pending owner ratification
 Date: 2026-12-09
 Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
 Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
@@ -138,6 +138,10 @@ The decoder rejects trailing bytes, flag values other than 0 or 1, unknown kinds
 6. Chain ID length: 1..64 in C3, Hello and the genesis hash. The C10 header decoder accepts a u16 length; `Valid` compares the chain ID with the genesis chain ID.
 7. The block decoder checks the header domain, rejects block height 0, and enforces the C10 LastCommit rule at height 1 (only the empty encoding) and at height ≥ 2 (commit height ≥ 1). A standalone commit decoder rejects height 0 and a round above 2^31−1.
 8. In Go, `types.Round` is `int32` (−1 = no round, for C1 snapshots); on the wire a round is a u32 in 0..2^31−1.
+
+### Clarifications (revision 13, walking skeleton)
+1. C6: at height 0 (no committed block), `last_block_hash` is the genesis hash (C10), the same value that `BlockStore.LastHash()` gives.
+2. C9: `timeouts` is `{base_ms, delta_ms}`; the same base and delta apply to the propose, prevote and precommit steps (C1 inv. 9). Later tasks can split them per step with a new contract revision.
 
 ## C5. WAL and block files (atomic file replacement, owner Q-046)
 Atomic procedure `WriteAtomic(dir, name, content)`:

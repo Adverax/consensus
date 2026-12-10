@@ -61,3 +61,4 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-09 | RISK-07 | closed | Q-054: the local folder and the `origin` URL are `consensus`; the rename is complete. |
 | 2026-12-09 | RISK-17, RISK-18 | identified | walking-skeleton elicitation; RISK-18 from the go1.27.4 source of `internal/poll/fd_fsync_darwin.go` (fallback to `fsync` on `ENOTSUP`). |
 | 2026-12-09 | RISK-17 | response agreed: reduce | coordinator under the standing delegation (RAT-10): start barrier. |
+| 2026-12-10 | RISK-18 | evidence (worker run; recorded run pending) | walking-skeleton S3: APFS directory `Sync` nil and direct `F_FULLFSYNC` on a directory returned 0; Docker named volume (ext4) all calls nil. Closes when the recorded AC-14 run on the candidate passes. |
