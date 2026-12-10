@@ -11,7 +11,7 @@ Parked by: `OQ-` IDs, or `-`.
 | Task ID | Milestone | Features / scenarios | Depends on | Status | Parked by |
 |---|---|---|---|---|---|
 | walking-skeleton | M0 | F-01, F-04, F-10, F-11, F-15, F-21 (parts); S-02, S-04 | - | done | - |
-| message-validation | M1 | F-04; S-F4 | walking-skeleton | in-progress | - |
+| message-validation | M1 | F-04; S-F4 | walking-skeleton | done | - |
 | sim-faults | M1 | F-10; S-03, S-04, S-F5, S-F6 | walking-skeleton | planned | - |
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | planned | - |
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | planned | - |
@@ -42,6 +42,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
 
 ## Change history
+- 2026-12-10 — message-validation `done` (candidate 943ee54, last review PASS, full regression pass; ratification OQ-40).
 - 2026-12-10 — message-validation `ready` (goal r4, issued under the mandate).
 - 2026-12-10 — §Carried checks added (message-validation contract, RAT-17, mandate decision); no sequence or dependency change.
 - 2026-12-10 — first plan (draft), from the task sequence of the profile and `proven/architecture/skeleton.md` §Proposed task sequence; approved with the mandate (owner Q-068, OQ-39; sha256 cffbf3e4032398906a89d445d4754e814da02d2a8fd6febce7bb72b0698bad86).

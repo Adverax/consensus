@@ -54,3 +54,21 @@ Reviewer: new `proven:reviewer` (Opus by definition), agent aa2313a40155da2ce. C
 r4 contains only the round 3 remedies above (wording, a consumer name, a format repair, a carried-check row). No requirement, AC, constraint or assumption selection changed, so the round 3 PASS covers r4 (coordinator check, 2026-12-10).
 
 Residual risks and unverified checks: RISK-01 (determinism of the action-sequence comparisons in AC-06, AC-08); RAT-13..RAT-17 pending owner ratification.
+
+## Last review of the integrated candidate (delivery policy 7)
+
+### Round 1
+Reviewer: new `proven:reviewer` (Opus by definition; the driver confirms the model), agent ac5c86dcc4616adff, delivery session 2, 2026-12-10. Inputs: goal r4, contracts r14, ADR-0002 r4, ADR-0003 r2, ADR-0004 r4, threat model r9, backend conventions, `review-package/diff.patch` and `manifest.md`, `evidence.json` with all REG steps. No author rationale given.
+Base 7e2c3c5; candidate 943ee54 (tree 2f901f89…). Verdict: PASS (0 blocker, 0 major, 0 minor, 6 notes). Minimality: high (115 product lines in `messages.go`, 28 in `node.go`, no new package or dependency).
+Condition of the verdict: the code outside `proven/` at 458e883 and 6818ab0 is the same as 943ee54. Coordinator check: `git diff --stat 943ee54 6818ab0 -- . ':!proven'` and `git diff --stat 943ee54 458e883 -- . ':!proven'` give empty output. The condition holds.
+
+| Finding ID | Severity | Requirement | Location | Evidence and counterexample | Remedy | Disposition |
+|---|---|---|---|---|---|---|
+| MV-R-01 | note | AC-01, AC-07, AC-08 (`testing/quick`, printed seed) | `internal/types/helpers_test.go:33-55`, `internal/node/ingress_test.go:207-228` | the helpers call `quick.Check` with a config that logs the seed; `QUICK_SEED` repeats a run. Disproves the clerk observation in `manifest.md`. | none | closed, no deviation |
+| MV-R-02 | note | R-01 | `internal/types/messages.go:78-82` | `BlockResponseMsg{Found: false}` encodes without `Block` and `Commit`; a Go value with a block and `Found` false encodes as `found` = 0. The wire form stays unique; the contract holds. | optional: reject or document | no change in this task; the producer of `BlockResponse` is block-sync, which sets `Found` from the store result. Recorded for the block-sync contract. |
+| MV-R-03 | note | R-02, C2 step 1 | `internal/node/node.go:279-281` | the `default` branch decodes each other type as `Hello`; `DecodeFrame` accepts only types 1..6, so no frame reaches it with another type today | optional: explicit `case` | no change; a new frame type needs a new revision of frozen C4, and that revision changes this switch |
+| MV-R-04 | note | AC-01 | `internal/types/golden_test.go:177` | the C10 block and commit parts of `body_block_response_found` come from frozen vector lines 12 and 15; the three other new vectors are hand-written and match r14 | none | closed |
+| MV-R-05 | note | AC-11 | `evidence/TEST.log`, `evidence/REG.test-race.log` | macOS `go test -race` results show `(cached)`; the Go cache key covers the sources, so the result is a real earlier pass of the same inputs; fresh `-count=1` runs are in `LINUX` and `REG.test-linux` | optional fresh macOS run | accepted as is: a cached pass is a pass of the same inputs, and the Linux runs are fresh |
+| MV-R-06 | note | T-08 | `internal/types/block.go:176-189` via `messages.go:103` | a 4 MiB body with about 1M empty transactions allocates about 24 MiB (slice headers); the path was already open through `Proposal` frames | none in this task | recorded as RISK-19 for the tcp-transport (final MaxFrameSize) and block-sync contracts |
+
+Long checks: all REG steps exit 0 on code 943ee54 before the review started (factory mode, foreground). The verdict is final.

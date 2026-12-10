@@ -62,8 +62,22 @@ Delivery session 2 (2026-12-10): the driver stopped run 1 because session 1 left
 Review package: `review-package/manifest.md`, `review-package/diff.patch` (clerk; 7 files, +1383/−3; no untracked file outside `proven/`; review gate exit 0).
 Candidate commits: a4e890f (types codecs, vectors, fuzz), 943ee54 (node ingress and tests). Changed paths: `internal/types/messages.go` (new), `internal/types/messages_test.go` (new), `internal/types/golden_test.go`, `internal/types/fuzz_test.go`, `internal/types/testdata/vectors.txt`, `internal/node/node.go`, `internal/node/ingress_test.go` (new).
 
+## Review
+Last review round 1 (new `proven:reviewer`, agent ac5c86dcc4616adff): PASS on 943ee54, 0 blocker, 0 major, 0 minor, 6 notes (MV-R-01..MV-R-06, dispositions in `review.md`). Recorded with `proven-check set --review PASS --round 1`. MV-R-06 → RISK-19 (open, reduce in the tcp-transport contract).
+
+## Acceptance
+| AC | Evidence on 943ee54 | Result |
+|---|---|---|
+| AC-01 | TEST, REG.test-race, REG.test-linux (round trip, canonical property, golden vectors lines 25–28) | pass |
+| AC-02 | same (reject table, allocation < 1 KiB) | pass |
+| AC-03 | FUZZ30 (30 s) and REG.fuzz-long (`make fuzz FUZZTIME=5m`; the 3 new targets named) | pass |
+| AC-04..AC-10 | TEST, REG.test-race, REG.test-linux (`internal/node/ingress_test.go`) | pass |
+| AC-11 | TEST, CHECK, LINUX, VECTORS (`4 0`) and REG steps | pass |
+Not run: none. Baseline failures: none. Security areas not applicable: ASVS (Q-022); injection, authentication matrix, SSRF, LLM, data exposure (no SQL, shell, users, outbound calls, LLM or personal data in this change). Threats covered: T-01, T-02, T-03, T-04, T-08, T-09 (unit; simulation in byzantine-nodes), T-28, T-32, T-33 (ingress; "no Evidence" in evidence).
+No new ADR: the change is private to `internal/node` and the codecs that contracts r14 specifies. Threat model r9 stays current: no new trust boundary, asset or input type (the frame bytes on TB-1 were already in scope).
+
 ## Blockers
 none
 
 ## Next action
-Independent last review (`proven:reviewer`, Opus) of 943ee54 against base 7e2c3c5.
+Done gate, then the integrator merges `factory/message-validation` into `main` and runs the smoke set (delivery policy 13).

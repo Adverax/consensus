@@ -250,5 +250,14 @@
   "candidate": {
     "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
     "tree": "2f901f89b77b764805265bf4dabc3c6fd913e00e"
+  },
+  "review": {
+    "verdict": "PASS",
+    "commit": "943ee54c70da96a15e14a51daab33ecf0f92577c",
+    "round": 1,
+    "open": {
+      "blocker": 0,
+      "major": 0
+    }
   }
 }

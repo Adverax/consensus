@@ -1,7 +1,7 @@
 # Owner queue
 
 This queue is an index of the items that wait for the owner: questions, approvals, decisions and data. It is not a source of approval. The source item stays in its usual location: the profile, the requirements register, a task, a risk or a POC. The owner answers go into the answers log of the requirements register.
-Last updated: 2026-12-10, factory readiness
+Last updated: 2026-12-10, factory delivery of message-validation
 
 ## Queue
 Type: question | approval | decision | data | ratification
@@ -49,3 +49,4 @@ Due: a date (YYYY-MM-DD), or `-` if there is no date.
 | OQ-37 | approval | Review and accept the core part of the walking skeleton (`internal/consensus`, Algorithm 1 lines 11–27, 36–43, 49–54), or give changes (AC-16, Q-019). | walking-skeleton `done` | - | `internal/consensus/consensus.go` at candidate 533e4d1; `proven/tasks/walking-skeleton/goal.md` AC-16 | answered | Q-066 |
 | OQ-38 | data | Give the factory mandate fields: budget per run and per session (USD), time limits, the release version for the end of the run, and how the factory runs safely without push credentials. | factory mandate, profile r4 | - | `proven/project.md` r4 §Factory mandate | answered | Q-067 |
 | OQ-39 | approval | Approve profile r4 (owner core review per Q-065, environment updates, permitted network, factory mandate) and the factory plan. | factory start | - | `proven/project.md` r4 (sha256 8983eed1…d44d), `proven/plan.md` (sha256 cffbf3e4…ad86) | answered | Q-068 |
+| OQ-40 | ratification | Ratify the pending rows RAT-13..RAT-17 of `proven/ratification.md`: the exact byte forms of the transaction, block request and block response messages (four rows), and the move of three attack checks to the later tasks byzantine-nodes and evidence. The task message-validation is done; this is the ratification batch of its report. | - | - | `proven/ratification.md` (RAT-13..RAT-17), contracts r14 §Body layouts | open | - |
