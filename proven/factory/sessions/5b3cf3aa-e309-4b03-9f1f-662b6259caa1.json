@@ -1,0 +1,64 @@
+{
+  "prompt": "/proven:elicit sim-faults --factory",
+  "startedAt": 1796927693056,
+  "endedAt": 1796929813239,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a10433ea286023a7f",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a14e1f08af641c9ef",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a8417ba6a793e1872",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "abb88d0bbb4aef860",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 11.460914600000002,
+  "denials": [
+    {
+      "at": "2026-12-10T18:38:18.452Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '60,80p;84,100p' proven/requirements.md | cut -c1-250; tail -6 proven/requirements.md | cut -c1-600; sed -n '1,20p' proven/tasks/message-validation/review.md | cut -c1-300; git log --oneline -1 main; git branch --show-current\",\"description\":\"More register lines, review format, bra",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-10T18:56:26.850Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"\\\" proven/tasks/sim-faults/goal.md | grep -n \\\"\\\" | awk -F: '{print $2\\\": \\\"substr($0, index($0,$3), 60)}' | head -0; grep -c \\\"\\\" proven/tasks/sim-faults/goal.md\",\"description\":\"Count goal lines\"}",
+      "reason": "command not in the mandate: awk -F: {print $2\": \"substr($0, index($0,$3), 60)} (use grep, sed -n or the Read tool)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "5b3cf3aa-e309-4b03-9f1f-662b6259caa1"
+}

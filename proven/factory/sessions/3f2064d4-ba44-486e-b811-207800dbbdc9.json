@@ -1,0 +1,46 @@
+{
+  "prompt": "/proven:deliver message-validation --factory",
+  "startedAt": 1796927174997,
+  "endedAt": 1796927691529,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "ac5c86dcc4616adff",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ae44d46560f0fec8d",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 4.921828099999996,
+  "denials": [
+    {
+      "at": "2026-12-10T18:32:21.110Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '29p;32,60p' proven/risks.md | cut -c1-900\",\"description\":\"Show a risk row example and history\"}",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-10T18:33:20.094Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"ratification\\\" proven/owner-queue.md | cut -c1-300; grep -n \\\"^| ID\\\\|^|---\\\" proven/owner-queue.md | head -3; grep -c \\\"^| OQ-\\\" proven/owner-queue.md; grep -o \\\"| [a-z]* | [^|]*| Q-[0-9]* |$\\\\|| pending |[^|]*|$\\\" proven/ratification.md | head; grep -n \\\"^| RAT-1[1-7]\\\" prove",
+      "reason": "variable or ~ in the arguments of grep"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "3f2064d4-ba44-486e-b811-207800dbbdc9"
+}
