@@ -1,0 +1,133 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Compose ports: inside the container the node binds these ports; compose
+// publishes each one only to the loopback address of the host (T-18, RAT-05).
+const (
+	composeP2PBase  = 26000
+	composeHTTPBase = 27000
+)
+
+func docker(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("docker", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return string(out)
+}
+
+// AC-13: the image builds from the pinned golang image to a scratch image;
+// compose starts 4 nodes; each GET /status from the host on 127.0.0.1 shows
+// height >= 1 within 120 s; each published port has the form
+// 127.0.0.1:<port>:<port>; each node has one named volume.
+func TestComposeSmoke(t *testing.T) {
+	r := root(t)
+
+	// The Dockerfile: pinned golang builder (tag and digest), scratch runtime, static build.
+	df, err := os.ReadFile(filepath.Join(r, "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var froms []string
+	for _, l := range strings.Split(string(df), "\n") {
+		if strings.HasPrefix(l, "FROM ") {
+			froms = append(froms, l)
+		}
+	}
+	if len(froms) != 2 || !regexp.MustCompile(`^FROM golang:1\.\d+\.\d+@sha256:[0-9a-f]{64} AS `).MatchString(froms[0]) || froms[1] != "FROM scratch" {
+		t.Fatalf("Dockerfile stages %q: want a pinned golang builder and a scratch runtime", froms)
+	}
+	if !strings.Contains(string(df), "CGO_ENABLED=0") {
+		t.Fatal("Dockerfile: the build is not static (no CGO_ENABLED=0)")
+	}
+
+	// Keys and genesis for the compose network, in the ignored demo directory (C-04).
+	keyDir := filepath.Join(r, ".demo", "compose")
+	if err := os.RemoveAll(keyDir); err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	_, ctlBin := build(t, tmp)
+	run(t, r, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", keyDir)
+	t.Cleanup(func() { os.RemoveAll(keyDir) })
+	gpath := filepath.Join(keyDir, "genesis.json")
+	g := readGenesis(t, gpath)
+	var addrs []string
+	for i := range g.Validators {
+		g.Validators[i].P2PAddr = fmt.Sprintf("node%d:%d", i, composeP2PBase+i) // service names resolve in the compose network
+		g.Validators[i].HTTPAddr = fmt.Sprintf("node%d:%d", i, composeHTTPBase+i)
+		addrs = append(addrs, fmt.Sprintf("127.0.0.1:%d", composeHTTPBase+i))
+	}
+	writeGenesis(t, gpath, g)
+
+	project := fmt.Sprintf("consensus-smoke-%d", time.Now().UnixNano()%1_000_000)
+	compose := func(args ...string) string {
+		return docker(t, r, append([]string{"compose", "-p", project, "-f", "docker-compose.yml"}, args...)...)
+	}
+	t.Cleanup(func() { // down -v also on failure
+		cmd := exec.Command("docker", "compose", "-p", project, "-f", "docker-compose.yml", "down", "-v", "--remove-orphans")
+		cmd.Dir = r
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("docker compose down -v: %v\n%s", err, out)
+		}
+	})
+
+	// The resolved configuration: published ports and volumes.
+	var cfg struct {
+		Services map[string]struct {
+			Ports []struct {
+				HostIP    string `json:"host_ip"`
+				Published string `json:"published"`
+				Target    int    `json:"target"`
+			} `json:"ports"`
+			Volumes []struct {
+				Type   string `json:"type"`
+				Source string `json:"source"`
+				Target string `json:"target"`
+			} `json:"volumes"`
+		} `json:"services"`
+	}
+	if err := json.Unmarshal([]byte(compose("config", "--format", "json")), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Services) != nodes {
+		t.Fatalf("%d services, want %d", len(cfg.Services), nodes)
+	}
+	seen := map[string]string{}
+	for name, s := range cfg.Services {
+		if len(s.Ports) != 1 || s.Ports[0].HostIP != "127.0.0.1" || s.Ports[0].Published != fmt.Sprint(s.Ports[0].Target) {
+			t.Errorf("%s: ports %+v, want one port of the form 127.0.0.1:<port>:<port>", name, s.Ports)
+		}
+		if len(s.Volumes) != 1 || s.Volumes[0].Type != "volume" || s.Volumes[0].Source == "" {
+			t.Errorf("%s: volumes %+v, want exactly one named volume", name, s.Volumes)
+			continue
+		}
+		if other, dup := seen[s.Volumes[0].Source]; dup {
+			t.Errorf("%s and %s share the volume %s", name, other, s.Volumes[0].Source)
+		}
+		seen[s.Volumes[0].Source] = name
+	}
+
+	compose("build")
+	compose("up", "-d")
+	waitFor(t, 120*time.Second, "height >= 1 on every node", allHeightAtLeast(addrs, 1))
+	if t.Failed() {
+		t.Logf("compose logs:\n%s", compose("logs", "--no-color", "--tail", "20"))
+	}
+}

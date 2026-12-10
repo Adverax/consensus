@@ -1,11 +1,22 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file guides Claude Code (claude.ai/code) in this repository.
 
-## Project status
+## Project
 
-This repository is newly initialized: it contains only a placeholder `README.md` ("# consensus") and no source code, build configuration, or tests yet. There are no build, lint, or test commands to document.
+A BFT consensus node in Go (module `github.com/adverax/consensus`), standard library only (no `go.sum`, no `require` line; `make stdlib-guard` enforces this). Design, contracts and decisions are in `proven/architecture/` (`contracts.md`, `adr/`, `backend-conventions.md`, `threat-model.md`). The contracts C1-C4 and C10 are frozen: do not change them without a new contract revision. `proven/` belongs to the coordinator; `docs/description.md` is a private owner file.
 
-The checkout lives at `$GOPATH/src/github.com/adverax/consensus`, so the expected module path is `github.com/adverax/consensus` if this becomes a Go project. Confirm the language and layout with the user before scaffolding.
+## Commands
 
-Update this file with build/test commands and architecture notes once code is added.
+- Build: `make build` (or `go build ./...`).
+- Tests: `go test -race ./...` (`make test`); on Linux in the pinned golang container: `make test-linux`.
+- Static checks and security baseline: `make check` (gofmt, vet, staticcheck, stdlib guard), `make vuln`, `make secrets`. `make tools` installs the pinned tool versions.
+- Fuzz: `make fuzz FUZZTIME=30s`.
+- Simulation: `go run ./cmd/sim -seed 42`, `go run ./cmd/sim -mode quick|full [-seeds k] [-base n]` (`make sim-full`). Exit codes: 0 pass, 1 invariant failure, 2 usage.
+- Local cluster: `make demo` (4 processes on 127.0.0.1, keys in the ignored `.demo/`, status on `127.0.0.1:27000..27003/status`). End-to-end checks: `make demo-smoke`, `make compose-smoke` (needs Docker; the e2e tests have the build tag `e2e`).
+- File system check (ADR-0005) on a Docker named volume: `make fscheck`.
+- Keys and genesis: `consensusctl keygen --n <n> --out <dir>`. Never commit keys or demo data.
+
+## Architecture
+
+Layering (ADR-0003, enforced by `internal/archtest`): `types` <- domain packages (`consensus`, `chain`, `app`, `wal`, ...) <- `node` <- runtimes (`runtime`, `transport`, `api`, `sim`) <- `cmd/*`. The core and the node have no goroutines, no wall-clock time and no I/O (ADR-0002); `go` statements are only in `transport`, `runtime`, `api`, `cmd/*` and `sim/runner`. `cmd/node` must not depend on `internal/byzantine`.

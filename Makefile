@@ -14,8 +14,18 @@ GITLEAKS_VERSION := v8.30.1
 
 FUZZTIME ?= 30s
 
+# The e2e build tag adds the process tests of e2e/ to vet, staticcheck and the stdlib guard.
+TAGS := -tags e2e
+
+# The pinned builder image (ADR-0001): the same tag and digest as the Dockerfile.
+GOLANG_IMAGE := golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4
+
+# The ignored demo directory (keys and logs, never committed: C-04, T-17).
+DEMO_DIR := .demo
+BIN_DIR := bin
+
 .PHONY: all build tools check fmt-check vet staticcheck stdlib-guard vuln secrets test fuzz \
-	sim-full demo demo-smoke compose-smoke test-linux
+	sim-full demo demo-smoke compose-smoke test-linux fscheck
 
 all: build check test
 
@@ -42,17 +52,17 @@ fmt-check:
 	@bad="$$(gofmt -l .)"; if [ -n "$$bad" ]; then echo "gofmt: these files need formatting:"; echo "$$bad"; exit 1; fi
 
 vet:
-	$(GO) vet ./...
+	$(GO) vet $(TAGS) ./...
 
 staticcheck:
 	$(call need_tool,staticcheck,-version,$(STATICCHECK_VERSION))
-	staticcheck ./...
+	staticcheck $(TAGS) ./...
 
 # PC-13: no package outside the standard library and this module (test
 # dependencies included), no go.sum, no require or replace line in go.mod.
 # `go list -e` lists an unresolved import, so that the filter prints its name.
 stdlib-guard:
-	@out="$$($(GO) list -e -deps -test -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./...)" || { echo "stdlib guard: go list failed"; exit 1; }; \
+	@out="$$($(GO) list $(TAGS) -e -deps -test -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./...)" || { echo "stdlib guard: go list failed"; exit 1; }; \
 	bad="$$(printf '%s\n' "$$out" | grep -v '^$$' | grep -E -v '^github\.com/adverax/consensus([/ .[]|$$)' || true)"; \
 	if [ -n "$$bad" ]; then echo "stdlib guard: packages outside the standard library and $(MODULE):"; echo "$$bad"; exit 1; fi; \
 	if [ -e go.sum ]; then echo "stdlib guard: go.sum exists"; exit 1; fi; \
@@ -83,6 +93,44 @@ fuzz:
 sim-full:
 	$(GO) run ./cmd/sim -mode full
 
-# Later slices replace these targets.
-demo demo-smoke compose-smoke test-linux:
-	@echo "make $@: implemented in slice S2/S3 (not part of slice S1)"; exit 1
+# `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
+# processes on 127.0.0.1. Ctrl-C stops them. Logs: $(DEMO_DIR)/node<i>.log.
+# Status: curl 127.0.0.1:27000/status (ports 27000..27003).
+demo:
+	$(GO) build -o $(BIN_DIR)/node ./cmd/node
+	$(GO) build -o $(BIN_DIR)/consensusctl ./cmd/consensusctl
+	rm -rf .demo
+	$(BIN_DIR)/consensusctl keygen --n 4 --out $(DEMO_DIR)
+	@pids=""; trap 'kill $$pids 2>/dev/null; wait' INT TERM EXIT; \
+	for i in 0 1 2 3; do \
+		$(BIN_DIR)/node -genesis $(DEMO_DIR)/genesis.json -key $(DEMO_DIR)/node$$i.key -index $$i 2> $(DEMO_DIR)/node$$i.log & \
+		pids="$$pids $$!"; \
+	done; \
+	echo "4 nodes run; logs in $(DEMO_DIR)/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
+	wait
+
+# Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
+demo-smoke:
+	$(GO) test $(TAGS) -count=1 -timeout 5m -v -run '^TestDemoSmoke$$' ./e2e
+
+# Compose end-to-end test (AC-13): build, up, poll /status, check ports and volumes, down -v.
+compose-smoke:
+	$(GO) test $(TAGS) -count=1 -timeout 15m -v -run '^TestComposeSmoke$$' ./e2e
+
+# All tests on Linux, in the pinned golang container (NFR-09). The repository is
+# mounted read-only; the build cache and the file system check volume are named volumes.
+test-linux:
+	docker volume create consensus-gocache >/dev/null
+	docker volume create consensus-fscheck >/dev/null
+	docker run --rm -v "$(CURDIR)":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
+		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src $(GOLANG_IMAGE) go test -race -count=1 ./...
+
+# The file system check of ADR-0005 on a Docker named volume (AC-14). It prints
+# the file system type of the volume. The target fails if the test did not pass.
+fscheck:
+	docker volume create consensus-gocache >/dev/null
+	docker volume create consensus-fscheck >/dev/null
+	@out="$$(docker run --rm -v "$(CURDIR)":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
+		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src $(GOLANG_IMAGE) \
+		go test -count=1 -v -run '^TestFilesystemAtomicReplace$$' ./internal/wal 2>&1)" || { echo "$$out"; exit 1; }; \
+	echo "$$out"; echo "$$out" | grep -q -- '--- PASS: TestFilesystemAtomicReplace' || { echo "fscheck: the test did not pass"; exit 1; }
