@@ -1,0 +1,3159 @@
+diff --git a/internal/archtest/arch_test.go b/internal/archtest/arch_test.go
+index 2109042..fe0b279 100644
+--- a/internal/archtest/arch_test.go
++++ b/internal/archtest/arch_test.go
+@@ -317,7 +317,7 @@ func TestNodeBinaryHasNoByzantine(t *testing.T) {
+ 		t.Fatalf("go list -deps ./cmd/node: %v", err)
+ 	}
+ 	for _, line := range strings.Split(string(out), "\n") {
+-		if strings.Contains(line, "internal/byzantine") {
++		if strings.Contains(line, "internal/byzantine") || strings.HasSuffix(line, "internal/sim") || strings.Contains(line, "internal/sim/") {
+ 			t.Errorf("cmd/node depends on %s", line)
+ 		}
+ 	}
+diff --git a/internal/sim/disk.go b/internal/sim/disk.go
+new file mode 100644
+index 0000000..885c030
+--- /dev/null
++++ b/internal/sim/disk.go
+@@ -0,0 +1,858 @@
++package sim
++
++import (
++	"errors"
++	"io/fs"
++	"math/rand/v2"
++	"path"
++	"sort"
++	"strings"
++
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// This file is the sim disk model (skeleton.md, test strategy, row
++// "Crash/restart"; goal sim-faults R-05..R-07). It implements the disk port of
++// contract C11 (wal.Disk) and adds the test API below. The model is
++// deterministic: all choices come from the seed, and it never iterates a map.
++//
++// Test API (internal to the sim, not part of C11):
++//   - NewDisk(seed), Mkdir (durable empty directory, test setup), Clone.
++//   - ProcessCrash (PC): keep the current state, invalidate all handles.
++//   - PowerLoss (PL): files return to synced content with a torn part of the
++//     unsynced range; each directory returns to its synced entries plus a subset
++//     of its unsynced operations in some order (A-06). PowerLossPlan pins the
++//     choices; Arrangements enumerates the directory choices.
++//   - Inject: one-shot fault on any port operation (A-07), also the fsync-error
++//     mode SyncLost for a file Sync (R-06).
++//   - FlipBit, Cut, Delete: corruption injection (not port operations).
++//   - Log: the log of port calls. Boundaries and CrashStates: enumeration of
++//     each operation boundary of a procedure for both crash types (R-07).
++
++var _ wal.Disk = (*Disk)(nil)
++
++// Op is a disk port operation.
++type Op int
++
++const (
++	OpCreateExcl Op = iota + 1
++	OpOpenWrite
++	OpWrite
++	OpSync
++	OpClose
++	OpRename
++	OpRemove
++	OpReadFile
++	OpReadDir
++	OpOpenDir
++	OpDirSync
++	OpDirClose
++)
++
++// FaultMode says what an injected error does.
++type FaultMode int
++
++const (
++	NoEffect       FaultMode = iota // the state is as before the call
++	EffectOccurred                  // the state is as after a successful call (a write: a prefix)
++	SyncLost                        // OpSync only: the error mode of R-06; the data of this Sync never becomes durable
++)
++
++// Fault is a one-shot injected error. N > 0 selects the call by its 1-based
++// number in the log; N = 0 selects the first call with this Op and Path.
++// Path is "dir/name"; handle operations use the path of the open; Rename uses
++// "dir/from"; directory operations use dir.
++type Fault struct {
++	N      int
++	Op     Op
++	Path   string
++	Mode   FaultMode
++	Prefix int // EffectOccurred write: the number of bytes written
++}
++
++// ErrInjected is the error of an injected fault.
++var ErrInjected = errors.New("sim disk: injected fault")
++
++// OpRecord is one port call in the log. Failed is true when it returned an error.
++type OpRecord struct {
++	Op     Op
++	Path   string
++	To     string // Rename: "dir/to"
++	Failed bool
++}
++
++// TornForm is the form of the torn part of an unsynced range at a power loss.
++type TornForm int
++
++const (
++	TornSeeded  TornForm = iota // the seed selects the form and k
++	TornPrefix                  // keep the first K bytes of the unsynced range
++	TornZero                    // each byte of the unsynced range reads as zero
++	TornGarbage                 // each byte of the unsynced range is a seeded random byte
++)
++
++// Torn selects the torn part. K applies to TornPrefix only (clamped to the range).
++type Torn struct {
++	Form TornForm
++	K    int
++}
++
++// PowerLossPlan pins the choices of a power loss. Dirs maps a directory to the
++// indices of its unsynced operations in apply order; an absent directory gets a
++// seeded choice. The zero plan is all choices seeded.
++type PowerLossPlan struct {
++	Torn Torn
++	Dirs map[string][]int
++}
++
++type span struct{ lo, hi int }
++
++func (s span) empty() bool { return s.hi <= s.lo }
++
++func union(a, b span) span {
++	if a.empty() {
++		return b
++	}
++	if b.empty() {
++		return a
++	}
++	return span{min(a.lo, b.lo), max(a.hi, b.hi)}
++}
++
++type inode struct {
++	id     int
++	cur    []byte
++	synced []byte
++	dirty  span // written since the last Sync
++	lost   span // data of a failed Sync (SyncLost): never durable
++	gone   bool // removed by Delete
++}
++
++// unsynced is the unsynced range of the file.
++func (n *inode) unsynced() span {
++	s := union(n.dirty, n.lost)
++	s.hi = min(s.hi, len(n.cur))
++	if s.lo >= s.hi {
++		return span{}
++	}
++	return s
++}
++
++type opKind int
++
++const (
++	opCreate opKind = iota + 1
++	opUnlink
++	opRename
++)
++
++// dirOp is one unsynced directory operation (A-06): create = link(name, ino);
++// remove = unlink(name); rename = link(to, ino) and unlink(name) in one step.
++type dirOp struct {
++	kind     opKind
++	name, to string
++	ino      *inode
++}
++
++type dirState struct {
++	cur, synced map[string]*inode
++	ops         []dirOp
++}
++
++func apply(m map[string]*inode, op dirOp) {
++	switch op.kind {
++	case opCreate:
++		if !op.ino.gone {
++			m[op.name] = op.ino
++		}
++	case opUnlink:
++		delete(m, op.name)
++	case opRename:
++		if !op.ino.gone {
++			m[op.to] = op.ino
++		}
++		if m[op.name] == op.ino {
++			delete(m, op.name)
++		}
++	}
++}
++
++// Disk is the sim disk model.
++type Disk struct {
++	pcg    *rand.PCG
++	rng    *rand.Rand
++	inodes []*inode
++	dirs   map[string]*dirState
++	epoch  int // handles of an earlier epoch are closed
++	log    []OpRecord
++	faults []Fault
++	limit  int // >= 0: only this many calls are served (Boundaries)
++}
++
++// NewDisk returns an empty disk. All random choices come from seed.
++func NewDisk(seed uint64) *Disk {
++	pcg := rand.NewPCG(seed, 0x6469736b6d6f6465)
++	return &Disk{pcg: pcg, rng: rand.New(pcg), dirs: map[string]*dirState{}, limit: -1}
++}
++
++// Mkdir makes a durable empty directory. It is test setup, not a port call.
++func (d *Disk) Mkdir(dir string) error {
++	if !fs.ValidPath(dir) {
++		return pathErr("mkdir", dir, fs.ErrInvalid)
++	}
++	if d.dirs[dir] != nil {
++		return pathErr("mkdir", dir, fs.ErrExist)
++	}
++	d.dirs[dir] = &dirState{cur: map[string]*inode{}, synced: map[string]*inode{}}
++	return nil
++}
++
++func pathErr(op, p string, err error) error { return &fs.PathError{Op: op, Path: p, Err: err} }
++
++func (d *Disk) sortedDirs() []string {
++	names := make([]string, 0, len(d.dirs))
++	for n := range d.dirs {
++		names = append(names, n)
++	}
++	sort.Strings(names)
++	return names
++}
++
++func sortedNames(m map[string]*inode) []string {
++	names := make([]string, 0, len(m))
++	for n := range m {
++		names = append(names, n)
++	}
++	sort.Strings(names)
++	return names
++}
++
++// Clone returns a deep copy, also of the random state. Handles are not copied.
++func (d *Disk) Clone() *Disk {
++	b, err := d.pcg.MarshalBinary()
++	if err != nil {
++		panic(err)
++	}
++	pcg := new(rand.PCG)
++	if err := pcg.UnmarshalBinary(b); err != nil {
++		panic(err)
++	}
++	c := &Disk{pcg: pcg, rng: rand.New(pcg), dirs: map[string]*dirState{}, epoch: d.epoch, limit: d.limit}
++	for _, n := range d.inodes {
++		m := *n
++		m.cur = append([]byte(nil), n.cur...)
++		m.synced = append([]byte(nil), n.synced...)
++		c.inodes = append(c.inodes, &m)
++	}
++	cp := func(m map[string]*inode) map[string]*inode {
++		r := make(map[string]*inode, len(m))
++		for k, v := range m {
++			r[k] = c.inodes[v.id]
++		}
++		return r
++	}
++	for name, ds := range d.dirs {
++		nd := &dirState{cur: cp(ds.cur), synced: cp(ds.synced)}
++		for _, op := range ds.ops {
++			if op.ino != nil {
++				op.ino = c.inodes[op.ino.id]
++			}
++			nd.ops = append(nd.ops, op)
++		}
++		c.dirs[name] = nd
++	}
++	c.log = append([]OpRecord(nil), d.log...)
++	c.faults = append([]Fault(nil), d.faults...)
++	return c
++}
++
++// Log returns a copy of the log of port calls.
++func (d *Disk) Log() []OpRecord { return append([]OpRecord(nil), d.log...) }
++
++// Inject adds a one-shot fault: the first matching call returns an error.
++func (d *Disk) Inject(f Fault) {
++	if f.Mode == SyncLost && f.Op != OpSync {
++		panic("sim disk: SyncLost applies to OpSync only")
++	}
++	d.faults = append(d.faults, f)
++}
++
++// begin logs a call and returns the fault that selects it. blocked is true when
++// the boundary limit stops the call (it is not logged).
++func (d *Disk) begin(op Op, p, to string) (idx int, f *Fault, blocked bool) {
++	if d.limit >= 0 && len(d.log) >= d.limit {
++		return 0, nil, true
++	}
++	d.log = append(d.log, OpRecord{Op: op, Path: p, To: to})
++	idx = len(d.log) - 1
++	for i, ft := range d.faults {
++		if (ft.N > 0 && ft.N == idx+1) || (ft.N == 0 && ft.Op == op && ft.Path == p) {
++			d.faults = append(d.faults[:i:i], d.faults[i+1:]...)
++			return idx, &ft, false
++		}
++	}
++	return idx, nil, false
++}
++
++// call runs one port operation with logging and fault injection. run gets the
++// selected fault (nil if none, never NoEffect).
++func (d *Disk) call(op Op, p, to string, run func(f *Fault) error) error {
++	idx, f, blocked := d.begin(op, p, to)
++	if blocked {
++		return ErrInjected
++	}
++	var err error
++	if f != nil && f.Mode == NoEffect {
++		err = ErrInjected
++	} else {
++		err = run(f)
++		if err == nil && f != nil && f.Mode == EffectOccurred {
++			err = ErrInjected
++		}
++	}
++	d.log[idx].Failed = err != nil
++	return err
++}
++
++func validName(name string) bool {
++	return name != "" && name != "." && name != ".." && !strings.Contains(name, "/")
++}
++
++// lookup checks dir and the names, in the order of C11: invalid, then absent dir.
++func (d *Disk) lookup(op, dir string, names ...string) (*dirState, error) {
++	if !fs.ValidPath(dir) {
++		return nil, pathErr(op, dir, fs.ErrInvalid)
++	}
++	for _, n := range names {
++		if !validName(n) {
++			return nil, pathErr(op, path.Join(dir, n), fs.ErrInvalid)
++		}
++	}
++	ds := d.dirs[dir]
++	if ds == nil {
++		return nil, pathErr(op, dir, fs.ErrNotExist)
++	}
++	return ds, nil
++}
++
++func (d *Disk) newInode(ds *dirState, name string) *inode {
++	n := &inode{id: len(d.inodes)}
++	d.inodes = append(d.inodes, n)
++	ds.cur[name] = n
++	ds.ops = append(ds.ops, dirOp{kind: opCreate, name: name, ino: n})
++	return n
++}
++
++// CreateExcl implements wal.Disk.
++func (d *Disk) CreateExcl(dir, name string) (wal.File, error) {
++	var h *fileHandle
++	p := path.Join(dir, name)
++	err := d.call(OpCreateExcl, p, "", func(*Fault) error {
++		ds, err := d.lookup("create", dir, name)
++		if err != nil {
++			return err
++		}
++		if ds.cur[name] != nil {
++			return pathErr("create", p, fs.ErrExist)
++		}
++		h = &fileHandle{d: d, epoch: d.epoch, ino: d.newInode(ds, name), path: p}
++		return nil
++	})
++	if err != nil {
++		return nil, err
++	}
++	return h, nil
++}
++
++// OpenWrite implements wal.Disk.
++func (d *Disk) OpenWrite(dir, name string, truncate bool) (wal.File, error) {
++	var h *fileHandle
++	p := path.Join(dir, name)
++	err := d.call(OpOpenWrite, p, "", func(*Fault) error {
++		ds, err := d.lookup("open", dir, name)
++		if err != nil {
++			return err
++		}
++		n := ds.cur[name]
++		if n == nil {
++			n = d.newInode(ds, name)
++		} else if truncate {
++			// A truncation is not durable until a durable Sync.
++			n.cur = nil
++			n.dirty = span{}
++		}
++		h = &fileHandle{d: d, epoch: d.epoch, ino: n, path: p}
++		return nil
++	})
++	if err != nil {
++		return nil, err
++	}
++	return h, nil
++}
++
++// Rename implements wal.Disk.
++func (d *Disk) Rename(dir, from, to string) error {
++	return d.call(OpRename, path.Join(dir, from), path.Join(dir, to), func(*Fault) error {
++		ds, err := d.lookup("rename", dir, from, to)
++		if err != nil {
++			return err
++		}
++		n := ds.cur[from]
++		if n == nil {
++			return pathErr("rename", path.Join(dir, from), fs.ErrNotExist)
++		}
++		if from == to {
++			return nil
++		}
++		ds.cur[to] = n
++		delete(ds.cur, from)
++		ds.ops = append(ds.ops, dirOp{kind: opRename, name: from, to: to, ino: n})
++		return nil
++	})
++}
++
++// Remove implements wal.Disk.
++func (d *Disk) Remove(dir, name string) error {
++	return d.call(OpRemove, path.Join(dir, name), "", func(*Fault) error {
++		ds, err := d.lookup("remove", dir, name)
++		if err != nil {
++			return err
++		}
++		if ds.cur[name] == nil {
++			return pathErr("remove", path.Join(dir, name), fs.ErrNotExist)
++		}
++		delete(ds.cur, name)
++		ds.ops = append(ds.ops, dirOp{kind: opUnlink, name: name})
++		return nil
++	})
++}
++
++// ReadFile implements wal.Disk.
++func (d *Disk) ReadFile(dir, name string) ([]byte, error) {
++	var out []byte
++	err := d.call(OpReadFile, path.Join(dir, name), "", func(*Fault) error {
++		ds, err := d.lookup("read", dir, name)
++		if err != nil {
++			return err
++		}
++		n := ds.cur[name]
++		if n == nil {
++			return pathErr("read", path.Join(dir, name), fs.ErrNotExist)
++		}
++		out = append([]byte{}, n.cur...)
++		return nil
++	})
++	if err != nil {
++		return nil, err
++	}
++	return out, nil
++}
++
++// ReadDir implements wal.Disk.
++func (d *Disk) ReadDir(dir string) ([]string, error) {
++	var out []string
++	err := d.call(OpReadDir, dir, "", func(*Fault) error {
++		ds, err := d.lookup("readdir", dir)
++		if err != nil {
++			return err
++		}
++		out = sortedNames(ds.cur)
++		return nil
++	})
++	if err != nil {
++		return nil, err
++	}
++	return out, nil
++}
++
++// OpenDir implements wal.Disk.
++func (d *Disk) OpenDir(dir string) (wal.Dir, error) {
++	var h *dirHandle
++	err := d.call(OpOpenDir, dir, "", func(*Fault) error {
++		ds, err := d.lookup("opendir", dir)
++		if err != nil {
++			return err
++		}
++		h = &dirHandle{d: d, epoch: d.epoch, ds: ds, dir: dir}
++		return nil
++	})
++	if err != nil {
++		return nil, err
++	}
++	return h, nil
++}
++
++type fileHandle struct {
++	d      *Disk
++	epoch  int
++	ino    *inode
++	path   string
++	pos    int
++	closed bool
++}
++
++func (h *fileHandle) check(op string) error {
++	if h.closed || h.epoch != h.d.epoch {
++		return pathErr(op, h.path, fs.ErrClosed)
++	}
++	return nil
++}
++
++func (h *fileHandle) Write(p []byte) (int, error) {
++	n := 0
++	err := h.d.call(OpWrite, h.path, "", func(f *Fault) error {
++		if err := h.check("write"); err != nil {
++			return err
++		}
++		n = len(p)
++		if f != nil {
++			n = min(max(f.Prefix, 0), len(p))
++		}
++		ino := h.ino
++		if end := h.pos + n; end > len(ino.cur) {
++			ino.cur = append(ino.cur, make([]byte, end-len(ino.cur))...)
++		}
++		copy(ino.cur[h.pos:], p[:n])
++		if n > 0 {
++			ino.dirty = union(ino.dirty, span{h.pos, h.pos + n})
++		}
++		h.pos += n
++		return nil
++	})
++	return n, err
++}
++
++func (h *fileHandle) Sync() error {
++	return h.d.call(OpSync, h.path, "", func(f *Fault) error {
++		if err := h.check("sync"); err != nil {
++			return err
++		}
++		if f != nil && f.Mode == SyncLost {
++			h.ino.lost = union(h.ino.lost, h.ino.dirty)
++			h.ino.dirty = span{}
++			return ErrInjected
++		}
++		h.ino.sync()
++		return nil
++	})
++}
++
++// sync makes the current content durable, except the data of a failed Sync.
++func (n *inode) sync() {
++	size := len(n.cur)
++	if l := n.lost; !l.empty() && l.lo < size && l.hi >= size {
++		size = max(l.lo, min(len(n.synced), size))
++	}
++	ns := make([]byte, size)
++	copy(ns, n.cur)
++	for i := n.lost.lo; i < min(n.lost.hi, size); i++ {
++		ns[i] = 0
++		if i < len(n.synced) {
++			ns[i] = n.synced[i]
++		}
++	}
++	n.synced = ns
++	n.dirty = span{}
++}
++
++func (h *fileHandle) Close() error {
++	return h.d.call(OpClose, h.path, "", func(*Fault) error {
++		if err := h.check("close"); err != nil {
++			return err
++		}
++		h.closed = true
++		return nil
++	})
++}
++
++type dirHandle struct {
++	d      *Disk
++	epoch  int
++	ds     *dirState
++	dir    string
++	closed bool
++}
++
++func (h *dirHandle) check(op string) error {
++	if h.closed || h.epoch != h.d.epoch {
++		return pathErr(op, h.dir, fs.ErrClosed)
++	}
++	return nil
++}
++
++func (h *dirHandle) Sync() error {
++	return h.d.call(OpDirSync, h.dir, "", func(*Fault) error {
++		if err := h.check("syncdir"); err != nil {
++			return err
++		}
++		h.ds.synced = make(map[string]*inode, len(h.ds.cur))
++		for k, v := range h.ds.cur {
++			h.ds.synced[k] = v
++		}
++		h.ds.ops = nil
++		return nil
++	})
++}
++
++func (h *dirHandle) Close() error {
++	return h.d.call(OpDirClose, h.dir, "", func(*Fault) error {
++		if err := h.check("closedir"); err != nil {
++			return err
++		}
++		h.closed = true
++		return nil
++	})
++}
++
++// ProcessCrash is a process crash (PC): the page cache stays, so the current
++// state stays. All handles are closed.
++func (d *Disk) ProcessCrash() { d.epoch++ }
++
++// UnsyncedLen is the length of the unsynced range of a file (0 if none or absent).
++func (d *Disk) UnsyncedLen(dir, name string) int {
++	if ds := d.dirs[dir]; ds != nil {
++		if n := ds.cur[name]; n != nil {
++			s := n.unsynced()
++			return s.hi - s.lo
++		}
++	}
++	return 0
++}
++
++// PowerLoss is a power loss (PL). Files return to their synced content plus
++// the torn part of the unsynced range; each directory returns to its synced
++// entries plus a subset of its unsynced operations in some order (A-06).
++// All handles are closed.
++func (d *Disk) PowerLoss(p PowerLossPlan) {
++	d.epoch++
++	for _, name := range d.sortedDirs() {
++		ds := d.dirs[name]
++		var idx []int
++		if pinned, ok := p.Dirs[name]; ok {
++			idx = pinned
++		} else {
++			idx = d.seededChoice(len(ds.ops))
++		}
++		m := make(map[string]*inode, len(ds.synced))
++		for k, v := range ds.synced {
++			m[k] = v
++		}
++		for _, i := range idx {
++			apply(m, ds.ops[i])
++		}
++		ds.cur, ds.ops = m, nil
++		ds.synced = make(map[string]*inode, len(m))
++		for k, v := range m {
++			ds.synced[k] = v
++		}
++	}
++	for _, n := range d.inodes {
++		n.powerLoss(d.rng, p.Torn)
++	}
++}
++
++// seededChoice picks a subset of m operations, in a shuffled order.
++func (d *Disk) seededChoice(m int) []int {
++	var idx []int
++	for i := 0; i < m; i++ {
++		if d.rng.IntN(2) == 1 {
++			idx = append(idx, i)
++		}
++	}
++	d.rng.Shuffle(len(idx), func(a, b int) { idx[a], idx[b] = idx[b], idx[a] })
++	return idx
++}
++
++func (n *inode) powerLoss(rng *rand.Rand, t Torn) {
++	res := append([]byte(nil), n.synced...)
++	if s := n.unsynced(); !s.empty() {
++		m := s.hi - s.lo
++		form, k := t.Form, t.K
++		if form == TornSeeded {
++			form = TornForm(1 + rng.IntN(3))
++			k = rng.IntN(m + 1)
++		}
++		k = min(max(k, 0), m)
++		var kept []byte
++		switch form {
++		case TornPrefix:
++			kept = n.cur[s.lo : s.lo+k]
++		case TornZero:
++			kept = make([]byte, m)
++		case TornGarbage:
++			kept = make([]byte, m)
++			for i := range kept {
++				kept[i] = byte(rng.UintN(256))
++			}
++		}
++		if end := s.lo + len(kept); end > len(res) {
++			res = append(res, make([]byte, end-len(res))...)
++		}
++		copy(res[s.lo:], kept)
++	}
++	n.cur, n.synced = res, append([]byte(nil), res...)
++	n.dirty, n.lost = span{}, span{}
++}
++
++// Arrangements lists the directory choices of a power loss: the product over
++// the directories of each subset of the unsynced operations in each order
++// (1, 2, 5 and 16 for 0, 1, 2 and 3 operations in one directory). Torn is
++// not set.
++func (d *Disk) Arrangements() []PowerLossPlan {
++	plans := []PowerLossPlan{{Dirs: map[string][]int{}}}
++	for _, name := range d.sortedDirs() {
++		m := len(d.dirs[name].ops)
++		if m == 0 {
++			continue
++		}
++		var next []PowerLossPlan
++		for _, p := range plans {
++			for _, order := range subsetOrders(m) {
++				q := PowerLossPlan{Dirs: make(map[string][]int, len(p.Dirs)+1)}
++				for k, v := range p.Dirs {
++					q.Dirs[k] = v
++				}
++				q.Dirs[name] = order
++				next = append(next, q)
++			}
++		}
++		plans = next
++	}
++	return plans
++}
++
++// subsetOrders lists each subset of 0..m-1 in each order.
++func subsetOrders(m int) [][]int {
++	var out [][]int
++	for mask := 0; mask < 1<<m; mask++ {
++		var sel []int
++		for i := 0; i < m; i++ {
++			if mask&(1<<i) != 0 {
++				sel = append(sel, i)
++			}
++		}
++		out = append(out, permutations(sel)...)
++	}
++	return out
++}
++
++func permutations(s []int) [][]int {
++	if len(s) <= 1 {
++		return [][]int{append([]int(nil), s...)}
++	}
++	var out [][]int
++	for i := range s {
++		rest := append(append([]int(nil), s[:i]...), s[i+1:]...)
++		for _, p := range permutations(rest) {
++			out = append(out, append([]int{s[i]}, p...))
++		}
++	}
++	return out
++}
++
++func (d *Disk) file(dir, name string) (*inode, error) {
++	if ds := d.dirs[dir]; ds != nil {
++		if n := ds.cur[name]; n != nil {
++			return n, nil
++		}
++	}
++	return nil, pathErr("corrupt", path.Join(dir, name), fs.ErrNotExist)
++}
++
++// FlipBit flips one bit of a file, in its current and synced content.
++func (d *Disk) FlipBit(dir, name string, off int64, bit uint) error {
++	n, err := d.file(dir, name)
++	if err != nil {
++		return err
++	}
++	if off < 0 || off >= int64(len(n.cur)) || bit > 7 {
++		return pathErr("flipbit", path.Join(dir, name), fs.ErrInvalid)
++	}
++	n.cur[off] ^= 1 << bit
++	if off < int64(len(n.synced)) {
++		n.synced[off] ^= 1 << bit
++	}
++	return nil
++}
++
++// Cut cuts a file at off, in its current and synced content.
++func (d *Disk) Cut(dir, name string, off int64) error {
++	n, err := d.file(dir, name)
++	if err != nil {
++		return err
++	}
++	if off < 0 || off > int64(len(n.cur)) {
++		return pathErr("cut", path.Join(dir, name), fs.ErrInvalid)
++	}
++	n.cur = n.cur[:off]
++	n.synced = n.synced[:min(int(off), len(n.synced))]
++	return nil
++}
++
++// Delete removes a file from the current and the synced entries, and its
++// unsynced links stay without effect.
++func (d *Disk) Delete(dir, name string) error {
++	n, err := d.file(dir, name)
++	if err != nil {
++		return err
++	}
++	n.gone = true
++	ds := d.dirs[dir]
++	delete(ds.cur, name)
++	delete(ds.synced, name)
++	return nil
++}
++
++// Boundaries runs proc on a new disk for each boundary k = 0..n, where n is the
++// number of port calls that a full run of proc makes after setup. At boundary k
++// the disk serves the first k calls; each later call returns ErrInjected, has
++// no effect and is not logged. The disks are before the crash: give them to
++// CrashStates. The error of proc is not examined.
++func Boundaries(seed uint64, setup func(*Disk), proc func(wal.Disk) error) []*Disk {
++	full := NewDisk(seed)
++	setup(full)
++	full.log = nil
++	_ = proc(full)
++	n := len(full.log)
++	disks := make([]*Disk, 0, n+1)
++	for k := 0; k <= n; k++ {
++		d := NewDisk(seed)
++		setup(d)
++		d.log = nil
++		d.limit = k
++		_ = proc(d)
++		disks = append(disks, d)
++	}
++	return disks
++}
++
++// CrashState is the state of a disk after a crash.
++type CrashState struct {
++	Type CrashType // CrashProcess, or CrashPower with Plan and Torn
++	Plan PowerLossPlan
++	Torn Torn
++	Disk *Disk
++}
++
++// CrashStates gives the state after a process crash, then the state after a
++// power loss for each arrangement and each torn form (the seeded form if torns
++// is empty). It works on clones. The boundary limit does not apply to them.
++func CrashStates(d *Disk, torns []Torn) []CrashState {
++	if len(torns) == 0 {
++		torns = []Torn{{}}
++	}
++	pc := d.Clone()
++	pc.limit = -1
++	pc.ProcessCrash()
++	states := []CrashState{{Type: CrashProcess, Disk: pc}}
++	for _, plan := range d.Arrangements() {
++		for _, t := range torns {
++			c := d.Clone()
++			c.limit = -1
++			plan.Torn = t
++			c.PowerLoss(plan)
++			states = append(states, CrashState{Type: CrashPower, Plan: plan, Torn: t, Disk: c})
++		}
++	}
++	return states
++}
+diff --git a/internal/sim/disk_enum_test.go b/internal/sim/disk_enum_test.go
+new file mode 100644
+index 0000000..631cde8
+--- /dev/null
++++ b/internal/sim/disk_enum_test.go
+@@ -0,0 +1,226 @@
++package sim
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"slices"
++	"testing"
++
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// The test-only copy of C5 WriteAtomic (steps 1-7) and its two mutants. This
++// is test code of the sim-faults task; the product WriteAtomic is the
++// wal-signguard task.
++type atomicVariant int
++
++const (
++	atomicC5 atomicVariant = iota
++	atomicW3               // write in place, no temp file
++	atomicW2               // no temp Sync before Rename
++)
++
++func writeAtomic(v atomicVariant, d wal.Disk, dir, name string, content []byte) error {
++	tmp := name + ".tmp"
++	if v == atomicW3 {
++		f, err := d.OpenWrite(dir, name, true)
++		if err != nil {
++			return err
++		}
++		if _, err := f.Write(content); err != nil {
++			return err
++		}
++		if err := f.Sync(); err != nil {
++			return err
++		}
++		return f.Close()
++	}
++	if err := d.Remove(dir, tmp); err != nil { // step 1: an absent temp is not an error
++		if !errors.Is(err, fs.ErrNotExist) {
++			return err
++		}
++	}
++	f, err := d.CreateExcl(dir, tmp) // step 2
++	if err != nil {
++		return err
++	}
++	if _, err := f.Write(content); err != nil { // step 3
++		return err
++	}
++	if v != atomicW2 {
++		if err := f.Sync(); err != nil { // step 4
++			return err
++		}
++	}
++	if err := f.Close(); err != nil { // step 5
++		return err
++	}
++	if err := d.Rename(dir, tmp, name); err != nil { // step 6
++		return err
++	}
++	h, err := d.OpenDir(dir) // step 7
++	if err != nil {
++		return err
++	}
++	if err := h.Sync(); err != nil {
++		return err
++	}
++	return h.Close()
++}
++
++const (
++	oldContent = "OLD-CONTENT-OLD"
++	newContent = "NEW-CONTENT-NEW-LONGER"
++)
++
++// atomicSetup: file d/f with durable old content; optionally a leftover temp
++// whose data is not durable.
++func atomicSetup(leftover bool) func(*Disk) {
++	return func(d *Disk) {
++		must := func(err error) {
++			if err != nil {
++				panic(err)
++			}
++		}
++		must(d.Mkdir("d"))
++		f, err := d.CreateExcl("d", "f")
++		must(err)
++		_, err = f.Write([]byte(oldContent))
++		must(err)
++		must(f.Sync())
++		must(f.Close())
++		if leftover {
++			g, err := d.CreateExcl("d", "f.tmp")
++			must(err)
++			_, err = g.Write([]byte("junk-junk"))
++			must(err)
++			must(g.Close())
++		}
++		h, err := d.OpenDir("d")
++		must(err)
++		must(h.Sync())
++		must(h.Close())
++	}
++}
++
++// c5Calls is the hand-written list of the disk port calls of C5 steps 1-7.
++func c5Calls(leftover bool) []OpRecord {
++	return []OpRecord{
++		{Op: OpRemove, Path: "d/f.tmp", Failed: !leftover}, // step 1
++		{Op: OpCreateExcl, Path: "d/f.tmp"},                // step 2
++		{Op: OpWrite, Path: "d/f.tmp"},                     // step 3
++		{Op: OpSync, Path: "d/f.tmp"},                      // step 4
++		{Op: OpClose, Path: "d/f.tmp"},                     // step 5
++		{Op: OpRename, Path: "d/f.tmp", To: "d/f"},         // step 6
++		{Op: OpOpenDir, Path: "d"},                         // step 7
++		{Op: OpDirSync, Path: "d"},
++		{Op: OpDirClose, Path: "d"},
++	}
++}
++
++// tornsOf lists the pinned torn forms for the unsynced files of a state: zero,
++// garbage and prefix k for k in {0, 1, length - 1}, with 0 <= k < length.
++func tornsOf(d *Disk) []Torn {
++	var torns []Torn
++	seen := map[Torn]bool{}
++	add := func(t Torn) {
++		if !seen[t] {
++			seen[t] = true
++			torns = append(torns, t)
++		}
++	}
++	for _, name := range []string{"f", "f.tmp"} {
++		u := d.UnsyncedLen("d", name)
++		if u == 0 {
++			continue
++		}
++		add(Torn{Form: TornZero})
++		add(Torn{Form: TornGarbage})
++		for _, k := range []int{0, 1, u - 1} {
++			if k >= 0 && k < u {
++				add(Torn{Form: TornPrefix, K: k})
++			}
++		}
++	}
++	return torns
++}
++
++// visit crashes at each operation boundary, with PC and with PL, and gives
++// each state to check. It returns the boundary disks.
++func visit(v atomicVariant, leftover bool, check func(k int, st CrashState)) []*Disk {
++	disks := Boundaries(11, atomicSetup(leftover), func(d wal.Disk) error {
++		return writeAtomic(v, d, "d", "f", []byte(newContent))
++	})
++	for k, d := range disks {
++		for _, st := range CrashStates(d, tornsOf(d)) {
++			check(k, st)
++		}
++	}
++	return disks
++}
++
++func TestWriteAtomicBoundaries(t *testing.T) { // AC-12, the copy of C5
++	for _, leftover := range []bool{false, true} {
++		want := c5Calls(leftover)
++		var states, pc, pl int
++		disks := visit(atomicC5, leftover, func(k int, st CrashState) {
++			states++
++			if st.Type == CrashProcess {
++				pc++
++			} else {
++				pl++
++			}
++			got, err := st.Disk.ReadFile("d", "f")
++			if err != nil || (string(got) != oldContent && string(got) != newContent) {
++				t.Errorf("leftover %v boundary %d %v plan %v torn %+v: final name holds %q, %v",
++					leftover, k, st.Type, st.Plan.Dirs, st.Torn, got, err)
++			}
++		})
++		if len(disks) != len(want)+1 {
++			t.Fatalf("leftover %v: %d boundaries, want %d", leftover, len(disks), len(want)+1)
++		}
++		for k, d := range disks {
++			if got := d.Log(); !slices.Equal(got, want[:k]) {
++				t.Errorf("leftover %v boundary %d: log %v, want %v", leftover, k, got, want[:k])
++			}
++		}
++		if pc != len(disks) || pl <= pc {
++			t.Errorf("leftover %v: %d PC states, %d PL states", leftover, pc, pl)
++		}
++		// The last boundary is the full run: the new content, also after a power loss.
++		last := disks[len(disks)-1]
++		if got := dskRead(last, "d", "f"); got != newContent {
++			t.Errorf("leftover %v: full run holds %q", leftover, got)
++		}
++	}
++}
++
++// bad reports the first visited state of a variant with other bytes, or no
++// file, under the final name.
++func bad(v atomicVariant, leftover bool) string {
++	var first string
++	visit(v, leftover, func(k int, st CrashState) {
++		got, err := st.Disk.ReadFile("d", "f")
++		if first == "" && (err != nil || (string(got) != oldContent && string(got) != newContent)) {
++			first = fmt.Sprintf("boundary %d %v plan %v torn %+v: %q, %v", k, st.Type, st.Plan.Dirs, st.Torn, got, err)
++		}
++	})
++	return first
++}
++
++func TestWriteAtomicMutantsAreFound(t *testing.T) { // AC-12, non-vacuity of the model
++	for _, m := range []struct {
++		name string
++		v    atomicVariant
++	}{{"W3 write in place", atomicW3}, {"W2 no temp Sync", atomicW2}} {
++		for _, leftover := range []bool{false, true} {
++			first := bad(m.v, leftover)
++			if first == "" {
++				t.Errorf("%s leftover %v: no visited state has other bytes", m.name, leftover)
++				continue
++			}
++			t.Logf("%s leftover %v: found at %s", m.name, leftover, first)
++		}
++	}
++}
+diff --git a/internal/sim/disk_test.go b/internal/sim/disk_test.go
+new file mode 100644
+index 0000000..415ce80
+--- /dev/null
++++ b/internal/sim/disk_test.go
+@@ -0,0 +1,792 @@
++package sim
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"reflect"
++	"strings"
++	"testing"
++)
++
++func dskMust(t *testing.T, err error) {
++	t.Helper()
++	if err != nil {
++		t.Fatal(err)
++	}
++}
++
++// dskPut makes a file with content; sync adds the file Sync.
++func dskPut(t *testing.T, d *Disk, dir, name, content string, sync bool) {
++	t.Helper()
++	f, err := d.CreateExcl(dir, name)
++	dskMust(t, err)
++	_, err = f.Write([]byte(content))
++	dskMust(t, err)
++	if sync {
++		dskMust(t, f.Sync())
++	}
++	dskMust(t, f.Close())
++}
++
++func dskDirSync(t *testing.T, d *Disk, dir string) {
++	t.Helper()
++	h, err := d.OpenDir(dir)
++	dskMust(t, err)
++	dskMust(t, h.Sync())
++	dskMust(t, h.Close())
++}
++
++// dskRead is the current content of a file, or "<absent>".
++func dskRead(d *Disk, dir, name string) string {
++	if ds := d.dirs[dir]; ds != nil {
++		if n := ds.cur[name]; n != nil {
++			return string(n.cur)
++		}
++	}
++	return "<absent>"
++}
++
++// dskDump is the current state of all directories, in sorted order.
++func dskDump(d *Disk) string {
++	var b strings.Builder
++	for _, dir := range d.sortedDirs() {
++		for _, name := range sortedNames(d.dirs[dir].cur) {
++			fmt.Fprintf(&b, "%s/%s=%q\n", dir, name, d.dirs[dir].cur[name].cur)
++		}
++	}
++	return b.String()
++}
++
++func TestDiskPortSemantics(t *testing.T) {
++	d := NewDisk(1)
++	dskMust(t, d.Mkdir("d"))
++	dskPut(t, d, "d", "a", "hello", true)
++
++	if _, err := d.CreateExcl("d", "a"); !errors.Is(err, fs.ErrExist) {
++		t.Fatalf("create over existing: %v", err)
++	}
++	dskPut(t, d, "d", "x.tmp", "t", false)
++	if _, err := d.CreateExcl("d", "x.tmp"); !errors.Is(err, fs.ErrExist) {
++		t.Fatalf("create over existing temp: %v", err)
++	}
++
++	f, err := d.OpenWrite("d", "a", false)
++	dskMust(t, err)
++	_, err = f.Write([]byte("HE"))
++	dskMust(t, err)
++	if got := dskRead(d, "d", "a"); got != "HEllo" {
++		t.Fatalf("open without truncate keeps the trailing bytes: %q", got)
++	}
++	dskMust(t, f.Close())
++	f, err = d.OpenWrite("d", "a", true)
++	dskMust(t, err)
++	_, err = f.Write([]byte("xy"))
++	dskMust(t, err)
++	if got, err := d.ReadFile("d", "a"); err != nil || string(got) != "xy" {
++		t.Fatalf("open with truncate: %q, %v", got, err)
++	}
++	dskMust(t, f.Close())
++	if f, err := d.OpenWrite("d", "new", false); err != nil || f == nil {
++		t.Fatalf("open creates: %v", err)
++	}
++
++	dskPut(t, d, "d", "b", "bbb", true)
++	dskMust(t, d.Rename("d", "b", "a"))
++	if got, _ := d.ReadFile("d", "a"); string(got) != "bbb" {
++		t.Fatalf("rename over existing: %q", got)
++	}
++	names, err := d.ReadDir("d")
++	dskMust(t, err)
++	if !reflect.DeepEqual(names, []string{"a", "new", "x.tmp"}) {
++		t.Fatalf("ReadDir: %v", names)
++	}
++	dskMust(t, d.Rename("d", "a", "a"))
++	if err := d.Rename("d", "zz", "zz"); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("rename x to x, absent: %v", err)
++	}
++	dskMust(t, d.Remove("d", "new"))
++
++	// Absent names and directories, invalid names.
++	if err := d.Remove("d", "nope"); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("remove absent: %v", err)
++	}
++	if _, err := d.ReadFile("d", "nope"); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("read absent: %v", err)
++	}
++	if err := d.Rename("d", "nope", "z"); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("rename absent: %v", err)
++	}
++	if _, err := d.ReadDir("nodir"); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("readdir absent dir: %v", err)
++	}
++	if _, err := d.CreateExcl("nodir", "a"); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("create in absent dir: %v", err)
++	}
++	if _, err := d.OpenDir("nodir"); !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("opendir absent: %v", err)
++	}
++	for _, bad := range []string{"", ".", "..", "a/b"} {
++		if _, err := d.CreateExcl("d", bad); !errors.Is(err, fs.ErrInvalid) {
++			t.Fatalf("name %q: %v", bad, err)
++		}
++	}
++
++	// Closed handles, and handles from before a crash.
++	f, err = d.OpenWrite("d", "h", false)
++	dskMust(t, err)
++	dskMust(t, f.Close())
++	if _, err := f.Write([]byte("x")); !errors.Is(err, fs.ErrClosed) {
++		t.Fatalf("write after close: %v", err)
++	}
++	if err := f.Sync(); !errors.Is(err, fs.ErrClosed) {
++		t.Fatalf("sync after close: %v", err)
++	}
++	if err := f.Close(); !errors.Is(err, fs.ErrClosed) {
++		t.Fatalf("second close: %v", err)
++	}
++	h, err := d.OpenDir("d")
++	dskMust(t, err)
++	dskMust(t, h.Close())
++	if err := h.Sync(); !errors.Is(err, fs.ErrClosed) {
++		t.Fatalf("dir sync after close: %v", err)
++	}
++	f2, _ := d.OpenWrite("d", "h", false)
++	h2, _ := d.OpenDir("d")
++	d.ProcessCrash()
++	if _, err := f2.Write([]byte("x")); !errors.Is(err, fs.ErrClosed) {
++		t.Fatalf("file handle from before a crash: %v", err)
++	}
++	if err := h2.Sync(); !errors.Is(err, fs.ErrClosed) {
++		t.Fatalf("dir handle from before a crash: %v", err)
++	}
++	d.PowerLoss(PowerLossPlan{})
++	f3, _ := d.OpenWrite("d", "h", false)
++	d.PowerLoss(PowerLossPlan{})
++	if err := f3.Close(); !errors.Is(err, fs.ErrClosed) {
++		t.Fatalf("handle from before a power loss: %v", err)
++	}
++}
++
++// Sequences for the crash tests. durable: all file data has Sync and all
++// directory operations have a directory Sync.
++var dskSeqs = []struct {
++	name    string
++	durable bool
++	run     func(t *testing.T, d *Disk)
++}{
++	{"create", true, func(t *testing.T, d *Disk) {
++		dskPut(t, d, "d", "a", "one", true)
++		dskDirSync(t, d, "d")
++	}},
++	{"rename-over", true, func(t *testing.T, d *Disk) {
++		dskPut(t, d, "d", "a", "old", true)
++		dskDirSync(t, d, "d")
++		dskPut(t, d, "d", "a.tmp", "new", true)
++		dskMust(t, d.Rename("d", "a.tmp", "a"))
++		dskDirSync(t, d, "d")
++	}},
++	{"remove", true, func(t *testing.T, d *Disk) {
++		dskPut(t, d, "d", "a", "old", true)
++		dskDirSync(t, d, "d")
++		dskMust(t, d.Remove("d", "a"))
++		dskDirSync(t, d, "d")
++	}},
++	{"unsynced", false, func(t *testing.T, d *Disk) {
++		dskPut(t, d, "d", "a", "one", false)
++	}},
++}
++
++func TestDiskProcessCrashKeepsCurrentState(t *testing.T) { // AC-09 (a)
++	for _, s := range dskSeqs {
++		d := NewDisk(3)
++		dskMust(t, d.Mkdir("d"))
++		s.run(t, d)
++		before := dskDump(d)
++		d.ProcessCrash()
++		if after := dskDump(d); after != before {
++			t.Errorf("%s: PC changed the state:\n%s\nafter:\n%s", s.name, before, after)
++		}
++	}
++}
++
++func TestDiskPowerLossAfterDurableSequence(t *testing.T) { // AC-09 (b)
++	for _, s := range dskSeqs {
++		if !s.durable {
++			continue
++		}
++		for seed := uint64(1); seed <= 10; seed++ {
++			d := NewDisk(seed)
++			dskMust(t, d.Mkdir("d"))
++			s.run(t, d)
++			before := dskDump(d)
++			d.PowerLoss(PowerLossPlan{})
++			if after := dskDump(d); after != before {
++				t.Errorf("%s seed %d: PL changed durable state:\n%s\nafter:\n%s", s.name, seed, before, after)
++			}
++		}
++	}
++}
++
++// tornDisk has file a with durable content AAAA and unsynced BBBBBBBB appended.
++func tornDisk(t *testing.T, seed uint64) *Disk {
++	d := NewDisk(seed)
++	dskMust(t, d.Mkdir("d"))
++	f, err := d.CreateExcl("d", "a")
++	dskMust(t, err)
++	_, err = f.Write([]byte("AAAA"))
++	dskMust(t, err)
++	dskMust(t, f.Sync())
++	dskDirSync(t, d, "d")
++	_, err = f.Write([]byte("BBBBBBBB"))
++	dskMust(t, err)
++	return d
++}
++
++func TestDiskPowerLossTornForms(t *testing.T) { // AC-09 (c)
++	forms := map[string]int{}
++	for seed := uint64(1); seed <= 60; seed++ {
++		d := tornDisk(t, seed)
++		if n := d.UnsyncedLen("d", "a"); n != 8 {
++			t.Fatalf("unsynced length %d", n)
++		}
++		d.PowerLoss(PowerLossPlan{})
++		got := dskRead(d, "d", "a")
++		if len(got) < 4 || len(got) > 12 || got[:4] != "AAAA" {
++			t.Fatalf("seed %d: synced bytes or length broken: %q", seed, got)
++		}
++		tail := got[4:]
++		switch {
++		case tail == strings.Repeat("B", len(tail)):
++			forms["prefix"]++
++		case len(tail) == 8 && tail == strings.Repeat("\x00", 8):
++			forms["zero"]++
++		default:
++			forms["garbage"]++
++		}
++	}
++	for _, f := range []string{"prefix", "zero", "garbage"} {
++		if forms[f] == 0 {
++			t.Errorf("torn form %s never occurred over the seeds: %v", f, forms)
++		}
++	}
++
++	pin := func(torn Torn) string {
++		d := tornDisk(t, 9)
++		d.PowerLoss(PowerLossPlan{Torn: torn})
++		return dskRead(d, "d", "a")
++	}
++	if got := pin(Torn{Form: TornPrefix, K: 3}); got != "AAAABBB" {
++		t.Errorf("prefix 3: %q", got)
++	}
++	if got := pin(Torn{Form: TornPrefix, K: 0}); got != "AAAA" {
++		t.Errorf("prefix 0: %q", got)
++	}
++	if got := pin(Torn{Form: TornZero}); got != "AAAA\x00\x00\x00\x00\x00\x00\x00\x00" {
++		t.Errorf("zero: %q", got)
++	}
++	g := pin(Torn{Form: TornGarbage})
++	if len(g) != 12 || g[:4] != "AAAA" || strings.Trim(g[4:], "B") == "" || strings.Trim(g[4:], "\x00") == "" {
++		t.Errorf("garbage: %q", g)
++	}
++	// A truncation is not durable until a durable Sync: the synced content returns.
++	d := NewDisk(2)
++	dskMust(t, d.Mkdir("d"))
++	dskPut(t, d, "d", "a", "AAAA", true)
++	dskDirSync(t, d, "d")
++	_, err := d.OpenWrite("d", "a", true)
++	dskMust(t, err)
++	d.PowerLoss(PowerLossPlan{})
++	if got := dskRead(d, "d", "a"); got != "AAAA" {
++		t.Errorf("truncation without Sync survived: %q", got)
++	}
++}
++
++// dskLabels is the current entries of a directory as name=content.
++func dskLabels(d *Disk, dir string) string {
++	var out []string
++	for _, n := range sortedNames(d.dirs[dir].cur) {
++		out = append(out, n+"="+dskRead(d, dir, n))
++	}
++	return strings.Join(out, ",")
++}
++
++// threeOps: x (content "one") is durable. Unsynced: op0 rename x to y, op1
++// create x (content "two"), op2 remove y.
++func threeOps(t *testing.T, seed uint64) *Disk {
++	d := NewDisk(seed)
++	dskMust(t, d.Mkdir("d"))
++	dskPut(t, d, "d", "x", "one", true)
++	dskDirSync(t, d, "d")
++	dskMust(t, d.Rename("d", "x", "y"))
++	dskPut(t, d, "d", "x", "two", true)
++	dskMust(t, d.Remove("d", "y"))
++	return d
++}
++
++// expectA06 applies the operations of threeOps by the rule A-06, written
++// again here with labels in place of inodes.
++func expectA06(order []int) string {
++	m := map[string]string{"x": "one"}
++	for _, i := range order {
++		switch i {
++		case 0: // link(y, X1), unlink(x) only if x still names X1
++			m["y"] = "one"
++			if m["x"] == "one" {
++				delete(m, "x")
++			}
++		case 1: // link(x, X2)
++			m["x"] = "two"
++		case 2: // unlink(y)
++			delete(m, "y")
++		}
++	}
++	var out []string
++	for _, k := range []string{"x", "y"} {
++		if v, ok := m[k]; ok {
++			out = append(out, k+"="+v)
++		}
++	}
++	return strings.Join(out, ",")
++}
++
++func TestDiskArrangements(t *testing.T) { // AC-09 (d)
++	for m, want := range []int{1, 2, 5, 16} {
++		d := NewDisk(1)
++		dskMust(t, d.Mkdir("d"))
++		for i := 0; i < m; i++ {
++			dskPut(t, d, "d", fmt.Sprintf("f%d", i), "c", true)
++		}
++		if got := len(d.Arrangements()); got != want {
++			t.Errorf("%d unsynced operations: %d arrangements, want %d", m, got, want)
++		}
++	}
++
++	base := threeOps(t, 1)
++	plans := base.Arrangements()
++	if len(plans) != 16 {
++		t.Fatalf("%d arrangements", len(plans))
++	}
++	seen := map[string]bool{}
++	for _, p := range plans {
++		c := base.Clone()
++		c.PowerLoss(p)
++		want := expectA06(p.Dirs["d"])
++		if got := dskLabels(c, "d"); got != want {
++			t.Errorf("plan %v: %q, want %q", p.Dirs["d"], got, want)
++		}
++		seen[fmt.Sprint(p.Dirs["d"])] = true
++	}
++	if len(seen) != 16 {
++		t.Errorf("%d distinct arrangements", len(seen))
++	}
++
++	// Pinned subset and order.
++	pin := func(order ...int) string {
++		c := base.Clone()
++		c.PowerLoss(PowerLossPlan{Dirs: map[string][]int{"d": order}})
++		return dskLabels(c, "d")
++	}
++	if got := pin(1, 0); got != "x=two,y=one" {
++		t.Errorf("create then rename: %q", got)
++	}
++	if got := pin(0, 1); got != "x=two,y=one" {
++		t.Errorf("rename then create: %q", got)
++	}
++	if got := pin(0, 2); got != "" {
++		t.Errorf("rename then remove: %q", got)
++	}
++	if got := pin(); got != "x=one" {
++		t.Errorf("no operation: %q", got)
++	}
++
++	// A rename never leaves the target absent: both names are never lost.
++	r := NewDisk(1)
++	dskMust(t, r.Mkdir("d"))
++	dskPut(t, r, "d", "f", "old", true)
++	dskPut(t, r, "d", "f.tmp", "new", true)
++	dskDirSync(t, r, "d")
++	dskMust(t, r.Rename("d", "f.tmp", "f"))
++	for _, p := range r.Arrangements() {
++		c := r.Clone()
++		c.PowerLoss(p)
++		if got := dskRead(c, "d", "f"); got != "old" && got != "new" {
++			t.Errorf("plan %v: target %q", p.Dirs, got)
++		}
++	}
++}
++
++func TestDiskDeterministic(t *testing.T) { // AC-09 (e)
++	run := func() string {
++		d := tornDisk(t, 77)
++		dskPut(t, d, "d", "b", "unsynced", false)
++		dskPut(t, d, "d", "c", "unsynced2", false)
++		d.PowerLoss(PowerLossPlan{})
++		return dskDump(d)
++	}
++	if a, b := run(), run(); a != b {
++		t.Fatalf("same seed, different state:\n%s\n%s", a, b)
++	}
++	// Different seeds can differ (the model is not constant).
++	diff := false
++	first := ""
++	for seed := uint64(1); seed <= 20; seed++ {
++		d := tornDisk(t, seed)
++		d.PowerLoss(PowerLossPlan{})
++		if first == "" {
++			first = dskDump(d)
++		} else if dskDump(d) != first {
++			diff = true
++		}
++	}
++	if !diff {
++		t.Error("all seeds gave the same power loss state")
++	}
++}
++
++func TestDiskDirectoriesAreSeparate(t *testing.T) { // AC-09 (f)
++	build := func(seed uint64) *Disk {
++		d := NewDisk(seed)
++		dskMust(t, d.Mkdir("A"))
++		dskMust(t, d.Mkdir("B"))
++		dskPut(t, d, "A", "a", "1", true)
++		dskPut(t, d, "B", "b", "2", true)
++		dskDirSync(t, d, "A")
++		return d
++	}
++	d := build(1)
++	if n := len(d.Arrangements()); n != 2 {
++		t.Fatalf("only B has an unsynced operation: %d arrangements", n)
++	}
++	lost, kept := 0, 0
++	for _, p := range d.Arrangements() {
++		c := d.Clone()
++		c.PowerLoss(p)
++		if dskRead(c, "A", "a") != "1" {
++			t.Errorf("operation of A lost after its directory Sync")
++		}
++		if dskRead(c, "B", "b") == "<absent>" {
++			lost++
++		} else {
++			kept++
++		}
++	}
++	if lost == 0 || kept == 0 {
++		t.Errorf("B must have lost and kept states: lost %d kept %d", lost, kept)
++	}
++	for seed := uint64(1); seed <= 20; seed++ {
++		c := build(seed)
++		c.PowerLoss(PowerLossPlan{})
++		if dskRead(c, "A", "a") != "1" {
++			t.Fatalf("seed %d: operation of A lost", seed)
++		}
++	}
++}
++
++func TestDiskFsyncErrorMode(t *testing.T) { // AC-10
++	run := func(inject bool) string {
++		d := NewDisk(5)
++		dskMust(t, d.Mkdir("d"))
++		f, err := d.CreateExcl("d", "f")
++		dskMust(t, err)
++		_, err = f.Write([]byte("EEEE"))
++		dskMust(t, err)
++		dskMust(t, f.Sync())
++		dskDirSync(t, d, "d")
++		_, err = f.Write([]byte("DDDD"))
++		dskMust(t, err)
++		if inject {
++			d.Inject(Fault{Op: OpSync, Path: "d/f", Mode: SyncLost})
++			if err := f.Sync(); !errors.Is(err, ErrInjected) {
++				t.Fatalf("first Sync: %v", err)
++			}
++		}
++		if err := f.Sync(); err != nil {
++			t.Fatalf("second Sync: %v", err)
++		}
++		d.PowerLoss(PowerLossPlan{Torn: Torn{Form: TornZero}})
++		return dskRead(d, "d", "f")
++	}
++	if got := run(true); got != "EEEE\x00\x00\x00\x00" {
++		t.Errorf("fsync error: %q", got)
++	}
++	if got := run(false); got != "EEEEDDDD" {
++		t.Errorf("control: %q", got)
++	}
++}
++
++// opCase runs one operation on a disk prepared by prep and gives the state to check.
++type opCase struct {
++	op   Op
++	path string
++	prep func(t *testing.T, d *Disk)
++	call func(t *testing.T, d *Disk) error
++	// after checks the state; effect tells which mode ran.
++	after func(t *testing.T, d *Disk, effect bool)
++}
++
++func dskBase(t *testing.T, d *Disk) {
++	dskMust(t, d.Mkdir("d"))
++	dskPut(t, d, "d", "a", "old", true)
++	dskPut(t, d, "d", "b", "bee", true)
++	dskDirSync(t, d, "d")
++}
++
++var dskClosed *fileHandle // the handle of the OpClose case
++
++func TestDiskFaultInjection(t *testing.T) { // AC-11
++	var open = func(t *testing.T, d *Disk) *fileHandle {
++		f, err := d.OpenWrite("d", "a", false)
++		dskMust(t, err)
++		return f.(*fileHandle)
++	}
++	cases := []opCase{
++		{OpCreateExcl, "d/n", dskBase,
++			func(t *testing.T, d *Disk) error { _, err := d.CreateExcl("d", "n"); return err },
++			func(t *testing.T, d *Disk, e bool) {
++				if got := dskRead(d, "d", "n") != "<absent>"; got != e {
++					t.Errorf("created %v, effect %v", got, e)
++				}
++			}},
++		{OpOpenWrite, "d/n", dskBase,
++			func(t *testing.T, d *Disk) error { _, err := d.OpenWrite("d", "n", false); return err },
++			func(t *testing.T, d *Disk, e bool) {
++				if got := dskRead(d, "d", "n") != "<absent>"; got != e {
++					t.Errorf("created %v, effect %v", got, e)
++				}
++			}},
++		{OpSync, "d/a", dskBase,
++			func(t *testing.T, d *Disk) error {
++				f := open(t, d)
++				_, err := f.Write([]byte("NEW"))
++				dskMust(t, err)
++				return f.Sync()
++			},
++			func(t *testing.T, d *Disk, e bool) {
++				d.PowerLoss(PowerLossPlan{Torn: Torn{Form: TornPrefix, K: 0}})
++				want := "old"
++				if e {
++					want = "NEW"
++				}
++				if got := dskRead(d, "d", "a"); got != want {
++					t.Errorf("after power loss %q, want %q", got, want)
++				}
++			}},
++		{OpClose, "d/a", dskBase,
++			func(t *testing.T, d *Disk) error {
++				dskClosed = open(t, d)
++				return dskClosed.Close()
++			},
++			func(t *testing.T, d *Disk, e bool) {
++				_, err := dskClosed.Write([]byte("z"))
++				if closed := errors.Is(err, fs.ErrClosed); closed != e {
++					t.Errorf("handle closed %v, effect %v", closed, e)
++				}
++			}},
++		{OpRename, "d/a", dskBase,
++			func(t *testing.T, d *Disk) error { return d.Rename("d", "a", "c") },
++			func(t *testing.T, d *Disk, e bool) {
++				if got := dskRead(d, "d", "c") != "<absent>"; got != e {
++					t.Errorf("renamed %v, effect %v", got, e)
++				}
++			}},
++		{OpRemove, "d/a", dskBase,
++			func(t *testing.T, d *Disk) error { return d.Remove("d", "a") },
++			func(t *testing.T, d *Disk, e bool) {
++				if got := dskRead(d, "d", "a") == "<absent>"; got != e {
++					t.Errorf("removed %v, effect %v", got, e)
++				}
++			}},
++		{OpReadFile, "d/a", dskBase,
++			func(t *testing.T, d *Disk) error { _, err := d.ReadFile("d", "a"); return err }, nil},
++		{OpReadDir, "d", dskBase,
++			func(t *testing.T, d *Disk) error { _, err := d.ReadDir("d"); return err }, nil},
++		{OpOpenDir, "d", dskBase,
++			func(t *testing.T, d *Disk) error { _, err := d.OpenDir("d"); return err }, nil},
++		{OpDirSync, "d", func(t *testing.T, d *Disk) {
++			dskBase(t, d)
++			dskPut(t, d, "d", "n", "x", true)
++		},
++			func(t *testing.T, d *Disk) error {
++				h, err := d.OpenDir("d")
++				dskMust(t, err)
++				return h.Sync()
++			},
++			func(t *testing.T, d *Disk, e bool) {
++				d.PowerLoss(PowerLossPlan{Dirs: map[string][]int{"d": {}}})
++				if got := dskRead(d, "d", "n") != "<absent>"; got != e {
++					t.Errorf("entry durable %v, effect %v", got, e)
++				}
++			}},
++		{OpDirClose, "d", dskBase,
++			func(t *testing.T, d *Disk) error {
++				h, err := d.OpenDir("d")
++				dskMust(t, err)
++				return h.Close()
++			}, nil},
++	}
++	for _, c := range cases { // the write is in TestDiskFaultInjectionWrite
++		for _, effect := range []bool{false, true} {
++			mode := NoEffect
++			if effect {
++				mode = EffectOccurred
++			}
++			// Select by operation kind and name.
++			d := NewDisk(1)
++			c.prep(t, d)
++			d.Inject(Fault{Op: c.op, Path: c.path, Mode: mode})
++			if err := c.call(t, d); !errors.Is(err, ErrInjected) {
++				t.Errorf("%d by name, effect %v: %v", c.op, effect, err)
++			}
++			if c.after != nil {
++				c.after(t, d, effect)
++			}
++			// Select by operation number: the last call of the case.
++			d = NewDisk(1)
++			c.prep(t, d)
++			n := len(d.log)
++			probe := d.Clone()
++			_ = c.call(t, probe)
++			last := len(probe.log)
++			d.Inject(Fault{N: last, Op: c.op, Mode: mode})
++			if err := c.call(t, d); !errors.Is(err, ErrInjected) {
++				t.Errorf("%d by number %d, effect %v: %v", c.op, last, effect, err)
++			}
++			failed := 0
++			for _, r := range d.log[n:] {
++				if r.Failed {
++					failed++
++				}
++			}
++			if failed != 1 || !d.log[last-1].Failed {
++				t.Errorf("%d: %d failed calls, last failed %v", c.op, failed, d.log[last-1].Failed)
++			}
++			if c.after != nil {
++				c.after(t, d, effect)
++			}
++		}
++	}
++}
++
++func TestDiskFaultInjectionWrite(t *testing.T) { // AC-11, write
++	for _, effect := range []bool{false, true} {
++		d := NewDisk(1)
++		dskBase(t, d)
++		f, err := d.OpenWrite("d", "a", true)
++		dskMust(t, err)
++		mode := NoEffect
++		if effect {
++			mode = EffectOccurred
++		}
++		d.Inject(Fault{Op: OpWrite, Path: "d/a", Mode: mode, Prefix: 3})
++		n, err := f.Write([]byte("abcdef"))
++		if !errors.Is(err, ErrInjected) {
++			t.Fatalf("write: %v", err)
++		}
++		want, wn := "", 0
++		if effect {
++			want, wn = "abc", 3
++		}
++		if n != wn || dskRead(d, "d", "a") != want {
++			t.Errorf("effect %v: n %d, content %q", effect, n, dskRead(d, "d", "a"))
++		}
++		if _, err := f.Write([]byte("g")); err != nil {
++			t.Errorf("the fault is one shot: %v", err)
++		}
++	}
++}
++
++func TestDiskFaultSelectsOnlyItsCall(t *testing.T) {
++	d := NewDisk(1)
++	dskBase(t, d)
++	d.Inject(Fault{Op: OpRemove, Path: "d/b", Mode: NoEffect})
++	if err := d.Remove("d", "a"); err != nil {
++		t.Fatalf("other name: %v", err)
++	}
++	if _, err := d.ReadFile("d", "b"); err != nil {
++		t.Fatalf("other op: %v", err)
++	}
++	if err := d.Remove("d", "b"); !errors.Is(err, ErrInjected) {
++		t.Fatalf("selected: %v", err)
++	}
++	if err := d.Remove("d", "b"); err != nil {
++		t.Fatalf("one shot: %v", err)
++	}
++}
++
++func TestDiskCorruption(t *testing.T) { // AC-11
++	setup := func() *Disk {
++		d := NewDisk(1)
++		dskMust(t, d.Mkdir("d"))
++		dskPut(t, d, "d", "a", "hello world", true)
++		dskPut(t, d, "d", "mid", "block", true)
++		dskDirSync(t, d, "d")
++		return d
++	}
++	states := func(d *Disk) map[string]*Disk {
++		pc, pl := d.Clone(), d.Clone()
++		pc.ProcessCrash()
++		pl.PowerLoss(PowerLossPlan{})
++		return map[string]*Disk{"now": d, "PC": pc, "PL": pl}
++	}
++	d := setup()
++	dskMust(t, d.FlipBit("d", "a", 0, 0))
++	for k, s := range states(d) {
++		if got := dskRead(s, "d", "a"); got != "iello world" {
++			t.Errorf("%s flip: %q", k, got)
++		}
++	}
++	d = setup()
++	dskMust(t, d.Cut("d", "a", 5))
++	for k, s := range states(d) {
++		if got := dskRead(s, "d", "a"); got != "hello" {
++			t.Errorf("%s cut: %q", k, got)
++		}
++	}
++	d = setup()
++	dskMust(t, d.Delete("d", "mid"))
++	for k, s := range states(d) {
++		if got := dskRead(s, "d", "mid"); got != "<absent>" {
++			t.Errorf("%s delete: %q", k, got)
++		}
++	}
++	if err := d.FlipBit("d", "mid", 0, 0); !errors.Is(err, fs.ErrNotExist) {
++		t.Errorf("flip of a deleted file: %v", err)
++	}
++	// Corruption is not a port call.
++	if len(setup().Log()) == 0 || len(d.Log()) != len(setup().Log()) {
++		t.Errorf("corruption calls are logged")
++	}
++}
++
++func TestDiskCloneIsDeep(t *testing.T) {
++	d := tornDisk(t, 4)
++	c := d.Clone()
++	d.PowerLoss(PowerLossPlan{})
++	c.PowerLoss(PowerLossPlan{})
++	if dskDump(c) != dskDump(d) {
++		t.Fatal("a clone gives the same power loss as the original")
++	}
++	dskMust(t, d.Remove("d", "a"))
++	if dskRead(c, "d", "a") == "<absent>" {
++		t.Fatal("clone shares state")
++	}
++	logs := d.Log()
++	logs[0].Failed = true
++	if d.Log()[0].Failed {
++		t.Fatal("Log returns the internal slice")
++	}
++}
++
++func TestDiskSortedListing(t *testing.T) {
++	d := NewDisk(1)
++	dskMust(t, d.Mkdir("d"))
++	for _, n := range []string{"b", "c", "a", "B"} {
++		dskPut(t, d, "d", n, "x", false)
++	}
++	got, _ := d.ReadDir("d")
++	want := []string{"B", "a", "b", "c"}
++	if !reflect.DeepEqual(got, want) {
++		t.Fatalf("ReadDir: %v", got)
++	}
++}
+diff --git a/internal/sim/faults.go b/internal/sim/faults.go
+new file mode 100644
+index 0000000..cddfc16
+--- /dev/null
++++ b/internal/sim/faults.go
+@@ -0,0 +1,258 @@
++package sim
++
++import (
++	"fmt"
++	"math/rand/v2"
++	"time"
++
++	"github.com/adverax/consensus/internal/node"
++)
++
++// CrashType is the kind of a node crash (contract C5).
++type CrashType byte
++
++const (
++	CrashProcess CrashType = iota + 1 // PC: process crash, the page cache stays
++	CrashPower                        // PL: power loss, unsynced data can be lost
++)
++
++func (t CrashType) String() string {
++	switch t {
++	case CrashProcess:
++		return "PC"
++	case CrashPower:
++		return "PL"
++	}
++	return fmt.Sprintf("CrashType(%d)", byte(t))
++}
++
++// Delay is a closed range of message delays.
++type Delay struct{ Min, Max time.Duration }
++
++// Partition cuts the links between its groups in [Start, End) (A-01). The
++// groups are disjoint and cover all nodes.
++type Partition struct {
++	Groups     [][]int
++	Start, End time.Duration
++}
++
++// Crash stops node Node at At. RestartAt > At starts it again; 0 means no restart.
++type Crash struct {
++	Node      int
++	At        time.Duration
++	Type      CrashType
++	RestartAt time.Duration
++}
++
++// Faults is the fault configuration of a run. The zero value is no fault: no
++// loss, no partition, no crash, no time limit, delays in [1 ms, 20 ms) (A-03).
++type Faults struct {
++	Delay      Delay // delays before GST (the whole run without GST); zero: the default range
++	HasGST     bool  // GST and Delta apply (A-02)
++	GST, Delta time.Duration
++	PreLoss    float64 // loss rate of a send before GST (the whole run without GST)
++	PostLoss   float64 // loss rate of a send at or after GST (only with GST)
++	Partitions []Partition
++	Crashes    []Crash
++	TimeLimit  time.Duration // 0: no limit; events at or after the limit are not processed (A-08)
++}
++
++var defaultDelay = Delay{Min: time.Millisecond, Max: 20*time.Millisecond - 1}
++
++// validate refuses a configuration that has no defined meaning, before the run.
++func (f Faults) validate(n int) error {
++	if (f.Delay != Delay{}) && (f.Delay.Min < time.Millisecond || f.Delay.Max < f.Delay.Min) {
++		return fmt.Errorf("delay range [%v, %v] must satisfy 1ms <= min <= max", f.Delay.Min, f.Delay.Max)
++	}
++	if f.PreLoss < 0 || f.PreLoss > 1 || f.PostLoss < 0 || f.PostLoss > 1 {
++		return fmt.Errorf("loss rates must be in [0, 1]")
++	}
++	if f.TimeLimit < 0 {
++		return fmt.Errorf("negative time limit")
++	}
++	if f.HasGST {
++		if f.GST < 0 || f.Delta < time.Millisecond {
++			return fmt.Errorf("GST needs GST >= 0 and delta >= 1ms")
++		}
++	} else if f.GST != 0 || f.Delta != 0 || f.PostLoss != 0 {
++		return fmt.Errorf("GST, delta and the post-GST loss rate need HasGST")
++	}
++	for i, p := range f.Partitions {
++		if p.Start < 0 || p.End <= p.Start {
++			return fmt.Errorf("partition %d: need 0 <= start < end", i)
++		}
++		if f.HasGST && p.End > f.GST {
++			return fmt.Errorf("partition %d is active at or after GST", i)
++		}
++		seen := make([]bool, n)
++		for _, g := range p.Groups {
++			for _, v := range g {
++				if v < 0 || v >= n || seen[v] {
++					return fmt.Errorf("partition %d: node %d is out of range or in two groups", i, v)
++				}
++				seen[v] = true
++			}
++		}
++		for v, ok := range seen {
++			if !ok {
++				return fmt.Errorf("partition %d: node %d is in no group", i, v)
++			}
++		}
++	}
++	for i, c := range f.Crashes {
++		if c.Node < 0 || c.Node >= n || c.At < 0 || (c.Type != CrashProcess && c.Type != CrashPower) {
++			return fmt.Errorf("crash %d: bad node, time or type", i)
++		}
++		if c.RestartAt != 0 && c.RestartAt <= c.At {
++			return fmt.Errorf("crash %d: restart must be after the crash", i)
++		}
++		for j := 0; j < i; j++ {
++			d := f.Crashes[j]
++			if d.Node == c.Node && !(d.RestartAt != 0 && d.RestartAt < c.At) && !(c.RestartAt != 0 && c.RestartAt < d.At) {
++				return fmt.Errorf("crashes %d and %d of node %d overlap", j, i, c.Node)
++			}
++		}
++	}
++	return nil
++}
++
++// LossReason tells why the network model lost a message.
++type LossReason byte
++
++const (
++	LossRate      LossReason = iota + 1 // the loss rate
++	LossPartition                       // a partition at the send time or at the delivery time
++	LossCrash                           // the receiver is crashed at the send time or at the delivery time
++)
++
++func (r LossReason) String() string {
++	switch r {
++	case LossRate:
++		return "loss-rate"
++	case LossPartition:
++		return "partition"
++	case LossCrash:
++		return "crash"
++	}
++	return fmt.Sprintf("LossReason(%d)", byte(r))
++}
++
++// route is the decision of the network model for one (message, receiver) pair.
++// at is the delivery time that the model drew; a lost message has no delivery.
++type route struct {
++	lost   bool
++	reason LossReason
++	at     time.Duration
++	late   bool // lost only because the delivery time is in a crash window of the receiver
++}
++
++// network is the network model: seeded delays, losses, partitions, GST and the
++// crash windows of the receivers. It has no queue and no node, so a unit test
++// drives it with synthetic sends.
++type network struct {
++	f   Faults
++	rng *rand.Rand
++	// side[i][v] is the group of node v in partition i.
++	side [][]int
++}
++
++func newNetwork(f Faults, n int, rng *rand.Rand) *network {
++	if f.Delay == (Delay{}) {
++		f.Delay = defaultDelay
++	}
++	m := &network{f: f, rng: rng}
++	for _, p := range f.Partitions {
++		s := make([]int, n)
++		for gi, g := range p.Groups {
++			for _, v := range g {
++				s[v] = gi
++			}
++		}
++		m.side = append(m.side, s)
++	}
++	return m
++}
++
++// route decides the fate of a message sent at virtual time sent. It draws one
++// delay for each message and one loss value if the rate is not 0, whatever the
++// partitions and the crashes are, so a crash schedule does not move the draws.
++// Delivery is at least 1 ms after the send. After GST the delay is in
++// [1 ms, Delta], so a message arrives not later than max(sent, GST) + Delta;
++// before GST the arrival is cut at GST + Delta (A-02).
++func (m *network) route(sent time.Duration, from, to int) route {
++	post := m.f.HasGST && sent >= m.f.GST
++	var at time.Duration
++	loss := m.f.PreLoss
++	if post {
++		at = sent + time.Millisecond + time.Duration(m.rng.Int64N(int64(m.f.Delta-time.Millisecond+1)))
++		loss = m.f.PostLoss
++	} else {
++		at = sent + m.f.Delay.Min + time.Duration(m.rng.Int64N(int64(m.f.Delay.Max-m.f.Delay.Min+1)))
++		if m.f.HasGST && at > m.f.GST+m.f.Delta {
++			at = m.f.GST + m.f.Delta
++		}
++	}
++	r := route{at: at}
++	lostByRate := loss > 0 && m.rng.Float64() < loss
++	switch {
++	case m.down(to, sent):
++		r.lost, r.reason = true, LossCrash
++	case m.down(to, at):
++		r.lost, r.reason, r.late = true, LossCrash, true
++	case m.partitioned(from, to, sent) || m.partitioned(from, to, at):
++		r.lost, r.reason = true, LossPartition
++	case lostByRate:
++		r.lost, r.reason = true, LossRate
++	}
++	return r
++}
++
++// down tells if node v is crashed at time t: in [crash, restart), or from the crash with no restart.
++func (m *network) down(v int, t time.Duration) bool {
++	for _, c := range m.f.Crashes {
++		if c.Node == v && t >= c.At && (c.RestartAt == 0 || t < c.RestartAt) {
++			return true
++		}
++	}
++	return false
++}
++
++// partitioned tells if a partition that is active at t puts the two nodes in different groups.
++func (m *network) partitioned(a, b int, t time.Duration) bool {
++	for i, p := range m.f.Partitions {
++		if t >= p.Start && t < p.End && m.side[i][a] != m.side[i][b] {
++			return true
++		}
++	}
++	return false
++}
++
++// ObsKind is the kind of an Observation.
++type ObsKind byte
++
++const (
++	ObsSend     ObsKind = iota + 1 // one send to one receiver
++	ObsDeliver                     // a frame reaches a node
++	ObsLoss                        // a send to one receiver is lost
++	ObsSchedule                    // a node schedules a timer
++	ObsFire                        // a timer fires at its node
++	ObsCrash                       // a node crashes
++	ObsRestart                     // a node starts again
++)
++
++// Observation is what the test hook sees. At is the virtual time of the event
++// (for a loss, the send time). Node is the receiver of a send, delivery or
++// loss, and the node of a timer, crash or restart; From is the sender. Frame
++// is the SHA-256 of the frame. DeliverAt is the delivery time that the model
++// drew for a send or loss, and the fire time for a schedule.
++type Observation struct {
++	Kind      ObsKind
++	At        time.Duration
++	Node      int
++	From      int
++	Frame     [32]byte
++	Reason    LossReason
++	DeliverAt time.Duration
++	Timer     node.TimerEvent
++	Crash     CrashType
++}
+diff --git a/internal/sim/faults_test.go b/internal/sim/faults_test.go
+new file mode 100644
+index 0000000..555cdfc
+--- /dev/null
++++ b/internal/sim/faults_test.go
+@@ -0,0 +1,577 @@
++package sim
++
++import (
++	"math/rand/v2"
++	"reflect"
++	"sort"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++const ms = time.Millisecond
++
++var fixedSeeds = []uint64{1, 2, 3, 4, 5, 6, 7, 42, 1000, 1 << 40}
++
++// unitFaults is the configuration of AC-01: delays in [1 ms, 300 ms], delta 20 ms, GST 2 s.
++func unitFaults() Faults {
++	return Faults{Delay: Delay{Min: ms, Max: 300 * ms}, HasGST: true, GST: 2 * time.Second, Delta: 20 * ms}
++}
++
++type unitSend struct {
++	id       int
++	at       time.Duration
++	from, to int
++	r        route
++}
++
++// unitSends drives the network model without nodes: 1000 synthetic sends in
++// [0, GST) and 1000 in [GST, 2 GST), between random node pairs.
++func unitSends(seed uint64, f Faults) []unitSend {
++	rng := rand.New(rand.NewPCG(seed, 99))
++	m := newNetwork(f, nodes, rand.New(rand.NewPCG(seed, 7)))
++	var out []unitSend
++	for phase := 0; phase < 2; phase++ {
++		for i := 0; i < 1000; i++ {
++			at := time.Duration(phase)*2*time.Second + time.Duration(rng.Int64N(int64(2*time.Second)))
++			from := rng.IntN(nodes)
++			to := (from + 1 + rng.IntN(nodes-1)) % nodes
++			out = append(out, unitSend{id: len(out), at: at, from: from, to: to, r: m.route(at, from, to)})
++		}
++	}
++	return out
++}
++
++func TestAC01_NetworkDelayBounds(t *testing.T) {
++	f := unitFaults()
++	for _, seed := range fixedSeeds {
++		deliveries := map[int]int{}
++		sends := unitSends(seed, f)
++		for _, s := range sends {
++			if s.r.lost {
++				t.Fatalf("seed %d: send %d lost with no loss configured", seed, s.id)
++			}
++			deliveries[s.id]++
++			d := s.r.at - s.at
++			if d < ms {
++				t.Errorf("seed %d: send %d at %v delivered after %v", seed, s.id, s.at, d)
++			}
++			if s.at >= f.GST && d > f.Delta {
++				t.Errorf("seed %d: post-GST send at %v delayed %v > delta", seed, s.at, d)
++			}
++			if s.at < f.GST && s.r.at > min(s.at+300*ms, f.GST+f.Delta) {
++				t.Errorf("seed %d: pre-GST send at %v delivered at %v", seed, s.at, s.r.at)
++			}
++		}
++		for _, s := range sends {
++			if deliveries[s.id] != 1 {
++				t.Errorf("seed %d: send %d has %d deliveries", seed, s.id, deliveries[s.id])
++			}
++		}
++		if len(deliveries) != len(sends) {
++			t.Errorf("seed %d: %d deliveries for %d sends", seed, len(deliveries), len(sends))
++		}
++	}
++}
++
++func TestAC02_NetworkReorders(t *testing.T) {
++	f := unitFaults()
++	for _, seed := range fixedSeeds {
++		byPair := map[[2]int][]unitSend{}
++		for _, s := range unitSends(seed, f) {
++			byPair[[2]int{s.from, s.to}] = append(byPair[[2]int{s.from, s.to}], s)
++		}
++		for _, list := range byPair {
++			sort.SliceStable(list, func(i, j int) bool { return list[i].at < list[j].at })
++			for i := 1; i < len(list); i++ {
++				if list[i-1].at < list[i].at && list[i-1].r.at > list[i].r.at {
++					return // a later send arrives first
++				}
++			}
++		}
++	}
++	t.Error("no reorder in any fixed seed")
++}
++
++func TestAC03_NetworkLoss(t *testing.T) {
++	cases := []struct {
++		name      string
++		pre, post float64
++	}{{"a", 1, 0}, {"b", 0, 1}, {"c", 0.3, 0.3}, {"d", 0, 0}}
++	for _, c := range cases {
++		f := unitFaults()
++		f.PreLoss, f.PostLoss = c.pre, c.post
++		var lostPre, lostPost, nPre, nPost int
++		for _, seed := range fixedSeeds {
++			for _, s := range unitSends(seed, f) {
++				if s.at < f.GST {
++					nPre++
++					lostPre += b2i(s.r.lost)
++				} else {
++					nPost++
++					lostPost += b2i(s.r.lost)
++				}
++				if s.r.lost && s.r.reason != LossRate {
++					t.Errorf("case %s: reason %v", c.name, s.r.reason)
++				}
++			}
++		}
++		switch c.name {
++		case "a":
++			if lostPre != nPre || lostPost != 0 {
++				t.Errorf("a: pre lost %d/%d, post lost %d/%d", lostPre, nPre, lostPost, nPost)
++			}
++		case "b":
++			if lostPre != 0 || lostPost != nPost {
++				t.Errorf("b: pre lost %d/%d, post lost %d/%d", lostPre, nPre, lostPost, nPost)
++			}
++		case "c":
++			if lostPre == 0 || lostPre == nPre || lostPost == 0 || lostPost == nPost {
++				t.Errorf("c: pre lost %d/%d, post lost %d/%d", lostPre, nPre, lostPost, nPost)
++			}
++		case "d":
++			if lostPre != 0 || lostPost != 0 {
++				t.Errorf("d: lost %d, %d", lostPre, lostPost)
++			}
++		}
++	}
++}
++
++func b2i(b bool) int {
++	if b {
++		return 1
++	}
++	return 0
++}
++
++var halves = [][]int{{0, 1}, {2, 3}}
++
++func TestAC04a_NetworkPartition(t *testing.T) {
++	f := unitFaults()
++	f.Partitions = []Partition{{Groups: halves, Start: 500 * ms, End: 1500 * ms}}
++	inPart := func(t time.Duration) bool { return t >= 500*ms && t < 1500*ms }
++	var cut, kept int
++	for _, seed := range fixedSeeds {
++		for _, s := range unitSends(seed, f) {
++			cross := (s.from < 2) != (s.to < 2)
++			want := cross && (inPart(s.at) || inPart(s.r.at))
++			if s.r.lost != want {
++				t.Errorf("seed %d: send %d (%v->%d, %d->%d) lost=%v, want %v", seed, s.id, s.at, s.r.at, s.from, s.to, s.r.lost, want)
++			}
++			if s.r.lost && s.r.reason != LossPartition {
++				t.Errorf("seed %d: reason %v", seed, s.r.reason)
++			}
++			if cross && s.at < 500*ms && !s.r.lost {
++				kept++
++			}
++			cut += b2i(s.r.lost)
++		}
++	}
++	if cut == 0 || kept == 0 {
++		t.Errorf("vacuous: %d lost, %d cross sends before the partition delivered", cut, kept)
++	}
++}
++
++// lastAt follows the virtual time of the run through the observer, so that a
++// digest-record hook can tell the time of a record.
++type lastAt struct{ at time.Duration }
++
++func (l *lastAt) observe(o Observation) { l.at = o.At }
++
++func TestAC04b_PartitionBlocksCommit(t *testing.T) {
++	f := Faults{HasGST: true, GST: time.Second, Delta: 20 * ms, TimeLimit: 5 * time.Second,
++		Partitions: []Partition{{Groups: halves, Start: 0, End: time.Second}}}
++	for _, seed := range fixedSeeds {
++		var clock lastAt
++		var firstCommit time.Duration = -1
++		var cut int
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: func(o Observation) {
++			clock.observe(o)
++			if o.Kind == ObsLoss && o.Reason == LossPartition {
++				cut++
++			}
++		}}, func(kind byte, _ int, data []byte) {
++			if kind == recDecide && firstCommit < 0 {
++				firstCommit = clock.at
++			}
++		})
++		if res.Failure != "" && res.Failure != InvLiveness {
++			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++		}
++		if firstCommit >= 0 && firstCommit < time.Second {
++			t.Errorf("seed %d: a node commits at %v during the partition", seed, firstCommit)
++		}
++		if cut == 0 {
++			t.Errorf("seed %d: no message lost by the partition", seed)
++		}
++		agree(t, s)
++	}
++}
++
++// agree checks that each height that two nodes commit has one block hash.
++func agree(t *testing.T, s *sim) {
++	t.Helper()
++	for h := types.Height(1); ; h++ {
++		var first types.Hash
++		var have bool
++		for i := range s.stores {
++			if top, _ := s.stores[i].Height(); top < h {
++				continue
++			}
++			if !have {
++				first, have = s.blockHash(i, h), true
++			} else if s.blockHash(i, h) != first {
++				t.Errorf("height %d: two nodes commit different blocks", h)
++			}
++		}
++		if !have {
++			return
++		}
++	}
++}
++
++func TestAC04c_InvalidConfigRefused(t *testing.T) {
++	gst := Faults{HasGST: true, GST: time.Second, Delta: 20 * ms}
++	with := func(f Faults, p ...Partition) Faults { f.Partitions = p; return f }
++	bad := map[string]Faults{
++		"partition ends after GST":   with(gst, Partition{Groups: halves, Start: 0, End: time.Second + ms}),
++		"partition starts at GST":    with(gst, Partition{Groups: halves, Start: time.Second, End: 2 * time.Second}),
++		"overlapping groups":         {Partitions: []Partition{{Groups: [][]int{{0, 1}, {1, 2, 3}}, Start: 0, End: ms}}},
++		"groups do not cover":        {Partitions: []Partition{{Groups: [][]int{{0, 1}, {2}}, Start: 0, End: ms}}},
++		"node out of range":          {Partitions: []Partition{{Groups: [][]int{{0, 1}, {2, 3, 4}}, Start: 0, End: ms}}},
++		"GST without delta":          {HasGST: true, GST: time.Second},
++		"GST with delta below 1 ms":  {HasGST: true, GST: time.Second, Delta: ms / 2},
++		"post loss without GST":      {PostLoss: 0.5},
++		"loss rate above 1":          {PreLoss: 1.5},
++		"delay below 1 ms":           {Delay: Delay{Min: 0, Max: ms}},
++		"crash restart before crash": {Crashes: []Crash{{Node: 1, At: 2 * ms, Type: CrashProcess, RestartAt: ms}}},
++		"crash of a node twice":      {Crashes: []Crash{{Node: 1, At: ms, Type: CrashProcess}, {Node: 1, At: 2 * ms, Type: CrashPower}}},
++		"crash with no type":         {Crashes: []Crash{{Node: 1, At: ms}}},
++	}
++	for name, f := range bad {
++		calls := 0
++		res := Run(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: func(Observation) { calls++ }})
++		if res.Failure != "usage" || res.Events != 0 || calls != 0 {
++			t.Errorf("%s: failure %q, %d events, %d observations", name, res.Failure, res.Events, calls)
++		}
++	}
++	// The boundary of the half-open interval is valid: a partition that ends at GST.
++	ok := with(gst, Partition{Groups: halves, Start: 0, End: time.Second})
++	ok.TimeLimit = 2 * time.Second
++	if res := Run(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 3, Faults: ok}); res.Failure == "usage" {
++		t.Errorf("valid configuration refused: %s", res.Detail)
++	}
++}
++
++func TestAC05_TimeLimit(t *testing.T) {
++	for _, seed := range fixedSeeds {
++		var latest time.Duration
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3,
++			Faults:   Faults{PreLoss: 1, TimeLimit: 500 * ms},
++			Observer: func(o Observation) { latest = max(latest, o.At) }}, nil)
++		if res.Failure != InvLiveness {
++			t.Errorf("seed %d: result %q, want liveness", seed, res.Failure)
++		}
++		if latest >= 500*ms {
++			t.Errorf("seed %d: an event at %v is processed", seed, latest)
++		}
++		if len(s.q) == 0 {
++			t.Errorf("seed %d: the run did not stop by the limit (queue empty)", seed)
++		}
++		res = Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: Faults{TimeLimit: 5 * time.Second}})
++		if res.Failure != "" {
++			t.Errorf("seed %d: fault-free run with a limit: %s: %s", seed, res.Failure, res.Detail)
++		}
++	}
++}
++
++// allFaults is the configuration of AC-06.
++func allFaults() Faults {
++	return Faults{
++		Delay: Delay{Min: ms, Max: 300 * ms}, HasGST: true, GST: 3 * time.Second, Delta: 20 * ms,
++		PreLoss: 0.05, PostLoss: 0.05, TimeLimit: 10 * time.Second,
++		Partitions: []Partition{{Groups: halves, Start: 500 * ms, End: time.Second}},
++		Crashes: []Crash{
++			{Node: 2, At: 300 * ms, Type: CrashProcess, RestartAt: 600 * ms},
++			{Node: 3, At: 400 * ms, Type: CrashPower, RestartAt: 800 * ms},
++		},
++	}
++}
++
++func TestAC06_FaultRunDeterminism(t *testing.T) {
++	var digests = map[[32]byte]uint64{}
++	for _, seed := range fixedSeeds {
++		cfg := Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: allFaults()}
++		var first Result
++		for i := 0; i < 2; i++ {
++			var crashes, restarts []Observation
++			c := cfg
++			c.Observer = func(o Observation) {
++				switch o.Kind {
++				case ObsCrash:
++					crashes = append(crashes, o)
++				case ObsRestart:
++					restarts = append(restarts, o)
++				}
++			}
++			res := Run(c)
++			if len(crashes) != 2 || len(restarts) != 2 {
++				t.Fatalf("seed %d: %d crash and %d restart records", seed, len(crashes), len(restarts))
++			}
++			if crashes[0].Node != 2 || crashes[0].Crash != CrashProcess || crashes[1].Node != 3 || crashes[1].Crash != CrashPower {
++				t.Errorf("seed %d: crash records %+v", seed, crashes)
++			}
++			if i == 0 {
++				first = res
++			} else if !reflect.DeepEqual(first, res) {
++				t.Errorf("seed %d: two runs differ: %+v vs %+v", seed, first, res)
++			}
++		}
++		if prev, dup := digests[first.Digest]; dup {
++			t.Errorf("seeds %d and %d give the same digest", prev, seed)
++		}
++		digests[first.Digest] = seed
++	}
++}
++
++// decideTimes is the virtual time at which each node commits each height.
++type decideTimes map[int]map[types.Height]time.Duration
++
++// faultFree runs the seed with no fault and gives the commit times.
++func faultFree(t *testing.T, seed uint64) (decideTimes, []Observation) {
++	t.Helper()
++	var clock lastAt
++	var obs []Observation
++	times := decideTimes{}
++	res := run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: Faults{TimeLimit: 10 * time.Second}, Observer: func(o Observation) {
++		clock.observe(o)
++		obs = append(obs, o)
++	}}, func(kind byte, n int, data []byte) {
++		if kind == recDecide {
++			if times[n] == nil {
++				times[n] = map[types.Height]time.Duration{}
++			}
++			times[n][types.Height(be64(data))] = clock.at
++		}
++	})
++	if res.Failure != "" {
++		t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++	}
++	return times, obs
++}
++
++func be64(b []byte) uint64 {
++	var v uint64
++	for _, x := range b[:8] {
++		v = v<<8 | uint64(x)
++	}
++	return v
++}
++
++// crashTime is 1 ms after the node commits height 1, and it is before any node reaches height 10.
++func crashTime(t *testing.T, seed uint64, n int) time.Duration {
++	times, _ := faultFree(t, seed)
++	at := times[n][1] + ms
++	for i := range times {
++		if times[i][10] <= at {
++			t.Fatalf("seed %d: node %d reaches height 10 before the crash time %v", seed, i, at)
++		}
++	}
++	return at
++}
++
++func crashFaults(node int, at time.Duration, typ CrashType, restart time.Duration) Faults {
++	return Faults{TimeLimit: 10 * time.Second, Crashes: []Crash{{Node: node, At: at, Type: typ, RestartAt: restart}}}
++}
++
++func TestAC07_CrashRestart(t *testing.T) {
++	var oldPending, inFlight int
++	for _, seed := range fixedSeeds {
++		_, base := faultFree(t, seed)
++		at := crashTime(t, seed, 2)
++		restart := at + 50*ms
++
++		var clock lastAt
++		var obs []Observation
++		var heightAtCrash types.Height
++		crashed := false
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: crashFaults(2, at, CrashProcess, restart),
++			Observer: func(o Observation) {
++				clock.observe(o)
++				obs = append(obs, o)
++				crashed = crashed || o.Kind == ObsCrash
++			}}, func(kind byte, n int, data []byte) {
++			if kind == recDecide && n == 2 && !crashed {
++				heightAtCrash = types.Height(be64(data))
++			}
++		})
++		if res.Failure != "" && res.Failure != InvLiveness {
++			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++		}
++		if heightAtCrash < 1 {
++			t.Fatalf("seed %d: node 2 has height %d at the crash", seed, heightAtCrash)
++		}
++
++		// The run is the same before the first crash (R-04).
++		// The records before the crash record are the records of the fault-free run before the crash time.
++		var pre, preBase []Observation
++		for _, o := range obs {
++			if o.Kind == ObsCrash {
++				break
++			}
++			pre = append(pre, o)
++		}
++		for _, o := range base {
++			if o.At < at {
++				preBase = append(preBase, o)
++			}
++		}
++		if a, b := pre, preBase; !reflect.DeepEqual(a, b) {
++			for i := range a {
++				if i >= len(b) || !reflect.DeepEqual(a[i], b[i]) {
++					t.Logf("first difference at %d of %d/%d: %+v vs %+v", i, len(a), len(b), a[i], b[min(i, len(b)-1)])
++					break
++				}
++			}
++			t.Errorf("seed %d: the observations before the crash differ from the fault-free run", seed)
++		}
++
++		var crashSeen, restartSeen bool
++		losses := map[[4]any]int{}
++		for _, o := range obs {
++			crashSeen = crashSeen || (o.Kind == ObsCrash && o.Node == 2 && o.At == at && o.Crash == CrashProcess)
++			restartSeen = restartSeen || (o.Kind == ObsRestart && o.Node == 2 && o.At == restart)
++			if o.Kind == ObsLoss && o.Node == 2 {
++				if o.Reason != LossCrash {
++					t.Errorf("seed %d: loss reason %v", seed, o.Reason)
++				}
++				losses[[4]any{o.At, o.From, o.Frame, o.DeliverAt}]++
++			}
++		}
++		if !crashSeen || !restartSeen {
++			t.Fatalf("seed %d: crash seen %v, restart seen %v", seed, crashSeen, restartSeen)
++		}
++		in := func(t time.Duration) bool { return t >= at && t < restart }
++		fires := map[[2]any]bool{} // timers scheduled by the new instance: (fire time, timer)
++		sent := map[[4]any]int{}
++		delivered := map[[4]any]int{}
++		for _, o := range obs {
++			switch {
++			case o.Node == 2 && (o.Kind == ObsDeliver || o.Kind == ObsFire) && in(o.At):
++				t.Errorf("seed %d: node 2 gets a %v at %v while crashed", seed, o.Kind, o.At)
++			case o.Kind == ObsSend && o.Node == 2 && (in(o.At) || in(o.DeliverAt)):
++				k := [4]any{o.At, o.From, o.Frame, o.DeliverAt}
++				if losses[k] == 0 {
++					t.Errorf("seed %d: send to node 2 at %v has no loss record", seed, o.At)
++				}
++				losses[k]--
++			case o.Kind == ObsSchedule && o.Node == 2 && o.At < at && o.DeliverAt >= restart:
++				oldPending++
++			case o.Kind == ObsSchedule && o.Node == 2 && o.At >= restart:
++				fires[[2]any{o.DeliverAt, o.Timer}] = true
++			case o.Kind == ObsSend && o.From == 2 && o.At < at && o.Node != 2:
++				sent[[4]any{o.At, o.Node, o.Frame, o.DeliverAt}]++
++			case o.Kind == ObsDeliver && o.From == 2 && o.Node != 2:
++				delivered[[4]any{nil, o.Node, o.Frame, o.At}]++
++			}
++		}
++		for _, o := range obs {
++			if o.Kind == ObsFire && o.Node == 2 && o.At >= restart && !fires[[2]any{o.At, o.Timer}] {
++				t.Errorf("seed %d: node 2 fires a timer of the crashed instance at %v", seed, o.At)
++			}
++			if o.Kind == ObsSend && o.From == 2 && o.At < at && o.Node != 2 && o.DeliverAt > at {
++				if delivered[[4]any{nil, o.Node, o.Frame, o.DeliverAt}] == 0 {
++					t.Errorf("seed %d: frame of node 2 sent at %v is not delivered at %v", seed, o.At, o.DeliverAt)
++				}
++				inFlight++
++			}
++		}
++
++		// Blocks before the crash are in the store, and Start gives the first action.
++		if top, _ := s.stores[2].Height(); top < heightAtCrash {
++			t.Errorf("seed %d: store height %d below %d", seed, top, heightAtCrash)
++		}
++		for h := types.Height(1); h <= heightAtCrash; h++ {
++			if _, _, ok := s.stores[2].Load(h); !ok {
++				t.Errorf("seed %d: block %d of node 2 is not in its store", seed, h)
++			}
++		}
++		next := heightAtCrash + 1
++		var first *Observation
++		restarted := false
++		for i, o := range obs {
++			if o.Kind == ObsRestart {
++				restarted = true
++			} else if restarted && ((o.Kind == ObsSend && o.From == 2) || (o.Kind == ObsSchedule && o.Node == 2)) {
++				first = &obs[i]
++				break
++			}
++		}
++		if first == nil {
++			t.Fatalf("seed %d: no action of node 2 after the restart", seed)
++		}
++		if consensus.Proposer(s.vs, next, 0) == 2 {
++			if first.Kind != ObsSend {
++				t.Errorf("seed %d: first action %v, want the proposal of height %d", seed, first.Kind, next)
++			}
++		} else if want := (node.ConsensusTimeout{In: consensus.TimeoutIn{H: next, R: 0, Step: consensus.StepPropose}}); first.Kind != ObsSchedule || first.Timer != node.TimerEvent(want) {
++			t.Errorf("seed %d: first action %+v, want the propose timer of height %d", seed, *first, next)
++		}
++		agree(t, s)
++
++		// A crash without a restart.
++		s2, res2 := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: crashFaults(2, at, CrashProcess, 0),
++			Observer: func(o Observation) {
++				if o.Node == 2 && o.At >= at && (o.Kind == ObsDeliver || o.Kind == ObsFire || o.Kind == ObsRestart) {
++					t.Errorf("seed %d: %v for node 2 at %v after the crash", seed, o.Kind, o.At)
++				}
++			}}, nil)
++		if res2.Failure != "" && res2.Failure != InvLiveness {
++			t.Errorf("seed %d: no restart: %s: %s", seed, res2.Failure, res2.Detail)
++		}
++		agree(t, s2)
++	}
++	if oldPending == 0 || inFlight == 0 {
++		t.Errorf("vacuous: %d timers of the old instance pending, %d frames in flight at the crash", oldPending, inFlight)
++	}
++}
++
++func TestAC08_CrashDigest(t *testing.T) {
++	for _, seed := range fixedSeeds {
++		at2, at1 := crashTime(t, seed, 2), crashTime(t, seed, 1)
++		variants := map[string]Faults{
++			"base":      crashFaults(2, at2, CrashProcess, at2+50*ms),
++			"time":      crashFaults(2, at2+ms, CrashProcess, at2+50*ms),
++			"node":      crashFaults(1, at1, CrashProcess, at1+50*ms),
++			"type":      crashFaults(2, at2, CrashPower, at2+50*ms),
++			"restart":   crashFaults(2, at2, CrashProcess, at2+51*ms),
++			"no-change": crashFaults(2, at2, CrashProcess, at2+50*ms),
++		}
++		digests := map[string][32]byte{}
++		for name, f := range variants {
++			var crashes, restarts int
++			res := run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: f}, func(kind byte, _ int, _ []byte) {
++				crashes += b2i(kind == recCrash)
++				restarts += b2i(kind == recRestart)
++			})
++			if res.Failure != "" && res.Failure != InvLiveness {
++				t.Fatalf("seed %d %s: %s: %s", seed, name, res.Failure, res.Detail)
++			}
++			if crashes != 1 || restarts != 1 {
++				t.Errorf("seed %d %s: %d crash and %d restart records", seed, name, crashes, restarts)
++			}
++			digests[name] = res.Digest
++		}
++		if digests["no-change"] != digests["base"] {
++			t.Errorf("seed %d: the same configuration gives two digests", seed)
++		}
++		for _, name := range []string{"time", "node", "type", "restart"} {
++			if digests[name] == digests["base"] {
++				t.Errorf("seed %d: a change of %s does not change the digest", seed, name)
++			}
++		}
++	}
++}
+diff --git a/internal/sim/runner/runner_test.go b/internal/sim/runner/runner_test.go
+index 59fc741..b06e12c 100644
+--- a/internal/sim/runner/runner_test.go
++++ b/internal/sim/runner/runner_test.go
+@@ -3,11 +3,40 @@ package runner
+ import (
+ 	"flag"
+ 	"math/rand/v2"
++	"reflect"
+ 	"testing"
++	"time"
+ 
+ 	"github.com/adverax/consensus/internal/sim"
+ )
+ 
++// AC-06 (R-03): the seeds of a fault run give the same results in parallel as
++// one by one. The configuration is the one of the AC-06 test in package sim.
++func TestAC06_ParallelFaultRuns(t *testing.T) {
++	ms := time.Millisecond
++	cfg := sim.Config{Scenario: sim.ScenarioHappy, TargetHeight: 10, Faults: sim.Faults{
++		Delay: sim.Delay{Min: ms, Max: 300 * ms}, HasGST: true, GST: 3 * time.Second, Delta: 20 * ms,
++		PreLoss: 0.05, PostLoss: 0.05, TimeLimit: 10 * time.Second,
++		Partitions: []sim.Partition{{Groups: [][]int{{0, 1}, {2, 3}}, Start: 500 * ms, End: time.Second}},
++		Crashes: []sim.Crash{
++			{Node: 2, At: 300 * ms, Type: sim.CrashProcess, RestartAt: 600 * ms},
++			{Node: 3, At: 400 * ms, Type: sim.CrashPower, RestartAt: 800 * ms},
++		},
++	}}
++	const first, count = 100, 12
++	parallel := Run(first, count, cfg)
++	for i, r := range parallel {
++		c := cfg
++		c.Seed = first + uint64(i)
++		if single := sim.Run(c); !reflect.DeepEqual(single, r) {
++			t.Errorf("seed %d: parallel %+v, single %+v", c.Seed, r, single)
++		}
++		if r.Failure == "usage" || r.Failure == "internal" {
++			t.Errorf("seed %d: %s: %s", r.Seed, r.Failure, r.Detail)
++		}
++	}
++}
++
+ var base = flag.Uint64("base", 0, "base seed of the quick-mode test (0: random); repeat a run with the printed value")
+ 
+ const quickSeeds = 100
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index bf2ce89..e10c37b 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -1,7 +1,38 @@
+ // Package sim runs n = 4 honest validators on one goroutine with a virtual
+-// clock and a seeded event queue (contract C8, ADR-0002). It injects no faults
+-// in the walking skeleton; message delays are random but seeded, so one seed
+-// gives one run and one event digest.
++// clock and a seeded event queue (contract C8, ADR-0002). Message delays are
++// random but seeded, so one seed and one fault configuration give one run and
++// one event digest.
++//
++// Fault configuration. Config.Faults (type Faults) sets, all from the seed:
++// the pre-GST delay range (Delay), an optional GST with Delta (HasGST, GST,
++// Delta), the loss rate before and after GST (PreLoss, PostLoss), partitions
++// with half-open intervals [Start, End) (Partitions), a crash and restart
++// schedule with the crash type PC or PL (Crashes, CrashProcess, CrashPower)
++// and a virtual-time limit (TimeLimit). The zero value is no fault. A
++// configuration with no defined meaning (a partition active at or after GST,
++// groups that overlap or do not cover all nodes, GST without Delta >= 1 ms,
++// and so on) is refused before the run: Result.Failure is "usage".
++//
++// Network model. A message to one receiver is delivered at most one time, at
++// least 1 ms after its send. It is lost if its send time or its drawn delivery
++// time is in an active partition between the two nodes, or in the crash window
++// of the receiver, or by the loss rate. After GST the delay is in [1 ms, Delta]
++// and a message arrives not later than max(send, GST) + Delta. The model
++// (type network) has no queue and no node, so a unit test drives it with
++// synthetic sends.
++//
++// Observer. Config.Observer is a test hook. It gets an Observation for each
++// send, delivery, loss (with the reason and the drawn delivery time), timer
++// schedule and fire, crash and restart. It must not change the run. A send
++// before a crash whose drawn delivery time is in the crash window is a loss that
++// the observer sees at that delivery time (with the send time in At), so the
++// records before the crash are the records of the run without the crash.
++//
++// Restart seam. A crash and a restart are queue events, ordered before the
++// other events of the same virtual time. A crash discards the timers of the
++// node instance; a restart builds a new node with node.New on the same block
++// store and WAL, and calls Node.Start. The digest has a record for each crash
++// (time, node, type) and each restart (time, node).
+ package sim
+ 
+ import (
+@@ -44,6 +75,8 @@ type Config struct {
+ 	Seed         uint64
+ 	Scenario     string
+ 	TargetHeight types.Height // each node must commit this height
++	Faults       Faults       // the zero value is no fault
++	Observer     func(Observation)
+ }
+ 
+ // Result is the outcome of one run.
+@@ -62,6 +95,8 @@ type eventKind byte
+ const (
+ 	evDeliver eventKind = iota + 1
+ 	evTimer
++	evCrash
++	evRestart
+ )
+ 
+ // Record kinds of the event digest (C8). Inputs and timer fires, then one kind
+@@ -74,6 +109,8 @@ const (
+ 	recSendOther   byte = 0x13 // any other frame type sent by the node
+ 	recSchedule    byte = 0x20 // ScheduleTimeout: H, R, Step, Delay
+ 	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
++	recCrash       byte = 0x40 // crash: the crash type
++	recRestart     byte = 0x41 // restart
+ 	recFinal       byte = 0xFF
+ )
+ 
+@@ -82,15 +119,30 @@ type event struct {
+ 	seq   uint64
+ 	kind  eventKind
+ 	node  int
++	from  int // sender of a delivery
+ 	frame []byte
+ 	timer node.TimerEvent
++	inst  uint64 // node instance that scheduled the timer
++	crash CrashType
++	// doomed: the delivery is in a crash window of the receiver, so it is a loss; sent is the send time.
++	doomed bool
++	sent   time.Duration
+ }
+ 
+ type queue []event
+ 
++// Crash and restart events come before the other events of the same time.
++func (e event) first() bool { return e.kind == evCrash || e.kind == evRestart }
++
+ func (q queue) Len() int { return len(q) }
+ func (q queue) Less(i, j int) bool {
+-	return q[i].at < q[j].at || (q[i].at == q[j].at && q[i].seq < q[j].seq)
++	if q[i].at != q[j].at {
++		return q[i].at < q[j].at
++	}
++	if q[i].first() != q[j].first() {
++		return q[i].first()
++	}
++	return q[i].seq < q[j].seq
+ }
+ func (q queue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
+ func (q *queue) Push(x any)   { *q = append(*q, x.(event)) }
+@@ -102,14 +154,19 @@ func (q *queue) Pop() any {
+ }
+ 
+ type sim struct {
+-	rng    *rand.Rand
++	net    *network
+ 	now    time.Duration // virtual time
+ 	seq    uint64
+ 	q      queue
+ 	digest hash.Hash
+ 	nodes  [nodes]*node.Node
+ 	stores [nodes]*chain.MemStore
++	wals   [nodes]*wal.Mem
++	inst   [nodes]uint64 // node instance; a crash starts a new one
++	vs     types.ValidatorSet
++	keys   [nodes]ed25519.PrivateKey
+ 	events int
++	obs    func(Observation)
+ 	// onRecord is a test hook: it sees each digest record before it is hashed.
+ 	onRecord func(kind byte, node int, data []byte)
+ }
+@@ -119,41 +176,74 @@ func Run(cfg Config) Result { return run(cfg, nil) }
+ 
+ // run is Run with an optional observer of the digest records (tests only).
+ func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
++	_, res := runSim(cfg, onRecord)
++	return res
++}
++
++// observe gives an observation to the test hook.
++func (s *sim) observe(o Observation) {
++	if s.obs != nil {
++		s.obs(o)
++	}
++}
++
++// build makes a node instance on the stores of node i (a restart uses the same stores).
++func (s *sim) build(i int) *node.Node {
++	return node.New(
++		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: 4, Consensus: consensus.Config{
++			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
++			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
++			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
++		}},
++		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.wals[i],
++			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
++}
++
++// runSim is run that also gives the sim (tests only).
++func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, Result) {
+ 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
+ 	if cfg.Scenario != ScenarioHappy {
+ 		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
+-		return res
++		return nil, res
++	}
++	if err := cfg.Faults.validate(nodes); err != nil {
++		res.Failure, res.Detail = "usage", "faults: "+err.Error()
++		return nil, res
+ 	}
+-	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New(), onRecord: onRecord}
+-	vs, keys := validators(cfg.Seed)
+-	gen, err := types.GenesisHash(chainID, vs)
++	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
++	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer}
++	var keys [nodes]ed25519.PrivateKey
++	s.vs, keys = validators(cfg.Seed)
++	s.keys = keys
++	gen, err := types.GenesisHash(chainID, s.vs)
+ 	if err != nil {
+ 		res.Failure, res.Detail = "internal", err.Error()
+-		return res
++		return nil, res
+ 	}
+ 	for i := range s.nodes {
+ 		s.stores[i] = chain.NewMemStore(gen)
+-		s.nodes[i] = node.New(
+-			node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: vs, BufferRounds: 4, Consensus: consensus.Config{
+-				ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
+-				PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
+-				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
+-			}},
+-			node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i}, Clock: s, WAL: wal.NewMem(),
+-				Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
++		s.wals[i] = wal.NewMem()
++		s.nodes[i] = s.build(i)
+ 	}
+ 
+-	fail := func(inv, detail string) Result {
++	fail := func(inv, detail string) (*sim, Result) {
+ 		res.Failure, res.Detail = inv, detail
+-		return s.finish(res)
++		return s, s.finish(res)
+ 	}
+ 	for i, n := range s.nodes {
+ 		if err := n.Start(); err != nil {
+ 			return fail(InvNodeAlive, fmt.Sprintf("node %d: %v", i, err))
+ 		}
+ 	}
++	for _, c := range cfg.Faults.Crashes {
++		s.schedule(c.At, event{kind: evCrash, node: c.Node, crash: c.Type})
++		if c.RestartAt != 0 {
++			s.schedule(c.RestartAt, event{kind: evRestart, node: c.Node})
++		}
++	}
++	limit := cfg.Faults.TimeLimit
+ 	for !s.reached(cfg.TargetHeight) {
+-		if len(s.q) == 0 || s.events >= maxEvents {
++		if len(s.q) == 0 || s.events >= maxEvents || (limit > 0 && s.q[0].at >= limit) {
+ 			return fail(InvLiveness, fmt.Sprintf("heights %v after %d events", s.heights(), s.events))
+ 		}
+ 		e := heap.Pop(&s.q).(event)
+@@ -161,11 +251,29 @@ func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
+ 		var err error
+ 		switch e.kind {
+ 		case evDeliver:
++			if e.doomed {
++				s.observe(Observation{Kind: ObsLoss, At: e.sent, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame)), Reason: LossCrash, DeliverAt: e.at})
++				continue
++			}
++			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame))})
+ 			s.record(recDeliver, e.node, sum(e.frame))
+ 			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
+ 		case evTimer:
++			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
++				continue
++			}
++			s.observe(Observation{Kind: ObsFire, At: s.now, Node: e.node, Timer: e.timer})
+ 			s.recordTimerFire(e.node, e.timer)
+ 			err = s.nodes[e.node].OnTimer(e.timer)
++		case evCrash:
++			s.observe(Observation{Kind: ObsCrash, At: s.now, Node: e.node, Crash: e.crash})
++			s.record(recCrash, e.node, []byte{byte(e.crash)})
++			s.inst[e.node]++
++		case evRestart:
++			s.observe(Observation{Kind: ObsRestart, At: s.now, Node: e.node})
++			s.record(recRestart, e.node, nil)
++			s.nodes[e.node] = s.build(e.node)
++			err = s.nodes[e.node].Start()
+ 		}
+ 		if err != nil {
+ 			return fail(InvNodeAlive, fmt.Sprintf("node %d: %v", e.node, err))
+@@ -180,7 +288,7 @@ func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
+ 			}
+ 		}
+ 	}
+-	return s.finish(res)
++	return s, s.finish(res)
+ }
+ 
+ func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
+@@ -281,11 +389,6 @@ func (s *sim) schedule(after time.Duration, e event) {
+ 	heap.Push(&s.q, e)
+ }
+ 
+-// delay is the message latency: 1 ms to 20 ms, from the seeded generator.
+-func (s *sim) delay() time.Duration {
+-	return time.Millisecond + time.Duration(s.rng.Int64N(int64(19*time.Millisecond)))
+-}
+-
+ // Now is the virtual time, for logs only.
+ func (s *sim) Now() time.Time { return time.Unix(0, 0).Add(s.now) }
+ 
+@@ -297,7 +400,7 @@ type simNet struct {
+ // Send records one send action and queues the delivery.
+ func (n *simNet) Send(to types.ValidatorIndex, frame []byte) {
+ 	n.s.recordSend(n.self, frame)
+-	n.s.deliver(to, frame)
++	n.s.deliver(n.self, to, frame)
+ }
+ 
+ // Broadcast records one send action (the core action is one broadcast) and
+@@ -306,13 +409,23 @@ func (n *simNet) Broadcast(frame []byte) {
+ 	n.s.recordSend(n.self, frame)
+ 	for i := 0; i < nodes; i++ {
+ 		if i != n.self {
+-			n.s.deliver(types.ValidatorIndex(i), frame)
++			n.s.deliver(n.self, types.ValidatorIndex(i), frame)
+ 		}
+ 	}
+ }
+ 
+-func (s *sim) deliver(to types.ValidatorIndex, frame []byte) {
+-	s.schedule(s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
++// deliver asks the network model for the fate of one send and queues the delivery.
++func (s *sim) deliver(from int, to types.ValidatorIndex, frame []byte) {
++	r := s.net.route(s.now, from, int(to))
++	h := [32]byte(sum(frame))
++	s.observe(Observation{Kind: ObsSend, At: s.now, Node: int(to), From: from, Frame: h, DeliverAt: r.at})
++	if r.lost && !r.late {
++		s.observe(Observation{Kind: ObsLoss, At: s.now, Node: int(to), From: from, Frame: h, Reason: r.reason, DeliverAt: r.at})
++		return
++	}
++	// A send before a crash with the delivery in the crash window is lost at the
++	// delivery time, so that the run before the crash is the same (R-04).
++	s.schedule(r.at-s.now, event{kind: evDeliver, node: int(to), from: from, frame: frame, doomed: r.late, sent: s.now})
+ }
+ 
+ // Reply has no caller in the skeleton (BlockResponse is a later task).
+@@ -321,11 +434,13 @@ func (n *simNet) Reply(node.ConnID, []byte) {}
+ type simTimers struct {
+ 	s    *sim
+ 	self int
++	inst uint64 // the node instance that owns the timers
+ }
+ 
+ func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
++	t.s.observe(Observation{Kind: ObsSchedule, At: t.s.now, Node: t.self, DeliverAt: t.s.now + d, Timer: ev})
+ 	t.s.recordSchedule(t.self, d, ev)
+-	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev})
++	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev, inst: t.inst})
+ }
+ 
+ // recStore records the Decide action of the core: the node appends the block
+diff --git a/internal/wal/disk.go b/internal/wal/disk.go
+new file mode 100644
+index 0000000..ae39480
+--- /dev/null
++++ b/internal/wal/disk.go
+@@ -0,0 +1,35 @@
++package wal
++
++// Disk is the disk port (contract C11, revision 15). Implementations: the sim
++// disk model (internal/sim) and, in the wal-signguard task, an OS adapter.
++//
++// dir: slash path relative to the disk root; fs.ValidPath(dir) is true; dir is an existing directory.
++// name, from, to: one path element ("", ".", ".." or a '/' give fs.ErrInvalid).
++// Rename takes one dir: "inside one directory" holds by the signature.
++//
++// Callers examine errors only with errors.Is, against fs.ErrExist,
++// fs.ErrNotExist, fs.ErrInvalid and fs.ErrClosed. An absent dir gives
++// fs.ErrNotExist for each operation. A call on a handle after its Close gives
++// fs.ErrClosed. Callers serialize all calls on one goroutine.
++type Disk interface {
++	CreateExcl(dir, name string) (File, error)               // O_CREATE|O_EXCL|O_WRONLY, mode 0600; existing name: fs.ErrExist
++	OpenWrite(dir, name string, truncate bool) (File, error) // O_CREATE|O_WRONLY[|O_TRUNC], mode 0600; writes start at offset 0; test mutants only (W3, W5)
++	Rename(dir, from, to string) error                       // replaces an existing `to` in one atomic directory operation; absent `from`: fs.ErrNotExist
++	Remove(dir, name string) error                           // absent name: fs.ErrNotExist
++	ReadFile(dir, name string) ([]byte, error)               // whole current content; absent name: fs.ErrNotExist
++	ReadDir(dir string) ([]string, error)                    // entry names in byte order (as os.ReadDir)
++	OpenDir(dir string) (Dir, error)
++}
++
++// File is an open file handle of the disk port.
++type File interface {
++	Write(p []byte) (n int, err error) // io.Writer rules: n < len(p) only with err != nil
++	Sync() error
++	Close() error
++}
++
++// Dir is an open directory handle of the disk port.
++type Dir interface {
++	Sync() error
++	Close() error
++}
