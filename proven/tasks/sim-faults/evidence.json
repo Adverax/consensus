@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "sim-faults",
+  "evidence": [],
+  "base": {
+    "commit": "6707574356cb30e373993d677c6eb1cee517acaa"
+  },
+  "contract": {
+    "revision": 5,
+    "approval": "mandate r6"
+  }
+}

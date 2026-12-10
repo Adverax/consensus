@@ -1,18 +1,21 @@
 # Task state: sim-faults
 
-Status: ready
+Status: in-progress
+Previous status: ready (issue session)
 Previous status: planned (plan, factory readiness)
-Last updated: 2026-12-10T19:09Z
+Last updated: 2026-12-10T19:20Z (delivery session 1, `/proven:deliver sim-faults --factory`)
 Plugin version: 3.15.0
 Mode: factory (`/proven:elicit sim-faults --factory`), mandate profile r6 (Q-068, Q-069, Q-073)
 Contract: `goal.md` revision 5, approval/source mandate r6, issue rule, contract review round 4 PASS (`review.md`; r5 = r4 plus the round 4 remedies only) (sha256 98eb3030d92f91960ba90e2eceb3d930fa960ede1d94234975956b8b2201096a at issue)
 Project profile revision / architecture baseline: r6 (Q-068, Q-069, Q-073) / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r14 (sha256 b591a3d8…9836; RAT-11..RAT-16 pending); threat model r9 (sha256 4d1aa15f…645b); skeleton.md §Test strategy row "Crash/restart"; ADR-0002 r4, ADR-0003 r2, ADR-0005 r10, ADR-0007 r4
-Base commit: 0aa0de2d4e0d976458be58f4d39c87d5a5128c93 (`main`, message-validation merged)
-Candidate: none (not started)
+Base commit: 6707574356cb30e373993d677c6eb1cee517acaa (`main`; code outside `proven/` = 0aa0de2 = 943ee54, `git diff --stat 943ee54 6707574 -- . ':!proven'` empty). Contract issue base was 0aa0de2.
+Candidate: none (work started)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/`
-Integration checkout/branch: not started (delivery selects it)
+Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/sim-faults` (from `main` 6707574)
+Machine record set: `proven-check set sim-faults --base 6707574 --contract 5 --approval "mandate r6"` (exit 0). `proven-check project` at session start: PASS (0 fail, 0 warn).
+Without CI (Q-038): govulncheck and the full e2e (demo-smoke, compose-smoke) last ran 2026-12-10 in the message-validation full regression (REG, `proven/tasks/message-validation/evidence.json`), less than one day ago; no extra run at start.
 Protected pre-existing changes: `docs/description.md` (owner file, ignored) — do not touch. Untracked driver records in `proven/factory/` (the driver commits them) — do not add.
 Linked risks: RISK-01 open; RISK-20 open (reduce, new); RISK-10, RISK-14 open (their tests in wal-signguard use this model); RISK-16 accepted residual
 
@@ -20,7 +23,17 @@ Linked risks: RISK-01 open; RISK-20 open (reduce, new); RISK-10, RISK-14 open (t
 | Role | Expected | Actual/confirmed | Verification source |
 |---|---|---|---|
 | Coordinator (issue session) | Opus | claude-opus-5-5 (session model ID); driver confirmation pending | driver record `proven/factory/sessions/` for this session |
-| Contract reviewers (issue session, 4 rounds) | Opus | `proven:reviewer` (Opus by definition), agents a10433ea286023a7f, a14e1f08af641c9ef, a8417ba6a793e1872, abb88d0bbb4aef860; driver confirmation pending | same driver record |
+| Contract reviewers (issue session, 4 rounds) | Opus | `proven:reviewer` claude-opus-5-5 ×4 (a10433ea…, a14e1f08…, a8417ba6…, abb88d0b…); coordinator claude-opus-5-5; modelsOk true | driver record `proven/factory/sessions/5b3cf3aa-e309-4b03-9f1f-662b6259caa1.json` (confirmed) |
+| Delivery session 1: coordinator, architect, reviewer | Opus | pending (driver) | driver record of this session |
+| Delivery session 1: integrator, clerk | Sonnet | pending (driver) | driver record of this session |
+
+## Work assignments (delivery session 1)
+| Worker | Model | Checkout / branch | Owns | ACs | Depends on |
+|---|---|---|---|---|---|
+| `proven:architect` | Opus | read-only | design of the disk port Go form and placement (C-05, C-06) | AC-09..AC-12 (design input) | goal r5 |
+| `proven:integrator` slice A | Sonnet | main checkout, `factory/sim-faults` | baseline run; `internal/sim/**` except the disk model files; `cmd/sim` not changed | AC-01..AC-08 | base 6707574 |
+| `proven:integrator` slice B | Sonnet | same, after slice A | disk port and disk model files (paths from the accepted port design) | AC-09..AC-12 | slice A commit; contracts r15 |
+Sequential writer: one integrator at a time in the checkout; slice B starts after slice A reports.
 
 ## Current design and decisions
 - Assumptions A-01..A-08 (`goal.md`), accepted under the mandate: RAT-18..RAT-25 (pending ratification).
