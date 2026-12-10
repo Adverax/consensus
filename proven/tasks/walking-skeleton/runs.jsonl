@@ -1,0 +1,1 @@
+{"at":"2026-12-10T11:42:26.354Z","id":"BASE","kind":"baseline","command":"sh -c 'echo \"greenfield base: tracked files:\"; git ls-files | grep -v \"^proven/\" ; if ls go.mod >/dev/null 2>&1; then echo \"go.mod present\"; exit 1; else echo \"no go.mod, no Go code, no tests: nothing to run\"; fi'","exit":0,"duration_ms":31,"commit":"c59b3f9be56a29378fa6944f4fe7c76a334e419b"}

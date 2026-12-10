@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "task": "walking-skeleton",
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "sh -c 'echo \"greenfield base: tracked files:\"; git ls-files | grep -v \"^proven/\" ; if ls go.mod >/dev/null 2>&1; then echo \"go.mod present\"; exit 1; else echo \"no go.mod, no Go code, no tests: nothing to run\"; fi'",
+      "commit": "c59b3f9be56a29378fa6944f4fe7c76a334e419b",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/BASE.log",
+      "at": "2026-12-10T11:42:26.354Z",
+      "duration_ms": 31,
+      "recorder": "proven-check",
+      "log_sha256": "4e49d248d19d3bac6d606bb5bfc2a435327bd455471a82ec7b9886f54afc5d92"
+    }
+  ],
+  "base": {
+    "commit": "c59b3f9be56a29378fa6944f4fe7c76a334e419b"
+  },
+  "contract": {
+    "revision": 1,
+    "approval": "Q-059"
+  }
+}

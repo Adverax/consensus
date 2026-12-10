@@ -1,0 +1,6 @@
+greenfield base: tracked files:
+.gitignore
+CLAUDE.md
+README.md
+docs/source/tz-bft-consensus.public.md
+no go.mod, no Go code, no tests: nothing to run

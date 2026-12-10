@@ -1,0 +1,62 @@
+# Task state: walking-skeleton
+
+Status: in-progress
+Previous status: ready (Q-059, 2026-12-10)
+Last updated: 2026-12-10
+Plugin version: 3.15.0
+Contract: `goal.md` revision 1, approval/source owner Q-059 (sha256 af726d91…fdb79 before the status change)
+Project profile revision / architecture baseline: r3 (Q-051) / accepted (Q-050..Q-053); contracts r11 accepted (Q-060)
+Normative input identities: contracts.md r11; ADR-0001 r1, ADR-0002 r4, ADR-0003 r2, ADR-0004 r4, ADR-0005 r10, ADR-0006 r6, ADR-0007 r4, ADR-0008 r2; threat model r9
+Base commit: c59b3f9be5 (branch `main`)
+Candidate: none yet
+Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
+Candidate identity exclusions: only `proven/` (profile: none added)
+Integration checkout/branch: /Users/romanmiakotin/go/src/github.com/adverax/consensus, branch `task/walking-skeleton`
+Protected pre-existing changes: `docs/description.md` (owner file, ignored by `.gitignore`, Q-061) — do not touch
+Linked risks: RISK-01 open, RISK-08 reduced, RISK-11 open, RISK-12 open, RISK-17 reduced, RISK-18 open
+
+## Model confirmation
+| Role | Expected | Actual/confirmed | Verification source |
+|---|---|---|---|
+| Coordinator | Opus | Opus (claude-opus-5-5) | session runtime metadata (system prompt model ID) |
+| Integrator | Sonnet | pending | `proven:integrator` definition `model: sonnet`; no `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`; runtime confirmation pending |
+| Reviewer | Opus | pending | `proven:reviewer` definition `model: opus` |
+| Clerk | Sonnet | pending | `proven:clerk` definition `model: sonnet` |
+
+## Current design and decisions
+- No new architect session: contracts r11 (C1–C4, C6–C10), ADR-0001..0008 and threat model r9 give the design for this task. The only new choice, the start barrier, is RAT-10 (ratified Q-060). No new ADR.
+- Go version: latest stable at task start = go1.27.5 (https://go.dev/VERSION?m=text, 2026-12-10); local toolchain go1.27.4 → the `go` directive 1.27.5 makes the go command fetch the 1.27.5 toolchain (ADR-0001: latest stable release).
+- Without CI (Q-038): no earlier govulncheck or e2e run exists; at base there is no Go module, so govulncheck has nothing to scan (recorded in BASE). The first runs are on the candidate.
+
+## Interface contracts
+`proven/architecture/contracts.md` r11, accepted (Q-060). Frozen by this task: C1, C2, C3, C4 (frame header, Proposal, Vote, Hello), C10. Used in part: C6 (`GET /status`), C7 (`keygen`), C8, C9.
+
+## Work allocation
+Sequential (skeleton.md: task 1 is sequential; owner review of the core). One integrator in the integration checkout.
+| Slice / acceptance IDs | Dependencies | Owned paths/resources | Expected base / goal rev | Actual checkout/ref | Status |
+|---|---|---|---|---|---|
+| S1 build, codecs, tools: AC-01..AC-05, AC-10 | — | all non-`proven/` paths | c59b3f9 / r1 | task/walking-skeleton | pending |
+| S2 core, node, sim: AC-06..AC-09, AC-15 (part) | S1 | same | S1 commit / r1 | task/walking-skeleton | pending |
+| S3 runtime, TCP, API, demo, Docker, fs check: AC-11..AC-14, AC-17 | S2 | same; local ports, Docker | S2 commit / r1 | task/walking-skeleton | pending |
+
+## Evidence
+| AC / contract / security / regression ID | Evidence ID | Command/check + environment | Result / exit | Observation or evidence path |
+|---|---|---|---|---|
+| baseline | BASE | greenfield listing, macOS | pass / 0 | `evidence/BASE.log`: no go.mod, no tests |
+
+Baseline suite run and pre-existing failures: BASE (greenfield, nothing to run)
+Final gate: full regression run (`proven-check regress`)
+Threat model entries covered and updates: pending
+Security tooling results vs thresholds and exceptions: pending
+Security areas not applicable (with reason) and evidence gaps: ASVS not applicable (Q-022); browser e2e not applicable (Q-023)
+
+## Review and minimality
+Not started.
+
+## Checkpoints and recovery
+Last durable ref: c59b3f9 (records). Branch `task/walking-skeleton` created from it.
+
+## Blockers and next action
+Next: integrator slice S1.
+
+Resume: `/proven:deliver walking-skeleton` from a new Opus session in the specified checkout.
