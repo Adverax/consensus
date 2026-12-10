@@ -3,9 +3,9 @@
 // action sequence (C1 inv. 1).
 //
 // Walking-skeleton scope (task requirement R-04): Algorithm 1 of Buchman,
-// Kwon, Milosevic (arXiv:1807.04938) lines 10-18 (StartRound), 19-25 (prevote
-// for a proposal with validRound = -1), 36-43 (lock and precommit) and 49-52
-// (decide). The other rules (lines 22-24 nil prevote, 28-33, 34-35, 44-48,
+// Kwon, Milosevic (arXiv:1807.04938) lines 11-21 (StartRound), 22-27 (prevote
+// for a proposal with validRound = -1), 36-43 (lock and precommit) and 49-54
+// (decide). The other rules (line 26 nil prevote, 28-33, 34-35, 44-46, 47-48,
 // 55-56, 57-67 timeout handlers) belong to later tasks (consensus-core,
 // lock-properties) and are not implemented: a TimeoutIn changes no state.
 package consensus
@@ -236,22 +236,22 @@ func (m *Machine) startHeight(h types.Height) bool {
 	return true
 }
 
-// startRound is Algorithm 1, lines 11-18.
+// startRound is Algorithm 1, lines 11-21.
 func (m *Machine) startRound(r types.Round, acts []Action) []Action {
 	m.round, m.step, m.lockRuleRun = r, StepPropose, false // lines 12-13
 	if Proposer(m.vs, m.h, r) == m.self {                  // line 14
 		var block types.Block
-		if m.validBlock != nil { // line 15
+		if m.validBlock != nil { // lines 15-16
 			block = *m.validBlock
 		} else {
-			block = m.ports.GetValue(m.h) // line 16
+			block = m.ports.GetValue(m.h) // line 18
 		}
-		return append(acts, SendProposal{ // line 17
+		return append(acts, SendProposal{ // line 19
 			Proposal: types.Proposal{Height: m.h, Round: r, ValidRound: m.validRound, Value: block.Hash(), Validator: m.self},
 			Block:    block,
 		})
 	}
-	return append(acts, ScheduleTimeout{H: m.h, R: r, Step: StepPropose, Delay: m.cfg.timeout(StepPropose, r)}) // line 18
+	return append(acts, ScheduleTimeout{H: m.h, R: r, Step: StepPropose, Delay: m.cfg.timeout(StepPropose, r)}) // line 21
 }
 
 // acceptProposal keeps the first proposal of proposer(H, R) for each round
@@ -324,19 +324,19 @@ func (m *Machine) run(acts []Action) []Action {
 	return acts
 }
 
-// prevoteRule is lines 19-25 for validRound = -1, with a valid proposal that
-// does not conflict with the lock. The nil prevote of lines 22-24 for an
+// prevoteRule is lines 22-27 for validRound = -1, with a valid proposal that
+// does not conflict with the lock. The nil prevote of line 26 for an
 // invalid or conflicting proposal is not in this task: the step stays propose.
 func (m *Machine) prevoteRule(acts []Action) ([]Action, bool) {
 	e := m.proposals[m.round]
-	if m.step != StepPropose || e == nil || e.sp.Proposal.ValidRound != types.NoRound { // line 19
+	if m.step != StepPropose || e == nil || e.sp.Proposal.ValidRound != types.NoRound { // line 22
 		return acts, false
 	}
-	if !m.isValid(e) || (m.lockedRound != types.NoRound && m.lockedBlock.Hash() != e.hash) { // line 22
+	if !m.isValid(e) || (m.lockedRound != types.NoRound && m.lockedBlock.Hash() != e.hash) { // line 23
 		return acts, false
 	}
-	m.step = StepPrevote                           // line 25
-	return append(acts, SendVote{Vote: types.Vote{ // line 23
+	m.step = StepPrevote                           // line 27
+	return append(acts, SendVote{Vote: types.Vote{ // line 24
 		Kind: types.KindPrevote, Height: m.h, Round: m.round, Value: types.ValueOf(e.hash), Validator: m.self,
 	}}), true
 }
@@ -362,7 +362,7 @@ func (m *Machine) lockRule(acts []Action) ([]Action, bool) {
 	return acts, true
 }
 
-// decideRule is lines 49-52: a valid proposal of round r and 2f+1 precommits
+// decideRule is lines 49-54: a valid proposal of round r and 2f+1 precommits
 // for it in round r. The commit holds the precommits of round r for the block,
 // in ascending validator order (C10).
 func (m *Machine) decideRule(acts []Action) ([]Action, bool) {
@@ -383,7 +383,7 @@ func (m *Machine) decideRule(acts []Action) ([]Action, bool) {
 				c.Sigs = append(c.Sigs, types.CommitSig{Validator: v.Vote.Validator, Sig: v.Sig})
 			}
 		}
-		m.decided = true // line 51: no action for this height until StartHeight(H+1)
+		m.decided = true // lines 51-54: no action for this height until StartHeight(H+1)
 		return append(acts, Decide{H: m.h, R: r, Block: e.block, Commit: c}), true
 	}
 	return acts, false

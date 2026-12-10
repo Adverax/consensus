@@ -78,7 +78,7 @@ func mustNone(t *testing.T, what string, acts []Action) {
 	}
 }
 
-func TestL11to18_StartRound(t *testing.T) {
+func TestL11to21_StartRound(t *testing.T) {
 	for _, tc := range []struct {
 		h        types.Height
 		proposer int
@@ -86,7 +86,7 @@ func TestL11to18_StartRound(t *testing.T) {
 		for self := 0; self < 4; self++ {
 			m, _ := newMachine(t, self)
 			acts := m.Handle(StartHeight{H: tc.h})
-			if self == tc.proposer { // lines 14-17
+			if self == tc.proposer { // lines 14-19
 				want := blockAt(tc.h, 0)
 				sp, ok := acts[0].(SendProposal)
 				if len(acts) != 1 || !ok || sp.Block.Hash() != want.Hash() || sp.Proposal.Value != want.Hash() ||
@@ -94,7 +94,7 @@ func TestL11to18_StartRound(t *testing.T) {
 					int(sp.Proposal.Validator) != self || sp.Snap.Step != StepPropose || sp.Snap.LockedRound != types.NoRound {
 					t.Errorf("h=%d self=%d: %+v", tc.h, self, acts)
 				}
-			} else { // line 18
+			} else { // line 21
 				want := ScheduleTimeout{H: tc.h, R: 0, Step: StepPropose, Delay: time.Second}
 				if len(acts) != 1 || acts[0] != want {
 					t.Errorf("h=%d self=%d: %+v", tc.h, self, acts)
@@ -113,7 +113,7 @@ func TestInv9_TimeoutGrowsWithRound(t *testing.T) {
 	}
 }
 
-func TestL22_PrevoteValidProposal(t *testing.T) {
+func TestL22to27_PrevoteValidProposal(t *testing.T) {
 	m, _ := newMachine(t, 1)
 	m.Handle(StartHeight{H: 1})
 	acts := m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0)))
@@ -126,14 +126,14 @@ func TestL22_PrevoteValidProposal(t *testing.T) {
 	mustNone(t, "duplicate proposal", m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0))))
 }
 
-func TestL22_InvalidProposalGivesNoPrevote(t *testing.T) {
+func TestL23_InvalidProposalGivesNoPrevote(t *testing.T) {
 	m, p := newMachine(t, 1)
 	m.Handle(StartHeight{H: 1})
 	p.invalid = true
 	mustNone(t, "invalid proposal", m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0))))
 }
 
-func TestL19_ProposalFromNonProposerIgnored(t *testing.T) { // T-28, C1 inv. 3
+func TestL22_ProposalFromNonProposerIgnored(t *testing.T) { // T-28, C1 inv. 3
 	m, _ := newMachine(t, 1)
 	m.Handle(StartHeight{H: 1})
 	mustNone(t, "proposal of validator 2", m.Handle(proposalIn(t, 1, 0, 2, blockAt(1, 0))))
