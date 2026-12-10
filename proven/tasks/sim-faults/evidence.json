@@ -202,6 +202,66 @@
       "duration_ms": 19048,
       "recorder": "proven-check",
       "log_sha256": "18231b1dd2cd81dc55b6feb6ab61176bf795ce2660ad77ce8f7875e9d7ad99b9"
+    },
+    {
+      "id": "C.test",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "5156e6c0bf78c130a0fe0bc37be01b87b5d4009a",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/C.test.log",
+      "at": "2026-12-10T20:46:02.681Z",
+      "duration_ms": 10756,
+      "recorder": "proven-check",
+      "log_sha256": "f6057d5ee4674115dd57ee5982c21a2ae2f2f66a0ae3bcf2688be7bf9f529592"
+    },
+    {
+      "id": "C.check",
+      "kind": "check",
+      "command": "make check",
+      "commit": "5156e6c0bf78c130a0fe0bc37be01b87b5d4009a",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/C.check.log",
+      "at": "2026-12-10T20:46:15.749Z",
+      "duration_ms": 398,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "C.sim42",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "5156e6c0bf78c130a0fe0bc37be01b87b5d4009a",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/C.sim42.log",
+      "at": "2026-12-10T20:46:16.544Z",
+      "duration_ms": 488,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
+    },
+    {
+      "id": "C.quick",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -mode quick",
+      "commit": "5156e6c0bf78c130a0fe0bc37be01b87b5d4009a",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/C.quick.log",
+      "at": "2026-12-10T20:46:19.269Z",
+      "duration_ms": 394,
+      "recorder": "proven-check",
+      "log_sha256": "35ef224fc44ca688aa415d9cc51859839746cb87b09b7f247cedd71752981d2d"
+    },
+    {
+      "id": "C.deps",
+      "kind": "check",
+      "command": "go list -deps ./cmd/node",
+      "commit": "5156e6c0bf78c130a0fe0bc37be01b87b5d4009a",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/C.deps.log",
+      "at": "2026-12-10T20:46:22.480Z",
+      "duration_ms": 104,
+      "recorder": "proven-check",
+      "log_sha256": "6cf0a565cf830bb6dbf7d2f76a1f933c4b38494f931bef6b9fa6307d34126d7c"
     }
   ],
   "base": {
