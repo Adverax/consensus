@@ -151,9 +151,33 @@ func TestIngressDiscardsBadFrames(t *testing.T) {
 
 	b1 := blk(1, 0)
 	b2 := blk(2, 0)
+
+	// WS-R1-06: flip a byte of the signed Value. The frame still decodes, the
+	// chain ID is right, and only the signature check can reject it.
+	vh := b1.Hash()
+	at := bytes.Index(good, vh[:])
+	if at < 0 {
+		t.Fatal("value not found in the vote frame")
+	}
+	flipped := flip(good, at)
+	_, body, err := types.DecodeFrame(flipped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := types.DecodeVote(body)
+	if err != nil || m.ChainID != chainID {
+		t.Fatalf("flipped frame must decode with the right chain ID: %v", err)
+	}
+	if m.Vote.Verify(chainID, r.n.cfg.Validators) {
+		t.Fatal("flipped vote verifies")
+	}
+	_, gbody, _ := types.DecodeFrame(good)
+	if gm, err := types.DecodeVote(gbody); err != nil || !gm.Vote.Verify(chainID, r.n.cfg.Validators) {
+		t.Fatal("the unflipped vote does not verify")
+	}
 	cases := map[string][]byte{
 		"bad signature":                flip(good, len(good)-1),
-		"bit flip in the signed bytes": flip(good, 30),
+		"bit flip in the signed value": flipped,
 		"index outside the set":        voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: types.ValueOf(b1.Hash()), Validator: 9}),
 		"other chain ID":               badChain,
 		"hash(block) != Value":         proposalFrame(t, 0, types.Proposal{Height: 1, ValidRound: types.NoRound, Value: types.Hash{7}, Validator: 0}, b1),

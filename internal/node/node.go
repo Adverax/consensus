@@ -3,13 +3,17 @@
 // processes Q until it is empty. The runtime, not the node, owns goroutines,
 // sockets and timers.
 //
-// Walking-skeleton scope (task requirement R-05): ingress steps 1-4 (messages
-// of a height above the current one go to a small bounded buffer and replay
-// after the commit; the buffer rules of step 5, the Evidence detector and sync
-// belong to later tasks), action processing without
-// the sign guard (wal-signguard), and the commit path with an in-memory block
-// store and a stub application. SubmitTx, Query, retransmission and restart are
-// later tasks.
+// Walking-skeleton scope (task requirement R-05): ingress steps 1-6, action
+// processing without the sign guard (wal-signguard), and the commit path with
+// an in-memory block store and a stub application.
+//
+// Ingress step 5: a valid message of height h+1 goes to a bounded buffer (M
+// lowest rounds per validator, M = Config.BufferRounds; one slot per height,
+// round, kind and validator) and replays after the commit of h. Step 6: a
+// message of height h+2 or more is sync trigger (a); the skeleton has no sync,
+// so it discards the message and counts it (SyncDiscards). The Evidence
+// detector and SyncDelay, SubmitTx, Query, retransmission and restart are later
+// tasks.
 package node
 
 import (
