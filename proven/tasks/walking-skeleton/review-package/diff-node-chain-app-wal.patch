@@ -1,0 +1,1196 @@
+diff --git a/internal/app/stub.go b/internal/app/stub.go
+new file mode 100644
+index 0000000..c6e93dc
+--- /dev/null
++++ b/internal/app/stub.go
+@@ -0,0 +1,14 @@
++// Package app holds the replicated application. The walking skeleton has a stub
++// with a fixed state hash; the kv-app task replaces it.
++package app
++
++import "github.com/adverax/consensus/internal/types"
++
++// Stub applies nothing and always has the same state hash (task constraint C-03).
++type Stub struct{}
++
++// Apply accepts every block.
++func (Stub) Apply(types.Block) error { return nil }
++
++// StateHash is a fixed value.
++func (Stub) StateHash() types.Hash { return types.HashBytes([]byte("consensus.app.stub")) }
+diff --git a/internal/chain/chain.go b/internal/chain/chain.go
+new file mode 100644
+index 0000000..7c61ee6
+--- /dev/null
++++ b/internal/chain/chain.go
+@@ -0,0 +1,100 @@
++// Package chain holds the block store and the block checks. The walking
++// skeleton has an in-memory store and a minimal check; the chain-commit task
++// adds VerifyCommit and the full Valid rules, the storage task adds files.
++package chain
++
++import (
++	"errors"
++	"fmt"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// ErrInvalidBlock is wrapped by the errors of CheckBlock.
++var ErrInvalidBlock = errors.New("chain: invalid block")
++
++// Expect holds what a block at the next height must match.
++type Expect struct {
++	ChainID   string
++	Height    types.Height
++	PrevHash  types.Hash // hash of block Height-1, or the genesis hash at height 1
++	StateHash types.Hash // application state hash after the transactions
++}
++
++// CheckBlock is the minimal Valid of the skeleton: the header fields, and the
++// body bound to the header (TxsHash, LastCommitHash). It does not verify the
++// signatures of LastCommit (chain-commit task).
++func CheckBlock(b types.Block, e Expect) error {
++	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalidBlock, what) }
++	h := b.Header
++	switch {
++	case h.ChainID != e.ChainID:
++		return bad("chain id")
++	case h.Height != e.Height:
++		return bad("height")
++	case h.PrevHash != e.PrevHash:
++		return bad("prev hash")
++	case h.TxsHash != types.TxsHash(b.Txs):
++		return bad("txs hash")
++	case h.StateHash != e.StateHash:
++		return bad("state hash")
++	}
++	if e.Height == 1 {
++		if !b.LastCommit.IsEmpty() || h.LastCommitHash != (types.Hash{}) {
++			return bad("last commit of block 1")
++		}
++		return nil
++	}
++	lch, err := b.LastCommit.Hash()
++	if err != nil || h.LastCommitHash != lch {
++		return bad("last commit hash")
++	}
++	if b.LastCommit.Height != e.Height-1 || b.LastCommit.BlockHash != e.PrevHash {
++		return bad("last commit does not match the previous block")
++	}
++	return nil
++}
++
++type entry struct {
++	block  types.Block
++	commit types.Commit
++}
++
++// MemStore is an in-memory block store.
++type MemStore struct {
++	genesis types.Hash
++	blocks  []entry // blocks[i] is height i+1
++}
++
++// NewMemStore returns an empty store; genesis is the PrevHash of block 1.
++func NewMemStore(genesis types.Hash) *MemStore { return &MemStore{genesis: genesis} }
++
++// Append stores the next block with its commit.
++func (s *MemStore) Append(b types.Block, c types.Commit) error {
++	if b.Header.Height != types.Height(len(s.blocks))+1 {
++		return fmt.Errorf("chain: append of height %d after %d", b.Header.Height, len(s.blocks))
++	}
++	s.blocks = append(s.blocks, entry{b, c})
++	return nil
++}
++
++// Height is the last stored height (0 when empty). The error is for stores
++// that read files.
++func (s *MemStore) Height() (types.Height, error) { return types.Height(len(s.blocks)), nil }
++
++// LastHash is the hash of the last block, or the genesis hash when empty.
++func (s *MemStore) LastHash() types.Hash {
++	if len(s.blocks) == 0 {
++		return s.genesis
++	}
++	return s.blocks[len(s.blocks)-1].block.Hash()
++}
++
++// Load returns the block and the commit stored at height h.
++func (s *MemStore) Load(h types.Height) (types.Block, types.Commit, bool) {
++	if h < 1 || h > types.Height(len(s.blocks)) {
++		return types.Block{}, types.Commit{}, false
++	}
++	e := s.blocks[h-1]
++	return e.block, e.commit, true
++}
+diff --git a/internal/node/node.go b/internal/node/node.go
+new file mode 100644
+index 0000000..7f515af
+--- /dev/null
++++ b/internal/node/node.go
+@@ -0,0 +1,454 @@
++// Package node connects the consensus core to its ports (contract C2). A node
++// runs on one goroutine: each public call pushes to the input queue Q and then
++// processes Q until it is empty. The runtime, not the node, owns goroutines,
++// sockets and timers.
++//
++// Walking-skeleton scope (task requirement R-05): ingress steps 1-4 (messages
++// of a height above the current one go to a small bounded buffer and replay
++// after the commit; the buffer rules of step 5, the Evidence detector and sync
++// belong to later tasks), action processing without
++// the sign guard (wal-signguard), and the commit path with an in-memory block
++// store and a stub application. SubmitTx, Query, retransmission and restart are
++// later tasks.
++package node
++
++import (
++	"errors"
++	"fmt"
++	"log/slog"
++	"slices"
++	"time"
++
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// Peer is the index of the peer that sent a frame on an outbound connection,
++// or Unknown for a frame on an inbound connection.
++type Peer int32
++
++// Unknown is the Peer of a frame on an inbound connection.
++const Unknown Peer = -1
++
++// ConnID identifies the connection that carried a frame, for Network.Reply.
++type ConnID uint64
++
++// Network sends frames. Calls are non-blocking and best effort, and never call
++// back into the node on the same stack.
++type Network interface {
++	Send(to types.ValidatorIndex, frame []byte)
++	Broadcast(frame []byte)
++	Reply(conn ConnID, frame []byte)
++}
++
++// TimerEvent is delivered back to OnTimer.
++type TimerEvent interface{ isTimerEvent() }
++
++// ConsensusTimeout is the timer event of a core ScheduleTimeout.
++type ConsensusTimeout struct{ In consensus.TimeoutIn }
++
++func (ConsensusTimeout) isTimerEvent() {}
++
++// Timers calls OnTimer(ev) on the node goroutine after d.
++type Timers interface {
++	After(d time.Duration, ev TimerEvent)
++}
++
++// Clock is for logs only.
++type Clock interface{ Now() time.Time }
++
++// WAL records intents before signing. The wal-signguard task adds the restart
++// methods (Load, Segments, CleanTemps).
++type WAL interface {
++	Persist(wal.Intent) error
++	DropBelow(h types.Height)
++}
++
++// BlockStore keeps the committed chain.
++type BlockStore interface {
++	Append(b types.Block, c types.Commit) error
++	Height() (types.Height, error)
++	LastHash() types.Hash
++	Load(h types.Height) (types.Block, types.Commit, bool)
++}
++
++// App is the replicated state machine.
++type App interface {
++	Apply(b types.Block) error
++	StateHash() types.Hash
++}
++
++// Signer signs sign bytes with the validator key (ed25519, deterministic).
++type Signer interface {
++	Sign(signBytes []byte) types.Signature
++}
++
++// Config is the static configuration of a node.
++type Config struct {
++	ChainID    string
++	Self       types.ValidatorIndex
++	Validators types.ValidatorSet
++	Consensus  consensus.Config
++	// BufferRounds is M of C2 step 5: the number of lowest rounds per
++	// validator that the h+1 buffer keeps. The consensus-core task tunes it.
++	BufferRounds int
++}
++
++// Deps are the ports of a node.
++type Deps struct {
++	Net    Network
++	Timers Timers
++	Clock  Clock
++	WAL    WAL
++	Store  BlockStore
++	App    App
++	Signer Signer
++	Log    *slog.Logger // injected: no package-level default logger
++}
++
++// ErrStopped is returned after a fail-stop error (a WAL or store error).
++var ErrStopped = errors.New("node: stopped")
++
++// Node is one validator.
++type Node struct {
++	cfg  Config
++	d    Deps
++	core core
++	q    []consensus.Input
++	err  error // fail-stop error
++
++	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
++	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
++}
++
++// Ingress step 5 (C2): the buffer of authenticated messages of height h+1
++// keeps not more than one message per validator per (round, kind), and not more
++// than Config.BufferRounds lowest rounds per validator. The Evidence detector
++// and the SyncDelay timer of steps 5 and 6 are later tasks (evidence,
++// block-sync); the skeleton has only the buffer and its replay (commit path
++// step 6).
++type futureKey struct {
++	h         types.Height
++	round     types.Round
++	kind      types.Kind // KindProposal for proposals
++	validator types.ValidatorIndex
++}
++
++// core is the part of consensus.Machine that the node uses; tests replace it.
++type core interface {
++	Handle(consensus.Input) []consensus.Action
++}
++
++// New makes a node. Call Start to begin.
++func New(cfg Config, d Deps) *Node {
++	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}}
++	n.core, _ = consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, nil)
++	return n
++}
++
++// SyncDiscards counts the messages of height h+2 or more that the node
++// discarded. C2 step 6 makes each of them sync trigger (a); the block-sync
++// task replaces the discard with the trigger.
++func (n *Node) SyncDiscards() uint64 { return n.syncSeen }
++
++// Err returns the fail-stop error, or nil.
++func (n *Node) Err() error { return n.err }
++
++// Height is the last committed height.
++func (n *Node) Height() types.Height {
++	h, _ := n.d.Store.Height()
++	return h
++}
++
++// Start begins the node at the height after the last committed block.
++func (n *Node) Start() error {
++	h, err := n.d.Store.Height()
++	if err != nil {
++		return n.fail("block store height", err)
++	}
++	n.q = append(n.q, consensus.StartHeight{H: h + 1})
++	return n.drain()
++}
++
++// OnTimer delivers a timer event.
++func (n *Node) OnTimer(ev TimerEvent) error {
++	if n.err != nil {
++		return n.err
++	}
++	if t, ok := ev.(ConsensusTimeout); ok {
++		n.q = append(n.q, t.In)
++	}
++	return n.drain()
++}
++
++// OnMessage processes one frame (ingress, C2). A frame that fails a check is
++// discarded and logged; the node never panics on input.
++func (n *Node) OnMessage(from Peer, conn ConnID, frame []byte) error {
++	if n.err != nil {
++		return n.err
++	}
++	if in, ok := n.ingress(from, frame); ok {
++		n.q = append(n.q, in)
++	}
++	return n.drain()
++}
++
++func (n *Node) invalid(from Peer, why string, err error) {
++	n.d.Log.Warn("invalid message", "event", "invalid_message", "node", n.cfg.Self, "from", from, "reason", why, "err", err)
++}
++
++// ingress runs steps 1-4 of the ingress rule and returns the core input.
++func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
++	typ, body, err := types.DecodeFrame(frame) // step 1
++	if err != nil {
++		n.invalid(from, "frame", err)
++		return nil, false
++	}
++	var in consensus.Input
++	var key futureKey
++	switch typ {
++	case types.FrameProposal:
++		m, err := types.DecodeProposal(body)
++		if err != nil {
++			n.invalid(from, "proposal body", err)
++			return nil, false
++		}
++		p := m.Proposal.Proposal
++		// Step 2: chain, sender in the set, signature, and the block bound to the signed hash.
++		if m.ChainID != n.cfg.ChainID || !m.Proposal.Verify(n.cfg.ChainID, n.cfg.Validators) ||
++			m.Block.Hash() != p.Value || m.Block.Header.Height != p.Height {
++			n.invalid(from, "proposal check", nil)
++			return nil, false
++		}
++		in, key = consensus.ProposalIn{Proposal: m.Proposal, Block: m.Block}, futureKey{p.Height, p.Round, types.KindProposal, p.Validator}
++	case types.FrameVote:
++		m, err := types.DecodeVote(body)
++		if err != nil {
++			n.invalid(from, "vote body", err)
++			return nil, false
++		}
++		if m.ChainID != n.cfg.ChainID || !m.Vote.Verify(n.cfg.ChainID, n.cfg.Validators) {
++			n.invalid(from, "vote check", nil)
++			return nil, false
++		}
++		v := m.Vote.Vote
++		in, key = consensus.VoteIn{Vote: m.Vote}, futureKey{v.Height, v.Round, v.Kind, v.Validator}
++	default: // Hello is the transport's; Tx and block sync are later tasks.
++		return nil, false
++	}
++	switch cur := n.Height() + 1; {
++	case key.h < cur: // step 3
++		return nil, false
++	case key.h == cur+1: // step 5
++		n.buffer(key, in)
++		return nil, false
++	case key.h > cur+1: // step 6: sync trigger (a), see SyncDiscards
++		n.syncSeen++
++		return nil, false
++	}
++	return in, true // step 4
++}
++
++// buffer is the h+1 buffer of C2 step 5.
++func (n *Node) buffer(key futureKey, in consensus.Input) {
++	if _, dup := n.future[key]; dup {
++		return
++	}
++	// The rounds that this validator already has in the buffer.
++	rounds := map[types.Round]bool{}
++	for k := range n.future {
++		if k.validator == key.validator {
++			rounds[k.round] = true
++		}
++	}
++	if !rounds[key.round] && len(rounds) >= n.cfg.BufferRounds {
++		var highest types.Round = -1
++		for r := range rounds {
++			highest = max(highest, r)
++		}
++		if key.round > highest {
++			return // not among the M lowest rounds
++		}
++		for k := range n.future { // evict the highest round to make room
++			if k.validator == key.validator && k.round == highest {
++				delete(n.future, k)
++			}
++		}
++	}
++	n.future[key] = in
++}
++
++func (n *Node) fail(what string, err error) error {
++	n.err = fmt.Errorf("%w: %s: %v", ErrStopped, what, err)
++	n.d.Log.Error("node stopped", "event", "node_stopped", "node", n.cfg.Self, "reason", what, "err", err)
++	return n.err
++}
++
++// drain processes Q until it is empty or the node stops.
++func (n *Node) drain() error {
++	for n.err == nil && len(n.q) > 0 {
++		in := n.q[0]
++		n.q = n.q[1:]
++		for _, a := range n.core.Handle(in) {
++			if n.err != nil {
++				break
++			}
++			n.process(a)
++		}
++	}
++	return n.err
++}
++
++func (n *Node) process(a consensus.Action) {
++	switch a := a.(type) {
++	case consensus.SendProposal:
++		n.sendProposal(a)
++	case consensus.SendVote:
++		n.sendVote(a)
++	case consensus.ScheduleTimeout:
++		n.d.Timers.After(a.Delay, ConsensusTimeout{In: consensus.TimeoutIn{H: a.H, R: a.R, Step: a.Step}})
++	case consensus.Decide:
++		n.commit(a)
++	}
++}
++
++// refuse is action step 0: an intent for another height than the next one.
++func (n *Node) refuse(h, snapH types.Height) bool {
++	if h != n.Height()+1 || snapH != h {
++		n.d.Log.Error("intent refused", "event", "intent_refused", "node", n.cfg.Self, "height", h)
++		return true
++	}
++	return false
++}
++
++// persistAndSign implements steps 1-3 of action processing: record the
++// intent, then sign. It returns false after a fail-stop. The sign guard
++// (step 0, rules 1-3 of C5) is the wal-signguard task.
++func (n *Node) persistAndSign(i wal.Intent) (types.Signature, bool) {
++	if err := n.d.WAL.Persist(i); err != nil {
++		n.fail("wal persist", err)
++		return types.Signature{}, false
++	}
++	return n.d.Signer.Sign(i.SignBytes), true
++}
++
++func (n *Node) sendProposal(a consensus.SendProposal) {
++	if n.refuse(a.Proposal.Height, a.Snap.H) {
++		return
++	}
++	sb, err := a.Proposal.SignBytes(n.cfg.ChainID)
++	if err != nil {
++		n.d.Log.Error("bad own proposal", "event", "intent_refused", "node", n.cfg.Self, "err", err)
++		return
++	}
++	sig, ok := n.persistAndSign(wal.Intent{H: a.Proposal.Height, SignBytes: sb, ProposalBlock: &a.Block, Snap: a.Snap})
++	if !ok {
++		return
++	}
++	sp := types.SignedProposal{Proposal: a.Proposal, Sig: sig}
++	n.q = append(n.q, consensus.ProposalIn{Proposal: sp, Block: a.Block}) // step 4: back of Q
++	n.broadcast(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: a.Block})
++}
++
++func (n *Node) sendVote(a consensus.SendVote) {
++	if n.refuse(a.Vote.Height, a.Snap.H) {
++		return
++	}
++	sb, err := a.Vote.SignBytes(n.cfg.ChainID)
++	if err != nil {
++		n.d.Log.Error("bad own vote", "event", "intent_refused", "node", n.cfg.Self, "err", err)
++		return
++	}
++	sig, ok := n.persistAndSign(wal.Intent{H: a.Vote.Height, SignBytes: sb, Snap: a.Snap})
++	if !ok {
++		return
++	}
++	sv := types.SignedVote{Vote: a.Vote, Sig: sig}
++	n.q = append(n.q, consensus.VoteIn{Vote: sv}) // step 4: back of Q
++	n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: sv})
++}
++
++type bodyEncoder interface{ Encode() ([]byte, error) }
++
++func (n *Node) broadcast(t types.FrameType, m bodyEncoder) {
++	body, err := m.Encode()
++	if err == nil {
++		var frame []byte
++		if frame, err = types.EncodeFrame(t, body); err == nil {
++			n.d.Net.Broadcast(frame)
++			return
++		}
++	}
++	n.d.Log.Error("cannot encode own message", "event", "encode_failed", "node", n.cfg.Self, "err", err)
++}
++
++// commit is the commit path (C2): append, apply, drop the WAL, start H+1.
++func (n *Node) commit(d consensus.Decide) {
++	if d.H != n.Height()+1 { // step 1: H <= Height() is ignored
++		return
++	}
++	if err := n.d.Store.Append(d.Block, d.Commit); err != nil { // step 2
++		n.fail("block store append", err)
++		return
++	}
++	if err := n.d.App.Apply(d.Block); err != nil { // step 3
++		n.fail("app apply", err)
++		return
++	}
++	n.d.WAL.DropBelow(d.H + 1)            // step 4
++	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
++	n.d.Log.Info("decided", "event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
++		"block_hash", fmt.Sprintf("%x", d.Block.Hash()), "clock", n.d.Clock.Now())
++}
++
++// replay returns StartHeight{h} followed by the buffered messages (all of
++// height h), sorted by round, kind and validator index, and clears the buffer.
++func (n *Node) replay(h types.Height) []consensus.Input {
++	var keys []futureKey
++	for k := range n.future {
++		keys = append(keys, k)
++	}
++	slices.SortFunc(keys, func(a, b futureKey) int {
++		switch {
++		case a.round != b.round:
++			return int(a.round) - int(b.round)
++		case a.kind != b.kind:
++			return int(a.kind) - int(b.kind)
++		}
++		return int(a.validator) - int(b.validator)
++	})
++	out := []consensus.Input{consensus.StartHeight{H: h}}
++	for _, k := range keys {
++		out = append(out, n.future[k])
++	}
++	clear(n.future)
++	return out
++}
++
++// ports are the synchronous services that the core calls.
++type ports struct{ n *Node }
++
++func (p ports) expect(h types.Height) chain.Expect {
++	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash()}
++}
++
++// GetValue builds the block of height h on top of the stored chain: no
++// transactions in the skeleton.
++func (p ports) GetValue(h types.Height) types.Block {
++	b := types.Block{Header: types.Header{
++		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
++		TxsHash: types.TxsHash(nil), StateHash: p.n.d.App.StateHash(),
++	}}
++	if h > 1 {
++		_, c, _ := p.n.d.Store.Load(h - 1)
++		b.LastCommit = c
++		b.Header.LastCommitHash, _ = c.Hash()
++	}
++	return b
++}
++
++func (p ports) Valid(b types.Block) bool {
++	return chain.CheckBlock(b, p.expect(p.n.Height()+1)) == nil
++}
+diff --git a/internal/node/node_test.go b/internal/node/node_test.go
+new file mode 100644
+index 0000000..cfd4fcb
+--- /dev/null
++++ b/internal/node/node_test.go
+@@ -0,0 +1,407 @@
++package node
++
++import (
++	"bytes"
++	"crypto/ed25519"
++	"errors"
++	"io"
++	"log/slog"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++const chainID = "test-chain"
++
++func key(i int) ed25519.PrivateKey {
++	return ed25519.NewKeyFromSeed(bytes.Repeat([]byte{byte(i + 1)}, ed25519.SeedSize))
++}
++
++func validators(n int) types.ValidatorSet {
++	vs := types.ValidatorSet{Keys: make([]types.PublicKey, n)}
++	for i := range vs.Keys {
++		copy(vs.Keys[i][:], key(i).Public().(ed25519.PublicKey))
++	}
++	return vs
++}
++
++// recorder is the test-double core: it records its inputs and returns scripted actions.
++type recorder struct {
++	inputs  []consensus.Input
++	actions []consensus.Action // returned by the next Handle, then cleared
++}
++
++func (r *recorder) Handle(in consensus.Input) []consensus.Action {
++	r.inputs = append(r.inputs, in)
++	a := r.actions
++	r.actions = nil
++	return a
++}
++
++type fakeNet struct{ frames [][]byte }
++
++func (f *fakeNet) Send(types.ValidatorIndex, []byte) {}
++func (f *fakeNet) Broadcast(fr []byte)               { f.frames = append(f.frames, fr) }
++func (f *fakeNet) Reply(ConnID, []byte)              {}
++
++type fakeTimers struct{ evs []TimerEvent }
++
++func (f *fakeTimers) After(_ time.Duration, ev TimerEvent) { f.evs = append(f.evs, ev) }
++
++type fixedClock struct{}
++
++func (fixedClock) Now() time.Time { return time.Unix(0, 0) }
++
++type signer struct{ k ed25519.PrivateKey }
++
++func (s signer) Sign(sb []byte) types.Signature { return types.Sign(s.k, sb) }
++
++type failingWAL struct{ wal.Mem }
++
++func (failingWAL) Persist(wal.Intent) error { return errors.New("disk full") }
++
++type rig struct {
++	n     *Node
++	core  *recorder
++	net   *fakeNet
++	tm    *fakeTimers
++	store *chain.MemStore
++}
++
++func newRig(t *testing.T, w WAL) *rig {
++	t.Helper()
++	vs := validators(4)
++	gen, err := types.GenesisHash(chainID, vs)
++	if err != nil {
++		t.Fatal(err)
++	}
++	r := &rig{core: &recorder{}, net: &fakeNet{}, tm: &fakeTimers{}, store: chain.NewMemStore(gen)}
++	if w == nil {
++		w = wal.NewMem()
++	}
++	r.n = New(Config{ChainID: chainID, Self: 1, BufferRounds: 2, Validators: vs, Consensus: consensus.Config{ProposeBase: time.Second}},
++		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: w, Store: r.store, App: app.Stub{}, Signer: signer{key(1)},
++			Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
++	r.n.core = r.core
++	return r
++}
++
++func blk(h types.Height, tag byte) types.Block {
++	b := types.Block{Header: types.Header{ChainID: chainID, Height: h, TxsHash: types.TxsHash(nil), StateHash: types.Hash{tag}}}
++	if h > 1 { // structurally valid; the skeleton's tests do not verify it
++		b.LastCommit = types.Commit{Height: h - 1}
++	}
++	return b
++}
++
++func frame(t *testing.T, typ types.FrameType, m bodyEncoder) []byte {
++	t.Helper()
++	body, err := m.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	f, err := types.EncodeFrame(typ, body)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return f
++}
++
++func proposalFrame(t *testing.T, from int, p types.Proposal, b types.Block) []byte {
++	t.Helper()
++	sp, err := types.SignProposal(key(from), chainID, p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return frame(t, types.FrameProposal, types.ProposalMsg{ChainID: chainID, Proposal: sp, Block: b})
++}
++
++func voteFrame(t *testing.T, from int, v types.Vote) []byte {
++	t.Helper()
++	sv, err := types.SignVote(key(from), chainID, v)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return frame(t, types.FrameVote, types.VoteMsg{ChainID: chainID, Vote: sv})
++}
++
++func goodVote(t *testing.T, h types.Height) []byte {
++	return voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: h, Round: 0, Value: types.ValueOf(blk(h, 0).Hash()), Validator: 2})
++}
++
++func goodProposal(t *testing.T, h types.Height) []byte {
++	b := blk(h, 0)
++	return proposalFrame(t, 0, types.Proposal{Height: h, Round: 0, ValidRound: types.NoRound, Value: b.Hash(), Validator: 0}, b)
++}
++
++// T-01, T-33 (AC-07): a frame that fails a check gives the core no input.
++func TestIngressDiscardsBadFrames(t *testing.T) {
++	r := newRig(t, nil)
++	// Height 1 is current. One block makes height 2 current for the "lower height" case.
++	flip := func(f []byte, i int) []byte { c := append([]byte(nil), f...); c[i] ^= 1; return c }
++	good := goodVote(t, 1)
++
++	sv, _ := types.SignVote(key(2), "other", types.Vote{Kind: types.KindPrevote, Height: 1, Value: types.ValueOf(types.Hash{1}), Validator: 2})
++	badChain := frame(t, types.FrameVote, types.VoteMsg{ChainID: "other", Vote: sv})
++
++	b1 := blk(1, 0)
++	b2 := blk(2, 0)
++	cases := map[string][]byte{
++		"bad signature":                flip(good, len(good)-1),
++		"bit flip in the signed bytes": flip(good, 30),
++		"index outside the set":        voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: types.ValueOf(b1.Hash()), Validator: 9}),
++		"other chain ID":               badChain,
++		"hash(block) != Value":         proposalFrame(t, 0, types.Proposal{Height: 1, ValidRound: types.NoRound, Value: types.Hash{7}, Validator: 0}, b1),
++		"block height != H":            proposalFrame(t, 0, types.Proposal{Height: 1, ValidRound: types.NoRound, Value: b2.Hash(), Validator: 0}, b2),
++		"truncated frame":              good[:len(good)-1],
++		"trailing byte":                append(append([]byte(nil), good...), 0),
++		"empty":                        nil,
++		"unknown frame type":           append(append([]byte(nil), good[:4]...), append([]byte{99}, good[5:]...)...),
++		"vote of a higher height":      goodVote(t, 2),
++	}
++	for name, f := range cases {
++		if err := r.n.OnMessage(Unknown, 1, f); err != nil {
++			t.Fatal(err)
++		}
++		if len(r.core.inputs) != 0 {
++			t.Errorf("%s: core got %+v", name, r.core.inputs)
++			r.core.inputs = nil
++		}
++	}
++
++	// A vote of a lower height: append block 1, so that height 2 is current.
++	if err := r.store.Append(b1, types.Commit{Height: 1}); err != nil {
++		t.Fatal(err)
++	}
++	if err := r.n.OnMessage(Unknown, 1, goodVote(t, 1)); err != nil || len(r.core.inputs) != 0 {
++		t.Errorf("vote of a lower height: %v, inputs %+v", err, r.core.inputs)
++	}
++
++	// Valid frames of the current height reach the core.
++	if err := r.n.OnMessage(Unknown, 1, goodVote(t, 2)); err != nil {
++		t.Fatal(err)
++	}
++	if err := r.n.OnMessage(Unknown, 1, goodProposal(t, 2)); err != nil {
++		t.Fatal(err)
++	}
++	if len(r.core.inputs) != 2 {
++		t.Fatalf("valid frames: core got %+v", r.core.inputs)
++	}
++	if _, ok := r.core.inputs[0].(consensus.VoteIn); !ok {
++		t.Errorf("first input %T", r.core.inputs[0])
++	}
++	if _, ok := r.core.inputs[1].(consensus.ProposalIn); !ok {
++		t.Errorf("second input %T", r.core.inputs[1])
++	}
++}
++
++func TestStartSendsStartHeightAfterLastBlock(t *testing.T) {
++	r := newRig(t, nil)
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	if len(r.core.inputs) != 1 || r.core.inputs[0] != (consensus.StartHeight{H: 1}) {
++		t.Fatalf("%+v", r.core.inputs)
++	}
++}
++
++func TestTimeoutAndScheduleTimeout(t *testing.T) {
++	r := newRig(t, nil)
++	r.core.actions = []consensus.Action{consensus.ScheduleTimeout{H: 1, R: 0, Step: consensus.StepPropose, Delay: time.Second}}
++	r.n.Start()
++	want := ConsensusTimeout{In: consensus.TimeoutIn{H: 1, R: 0, Step: consensus.StepPropose}}
++	if len(r.tm.evs) != 1 || r.tm.evs[0] != want {
++		t.Fatalf("timers %+v", r.tm.evs)
++	}
++	r.n.OnTimer(r.tm.evs[0])
++	if last := r.core.inputs[len(r.core.inputs)-1]; last != want.In {
++		t.Errorf("core got %+v", last)
++	}
++}
++
++// Action processing: sign after persist, own message back to Q, broadcast.
++func TestSendVoteSignsPersistsBroadcastsAndFeedsBack(t *testing.T) {
++	w := wal.NewMem()
++	r := newRig(t, w)
++	v := types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: types.ValueOf(blk(1, 0).Hash()), Validator: 1}
++	r.core.actions = []consensus.Action{consensus.SendVote{Vote: v, Snap: consensus.Snapshot{H: 1}}}
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	if len(w.Intents(1)) != 1 || len(r.net.frames) != 1 {
++		t.Fatalf("intents %d, frames %d", len(w.Intents(1)), len(r.net.frames))
++	}
++	_, body, err := types.DecodeFrame(r.net.frames[0])
++	if err != nil {
++		t.Fatal(err)
++	}
++	m, err := types.DecodeVote(body)
++	if err != nil || !m.Vote.Verify(chainID, validators(4)) || m.Vote.Vote != v {
++		t.Fatalf("broadcast frame: %v", err)
++	}
++	if len(r.core.inputs) != 2 { // StartHeight, then the own vote
++		t.Fatalf("inputs %+v", r.core.inputs)
++	}
++	if in, ok := r.core.inputs[1].(consensus.VoteIn); !ok || in.Vote != m.Vote {
++		t.Errorf("own vote not fed back: %+v", r.core.inputs[1])
++	}
++}
++
++// Step 0: an intent for another height than BlockStore.Height()+1 gets no signature.
++func TestStep0RefusesWrongHeight(t *testing.T) {
++	w := wal.NewMem()
++	r := newRig(t, w)
++	v := types.Vote{Kind: types.KindPrevote, Height: 3, Round: 0, Validator: 1}
++	r.core.actions = []consensus.Action{
++		consensus.SendVote{Vote: v, Snap: consensus.Snapshot{H: 3}},
++		consensus.SendVote{Vote: types.Vote{Kind: types.KindPrevote, Height: 1, Validator: 1}, Snap: consensus.Snapshot{H: 2}},
++	}
++	r.n.Start()
++	if len(w.Intents(1))+len(w.Intents(3)) != 0 || len(r.net.frames) != 0 || len(r.core.inputs) != 1 {
++		t.Fatalf("refused intents were processed: frames %d inputs %+v", len(r.net.frames), r.core.inputs)
++	}
++}
++
++// A WAL error stops the node before the signature: nothing is broadcast.
++func TestWALErrorStopsNodeWithoutSigning(t *testing.T) {
++	r := newRig(t, &failingWAL{})
++	v := types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Validator: 1}
++	r.core.actions = []consensus.Action{consensus.SendVote{Vote: v, Snap: consensus.Snapshot{H: 1}}}
++	err := r.n.Start()
++	if !errors.Is(err, ErrStopped) || len(r.net.frames) != 0 {
++		t.Fatalf("err %v, frames %d", err, len(r.net.frames))
++	}
++	if err := r.n.OnMessage(Unknown, 1, goodVote(t, 1)); !errors.Is(err, ErrStopped) || len(r.core.inputs) != 1 {
++		t.Errorf("stopped node accepted input: %v", err)
++	}
++}
++
++// Commit path: append, apply, drop WAL, StartHeight(H+1) at the front of Q.
++func TestCommitPath(t *testing.T) {
++	w := wal.NewMem()
++	r := newRig(t, w)
++	b := blk(1, 0)
++	c := types.Commit{Height: 1, BlockHash: b.Hash(), Sigs: []types.CommitSig{{Validator: 0}}}
++	r.core.actions = []consensus.Action{consensus.Decide{H: 1, R: 0, Block: b, Commit: c}}
++	r.n.Start()
++	if h, _ := r.store.Height(); h != 1 || r.n.Height() != 1 {
++		t.Fatalf("store height %d", h)
++	}
++	if last := r.core.inputs[len(r.core.inputs)-1]; last != (consensus.StartHeight{H: 2}) {
++		t.Errorf("last input %+v", last)
++	}
++	// A Decide for a height that is already stored is ignored.
++	r.core.actions = []consensus.Action{consensus.Decide{H: 1, R: 0, Block: b, Commit: c}}
++	r.n.OnTimer(ConsensusTimeout{})
++	if h, _ := r.store.Height(); h != 1 {
++		t.Errorf("duplicate decide changed the store: %d", h)
++	}
++}
++
++func TestMinimalValid(t *testing.T) {
++	r := newRig(t, nil)
++	p := ports{r.n}
++	b := p.GetValue(1)
++	if !p.Valid(b) {
++		t.Fatal("own block of height 1 is invalid")
++	}
++	for name, mut := range map[string]func(*types.Block){
++		"chain id":   func(b *types.Block) { b.Header.ChainID = "x" },
++		"height":     func(b *types.Block) { b.Header.Height = 2 },
++		"prev hash":  func(b *types.Block) { b.Header.PrevHash[0] ^= 1 },
++		"txs hash":   func(b *types.Block) { b.Txs = [][]byte{{1}} },
++		"state hash": func(b *types.Block) { b.Header.StateHash[0] ^= 1 },
++		"commit":     func(b *types.Block) { b.Header.LastCommitHash[0] ^= 1 },
++	} {
++		c := b
++		mut(&c)
++		if p.Valid(c) {
++			t.Errorf("%s: mutated block is valid", name)
++		}
++	}
++}
++
++// Messages of the next height wait in the buffer and reach the core after
++// StartHeight(h+1), in round, kind, validator order (C2 step 5 and commit path step 6).
++func TestFutureMessagesReplayAfterCommit(t *testing.T) {
++	r := newRig(t, nil)
++	v := func(from int, kind types.Kind) []byte {
++		return voteFrame(t, from, types.Vote{Kind: kind, Height: 2, Round: 0, Value: types.ValueOf(blk(2, 0).Hash()), Validator: types.ValidatorIndex(from)})
++	}
++	for _, f := range [][]byte{v(3, types.KindPrecommit), v(2, types.KindPrevote), v(2, types.KindPrevote), v(0, types.KindPrevote)} {
++		r.n.OnMessage(Unknown, 1, f)
++	}
++	if len(r.core.inputs) != 0 || len(r.n.future) != 3 {
++		t.Fatalf("inputs %d, buffered %d (a duplicate counts once)", len(r.core.inputs), len(r.n.future))
++	}
++	b := blk(1, 0)
++	r.core.actions = []consensus.Action{consensus.Decide{H: 1, Block: b, Commit: types.Commit{Height: 1, BlockHash: b.Hash()}}}
++	r.n.Start()
++	got := r.core.inputs[1:] // after the first StartHeight{1}
++	if len(got) != 4 || got[0] != (consensus.StartHeight{H: 2}) {
++		t.Fatalf("%+v", got)
++	}
++	var order []types.ValidatorIndex
++	for _, in := range got[1:] {
++		order = append(order, in.(consensus.VoteIn).Vote.Vote.Validator)
++	}
++	if order[0] != 0 || order[1] != 2 || order[2] != 3 || len(r.n.future) != 0 {
++		t.Errorf("replay order %v, buffered %d", order, len(r.n.future))
++	}
++}
++
++// C2 step 5: one message per validator per (round, kind), and the M lowest
++// rounds per validator (the rig sets M = 2).
++func TestBufferLimits(t *testing.T) {
++	r := newRig(t, nil)
++	send := func(from int, kind types.Kind, round types.Round) {
++		r.n.OnMessage(Unknown, 1, voteFrame(t, from, types.Vote{Kind: kind, Height: 2, Round: round, Value: types.ValueOf(blk(2, 0).Hash()), Validator: types.ValidatorIndex(from)}))
++	}
++	has := func(from int, kind types.Kind, round types.Round) bool {
++		_, ok := r.n.future[futureKey{2, round, kind, types.ValidatorIndex(from)}]
++		return ok
++	}
++	send(2, types.KindPrevote, 5)
++	send(2, types.KindPrevote, 5) // duplicate
++	send(2, types.KindPrecommit, 5)
++	send(2, types.KindPrevote, 7)
++	if len(r.n.future) != 3 {
++		t.Fatalf("buffered %d, want 3", len(r.n.future))
++	}
++	send(2, types.KindPrevote, 9) // a third round, higher than the two kept: dropped
++	if has(2, types.KindPrevote, 9) || len(r.n.future) != 3 {
++		t.Error("a round above the M lowest was buffered")
++	}
++	send(2, types.KindPrevote, 3) // lower than the highest kept round: evicts round 7
++	if !has(2, types.KindPrevote, 3) || has(2, types.KindPrevote, 7) || !has(2, types.KindPrevote, 5) || !has(2, types.KindPrecommit, 5) {
++		t.Errorf("eviction wrong: %v", r.n.future)
++	}
++	send(1, types.KindPrevote, 8) // another validator has its own M rounds
++	send(1, types.KindPrevote, 9)
++	if !has(1, types.KindPrevote, 8) || !has(1, types.KindPrevote, 9) {
++		t.Error("validator 1 lost its rounds")
++	}
++	// A frame that fails ingress steps 1-2 never enters the buffer.
++	bad := voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: 2, Round: 0, Value: types.ValueOf(blk(2, 0).Hash()), Validator: 2})
++	bad[len(bad)-1] ^= 1
++	n := len(r.n.future)
++	r.n.OnMessage(Unknown, 1, bad)
++	if len(r.n.future) != n {
++		t.Error("an unauthenticated message was buffered")
++	}
++}
++
++// C2 step 6: height h+2 or more is sync trigger (a); the skeleton counts and discards.
++func TestHeightTwoAheadIsDiscardedAndCounted(t *testing.T) {
++	r := newRig(t, nil)
++	r.n.OnMessage(Unknown, 1, goodVote(t, 3))
++	r.n.OnMessage(Unknown, 1, goodVote(t, 9))
++	if r.n.SyncDiscards() != 2 || len(r.n.future) != 0 || len(r.core.inputs) != 0 {
++		t.Errorf("discards %d, buffered %d, inputs %d", r.n.SyncDiscards(), len(r.n.future), len(r.core.inputs))
++	}
++}
+diff --git a/internal/wal/fscheck_darwin_test.go b/internal/wal/fscheck_darwin_test.go
+new file mode 100644
+index 0000000..65d69f7
+--- /dev/null
++++ b/internal/wal/fscheck_darwin_test.go
+@@ -0,0 +1,29 @@
++package wal
++
++import (
++	"os"
++	"syscall"
++	"testing"
++)
++
++// fullFsync calls fcntl(fd, F_FULLFSYNC) on the directory descriptor. Go's
++// File.Sync falls back to fsync when fcntl returns ENOTSUP (see
++// internal/poll/fd_fsync_darwin.go), so this call checks what Sync hides.
++func fullFsync(t *testing.T, d *os.File) {
++	t.Helper()
++	rc, err := d.SyscallConn()
++	if err != nil {
++		t.Fatalf("SyscallConn: %v", err)
++	}
++	var errno syscall.Errno
++	var ret uintptr
++	if err := rc.Control(func(fd uintptr) {
++		ret, _, errno = syscall.Syscall(syscall.SYS_FCNTL, fd, syscall.F_FULLFSYNC, 0)
++	}); err != nil {
++		t.Fatalf("Control: %v", err)
++	}
++	if errno != 0 || ret != 0 {
++		t.Fatalf("fcntl(directory fd, F_FULLFSYNC) = %d, errno %v", int(ret), errno)
++	}
++	t.Logf("fcntl(directory fd, F_FULLFSYNC) returned 0")
++}
+diff --git a/internal/wal/fscheck_other_test.go b/internal/wal/fscheck_other_test.go
+new file mode 100644
+index 0000000..52aba1b
+--- /dev/null
++++ b/internal/wal/fscheck_other_test.go
+@@ -0,0 +1,11 @@
++//go:build !darwin
++
++package wal
++
++import (
++	"os"
++	"testing"
++)
++
++// fullFsync has nothing to check outside darwin (F_FULLFSYNC is a darwin call).
++func fullFsync(*testing.T, *os.File) {}
+diff --git a/internal/wal/fscheck_test.go b/internal/wal/fscheck_test.go
+new file mode 100644
+index 0000000..d0fd61c
+--- /dev/null
++++ b/internal/wal/fscheck_test.go
+@@ -0,0 +1,90 @@
++package wal
++
++import (
++	"os"
++	"path/filepath"
++	"runtime"
++	"strings"
++	"testing"
++)
++
++// fscheckEnv names the directory for the Linux run. When it points at a Docker
++// named volume, the test checks that volume (ADR-0005 walking-skeleton check).
++const fscheckEnv = "FSCHECK_DIR"
++
++// TestFilesystemAtomicReplace runs the file calls of the C5 atomic procedure on
++// the real file system: create x.tmp with O_EXCL, write, Sync, Close, Rename
++// over an existing x, then Sync the directory. Each call must return nil.
++func TestFilesystemAtomicReplace(t *testing.T) {
++	dir := t.TempDir()
++	if d := os.Getenv(fscheckEnv); d != "" {
++		var err error
++		if dir, err = os.MkdirTemp(d, "fscheck-"); err != nil {
++			t.Fatalf("MkdirTemp in %s=%s: %v", fscheckEnv, d, err)
++		}
++		t.Cleanup(func() { os.RemoveAll(dir) })
++	} else if runtime.GOOS != "darwin" {
++		t.Logf("%s is not set: using the test temp directory, not a named volume", fscheckEnv)
++	}
++	t.Logf("directory %s, file system: %s", dir, fsType(dir))
++
++	x, tmp := filepath.Join(dir, "x"), filepath.Join(dir, "x.tmp")
++	if err := os.WriteFile(x, []byte("old"), 0o600); err != nil {
++		t.Fatalf("create the existing target: %v", err)
++	}
++	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	if err != nil {
++		t.Fatalf("OpenFile O_EXCL: %v", err)
++	}
++	if _, err := f.Write([]byte("new content")); err != nil {
++		t.Fatalf("Write: %v", err)
++	}
++	if err := f.Sync(); err != nil {
++		t.Fatalf("file Sync: %v", err)
++	}
++	if err := f.Close(); err != nil {
++		t.Fatalf("file Close: %v", err)
++	}
++	if err := os.Rename(tmp, x); err != nil {
++		t.Fatalf("Rename over an existing target: %v", err)
++	}
++	d, err := os.Open(dir)
++	if err != nil {
++		t.Fatalf("open directory: %v", err)
++	}
++	if err := d.Sync(); err != nil {
++		t.Fatalf("directory Sync: %v", err)
++	}
++	fullFsync(t, d) // darwin only: direct F_FULLFSYNC, no Go fallback
++	if err := d.Close(); err != nil {
++		t.Fatalf("directory Close: %v", err)
++	}
++	got, err := os.ReadFile(x)
++	if err != nil || string(got) != "new content" {
++		t.Fatalf("x after the rename: %q, %v", got, err)
++	}
++	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
++		t.Fatalf("x.tmp still exists after the rename: %v", err)
++	}
++}
++
++// fsType returns the file system type of the mount that holds dir, from
++// /proc/mounts (Linux). Other systems report their GOOS.
++func fsType(dir string) string {
++	b, err := os.ReadFile("/proc/mounts")
++	if err != nil {
++		return runtime.GOOS + " (no /proc/mounts)"
++	}
++	best, typ := "", "unknown"
++	for _, line := range strings.Split(string(b), "\n") {
++		f := strings.Fields(line)
++		if len(f) < 3 {
++			continue
++		}
++		m := f[1]
++		if (dir == m || strings.HasPrefix(dir, strings.TrimSuffix(m, "/")+"/")) && len(m) > len(best) {
++			best, typ = m, f[2]+" on "+m+" (device "+f[0]+")"
++		}
++	}
++	return typ
++}
+diff --git a/internal/wal/mem.go b/internal/wal/mem.go
+new file mode 100644
+index 0000000..5e4a806
+--- /dev/null
++++ b/internal/wal/mem.go
+@@ -0,0 +1,43 @@
++// Package wal holds the write-ahead log of signed intents (contract C5). The
++// walking skeleton has an in-memory log only; the wal-signguard task adds the
++// segment files, the sign guard and restart.
++package wal
++
++import (
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// Intent is what the node records before it signs a message.
++type Intent struct {
++	H             types.Height
++	SignBytes     []byte
++	ProposalBlock *types.Block // proposals only
++	Snap          consensus.Snapshot
++}
++
++// Mem is an in-memory log. It keeps the intents of each height.
++type Mem struct {
++	segments map[types.Height][]Intent
++}
++
++// NewMem returns an empty log.
++func NewMem() *Mem { return &Mem{segments: map[types.Height][]Intent{}} }
++
++// Persist records the intent. It never fails in memory.
++func (w *Mem) Persist(i Intent) error {
++	w.segments[i.H] = append(w.segments[i.H], i)
++	return nil
++}
++
++// DropBelow removes the segments of heights below h.
++func (w *Mem) DropBelow(h types.Height) {
++	for k := range w.segments {
++		if k < h {
++			delete(w.segments, k)
++		}
++	}
++}
++
++// Intents returns the recorded intents of height h.
++func (w *Mem) Intents(h types.Height) []Intent { return w.segments[h] }

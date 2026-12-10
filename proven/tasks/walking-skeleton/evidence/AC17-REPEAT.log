@@ -1,0 +1,22 @@
+=== RUN   TestInProcessCluster
+--- PASS: TestInProcessCluster (0.04s)
+=== RUN   TestStartBarrier
+--- PASS: TestStartBarrier (0.64s)
+=== RUN   TestInProcessCluster
+--- PASS: TestInProcessCluster (0.03s)
+=== RUN   TestStartBarrier
+--- PASS: TestStartBarrier (0.64s)
+=== RUN   TestInProcessCluster
+--- PASS: TestInProcessCluster (0.03s)
+=== RUN   TestStartBarrier
+--- PASS: TestStartBarrier (0.64s)
+=== RUN   TestInProcessCluster
+--- PASS: TestInProcessCluster (0.02s)
+=== RUN   TestStartBarrier
+--- PASS: TestStartBarrier (0.64s)
+=== RUN   TestInProcessCluster
+--- PASS: TestInProcessCluster (0.02s)
+=== RUN   TestStartBarrier
+--- PASS: TestStartBarrier (0.65s)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	4.510s

@@ -1,0 +1,2063 @@
+diff --git a/internal/types/block.go b/internal/types/block.go
+new file mode 100644
+index 0000000..4fa1e6c
+--- /dev/null
++++ b/internal/types/block.go
+@@ -0,0 +1,231 @@
++package types
++
++import (
++	"fmt"
++)
++
++const (
++	blockDomain   = "consensus.blk.v1" // 16 bytes
++	genesisDomain = "consensus.gen.v1" // 16 bytes
++)
++
++// appendHeader appends the C10 header encoding. The chain ID is any u16-length
++// string: the range 1..64 is a matter for Valid (chain ID = genesis chain ID).
++func appendHeader(dst []byte, h Header) ([]byte, error) {
++	if len(h.ChainID) > 0xFFFF {
++		return nil, rangeErr("header chain id length")
++	}
++	dst = append(dst, blockDomain...)
++	dst = appendU16(dst, uint16(len(h.ChainID)))
++	dst = append(dst, h.ChainID...)
++	dst = appendU64(dst, uint64(h.Height))
++	dst = append(dst, h.PrevHash[:]...)
++	dst = append(dst, h.TxsHash[:]...)
++	dst = append(dst, h.LastCommitHash[:]...)
++	return append(dst, h.StateHash[:]...), nil
++}
++
++// Hash is the block hash: SHA-256 of the header encoding. It panics if the
++// chain ID is longer than 65535 bytes: a decoded header never is.
++func (b Block) Hash() Hash {
++	enc, err := appendHeader(nil, b.Header)
++	if err != nil {
++		panic(fmt.Sprintf("types: block hash of an unencodable header: %v", err))
++	}
++	return HashBytes(enc)
++}
++
++func appendTxs(dst []byte, txs [][]byte) []byte {
++	dst = appendU32(dst, uint32(len(txs)))
++	for _, tx := range txs {
++		dst = appendU32(dst, uint32(len(tx)))
++		dst = append(dst, tx...)
++	}
++	return dst
++}
++
++// TxsHash is the C10 TxsHash: SHA-256 of the transaction list encoding.
++func TxsHash(txs [][]byte) Hash { return HashBytes(appendTxs(nil, txs)) }
++
++func appendCommit(dst []byte, c Commit) ([]byte, error) {
++	if c.Round < 0 || c.Round > MaxRound {
++		return nil, rangeErr("commit round")
++	}
++	if len(c.Sigs) > 0xFFFF {
++		return nil, rangeErr("commit entry count")
++	}
++	dst = appendU64(dst, uint64(c.Height))
++	dst = appendU32(dst, uint32(c.Round))
++	dst = append(dst, c.BlockHash[:]...)
++	dst = appendU16(dst, uint16(len(c.Sigs)))
++	for i, s := range c.Sigs {
++		if i > 0 && s.Validator <= c.Sigs[i-1].Validator {
++			return nil, rangeErr("commit entries not strictly ascending")
++		}
++		dst = appendU16(dst, uint16(s.Validator))
++		dst = append(dst, s.Sig[:]...)
++	}
++	return dst, nil
++}
++
++// Encode returns the C10 commit encoding.
++func (c Commit) Encode() ([]byte, error) { return appendCommit(nil, c) }
++
++// Hash is SHA-256 of the commit encoding (the LastCommitHash of the next
++// block, except at height 1; see C10).
++func (c Commit) Hash() (Hash, error) {
++	enc, err := appendCommit(nil, c)
++	if err != nil {
++		return Hash{}, err
++	}
++	return HashBytes(enc), nil
++}
++
++// readCommit reads a commit. Structural checks only: round range and strictly
++// ascending indexes. The caller decides which heights are permitted.
++func readCommit(r *reader) Commit {
++	var c Commit
++	c.Height = Height(r.u64())
++	c.Round = Round(int32(r.u32()))
++	c.BlockHash = r.hash()
++	n := int(r.u16())
++	if r.err != nil {
++		return Commit{}
++	}
++	if c.Round < 0 {
++		r.fail(rangeErr("commit round"))
++		return Commit{}
++	}
++	if len(r.b) < n*(2+len(Signature{})) { // check before allocation
++		r.fail(ErrTruncated)
++		return Commit{}
++	}
++	if n > 0 {
++		c.Sigs = make([]CommitSig, n)
++	}
++	for i := range c.Sigs {
++		c.Sigs[i].Validator = ValidatorIndex(r.u16())
++		c.Sigs[i].Sig = r.sig()
++		if i > 0 && c.Sigs[i].Validator <= c.Sigs[i-1].Validator {
++			r.fail(rangeErr("commit entries not strictly ascending"))
++			return Commit{}
++		}
++	}
++	return c
++}
++
++// DecodeCommit decodes a commit strictly. Height 0 is rejected: it is only the
++// LastCommit of block 1, which DecodeBlock handles.
++func DecodeCommit(b []byte) (Commit, error) {
++	r := &reader{b: b}
++	c := readCommit(r)
++	if err := r.end(); err != nil {
++		return Commit{}, err
++	}
++	if c.Height == 0 {
++		return Commit{}, rangeErr("commit height")
++	}
++	return c, nil
++}
++
++// checkLastCommit applies the structural height rules of C10: block heights
++// start at 1; the LastCommit of block 1 is the empty encoding, and commit
++// height 0 is accepted nowhere else.
++func checkLastCommit(h Height, c Commit) error {
++	switch {
++	case h < 1:
++		return rangeErr("block height")
++	case h == 1 && !c.IsEmpty():
++		return rangeErr("last commit of block 1 is not empty")
++	case h > 1 && c.Height == 0:
++		return rangeErr("last commit height")
++	}
++	return nil
++}
++
++// Encode returns the C10 block encoding: header, transaction list, LastCommit.
++// It does not check that the hashes in the header match the body (Valid does).
++func (b Block) Encode() ([]byte, error) { return b.appendTo(nil) }
++
++func (b Block) appendTo(dst []byte) ([]byte, error) {
++	dst, err := appendHeader(dst, b.Header)
++	if err != nil {
++		return nil, err
++	}
++	dst = appendTxs(dst, b.Txs)
++	if err := checkLastCommit(b.Header.Height, b.LastCommit); err != nil {
++		return nil, err
++	}
++	return appendCommit(dst, b.LastCommit)
++}
++
++func readBlock(r *reader) Block {
++	var b Block
++	r.domain(blockDomain)
++	n := int(r.u16())
++	b.Header.ChainID = string(r.take(n))
++	b.Header.Height = Height(r.u64())
++	b.Header.PrevHash = r.hash()
++	b.Header.TxsHash = r.hash()
++	b.Header.LastCommitHash = r.hash()
++	b.Header.StateHash = r.hash()
++	count := int(r.u32())
++	if r.err != nil {
++		return Block{}
++	}
++	if count > len(r.b)/4 { // each transaction needs at least its u32 length
++		r.fail(ErrTruncated)
++		return Block{}
++	}
++	if count > 0 {
++		b.Txs = make([][]byte, count)
++	}
++	for i := range b.Txs {
++		l := int(r.u32())
++		s := r.take(l)
++		if r.err != nil {
++			return Block{}
++		}
++		b.Txs[i] = append([]byte{}, s...)
++	}
++	b.LastCommit = readCommit(r)
++	if r.err != nil {
++		return Block{}
++	}
++	if err := checkLastCommit(b.Header.Height, b.LastCommit); err != nil {
++		r.fail(err)
++		return Block{}
++	}
++	return b
++}
++
++// DecodeBlock decodes a block strictly (structure only: hashes, signatures and
++// chain rules belong to Valid and VerifyCommit).
++func DecodeBlock(b []byte) (Block, error) {
++	r := &reader{b: b}
++	blk := readBlock(r)
++	if err := r.end(); err != nil {
++		return Block{}, err
++	}
++	return blk, nil
++}
++
++// GenesisHash is SHA-256 of `consensus.gen.v1 | chainID | u16 n | (u16 index,
++// 32-byte key) for each validator in index order` (C10).
++func GenesisHash(chainID string, vs ValidatorSet) (Hash, error) {
++	if err := checkChainID(chainID); err != nil {
++		return Hash{}, err
++	}
++	if len(vs.Keys) < 1 || len(vs.Keys) > 0xFFFF {
++		return Hash{}, rangeErr("validator count")
++	}
++	enc := append([]byte(nil), genesisDomain...)
++	enc = appendU16(enc, uint16(len(chainID)))
++	enc = append(enc, chainID...)
++	enc = appendU16(enc, uint16(len(vs.Keys)))
++	for i, k := range vs.Keys {
++		enc = appendU16(enc, uint16(i))
++		enc = append(enc, k[:]...)
++	}
++	return HashBytes(enc), nil
++}
+diff --git a/internal/types/block_test.go b/internal/types/block_test.go
+new file mode 100644
+index 0000000..aee5c69
+--- /dev/null
++++ b/internal/types/block_test.go
+@@ -0,0 +1,191 @@
++package types
++
++import (
++	"bytes"
++	"errors"
++	"math/rand/v2"
++	"reflect"
++	"testing"
++)
++
++func TestBlockRoundTripAndCanonical(t *testing.T) {
++	check(t, func(r *rand.Rand) bool {
++		b := genBlock(r)
++		enc, err := b.Encode()
++		if err != nil {
++			t.Logf("encode: %v", err)
++			return false
++		}
++		got, err := DecodeBlock(enc)
++		if err != nil || !reflect.DeepEqual(got, b) {
++			t.Logf("round trip: err %v", err)
++			return false
++		}
++		if got.Hash() != b.Hash() {
++			return false
++		}
++		for i := 0; i < 8; i++ {
++			m := mutate(r, enc)
++			blk, err := DecodeBlock(m)
++			if err != nil {
++				continue
++			}
++			again, err := blk.Encode()
++			if err != nil || !bytes.Equal(again, m) {
++				t.Logf("non-canonical block: %x", m)
++				return false
++			}
++		}
++		return true
++	})
++}
++
++func TestCommitRoundTripAndCanonical(t *testing.T) {
++	check(t, func(r *rand.Rand) bool {
++		c := genCommit(r, genHeight(r))
++		enc, err := c.Encode()
++		if err != nil {
++			return false
++		}
++		got, err := DecodeCommit(enc)
++		if err != nil || !reflect.DeepEqual(got, c) {
++			t.Logf("round trip: err %v", err)
++			return false
++		}
++		for i := 0; i < 8; i++ {
++			m := mutate(r, enc)
++			cm, err := DecodeCommit(m)
++			if err != nil {
++				continue
++			}
++			again, err := cm.Encode()
++			if err != nil || !bytes.Equal(again, m) {
++				t.Logf("non-canonical commit: %x", m)
++				return false
++			}
++		}
++		return true
++	})
++}
++
++func block2() Block {
++	return Block{
++		Header: Header{ChainID: testChain, Height: 2, PrevHash: Hash{1}, TxsHash: TxsHash([][]byte{{1, 2}}), LastCommitHash: Hash{3}, StateHash: Hash{4}},
++		Txs:    [][]byte{{1, 2}},
++		LastCommit: Commit{Height: 1, Round: 0, BlockHash: Hash{1},
++			Sigs: []CommitSig{{Validator: 0}, {Validator: 2}, {Validator: 3}}},
++	}
++}
++
++func TestBlockDecodeRejects(t *testing.T) {
++	good := block2()
++	enc := mustBytes(t, mustSignBytes(good.Encode()), nil)
++	if _, err := DecodeBlock(enc); err != nil {
++		t.Fatal(err)
++	}
++	// Offsets: domain 0..15, chain len 16..17, chain 18..27, height 28..35,
++	// four hashes 36..163, tx count 164..167, tx 168..173 (len 4 + 2 bytes),
++	// commit: height 174..181, round 182..185, hash 186..217, count 218..219,
++	// entries from 220, each u16 index + 64-byte signature (66 bytes).
++	with := func(off int, v ...byte) []byte {
++		c := append([]byte(nil), enc...)
++		copy(c[off:], v)
++		return c
++	}
++	cases := []struct {
++		name string
++		in   []byte
++		want error
++	}{
++		{"trailing", append(append([]byte(nil), enc...), 0), ErrTrailing},
++		{"bad domain", with(0, 'x'), ErrDomain},
++		{"tx count larger than the input", with(164, 0xFF, 0xFF, 0xFF, 0xFF), ErrTruncated},
++		{"tx length larger than the input", with(168, 0xFF, 0xFF, 0xFF, 0xFF), ErrTruncated},
++		{"commit height 0 at height 2", with(174, 0, 0, 0, 0, 0, 0, 0, 0), ErrRange},
++		{"commit round above 2^31-1", with(182, 0x80, 0, 0, 0), ErrRange},
++		{"commit count larger than the input", with(218, 0xFF, 0xFF), ErrTruncated},
++		{"commit entries equal", with(220+2*66, 0, 2), ErrRange}, // entries 0, 2, 2
++		{"commit entries descending", with(220+2*66, 0, 1), ErrRange},
++		{"block height 0", with(28, 0, 0, 0, 0, 0, 0, 0, 0), ErrRange},
++	}
++	for _, c := range cases {
++		if _, err := DecodeBlock(c.in); !errors.Is(err, c.want) {
++			t.Errorf("%s: got %v, want %v", c.name, err, c.want)
++		}
++	}
++	for i := range enc {
++		if _, err := DecodeBlock(enc[:i]); err == nil {
++			t.Fatalf("prefix %d decodes", i)
++		}
++	}
++
++	// Block 1 carries only the empty LastCommit; block 2 and above never do.
++	b1 := good
++	b1.Header.Height = 1
++	if _, err := b1.Encode(); !errors.Is(err, ErrRange) {
++		t.Errorf("block 1 with a commit: %v", err)
++	}
++	b1.LastCommit = Commit{}
++	b1.Header.LastCommitHash = Hash{}
++	if enc1, err := b1.Encode(); err != nil {
++		t.Error(err)
++	} else if _, err := DecodeBlock(enc1); err != nil {
++		t.Errorf("block 1 with the empty commit: %v", err)
++	}
++	b2 := good
++	b2.LastCommit = Commit{}
++	if _, err := b2.Encode(); !errors.Is(err, ErrRange) {
++		t.Errorf("block 2 with the empty commit: %v", err)
++	}
++	if _, err := (Commit{Height: 1, Sigs: []CommitSig{{Validator: 2}, {Validator: 2}}}).Encode(); !errors.Is(err, ErrRange) {
++		t.Errorf("equal indexes: %v", err)
++	}
++	if _, err := DecodeCommit(mustBytes(t, mustSignBytes((Commit{}).Encode()), nil)); !errors.Is(err, ErrRange) {
++		t.Errorf("standalone commit of height 0: %v", err)
++	}
++}
++
++// A huge count in a small input must not allocate: the count is bounded by the input size.
++func TestDecodeBlockAllocationBound(t *testing.T) {
++	enc := mustBytes(t, mustSignBytes(block2().Encode()), nil)
++	bad := append([]byte(nil), enc...)
++	copy(bad[164:], []byte{0xFF, 0xFF, 0xFF, 0xFF})
++	allocs := testing.AllocsPerRun(10, func() { _, _ = DecodeBlock(bad) })
++	if allocs > 5 {
++		t.Fatalf("%v allocations for a rejected block", allocs)
++	}
++}
++
++func TestBlockHashCoversHeaderOnly(t *testing.T) {
++	a, b := block2(), block2()
++	b.Txs = [][]byte{{9}}
++	if a.Hash() != b.Hash() {
++		t.Error("block hash depends on the body")
++	}
++	b.Header.StateHash = Hash{5}
++	if a.Hash() == b.Hash() {
++		t.Error("block hash ignores the state hash")
++	}
++}
++
++func TestGenesisHash(t *testing.T) {
++	vs := testSet(4)
++	h, err := GenesisHash(testChain, vs)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if h2, _ := GenesisHash("other", vs); h2 == h {
++		t.Error("genesis hash ignores the chain id")
++	}
++	vs2 := testSet(4)
++	vs2.Keys[1][0] ^= 1
++	if h2, _ := GenesisHash(testChain, vs2); h2 == h {
++		t.Error("genesis hash ignores a key")
++	}
++	if _, err := GenesisHash("", vs); !errors.Is(err, ErrRange) {
++		t.Errorf("empty chain id: %v", err)
++	}
++	if _, err := GenesisHash(testChain, ValidatorSet{}); !errors.Is(err, ErrRange) {
++		t.Errorf("empty set: %v", err)
++	}
++}
+diff --git a/internal/types/codec.go b/internal/types/codec.go
+new file mode 100644
+index 0000000..c2d0391
+--- /dev/null
++++ b/internal/types/codec.go
+@@ -0,0 +1,123 @@
++package types
++
++import (
++	"encoding/binary"
++	"errors"
++	"fmt"
++)
++
++// Decoder and encoder errors. Decoders return these (wrapped); they never panic.
++var (
++	ErrTruncated = errors.New("types: truncated input")
++	ErrTrailing  = errors.New("types: trailing bytes")
++	ErrDomain    = errors.New("types: wrong domain string")
++	ErrKind      = errors.New("types: unknown or misplaced kind")
++	ErrFlag      = errors.New("types: flag is not 0 or 1")
++	ErrRange     = errors.New("types: value out of range")
++	ErrFrameSize = errors.New("types: frame size out of range")
++	ErrFrameType = errors.New("types: unknown frame type")
++)
++
++func rangeErr(field string) error { return fmt.Errorf("%w: %s", ErrRange, field) }
++
++// reader is a strict big-endian reader. The first error sticks; later reads
++// return zero values.
++type reader struct {
++	b   []byte
++	err error
++}
++
++func (r *reader) fail(err error) {
++	if r.err == nil {
++		r.err = err
++	}
++}
++
++func (r *reader) take(n int) []byte {
++	if r.err != nil {
++		return nil
++	}
++	if n < 0 || len(r.b) < n {
++		r.fail(ErrTruncated)
++		return nil
++	}
++	s := r.b[:n]
++	r.b = r.b[n:]
++	return s
++}
++
++func (r *reader) u8() uint8 {
++	if s := r.take(1); s != nil {
++		return s[0]
++	}
++	return 0
++}
++
++func (r *reader) u16() uint16 {
++	if s := r.take(2); s != nil {
++		return binary.BigEndian.Uint16(s)
++	}
++	return 0
++}
++
++func (r *reader) u32() uint32 {
++	if s := r.take(4); s != nil {
++		return binary.BigEndian.Uint32(s)
++	}
++	return 0
++}
++
++func (r *reader) u64() uint64 {
++	if s := r.take(8); s != nil {
++		return binary.BigEndian.Uint64(s)
++	}
++	return 0
++}
++
++func (r *reader) hash() (h Hash) {
++	copy(h[:], r.take(len(h)))
++	return h
++}
++
++func (r *reader) sig() (s Signature) {
++	copy(s[:], r.take(len(s)))
++	return s
++}
++
++// end returns the first error, or ErrTrailing if bytes are left.
++func (r *reader) end() error {
++	if r.err != nil {
++		return r.err
++	}
++	if len(r.b) != 0 {
++		return ErrTrailing
++	}
++	return nil
++}
++
++func (r *reader) domain(want string) {
++	if string(r.take(len(want))) != want && r.err == nil {
++		r.fail(ErrDomain)
++	}
++}
++
++func appendU16(dst []byte, v uint16) []byte { return binary.BigEndian.AppendUint16(dst, v) }
++func appendU32(dst []byte, v uint32) []byte { return binary.BigEndian.AppendUint32(dst, v) }
++func appendU64(dst []byte, v uint64) []byte { return binary.BigEndian.AppendUint64(dst, v) }
++
++func checkChainID(id string) error {
++	if len(id) < 1 || len(id) > MaxChainIDLen {
++		return rangeErr("chain id length")
++	}
++	return nil
++}
++
++// readChainID reads u16 length + bytes with the C3 range 1..64.
++func (r *reader) chainID() string {
++	n := int(r.u16())
++	if r.err == nil && (n < 1 || n > MaxChainIDLen) {
++		r.fail(rangeErr("chain id length"))
++		return ""
++	}
++	return string(r.take(n))
++}
+diff --git a/internal/types/frame.go b/internal/types/frame.go
+new file mode 100644
+index 0000000..2622a3a
+--- /dev/null
++++ b/internal/types/frame.go
+@@ -0,0 +1,197 @@
++package types
++
++import (
++	"encoding/binary"
++	"io"
++)
++
++// MaxFrameSize bounds the payload (type byte + body) of a frame. It is checked
++// before any allocation. It must hold the largest permitted block; the
++// tcp-transport task tunes it.
++const MaxFrameSize = 4 << 20
++
++// FrameType is the u8 type of a frame (C4). The codes follow the order of the
++// type list in C4.
++type FrameType uint8
++
++// Frame types.
++const (
++	FrameProposal      FrameType = 1
++	FrameVote          FrameType = 2
++	FrameTx            FrameType = 3
++	FrameBlockRequest  FrameType = 4
++	FrameBlockResponse FrameType = 5
++	FrameHello         FrameType = 6
++)
++
++func (t FrameType) valid() bool { return t >= FrameProposal && t <= FrameHello }
++
++// Frame layout: `u32 length | u8 type | body`, where length counts the type
++// byte and the body (1..MaxFrameSize).
++
++// EncodeFrame returns the frame of the given type and body.
++func EncodeFrame(t FrameType, body []byte) ([]byte, error) {
++	if !t.valid() {
++		return nil, ErrFrameType
++	}
++	if 1+len(body) > MaxFrameSize {
++		return nil, ErrFrameSize
++	}
++	dst := make([]byte, 0, 5+len(body))
++	dst = appendU32(dst, uint32(1+len(body)))
++	dst = append(dst, byte(t))
++	return append(dst, body...), nil
++}
++
++func checkLength(n uint32) error {
++	if n < 1 || n > MaxFrameSize {
++		return ErrFrameSize
++	}
++	return nil
++}
++
++// ReadFrame reads one frame from r. The length is checked before the buffer is
++// allocated. A clean end of stream before the first byte gives io.EOF.
++func ReadFrame(r io.Reader) (FrameType, []byte, error) {
++	var hdr [4]byte
++	if _, err := io.ReadFull(r, hdr[:]); err != nil {
++		return 0, nil, err // io.EOF, or io.ErrUnexpectedEOF for a partial header
++	}
++	n := binary.BigEndian.Uint32(hdr[:])
++	if err := checkLength(n); err != nil {
++		return 0, nil, err
++	}
++	payload := make([]byte, n)
++	if _, err := io.ReadFull(r, payload); err != nil {
++		if err == io.EOF {
++			err = io.ErrUnexpectedEOF
++		}
++		return 0, nil, err
++	}
++	t := FrameType(payload[0])
++	if !t.valid() {
++		return 0, nil, ErrFrameType
++	}
++	return t, payload[1:], nil
++}
++
++// DecodeFrame decodes exactly one frame held in b.
++func DecodeFrame(b []byte) (FrameType, []byte, error) {
++	if len(b) < 4 {
++		return 0, nil, ErrTruncated
++	}
++	n := binary.BigEndian.Uint32(b)
++	if err := checkLength(n); err != nil {
++		return 0, nil, err
++	}
++	if uint64(len(b)-4) < uint64(n) {
++		return 0, nil, ErrTruncated
++	}
++	if uint64(len(b)-4) > uint64(n) {
++		return 0, nil, ErrTrailing
++	}
++	t := FrameType(b[4])
++	if !t.valid() {
++		return 0, nil, ErrFrameType
++	}
++	return t, b[5:], nil
++}
++
++// ProposalMsg is the body of a Proposal frame: the C3 sign bytes of the
++// proposal, the block (C10), and the signature.
++type ProposalMsg struct {
++	ChainID  string
++	Proposal SignedProposal
++	Block    Block
++}
++
++// Encode returns the frame body.
++func (m ProposalMsg) Encode() ([]byte, error) {
++	dst, err := appendSign(nil, m.ChainID, KindProposal, m.Proposal.Proposal.Height, m.Proposal.Proposal.Round,
++		m.Proposal.Proposal.ValidRound, ValueOf(m.Proposal.Proposal.Value), m.Proposal.Proposal.Validator)
++	if err != nil {
++		return nil, err
++	}
++	if dst, err = m.Block.appendTo(dst); err != nil {
++		return nil, err
++	}
++	return append(dst, m.Proposal.Sig[:]...), nil
++}
++
++// DecodeProposal decodes a Proposal frame body strictly.
++func DecodeProposal(body []byte) (ProposalMsg, error) {
++	r := &reader{b: body}
++	sb, err := readSign(r)
++	if err != nil {
++		return ProposalMsg{}, err
++	}
++	if sb.Proposal == nil {
++		return ProposalMsg{}, ErrKind
++	}
++	blk := readBlock(r)
++	sig := r.sig()
++	if err := r.end(); err != nil {
++		return ProposalMsg{}, err
++	}
++	return ProposalMsg{ChainID: sb.ChainID, Proposal: SignedProposal{Proposal: *sb.Proposal, Sig: sig}, Block: blk}, nil
++}
++
++// VoteMsg is the body of a Vote frame: the C3 sign bytes of the vote and the
++// signature.
++type VoteMsg struct {
++	ChainID string
++	Vote    SignedVote
++}
++
++// Encode returns the frame body.
++func (m VoteMsg) Encode() ([]byte, error) {
++	dst, err := m.Vote.Vote.SignBytes(m.ChainID)
++	if err != nil {
++		return nil, err
++	}
++	return append(dst, m.Vote.Sig[:]...), nil
++}
++
++// DecodeVote decodes a Vote frame body strictly.
++func DecodeVote(body []byte) (VoteMsg, error) {
++	r := &reader{b: body}
++	sb, err := readSign(r)
++	if err != nil {
++		return VoteMsg{}, err
++	}
++	if sb.Vote == nil {
++		return VoteMsg{}, ErrKind
++	}
++	sig := r.sig()
++	if err := r.end(); err != nil {
++		return VoteMsg{}, err
++	}
++	return VoteMsg{ChainID: sb.ChainID, Vote: SignedVote{Vote: *sb.Vote, Sig: sig}}, nil
++}
++
++// Hello is the body of a Hello frame.
++type Hello struct {
++	ChainID     string
++	GenesisHash Hash
++}
++
++// Encode returns the frame body: u16 length + chain ID, 32-byte genesis hash.
++func (h Hello) Encode() ([]byte, error) {
++	if err := checkChainID(h.ChainID); err != nil {
++		return nil, err
++	}
++	dst := appendU16(nil, uint16(len(h.ChainID)))
++	dst = append(dst, h.ChainID...)
++	return append(dst, h.GenesisHash[:]...), nil
++}
++
++// DecodeHello decodes a Hello frame body strictly.
++func DecodeHello(body []byte) (Hello, error) {
++	r := &reader{b: body}
++	h := Hello{ChainID: r.chainID()}
++	h.GenesisHash = r.hash()
++	if err := r.end(); err != nil {
++		return Hello{}, err
++	}
++	return h, nil
++}
+diff --git a/internal/types/frame_test.go b/internal/types/frame_test.go
+new file mode 100644
+index 0000000..3e4d2ca
+--- /dev/null
++++ b/internal/types/frame_test.go
+@@ -0,0 +1,194 @@
++package types
++
++import (
++	"bytes"
++	"errors"
++	"io"
++	"math/rand/v2"
++	"reflect"
++	"testing"
++)
++
++func TestProposalFrameRoundTripAndCanonical(t *testing.T) {
++	check(t, func(r *rand.Rand) bool {
++		blk := genBlock(r)
++		blk.Header.ChainID = genChainID(r)
++		m := ProposalMsg{ChainID: genChainID(r), Proposal: SignedProposal{Proposal: genProposal(r), Sig: genSig(r)}, Block: blk}
++		body, err := m.Encode()
++		if err != nil {
++			t.Logf("encode: %v", err)
++			return false
++		}
++		frame, err := EncodeFrame(FrameProposal, body)
++		if err != nil {
++			return false
++		}
++		typ, got, err := ReadFrame(bytes.NewReader(frame))
++		if err != nil || typ != FrameProposal || !bytes.Equal(got, body) {
++			return false
++		}
++		dec, err := DecodeProposal(got)
++		if err != nil || !reflect.DeepEqual(dec, m) {
++			t.Logf("round trip: err %v", err)
++			return false
++		}
++		for i := 0; i < 8; i++ {
++			mut := mutate(r, body)
++			d, err := DecodeProposal(mut)
++			if err != nil {
++				continue
++			}
++			again, err := d.Encode()
++			if err != nil || !bytes.Equal(again, mut) {
++				t.Logf("non-canonical proposal body: %x", mut)
++				return false
++			}
++		}
++		return true
++	})
++}
++
++func TestVoteAndHelloFrameRoundTripAndCanonical(t *testing.T) {
++	check(t, func(r *rand.Rand) bool {
++		vm := VoteMsg{ChainID: genChainID(r), Vote: SignedVote{Vote: genVote(r), Sig: genSig(r)}}
++		hm := Hello{ChainID: genChainID(r), GenesisHash: genHash(r)}
++		vb, err1 := vm.Encode()
++		hb, err2 := hm.Encode()
++		if err1 != nil || err2 != nil {
++			return false
++		}
++		if d, err := DecodeVote(vb); err != nil || !reflect.DeepEqual(d, vm) {
++			t.Logf("vote round trip: %v", err)
++			return false
++		}
++		if d, err := DecodeHello(hb); err != nil || d != hm {
++			t.Logf("hello round trip: %v", err)
++			return false
++		}
++		for i := 0; i < 8; i++ {
++			if mut := mutate(r, vb); true {
++				if d, err := DecodeVote(mut); err == nil {
++					if again, err := d.Encode(); err != nil || !bytes.Equal(again, mut) {
++						t.Logf("non-canonical vote body: %x", mut)
++						return false
++					}
++				}
++			}
++			if mut := mutate(r, hb); true {
++				if d, err := DecodeHello(mut); err == nil {
++					if again, err := d.Encode(); err != nil || !bytes.Equal(again, mut) {
++						t.Logf("non-canonical hello body: %x", mut)
++						return false
++					}
++				}
++			}
++		}
++		return true
++	})
++}
++
++func TestDecodeBodiesReject(t *testing.T) {
++	vm := VoteMsg{ChainID: testChain, Vote: SignedVote{Vote: Vote{Kind: KindPrevote, Height: 1, Value: ValueOf(Hash{1})}}}
++	vb := mustBytes(t, mustSignBytes(vm.Encode()), nil)
++	if _, err := DecodeVote(append(vb, 0)); !errors.Is(err, ErrTrailing) {
++		t.Errorf("vote trailing: %v", err)
++	}
++	if _, err := DecodeVote(vb[:len(vb)-1]); !errors.Is(err, ErrTruncated) {
++		t.Errorf("vote truncated: %v", err)
++	}
++	pb := mustBytes(t, mustSignBytes(Proposal{Height: 1, ValidRound: NoRound, Value: Hash{1}}.SignBytes(testChain)), nil)
++	if _, err := DecodeVote(append(pb, make([]byte, 64)...)); !errors.Is(err, ErrKind) {
++		t.Errorf("proposal body as vote: %v", err)
++	}
++	if _, err := DecodeProposal(append(vb, make([]byte, 300)...)); !errors.Is(err, ErrKind) {
++		t.Errorf("vote body as proposal: %v", err)
++	}
++	hb := mustBytes(t, mustSignBytes(Hello{ChainID: testChain}.Encode()), nil)
++	if _, err := DecodeHello(append(hb, 0)); !errors.Is(err, ErrTrailing) {
++		t.Errorf("hello trailing: %v", err)
++	}
++	if _, err := DecodeHello(append([]byte{0, 0}, hb[2+len(testChain):]...)); !errors.Is(err, ErrRange) {
++		t.Errorf("hello empty chain id: %v", err)
++	}
++}
++
++// countingReader counts the bytes that ReadFrame takes.
++type countingReader struct {
++	r io.Reader
++	n int
++}
++
++func (c *countingReader) Read(p []byte) (int, error) {
++	n, err := c.r.Read(p)
++	c.n += n
++	return n, err
++}
++
++// T-08: the length is checked before the payload buffer is allocated or read.
++func TestReadFrameChecksSizeFirst(t *testing.T) {
++	for _, n := range []uint32{0, MaxFrameSize + 1, 0xFFFFFFFF} {
++		in := &countingReader{r: bytes.NewReader(append(be32(n), make([]byte, 64)...))}
++		if _, _, err := ReadFrame(in); !errors.Is(err, ErrFrameSize) {
++			t.Errorf("length %d: %v", n, err)
++		}
++		if in.n != 4 {
++			t.Errorf("length %d: ReadFrame consumed %d bytes before it rejected the size", n, in.n)
++		}
++	}
++	allocs := testing.AllocsPerRun(10, func() {
++		_, _, _ = ReadFrame(bytes.NewReader(be32(0xFFFFFFFF)))
++	})
++	if allocs > 3 {
++		t.Errorf("%v allocations for an oversize frame", allocs)
++	}
++	if _, _, err := DecodeFrame(be32(MaxFrameSize + 1)); !errors.Is(err, ErrFrameSize) {
++		t.Errorf("DecodeFrame oversize: %v", err)
++	}
++}
++
++func TestFrameRejects(t *testing.T) {
++	good := mustBytes(t, mustSignBytes(EncodeFrame(FrameHello, []byte{1, 2, 3})), nil)
++	if typ, body, err := DecodeFrame(good); err != nil || typ != FrameHello || !bytes.Equal(body, []byte{1, 2, 3}) {
++		t.Fatalf("good frame: %v", err)
++	}
++	if _, _, err := DecodeFrame(append(append([]byte(nil), good...), 0)); !errors.Is(err, ErrTrailing) {
++		t.Errorf("trailing: %v", err)
++	}
++	if _, _, err := DecodeFrame(good[:len(good)-1]); !errors.Is(err, ErrTruncated) {
++		t.Errorf("truncated: %v", err)
++	}
++	for _, typ := range []byte{0, 7, 255} {
++		f := append(be32(1), typ)
++		if _, _, err := DecodeFrame(f); !errors.Is(err, ErrFrameType) {
++			t.Errorf("type %d in DecodeFrame: %v", typ, err)
++		}
++		if _, _, err := ReadFrame(bytes.NewReader(f)); !errors.Is(err, ErrFrameType) {
++			t.Errorf("type %d in ReadFrame: %v", typ, err)
++		}
++	}
++	if _, err := EncodeFrame(FrameType(0), nil); !errors.Is(err, ErrFrameType) {
++		t.Errorf("encode unknown type: %v", err)
++	}
++	if _, err := EncodeFrame(FrameTx, make([]byte, MaxFrameSize)); !errors.Is(err, ErrFrameSize) {
++		t.Errorf("encode oversize: %v", err)
++	}
++	if _, _, err := ReadFrame(bytes.NewReader(nil)); err != io.EOF {
++		t.Errorf("empty stream: %v", err)
++	}
++	if _, _, err := ReadFrame(bytes.NewReader(good[:3])); err != io.ErrUnexpectedEOF {
++		t.Errorf("partial header: %v", err)
++	}
++	if _, _, err := ReadFrame(bytes.NewReader(good[:len(good)-1])); err != io.ErrUnexpectedEOF {
++		t.Errorf("partial payload: %v", err)
++	}
++	// Two frames in one stream.
++	two := bytes.NewReader(append(append([]byte(nil), good...), good...))
++	for i := 0; i < 2; i++ {
++		if _, _, err := ReadFrame(two); err != nil {
++			t.Fatalf("frame %d: %v", i, err)
++		}
++	}
++	if _, _, err := ReadFrame(two); err != io.EOF {
++		t.Errorf("after the last frame: %v", err)
++	}
++}
+diff --git a/internal/types/fuzz_test.go b/internal/types/fuzz_test.go
+new file mode 100644
+index 0000000..dae92ca
+--- /dev/null
++++ b/internal/types/fuzz_test.go
+@@ -0,0 +1,138 @@
++package types
++
++import (
++	"bytes"
++	"testing"
++)
++
++// Each decoder fuzz target checks two things: no panic, and the canonical
++// property (a successful decode re-encodes to exactly the input bytes).
++
++func addSeeds(f *testing.F, names ...string) {
++	// The seed corpus comes from the golden vectors.
++	for _, v := range goldenVectors(f) {
++		for _, n := range names {
++			if v.name == n {
++				f.Add(v.data)
++			}
++		}
++	}
++}
++
++func FuzzDecodeSignBytes(f *testing.F) {
++	addSeeds(f, "signbytes_proposal", "signbytes_prevote", "signbytes_prevote_nil", "signbytes_precommit")
++	f.Fuzz(func(t *testing.T, in []byte) {
++		body, err := DecodeSignBytes(in)
++		if err != nil {
++			return
++		}
++		var again []byte
++		if body.Proposal != nil {
++			again, err = body.Proposal.SignBytes(body.ChainID)
++		} else {
++			again, err = body.Vote.SignBytes(body.ChainID)
++		}
++		if err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
++		}
++	})
++}
++
++func FuzzDecodeFrame(f *testing.F) {
++	addSeeds(f, "frame_vote", "frame_hello", "frame_proposal")
++	f.Fuzz(func(t *testing.T, in []byte) {
++		typ, body, err := DecodeFrame(in)
++		if err != nil {
++			return
++		}
++		again, err := EncodeFrame(typ, body)
++		if err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
++		}
++		// The stream reader agrees with the buffer decoder.
++		typ2, body2, err := ReadFrame(bytes.NewReader(in))
++		if err != nil || typ2 != typ || !bytes.Equal(body2, body) {
++			t.Fatalf("ReadFrame differs: %v", err)
++		}
++	})
++}
++
++func FuzzReadFrame(f *testing.F) {
++	addSeeds(f, "frame_vote", "frame_hello")
++	f.Add([]byte{0xFF, 0xFF, 0xFF, 0xFF, 1})
++	f.Fuzz(func(t *testing.T, in []byte) {
++		// Reads at most one frame from an arbitrary stream; must not panic.
++		_, _, _ = ReadFrame(bytes.NewReader(in))
++	})
++}
++
++func FuzzDecodeProposal(f *testing.F) {
++	addSeeds(f, "body_proposal")
++	f.Fuzz(func(t *testing.T, in []byte) {
++		m, err := DecodeProposal(in)
++		if err != nil {
++			return
++		}
++		again, err := m.Encode()
++		if err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
++		}
++	})
++}
++
++func FuzzDecodeVote(f *testing.F) {
++	addSeeds(f, "body_vote")
++	f.Fuzz(func(t *testing.T, in []byte) {
++		m, err := DecodeVote(in)
++		if err != nil {
++			return
++		}
++		again, err := m.Encode()
++		if err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
++		}
++	})
++}
++
++func FuzzDecodeHello(f *testing.F) {
++	addSeeds(f, "body_hello")
++	f.Fuzz(func(t *testing.T, in []byte) {
++		m, err := DecodeHello(in)
++		if err != nil {
++			return
++		}
++		again, err := m.Encode()
++		if err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
++		}
++	})
++}
++
++func FuzzDecodeBlock(f *testing.F) {
++	addSeeds(f, "block1", "block2")
++	f.Fuzz(func(t *testing.T, in []byte) {
++		b, err := DecodeBlock(in)
++		if err != nil {
++			return
++		}
++		again, err := b.Encode()
++		if err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
++		}
++		_ = b.Hash()
++	})
++}
++
++func FuzzDecodeCommit(f *testing.F) {
++	addSeeds(f, "commit")
++	f.Fuzz(func(t *testing.T, in []byte) {
++		c, err := DecodeCommit(in)
++		if err != nil {
++			return
++		}
++		again, err := c.Encode()
++		if err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
++		}
++	})
++}
+diff --git a/internal/types/golden_test.go b/internal/types/golden_test.go
+new file mode 100644
+index 0000000..ef901f3
+--- /dev/null
++++ b/internal/types/golden_test.go
+@@ -0,0 +1,195 @@
++package types
++
++import (
++	"bufio"
++	"encoding/hex"
++	"flag"
++	"fmt"
++	"os"
++	"strings"
++	"testing"
++)
++
++// The golden vectors freeze C3, C4 and C10 (C-01). A change of any byte layout
++// makes TestGoldenVectors fail. Regenerate only with a new contract revision:
++//
++//	go test ./internal/types -run TestGoldenVectors -update
++var update = flag.Bool("update", false, "rewrite testdata/vectors.txt")
++
++const goldenPath = "testdata/vectors.txt"
++
++type vector struct {
++	name string
++	data []byte
++}
++
++func goldenVectors(t testing.TB) []vector {
++	vs := testSet(4)
++	blockHash := Hash{0xAA, 0xBB}
++	proposal := Proposal{Height: 5, Round: 2, ValidRound: 1, Value: blockHash, Validator: 1}
++	prevote := Vote{Kind: KindPrevote, Height: 5, Round: 2, Value: ValueOf(blockHash), Validator: 2}
++	prevoteNil := Vote{Kind: KindPrevote, Height: 5, Round: 2, Validator: 2}
++	precommit := Vote{Kind: KindPrecommit, Height: 5, Round: 2, Value: ValueOf(blockHash), Validator: 3}
++
++	var out []vector
++	add := func(name string, b []byte, err error) {
++		if err != nil {
++			t.Fatalf("%s: %v", name, err)
++		}
++		out = append(out, vector{name, b})
++	}
++	for i := 0; i < 4; i++ {
++		out = append(out, vector{fmt.Sprintf("pubkey_%d", i), vs.Keys[i][:]})
++	}
++	sbP, err := proposal.SignBytes(testChain)
++	add("signbytes_proposal", sbP, err)
++	sigP := Sign(testKey(1), sbP)
++	out = append(out, vector{"signature_proposal", sigP[:]})
++	sbV, err := prevote.SignBytes(testChain)
++	add("signbytes_prevote", sbV, err)
++	sbN, err := prevoteNil.SignBytes(testChain)
++	add("signbytes_prevote_nil", sbN, err)
++	sbC, err := precommit.SignBytes(testChain)
++	add("signbytes_precommit", sbC, err)
++	sigC := Sign(testKey(3), sbC)
++	out = append(out, vector{"signature_precommit", sigC[:]})
++
++	genesis, err := GenesisHash(testChain, vs)
++	add("genesis_hash", append([]byte(nil), genesis[:]...), err)
++
++	txs := [][]byte{[]byte("a"), []byte("bc")}
++	block1 := Block{Header: Header{ChainID: testChain, Height: 1, PrevHash: genesis, TxsHash: TxsHash(txs), StateHash: Hash{0x51}}, Txs: txs}
++	enc, err := block1.Encode()
++	add("block1", enc, err)
++	h1 := block1.Hash()
++	out = append(out, vector{"block1_hash", h1[:]})
++	th := TxsHash(txs)
++	out = append(out, vector{"txs_hash", th[:]})
++
++	// The commit for block 1: precommits of round 0 from validators 0, 2, 3.
++	commit := Commit{Height: 1, Round: 0, BlockHash: h1,
++		Sigs: []CommitSig{{Validator: 0}, {Validator: 2}, {Validator: 3}}}
++	for i := range commit.Sigs {
++		v := commit.Sigs[i].Validator
++		sb, err := Vote{Kind: KindPrecommit, Height: 1, Round: 0, Value: ValueOf(h1), Validator: v}.SignBytes(testChain)
++		if err != nil {
++			t.Fatal(err)
++		}
++		commit.Sigs[i].Sig = Sign(testKey(int(v)), sb)
++	}
++	enc, err = commit.Encode()
++	add("commit", enc, err)
++	lch, err := commit.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
++	out = append(out, vector{"commit_hash", lch[:]})
++	block2 := Block{Header: Header{ChainID: testChain, Height: 2, PrevHash: h1, TxsHash: TxsHash(nil), LastCommitHash: lch, StateHash: Hash{0x52}}, LastCommit: commit}
++	enc, err = block2.Encode()
++	add("block2", enc, err)
++	h2 := block2.Hash()
++	out = append(out, vector{"block2_hash", h2[:]})
++
++	body, err := VoteMsg{ChainID: testChain, Vote: SignedVote{Vote: precommit, Sig: sigC}}.Encode()
++	add("body_vote", body, err)
++	frame, err := EncodeFrame(FrameVote, body)
++	add("frame_vote", frame, err)
++	body, err = Hello{ChainID: testChain, GenesisHash: genesis}.Encode()
++	add("body_hello", body, err)
++	frame, err = EncodeFrame(FrameHello, body)
++	add("frame_hello", frame, err)
++	body, err = ProposalMsg{ChainID: testChain, Proposal: SignedProposal{Proposal: proposal, Sig: sigP}, Block: block1}.Encode()
++	add("body_proposal", body, err)
++	frame, err = EncodeFrame(FrameProposal, body)
++	add("frame_proposal", frame, err)
++	return out
++}
++
++func TestGoldenVectors(t *testing.T) {
++	vecs := goldenVectors(t)
++	if *update {
++		var sb strings.Builder
++		for _, v := range vecs {
++			fmt.Fprintf(&sb, "%s %s\n", v.name, hex.EncodeToString(v.data))
++		}
++		if err := os.MkdirAll("testdata", 0o755); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(goldenPath, []byte(sb.String()), 0o644); err != nil {
++			t.Fatal(err)
++		}
++	}
++	f, err := os.Open(goldenPath)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer f.Close()
++	want := map[string]string{}
++	var order []string
++	sc := bufio.NewScanner(f)
++	sc.Buffer(nil, 1<<20)
++	for sc.Scan() {
++		name, h, ok := strings.Cut(sc.Text(), " ")
++		if !ok {
++			t.Fatalf("bad line %q", sc.Text())
++		}
++		want[name] = h
++		order = append(order, name)
++	}
++	if err := sc.Err(); err != nil {
++		t.Fatal(err)
++	}
++	if len(order) != len(vecs) {
++		t.Fatalf("golden file has %d vectors, code makes %d", len(order), len(vecs))
++	}
++	for i, v := range vecs {
++		if order[i] != v.name {
++			t.Fatalf("vector %d: file %q, code %q", i, order[i], v.name)
++		}
++		if got := hex.EncodeToString(v.data); got != want[v.name] {
++			t.Errorf("%s changed:\n got  %s\n want %s", v.name, got, want[v.name])
++		}
++	}
++}
++
++// Every golden message decodes and re-encodes to the same bytes.
++func TestGoldenVectorsDecode(t *testing.T) {
++	for _, v := range goldenVectors(t) {
++		switch v.name {
++		case "signbytes_proposal", "signbytes_prevote", "signbytes_prevote_nil", "signbytes_precommit":
++			if _, err := DecodeSignBytes(v.data); err != nil {
++				t.Errorf("%s: %v", v.name, err)
++			}
++		case "block1", "block2":
++			b, err := DecodeBlock(v.data)
++			if err != nil {
++				t.Errorf("%s: %v", v.name, err)
++				continue
++			}
++			if again, err := b.Encode(); err != nil || string(again) != string(v.data) {
++				t.Errorf("%s: re-encode differs (%v)", v.name, err)
++			}
++		case "commit":
++			if _, err := DecodeCommit(v.data); err != nil {
++				t.Errorf("%s: %v", v.name, err)
++			}
++		case "frame_vote", "frame_hello", "frame_proposal":
++			typ, body, err := DecodeFrame(v.data)
++			if err != nil {
++				t.Errorf("%s: %v", v.name, err)
++				continue
++			}
++			switch typ {
++			case FrameVote:
++				_, err = DecodeVote(body)
++			case FrameHello:
++				_, err = DecodeHello(body)
++			case FrameProposal:
++				_, err = DecodeProposal(body)
++			}
++			if err != nil {
++				t.Errorf("%s: %v", v.name, err)
++			}
++		}
++	}
++}
+diff --git a/internal/types/helpers_test.go b/internal/types/helpers_test.go
+new file mode 100644
+index 0000000..960d662
+--- /dev/null
++++ b/internal/types/helpers_test.go
+@@ -0,0 +1,153 @@
++package types
++
++import (
++	"bytes"
++	"crypto/ed25519"
++	"encoding/binary"
++	mrand "math/rand"
++	"math/rand/v2"
++	"os"
++	"strconv"
++	"testing"
++	"testing/quick"
++	"time"
++)
++
++const testChain = "test-chain"
++
++// testKey returns the key of validator i. The seed is a repeated byte pattern.
++func testKey(i int) ed25519.PrivateKey {
++	return ed25519.NewKeyFromSeed(bytes.Repeat([]byte{byte(i + 1)}, ed25519.SeedSize))
++}
++
++func testSet(n int) ValidatorSet {
++	vs := ValidatorSet{Keys: make([]PublicKey, n)}
++	for i := range vs.Keys {
++		copy(vs.Keys[i][:], testKey(i).Public().(ed25519.PublicKey))
++	}
++	return vs
++}
++
++// quickConfig returns a testing/quick configuration. The seed comes from the
++// clock, or from QUICK_SEED to repeat a run. It is logged, so a failure shows it.
++func quickConfig(t testing.TB) *quick.Config {
++	seed := time.Now().UnixNano()
++	if s := os.Getenv("QUICK_SEED"); s != "" {
++		v, err := strconv.ParseInt(s, 10, 64)
++		if err != nil {
++			t.Fatalf("bad QUICK_SEED: %v", err)
++		}
++		seed = v
++	}
++	t.Logf("testing/quick seed=%d (repeat with QUICK_SEED=%d); a failing input is a generator seed", seed, seed)
++	return &quick.Config{MaxCount: 300, Rand: mrand.New(mrand.NewSource(seed))}
++}
++
++// check runs f over random generator seeds.
++func check(t *testing.T, f func(r *rand.Rand) bool) {
++	t.Helper()
++	err := quick.Check(func(seed uint64) bool {
++		return f(rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)))
++	}, quickConfig(t))
++	if err != nil {
++		t.Fatal(err)
++	}
++}
++
++func genBytes(r *rand.Rand, n int) []byte {
++	b := make([]byte, n)
++	for i := range b {
++		b[i] = byte(r.Uint32())
++	}
++	return b
++}
++
++func genHash(r *rand.Rand) (h Hash) { copy(h[:], genBytes(r, 32)); return }
++
++func genSig(r *rand.Rand) (s Signature) { copy(s[:], genBytes(r, 64)); return }
++
++func genChainID(r *rand.Rand) string { return string(genBytes(r, 1+r.IntN(MaxChainIDLen))) }
++
++func genHeight(r *rand.Rand) Height {
++	if r.IntN(4) == 0 {
++		return Height(1 + r.IntN(3))
++	}
++	return Height(1 + r.Uint64N(1<<63))
++}
++
++func genRound(r *rand.Rand) Round {
++	if r.IntN(4) == 0 {
++		return MaxRound - Round(r.IntN(2))
++	}
++	return Round(r.Int64N(int64(MaxRound) + 1))
++}
++
++func genProposal(r *rand.Rand) Proposal {
++	round := genRound(r)
++	vr := NoRound
++	if round > 0 && r.IntN(2) == 0 {
++		vr = Round(r.Int32N(int32(round)))
++	}
++	return Proposal{Height: genHeight(r), Round: round, ValidRound: vr, Value: genHash(r), Validator: ValidatorIndex(r.Uint32())}
++}
++
++func genVote(r *rand.Rand) Vote {
++	v := Vote{Kind: KindPrevote + Kind(r.IntN(2)), Height: genHeight(r), Round: genRound(r), Validator: ValidatorIndex(r.Uint32())}
++	if r.IntN(3) != 0 {
++		v.Value = ValueOf(genHash(r))
++	}
++	return v
++}
++
++func genCommit(r *rand.Rand, h Height) Commit {
++	c := Commit{Height: h, Round: genRound(r), BlockHash: genHash(r)}
++	next := 0
++	for n := r.IntN(6); n > 0 && next < 0xFFFF; n-- {
++		next += 1 + r.IntN(3)
++		c.Sigs = append(c.Sigs, CommitSig{Validator: ValidatorIndex(next), Sig: genSig(r)})
++	}
++	return c
++}
++
++func genBlock(r *rand.Rand) Block {
++	b := Block{Header: Header{
++		ChainID: string(genBytes(r, r.IntN(70))), Height: genHeight(r),
++		PrevHash: genHash(r), TxsHash: genHash(r), LastCommitHash: genHash(r), StateHash: genHash(r),
++	}}
++	for n := r.IntN(4); n > 0; n-- {
++		b.Txs = append(b.Txs, genBytes(r, r.IntN(20)))
++	}
++	if b.Header.Height > 1 {
++		b.LastCommit = genCommit(r, b.Header.Height-1)
++	}
++	return b
++}
++
++// mutate returns a copy of b with one to three random byte edits, or a
++// truncation or an extension.
++func mutate(r *rand.Rand, b []byte) []byte {
++	out := append([]byte(nil), b...)
++	switch r.IntN(5) {
++	case 0:
++		if len(out) > 0 {
++			out = out[:r.IntN(len(out))]
++		}
++	case 1:
++		out = append(out, genBytes(r, 1+r.IntN(3))...)
++	default:
++		for n := 1 + r.IntN(3); n > 0 && len(out) > 0; n-- {
++			out[r.IntN(len(out))] = byte(r.Uint32())
++		}
++	}
++	return out
++}
++
++func mustBytes(t testing.TB, b []byte, err error) []byte {
++	t.Helper()
++	if err != nil {
++		t.Fatal(err)
++	}
++	return b
++}
++
++func be32(v uint32) []byte { return binary.BigEndian.AppendUint32(nil, v) }
+diff --git a/internal/types/sign.go b/internal/types/sign.go
+new file mode 100644
+index 0000000..8fe56ea
+--- /dev/null
++++ b/internal/types/sign.go
+@@ -0,0 +1,181 @@
++package types
++
++import (
++	"crypto/ed25519"
++)
++
++const signDomain = "consensus.sig.v1" // 16 bytes
++
++// checkSign validates the fields of a C3 message. validRound is used for
++// proposals only.
++func checkSign(chainID string, kind Kind, h Height, r, validRound Round, val Value) error {
++	if err := checkChainID(chainID); err != nil {
++		return err
++	}
++	if kind < KindProposal || kind > KindPrecommit {
++		return ErrKind
++	}
++	if h < 1 {
++		return rangeErr("height")
++	}
++	if r < 0 || r > MaxRound {
++		return rangeErr("round")
++	}
++	if !val.Present && val.Hash != (Hash{}) {
++		return rangeErr("nil value with a hash")
++	}
++	if kind == KindProposal {
++		if validRound < NoRound || validRound > MaxRound || validRound >= r {
++			return rangeErr("valid round")
++		}
++		if !val.Present {
++			return rangeErr("proposal without value")
++		}
++	}
++	return nil
++}
++
++func appendSign(dst []byte, chainID string, kind Kind, h Height, r, validRound Round, val Value, idx ValidatorIndex) ([]byte, error) {
++	if err := checkSign(chainID, kind, h, r, validRound, val); err != nil {
++		return nil, err
++	}
++	dst = append(dst, signDomain...)
++	dst = appendU16(dst, uint16(len(chainID)))
++	dst = append(dst, chainID...)
++	dst = append(dst, byte(kind))
++	dst = appendU64(dst, uint64(h))
++	dst = appendU32(dst, uint32(r))
++	if kind == KindProposal {
++		dst = appendU32(dst, uint32(validRound)) // i32, two's complement
++	}
++	if val.Present {
++		dst = append(dst, 1)
++		dst = append(dst, val.Hash[:]...)
++	} else {
++		dst = append(dst, 0)
++	}
++	return appendU16(dst, uint16(idx)), nil
++}
++
++// SignBody is a decoded C3 message: exactly one of Proposal and Vote is set.
++type SignBody struct {
++	ChainID  string
++	Proposal *Proposal
++	Vote     *Vote
++}
++
++// readSign reads one C3 message from r (the message is self-delimiting).
++func readSign(r *reader) (SignBody, error) {
++	r.domain(signDomain)
++	chainID := r.chainID()
++	kind := Kind(r.u8())
++	h := Height(r.u64())
++	round := Round(int32(r.u32()))
++	validRound := NoRound
++	if kind == KindProposal {
++		validRound = Round(int32(r.u32()))
++	}
++	var val Value
++	switch flag := r.u8(); flag {
++	case 0:
++	case 1:
++		val = ValueOf(r.hash())
++	default:
++		r.fail(ErrFlag)
++	}
++	idx := ValidatorIndex(r.u16())
++	if r.err != nil {
++		return SignBody{}, r.err
++	}
++	// round was read as u32: a value above MaxRound is negative as an int32.
++	if err := checkSign(chainID, kind, h, round, validRound, val); err != nil {
++		return SignBody{}, err
++	}
++	body := SignBody{ChainID: chainID}
++	if kind == KindProposal {
++		body.Proposal = &Proposal{Height: h, Round: round, ValidRound: validRound, Value: val.Hash, Validator: idx}
++	} else {
++		body.Vote = &Vote{Kind: kind, Height: h, Round: round, Value: val, Validator: idx}
++	}
++	return body, nil
++}
++
++// DecodeSignBytes decodes C3 sign bytes strictly. It rejects trailing bytes,
++// flags other than 0 or 1, unknown kinds and values out of range. It does not
++// know the validator set, so it cannot check "validator index < n".
++func DecodeSignBytes(b []byte) (SignBody, error) {
++	r := &reader{b: b}
++	body, err := readSign(r)
++	if err != nil {
++		return SignBody{}, err
++	}
++	if err := r.end(); err != nil {
++		return SignBody{}, err
++	}
++	return body, nil
++}
++
++// SignBytes returns the C3 sign bytes of p.
++func (p Proposal) SignBytes(chainID string) ([]byte, error) {
++	return appendSign(nil, chainID, KindProposal, p.Height, p.Round, p.ValidRound, ValueOf(p.Value), p.Validator)
++}
++
++// SignBytes returns the C3 sign bytes of v. The kind must be a vote kind.
++func (v Vote) SignBytes(chainID string) ([]byte, error) {
++	if v.Kind != KindPrevote && v.Kind != KindPrecommit {
++		return nil, ErrKind
++	}
++	return appendSign(nil, chainID, v.Kind, v.Height, v.Round, NoRound, v.Value, v.Validator)
++}
++
++// Sign signs the sign bytes with key (ed25519, deterministic).
++func Sign(key ed25519.PrivateKey, signBytes []byte) Signature {
++	var s Signature
++	copy(s[:], ed25519.Sign(key, signBytes))
++	return s
++}
++
++// VerifySig verifies sig over signBytes with pub.
++func VerifySig(pub PublicKey, signBytes []byte, sig Signature) bool {
++	return ed25519.Verify(pub[:], signBytes, sig[:])
++}
++
++// SignProposal builds a SignedProposal.
++func SignProposal(key ed25519.PrivateKey, chainID string, p Proposal) (SignedProposal, error) {
++	sb, err := p.SignBytes(chainID)
++	if err != nil {
++		return SignedProposal{}, err
++	}
++	return SignedProposal{Proposal: p, Sig: Sign(key, sb)}, nil
++}
++
++// SignVote builds a SignedVote.
++func SignVote(key ed25519.PrivateKey, chainID string, v Vote) (SignedVote, error) {
++	sb, err := v.SignBytes(chainID)
++	if err != nil {
++		return SignedVote{}, err
++	}
++	return SignedVote{Vote: v, Sig: Sign(key, sb)}, nil
++}
++
++// Verify reports whether the signature is valid for the validator named in
++// the proposal. It is false for an index outside the set.
++func (sp SignedProposal) Verify(chainID string, vs ValidatorSet) bool {
++	pub, ok := vs.Key(sp.Proposal.Validator)
++	if !ok {
++		return false
++	}
++	sb, err := sp.Proposal.SignBytes(chainID)
++	return err == nil && VerifySig(pub, sb, sp.Sig)
++}
++
++// Verify reports whether the signature is valid for the validator named in
++// the vote. It is false for an index outside the set.
++func (sv SignedVote) Verify(chainID string, vs ValidatorSet) bool {
++	pub, ok := vs.Key(sv.Vote.Validator)
++	if !ok {
++		return false
++	}
++	sb, err := sv.Vote.SignBytes(chainID)
++	return err == nil && VerifySig(pub, sb, sv.Sig)
++}
+diff --git a/internal/types/sign_test.go b/internal/types/sign_test.go
+new file mode 100644
+index 0000000..456fd97
+--- /dev/null
++++ b/internal/types/sign_test.go
+@@ -0,0 +1,217 @@
++package types
++
++import (
++	"errors"
++	"math/rand/v2"
++	"reflect"
++	"testing"
++)
++
++func TestSignBytesRoundTripAndCanonical(t *testing.T) {
++	check(t, func(r *rand.Rand) bool {
++		cid := genChainID(r)
++		var sb []byte
++		var err error
++		var want SignBody
++		if r.IntN(2) == 0 {
++			p := genProposal(r)
++			sb, err = p.SignBytes(cid)
++			want = SignBody{ChainID: cid, Proposal: &p}
++		} else {
++			v := genVote(r)
++			sb, err = v.SignBytes(cid)
++			want = SignBody{ChainID: cid, Vote: &v}
++		}
++		if err != nil {
++			t.Logf("encode: %v", err)
++			return false
++		}
++		got, err := DecodeSignBytes(sb)
++		if err != nil || !reflect.DeepEqual(got, want) {
++			t.Logf("round trip: got %+v err %v", got, err)
++			return false
++		}
++		// Unique canonical encoding: any mutated input that decodes re-encodes to itself.
++		for i := 0; i < 8; i++ {
++			m := mutate(r, sb)
++			body, err := DecodeSignBytes(m)
++			if err != nil {
++				continue
++			}
++			var again []byte
++			if body.Proposal != nil {
++				again, err = body.Proposal.SignBytes(body.ChainID)
++			} else {
++				again, err = body.Vote.SignBytes(body.ChainID)
++			}
++			if err != nil || !reflect.DeepEqual(again, m) {
++				t.Logf("non-canonical: %x decodes, re-encodes to %x (%v)", m, again, err)
++				return false
++			}
++		}
++		return true
++	})
++}
++
++func mustSignBytes(b []byte, err error) []byte {
++	if err != nil {
++		panic(err)
++	}
++	return b
++}
++
++func TestDecodeSignBytesRejects(t *testing.T) {
++	prop := mustSignBytes(Proposal{Height: 5, Round: 2, ValidRound: 1, Value: Hash{1}, Validator: 3}.SignBytes(testChain))
++	vote := mustSignBytes(Vote{Kind: KindPrevote, Height: 5, Round: 2, Value: ValueOf(Hash{1}), Validator: 3}.SignBytes(testChain))
++	nilVote := mustSignBytes(Vote{Kind: KindPrecommit, Height: 5, Round: 2, Validator: 3}.SignBytes(testChain))
++
++	// Offsets in the sign bytes of testChain (10 bytes): domain 0..15, len 16..17,
++	// chain 18..27, kind 28, height 29..36, round 37..40, then proposal valid
++	// round 41..44, flag 45; for a vote the flag is at 41.
++	const kindOff, heightOff, roundOff, vrOff, propFlagOff, voteFlagOff = 28, 29, 37, 41, 45, 41
++	with := func(b []byte, off int, v ...byte) []byte {
++		c := append([]byte(nil), b...)
++		copy(c[off:], v)
++		return c
++	}
++	cases := []struct {
++		name string
++		in   []byte
++		want error
++	}{
++		{"trailing byte", append(append([]byte(nil), prop...), 0), ErrTrailing},
++		{"empty", nil, ErrTruncated},
++		{"bad domain", with(prop, 0, 'x'), ErrDomain},
++		{"chain id length 0", with(prop, 16, 0, 0), ErrRange},
++		{"chain id length 65", with(prop, 16, 0, 65), ErrRange},
++		{"kind 0", with(prop, kindOff, 0), ErrKind},
++		{"kind 4", with(prop, kindOff, 4), ErrKind},
++		{"height 0", with(prop, heightOff, 0, 0, 0, 0, 0, 0, 0, 0), ErrRange},
++		{"round above 2^31-1", with(prop, roundOff, 0x80, 0, 0, 0), ErrRange},
++		{"valid round equal to round", with(prop, vrOff, 0, 0, 0, 2), ErrRange},
++		{"valid round below -1", with(prop, vrOff, 0x80, 0, 0, 0), ErrRange},
++		{"proposal flag 2", with(prop, propFlagOff, 2), ErrFlag},
++		{"proposal flag 0 (nil)", append(append(append([]byte(nil), prop[:propFlagOff]...), 0), prop[propFlagOff+33:]...), ErrRange},
++		{"vote flag 2", with(vote, voteFlagOff, 2), ErrFlag},
++		{"vote flag 0xFF", with(nilVote, voteFlagOff, 0xFF), ErrFlag},
++	}
++	for _, c := range cases {
++		_, err := DecodeSignBytes(c.in)
++		if err == nil || !errors.Is(err, c.want) {
++			t.Errorf("%s: got %v, want %v", c.name, err, c.want)
++		}
++	}
++	for i := range prop { // every proper prefix is truncated
++		if _, err := DecodeSignBytes(prop[:i]); !errors.Is(err, ErrTruncated) {
++			t.Fatalf("prefix %d: %v", i, err)
++		}
++	}
++	if _, err := DecodeSignBytes(vote); err != nil {
++		t.Fatalf("valid vote: %v", err)
++	}
++}
++
++func TestSignBytesEncoderRejects(t *testing.T) {
++	good := Proposal{Height: 1, Round: 0, ValidRound: NoRound, Value: Hash{1}}
++	bad := []Proposal{
++		{Height: 0, Round: 0, ValidRound: NoRound},
++		{Height: 1, Round: -1, ValidRound: NoRound},
++		{Height: 1, Round: Round(-2147483648), ValidRound: NoRound},
++		{Height: 1, Round: 0, ValidRound: 0},
++		{Height: 1, Round: 3, ValidRound: 3},
++		{Height: 1, Round: 3, ValidRound: -2},
++	}
++	if _, err := good.SignBytes(testChain); err != nil {
++		t.Fatal(err)
++	}
++	for _, p := range bad {
++		if _, err := p.SignBytes(testChain); !errors.Is(err, ErrRange) {
++			t.Errorf("%+v: got %v", p, err)
++		}
++	}
++	if _, err := good.SignBytes(""); !errors.Is(err, ErrRange) {
++		t.Errorf("empty chain id: %v", err)
++	}
++	if _, err := (Vote{Kind: KindProposal, Height: 1}).SignBytes(testChain); !errors.Is(err, ErrKind) {
++		t.Errorf("vote of kind proposal: %v", err)
++	}
++	if _, err := (Vote{Kind: KindPrevote, Height: 1, Value: Value{Hash: Hash{1}}}).SignBytes(testChain); !errors.Is(err, ErrRange) {
++		t.Errorf("nil value with a hash: %v", err)
++	}
++}
++
++// T-02: each single-bit flip of the sign bytes or of the signature fails verification.
++func TestBitFlipFailsVerification(t *testing.T) {
++	vs := testSet(4)
++	key := testKey(2)
++	pub := vs.Keys[2]
++	msgs := map[string][]byte{
++		"proposal":  mustSignBytes(Proposal{Height: 7, Round: 3, ValidRound: 1, Value: Hash{9}, Validator: 2}.SignBytes(testChain)),
++		"prevote":   mustSignBytes(Vote{Kind: KindPrevote, Height: 7, Round: 3, Value: ValueOf(Hash{9}), Validator: 2}.SignBytes(testChain)),
++		"precommit": mustSignBytes(Vote{Kind: KindPrecommit, Height: 7, Round: 3, Validator: 2}.SignBytes(testChain)),
++	}
++	for name, sb := range msgs {
++		sig := Sign(key, sb)
++		if !VerifySig(pub, sb, sig) {
++			t.Fatalf("%s: valid signature rejected", name)
++		}
++		for bit := 0; bit < len(sb)*8; bit++ {
++			c := append([]byte(nil), sb...)
++			c[bit/8] ^= 1 << (bit % 8)
++			if VerifySig(pub, c, sig) {
++				t.Fatalf("%s: flip of sign bytes bit %d verifies", name, bit)
++			}
++		}
++		for bit := 0; bit < len(sig)*8; bit++ {
++			c := sig
++			c[bit/8] ^= 1 << (bit % 8)
++			if VerifySig(pub, sb, c) {
++				t.Fatalf("%s: flip of signature bit %d verifies", name, bit)
++			}
++		}
++	}
++}
++
++// T-03: a signature does not verify as another kind, another chain, or for another validator.
++func TestReplayFails(t *testing.T) {
++	vs := testSet(4)
++	prevote := Vote{Kind: KindPrevote, Height: 7, Round: 3, Value: ValueOf(Hash{9}), Validator: 2}
++	sv, err := SignVote(testKey(2), testChain, prevote)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if !sv.Verify(testChain, vs) {
++		t.Fatal("valid vote rejected")
++	}
++	as := sv
++	as.Vote.Kind = KindPrecommit
++	if as.Verify(testChain, vs) {
++		t.Error("prevote signature verifies as precommit")
++	}
++	if sv.Verify("other-chain", vs) {
++		t.Error("signature verifies on another chain")
++	}
++	other := sv
++	other.Vote.Validator = 1
++	if other.Verify(testChain, vs) {
++		t.Error("signature verifies for another validator")
++	}
++	out := sv
++	out.Vote.Validator = 9
++	if out.Verify(testChain, vs) {
++		t.Error("index outside the set verifies")
++	}
++
++	p := Proposal{Height: 7, Round: 3, ValidRound: NoRound, Value: Hash{9}, Validator: 2}
++	sp, err := SignProposal(testKey(2), testChain, p)
++	if err != nil || !sp.Verify(testChain, vs) {
++		t.Fatalf("valid proposal rejected: %v", err)
++	}
++	asVote := SignedVote{Vote: Vote{Kind: KindPrevote, Height: 7, Round: 3, Value: ValueOf(Hash{9}), Validator: 2}, Sig: sp.Sig}
++	if asVote.Verify(testChain, vs) {
++		t.Error("proposal signature verifies as prevote")
++	}
++	if sp.Verify("other-chain", vs) {
++		t.Error("proposal signature verifies on another chain")
++	}
++}
+diff --git a/internal/types/testdata/vectors.txt b/internal/types/testdata/vectors.txt
+new file mode 100644
+index 0000000..0be81bf
+--- /dev/null
++++ b/internal/types/testdata/vectors.txt
+@@ -0,0 +1,24 @@
++pubkey_0 8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c
++pubkey_1 8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394
++pubkey_2 ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1
++pubkey_3 ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c
++signbytes_proposal 636f6e73656e7375732e7369672e7631000a746573742d636861696e010000000000000005000000020000000101aabb0000000000000000000000000000000000000000000000000000000000000001
++signature_proposal cde42f0717e053d133b81b85d652f2722dca3765718362cd8471316e260ba1b7455d2276cf5c76dd436bdcef99e79b1f86c2470038f1c09e10eb805498761908
++signbytes_prevote 636f6e73656e7375732e7369672e7631000a746573742d636861696e0200000000000000050000000201aabb0000000000000000000000000000000000000000000000000000000000000002
++signbytes_prevote_nil 636f6e73656e7375732e7369672e7631000a746573742d636861696e02000000000000000500000002000002
++signbytes_precommit 636f6e73656e7375732e7369672e7631000a746573742d636861696e0300000000000000050000000201aabb0000000000000000000000000000000000000000000000000000000000000003
++signature_precommit fca8d7a238eec54f5e4abd2d449a02bbc0f798e8834875de3b9258399c87f83bdb097151c66bc32a735d1ae58f57318244ffaaa3b4bcac781df2d2297655400a
++genesis_hash bf386f5eff0b07bff786e61cef07f3cca593e6707acce75cd094e8c01fa1f487
++block1 636f6e73656e7375732e626c6b2e7631000a746573742d636861696e0000000000000001bf386f5eff0b07bff786e61cef07f3cca593e6707acce75cd094e8c01fa1f4870e161aa9baccea99ec3fd09974a583e60ba9e9b842cecd9d952203f94ce1c8910000000000000000000000000000000000000000000000000000000000000000510000000000000000000000000000000000000000000000000000000000000000000002000000016100000002626300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
++block1_hash 0b23d231b3540f07e4ba8a9741c7cd58cf4b354aebe8b5af212225d89f45f788
++txs_hash 0e161aa9baccea99ec3fd09974a583e60ba9e9b842cecd9d952203f94ce1c891
++commit 0000000000000001000000000b23d231b3540f07e4ba8a9741c7cd58cf4b354aebe8b5af212225d89f45f78800030000ee0415bec9f433077f568835cd4bab69206cde6c533a83d34fee070f5005997628e8715ecece2dd25020f2fe9f8ece81e944fddf7b197598f19197acf91aff0400027dfb033271cfdbbb5b4ab69e8c23a1665f724bd2af8cbfc0b606c4c16fbfa5a47c60f486df8fb0219c3c556341bd7b85dc69f445d806634a5e126a2236a5320600032990552e36a6e4b394b3b38430c6c7bde14fbccfdd86819294bbfd549ace688cbafce9c588ffc39526b6bfa93c77f2bd439ba31b744bc3b5a2639fc848e76703
++commit_hash e806ab0553330d69c448337623332f30b9e6c8e506d89661d233c2af27189033
++block2 636f6e73656e7375732e626c6b2e7631000a746573742d636861696e00000000000000020b23d231b3540f07e4ba8a9741c7cd58cf4b354aebe8b5af212225d89f45f788df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119e806ab0553330d69c448337623332f30b9e6c8e506d89661d233c2af271890335200000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000b23d231b3540f07e4ba8a9741c7cd58cf4b354aebe8b5af212225d89f45f78800030000ee0415bec9f433077f568835cd4bab69206cde6c533a83d34fee070f5005997628e8715ecece2dd25020f2fe9f8ece81e944fddf7b197598f19197acf91aff0400027dfb033271cfdbbb5b4ab69e8c23a1665f724bd2af8cbfc0b606c4c16fbfa5a47c60f486df8fb0219c3c556341bd7b85dc69f445d806634a5e126a2236a5320600032990552e36a6e4b394b3b38430c6c7bde14fbccfdd86819294bbfd549ace688cbafce9c588ffc39526b6bfa93c77f2bd439ba31b744bc3b5a2639fc848e76703
++block2_hash 4984afd9edeebf18c50148562e887fb337e7702e38087b0962281b0233428351
++body_vote 636f6e73656e7375732e7369672e7631000a746573742d636861696e0300000000000000050000000201aabb0000000000000000000000000000000000000000000000000000000000000003fca8d7a238eec54f5e4abd2d449a02bbc0f798e8834875de3b9258399c87f83bdb097151c66bc32a735d1ae58f57318244ffaaa3b4bcac781df2d2297655400a
++frame_vote 0000008d02636f6e73656e7375732e7369672e7631000a746573742d636861696e0300000000000000050000000201aabb0000000000000000000000000000000000000000000000000000000000000003fca8d7a238eec54f5e4abd2d449a02bbc0f798e8834875de3b9258399c87f83bdb097151c66bc32a735d1ae58f57318244ffaaa3b4bcac781df2d2297655400a
++body_hello 000a746573742d636861696ebf386f5eff0b07bff786e61cef07f3cca593e6707acce75cd094e8c01fa1f487
++frame_hello 0000002d06000a746573742d636861696ebf386f5eff0b07bff786e61cef07f3cca593e6707acce75cd094e8c01fa1f487
++body_proposal 636f6e73656e7375732e7369672e7631000a746573742d636861696e010000000000000005000000020000000101aabb0000000000000000000000000000000000000000000000000000000000000001636f6e73656e7375732e626c6b2e7631000a746573742d636861696e0000000000000001bf386f5eff0b07bff786e61cef07f3cca593e6707acce75cd094e8c01fa1f4870e161aa9baccea99ec3fd09974a583e60ba9e9b842cecd9d952203f94ce1c8910000000000000000000000000000000000000000000000000000000000000000510000000000000000000000000000000000000000000000000000000000000000000002000000016100000002626300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cde42f0717e053d133b81b85d652f2722dca3765718362cd8471316e260ba1b7455d2276cf5c76dd436bdcef99e79b1f86c2470038f1c09e10eb805498761908
++frame_proposal 0000017201636f6e73656e7375732e7369672e7631000a746573742d636861696e010000000000000005000000020000000101aabb0000000000000000000000000000000000000000000000000000000000000001636f6e73656e7375732e626c6b2e7631000a746573742d636861696e0000000000000001bf386f5eff0b07bff786e61cef07f3cca593e6707acce75cd094e8c01fa1f4870e161aa9baccea99ec3fd09974a583e60ba9e9b842cecd9d952203f94ce1c8910000000000000000000000000000000000000000000000000000000000000000510000000000000000000000000000000000000000000000000000000000000000000002000000016100000002626300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cde42f0717e053d133b81b85d652f2722dca3765718362cd8471316e260ba1b7455d2276cf5c76dd436bdcef99e79b1f86c2470038f1c09e10eb805498761908
+diff --git a/internal/types/types.go b/internal/types/types.go
+new file mode 100644
+index 0000000..d53aa35
+--- /dev/null
++++ b/internal/types/types.go
+@@ -0,0 +1,147 @@
++// Package types holds the domain types of the consensus node and the
++// canonical binary codecs of contracts C3 (sign bytes), C4 (wire frames) and
++// C10 (block, commit, genesis hash). It imports only the standard library.
++package types
++
++import "crypto/sha256"
++
++// Height is a block height. Valid heights start at 1.
++type Height uint64
++
++// Round is a consensus round. On the wire a round is a u32 in 0..MaxRound.
++// The type is signed so that NoRound (-1) can mean "no round" in snapshots
++// and in ValidRound.
++type Round int32
++
++// ValidatorIndex is the position of a validator in the validator set.
++type ValidatorIndex uint16
++
++// Hash is a SHA-256 digest.
++type Hash [32]byte
++
++// PublicKey is an ed25519 public key.
++type PublicKey [32]byte
++
++// Signature is an ed25519 signature.
++type Signature [64]byte
++
++const (
++	// MaxRound is the largest round that the wire formats carry.
++	MaxRound Round = 1<<31 - 1
++	// NoRound means "no round" (ValidRound of a fresh proposal, an unset lock).
++	NoRound Round = -1
++	// MaxChainIDLen is the largest chain ID length in C3, C4 and C9.
++	MaxChainIDLen = 64
++)
++
++// Kind is the kind of a signed message (C3).
++type Kind uint8
++
++// Kinds of signed messages.
++const (
++	KindProposal  Kind = 1
++	KindPrevote   Kind = 2
++	KindPrecommit Kind = 3
++)
++
++// Value is the block hash that a message names. A vote for nil has
++// Present = false and a zero Hash.
++type Value struct {
++	Present bool
++	Hash    Hash
++}
++
++// ValueOf returns the Value that names the block hash h.
++func ValueOf(h Hash) Value { return Value{Present: true, Hash: h} }
++
++// ValidatorSet lists the public keys of the validators in index order.
++type ValidatorSet struct {
++	Keys []PublicKey
++}
++
++// N is the number of validators.
++func (vs ValidatorSet) N() int { return len(vs.Keys) }
++
++// F is the number of faulty validators that the set tolerates (n = 3f+1).
++func (vs ValidatorSet) F() int { return (len(vs.Keys) - 1) / 3 }
++
++// Quorum is 2f+1.
++func (vs ValidatorSet) Quorum() int { return 2*vs.F() + 1 }
++
++// Key returns the key of validator i.
++func (vs ValidatorSet) Key(i ValidatorIndex) (PublicKey, bool) {
++	if int(i) >= len(vs.Keys) {
++		return PublicKey{}, false
++	}
++	return vs.Keys[i], true
++}
++
++// Proposal is the signed content of a proposal message (C3, kind 1).
++type Proposal struct {
++	Height     Height
++	Round      Round
++	ValidRound Round // NoRound, or < Round
++	Value      Hash  // a proposal always names a block
++	Validator  ValidatorIndex
++}
++
++// Vote is the signed content of a prevote or a precommit (C3, kinds 2, 3).
++type Vote struct {
++	Kind      Kind
++	Height    Height
++	Round     Round
++	Value     Value
++	Validator ValidatorIndex
++}
++
++// SignedProposal is a Proposal with its signature. The block travels beside it.
++type SignedProposal struct {
++	Proposal Proposal
++	Sig      Signature
++}
++
++// SignedVote is a Vote with its signature.
++type SignedVote struct {
++	Vote Vote
++	Sig  Signature
++}
++
++// Header is the block header (C10).
++type Header struct {
++	ChainID        string
++	Height         Height
++	PrevHash       Hash
++	TxsHash        Hash
++	LastCommitHash Hash
++	StateHash      Hash
++}
++
++// Block is a header, the transaction list and the commit of the previous block.
++type Block struct {
++	Header     Header
++	Txs        [][]byte
++	LastCommit Commit
++}
++
++// CommitSig is one precommit signature inside a Commit.
++type CommitSig struct {
++	Validator ValidatorIndex
++	Sig       Signature
++}
++
++// Commit is a set of precommits of one round for one block hash (C10).
++// At height 1 the LastCommit is the zero Commit (the empty encoding).
++type Commit struct {
++	Height    Height
++	Round     Round
++	BlockHash Hash
++	Sigs      []CommitSig // strictly ascending Validator
++}
++
++// IsEmpty reports whether c is the empty commit that block 1 carries.
++func (c Commit) IsEmpty() bool {
++	return c.Height == 0 && c.Round == 0 && c.BlockHash == Hash{} && len(c.Sigs) == 0
++}
++
++// HashBytes returns the SHA-256 digest of b.
++func HashBytes(b []byte) Hash { return sha256.Sum256(b) }

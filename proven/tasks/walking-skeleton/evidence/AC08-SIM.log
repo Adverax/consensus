@@ -1,0 +1,13 @@
+PASS seed=42 scenario=happy heights=[10 10 10 10] events=267 digest=308d9e02ab2b4fae70b71026b6b5db01b03a307e58b2a9913ba24e832d81709f
+flag provided but not defined: -nosuchflag
+Usage of sim:
+  -base uint
+    	first seed of a mode run (default: random in quick, 1 in full)
+  -mode string
+    	quick (100 seeds, random base seed) or full (1000 seeds from base 1)
+  -scenario string
+    	scenario name (default "happy")
+  -seed uint
+    	run one seed
+  -seeds int
+    	number of seeds in a mode run (default: 100 quick, 1000 full)

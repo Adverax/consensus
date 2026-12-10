@@ -13,6 +13,126 @@
       "duration_ms": 31,
       "recorder": "proven-check",
       "log_sha256": "4e49d248d19d3bac6d606bb5bfc2a435327bd455471a82ec7b9886f54afc5d92"
+    },
+    {
+      "id": "AC01-BUILD",
+      "kind": "check",
+      "command": "sh -c 'go build ./... && go vet ./... && go mod verify && test ! -e go.sum && grep -qx \"go 1.27.5\" go.mod && grep -q \"^module github.com/adverax/consensus$\" go.mod && head -3 LICENSE | grep -q \"Apache License\" && curl -s \"https://go.dev/VERSION?m=text\" | head -1 | grep -qx go1.27.5'",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/AC01-BUILD.log",
+      "at": "2026-12-10T12:37:39.905Z",
+      "duration_ms": 1597,
+      "recorder": "proven-check",
+      "log_sha256": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd"
+    },
+    {
+      "id": "TEST-RACE",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/TEST-RACE.log",
+      "at": "2026-12-10T12:37:41.834Z",
+      "duration_ms": 5003,
+      "recorder": "proven-check",
+      "log_sha256": "9ca62c8f43999d067b6d961c91c2053ee630eb705148e11a017077ae315ed560"
+    },
+    {
+      "id": "AC17-REPEAT",
+      "kind": "check",
+      "command": "go test -race -count=5 -v -run '^(TestInProcessCluster|TestStartBarrier)$' ./internal/runtime",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/AC17-REPEAT.log",
+      "at": "2026-12-10T12:37:51.685Z",
+      "duration_ms": 5016,
+      "recorder": "proven-check",
+      "log_sha256": "9642cb9cdd50df23ad7d529e43618f59e945ac56ac4a3da84a167d823e99e073"
+    },
+    {
+      "id": "AC08-SIM",
+      "kind": "check",
+      "command": "sh -c 'go build -o /private/tmp/claude-501/wsout/ws-sim ./cmd/sim && /private/tmp/claude-501/wsout/ws-sim -seed 42 && /private/tmp/claude-501/wsout/ws-sim -nosuchflag; test $? -eq 2'",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/AC08-SIM.log",
+      "at": "2026-12-10T12:37:57.893Z",
+      "duration_ms": 1496,
+      "recorder": "proven-check",
+      "log_sha256": "5460080c2ace217438439aa84bbe436d23513e185170f42d9ba0fbae2126a202"
+    },
+    {
+      "id": "AC09-QUICK",
+      "kind": "check",
+      "command": "sh -c 'time go test -race -count=1 -v -run TestQuickMode ./internal/sim/runner 2>&1 | tail -20'",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/AC09-QUICK.log",
+      "at": "2026-12-10T12:37:59.754Z",
+      "duration_ms": 3510,
+      "recorder": "proven-check",
+      "log_sha256": "5f1b73bf9ec48c1a91ea00b458c18d661b04fa1a3c31603735ea6e10555043bb"
+    },
+    {
+      "id": "STATIC",
+      "kind": "security",
+      "command": "make check",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/STATIC.log",
+      "at": "2026-12-10T12:38:07.159Z",
+      "duration_ms": 805,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "VULN",
+      "kind": "security",
+      "command": "make vuln",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/VULN.log",
+      "at": "2026-12-10T12:38:08.386Z",
+      "duration_ms": 2072,
+      "recorder": "proven-check",
+      "log_sha256": "8ab522a426c2484da7a6e5d139353b2b5e1d0945647a8ce0615f77d17d3d1614"
+    },
+    {
+      "id": "SECRETS",
+      "kind": "security",
+      "command": "make secrets",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/SECRETS.log",
+      "at": "2026-12-10T12:38:10.792Z",
+      "duration_ms": 334,
+      "recorder": "proven-check",
+      "log_sha256": "326341e03190949825bfb1cd2f2064f6b9e6a4e4965d313d552acc775854ec79"
+    },
+    {
+      "id": "AC14-FSCHECK",
+      "kind": "check",
+      "command": "sh -c 'go test -count=1 -v -run '\\''^TestFilesystemAtomicReplace$'\\'' ./internal/wal && make fscheck'",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/AC14-FSCHECK.log",
+      "at": "2026-12-10T12:38:14.715Z",
+      "duration_ms": 1596,
+      "recorder": "proven-check",
+      "log_sha256": "731cf86b11802ceaebdb9b9f47e5c3569449c48fba2ddd626f9f52c914f07c4b"
+    },
+    {
+      "id": "AC-MUTATION",
+      "kind": "check",
+      "command": "sh /private/tmp/claude-501/ws-mutation.sh",
+      "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/AC-MUTATION.log",
+      "at": "2026-12-10T12:38:43.284Z",
+      "duration_ms": 3342,
+      "recorder": "proven-check",
+      "log_sha256": "c869976c1d064bb1978d3982d47e7a08cd38a18e0f97512c6d6dd0947f874de7"
     }
   ],
   "base": {
@@ -21,5 +141,9 @@
   "contract": {
     "revision": 1,
     "approval": "Q-059"
+  },
+  "candidate": {
+    "commit": "bb20abfe7a13139fe27711409998a8f17101035d",
+    "tree": "57dd70ff50197d730fcd714e219d2dbbbb691ed1"
   }
 }

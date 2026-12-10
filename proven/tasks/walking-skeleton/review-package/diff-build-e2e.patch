@@ -1,0 +1,1358 @@
+diff --git a/.dockerignore b/.dockerignore
+new file mode 100644
+index 0000000..7b4ffc7
+--- /dev/null
++++ b/.dockerignore
+@@ -0,0 +1,4 @@
++*
++!go.mod
++!cmd
++!internal
+diff --git a/.gitignore b/.gitignore
+index ad62a20..28e9eb7 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -6,3 +6,8 @@ docs/source/tz-bft-consensus.md
+ .idea/
+ # Local Russian explainer of the project; not public (owner Q-061, Q-007).
+ docs/description.md
++# Demo data directory, generated keys and built binaries (C-04, T-17).
++/.demo/
++/bin/
++*.key
++*.seed
+diff --git a/CLAUDE.md b/CLAUDE.md
+index ef7d76e..7776ded 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,11 +1,22 @@
+ # CLAUDE.md
+ 
+-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
++This file guides Claude Code (claude.ai/code) in this repository.
+ 
+-## Project status
++## Project
+ 
+-This repository is newly initialized: it contains only a placeholder `README.md` ("# consensus") and no source code, build configuration, or tests yet. There are no build, lint, or test commands to document.
++A BFT consensus node in Go (module `github.com/adverax/consensus`), standard library only (no `go.sum`, no `require` line; `make stdlib-guard` enforces this). Design, contracts and decisions are in `proven/architecture/` (`contracts.md`, `adr/`, `backend-conventions.md`, `threat-model.md`). The contracts C1-C4 and C10 are frozen: do not change them without a new contract revision. `proven/` belongs to the coordinator; `docs/description.md` is a private owner file.
+ 
+-The checkout lives at `$GOPATH/src/github.com/adverax/consensus`, so the expected module path is `github.com/adverax/consensus` if this becomes a Go project. Confirm the language and layout with the user before scaffolding.
++## Commands
+ 
+-Update this file with build/test commands and architecture notes once code is added.
++- Build: `make build` (or `go build ./...`).
++- Tests: `go test -race ./...` (`make test`); on Linux in the pinned golang container: `make test-linux`.
++- Static checks and security baseline: `make check` (gofmt, vet, staticcheck, stdlib guard), `make vuln`, `make secrets`. `make tools` installs the pinned tool versions.
++- Fuzz: `make fuzz FUZZTIME=30s`.
++- Simulation: `go run ./cmd/sim -seed 42`, `go run ./cmd/sim -mode quick|full [-seeds k] [-base n]` (`make sim-full`). Exit codes: 0 pass, 1 invariant failure, 2 usage.
++- Local cluster: `make demo` (4 processes on 127.0.0.1, keys in the ignored `.demo/`, status on `127.0.0.1:27000..27003/status`). End-to-end checks: `make demo-smoke`, `make compose-smoke` (needs Docker; the e2e tests have the build tag `e2e`).
++- File system check (ADR-0005) on a Docker named volume: `make fscheck`.
++- Keys and genesis: `consensusctl keygen --n <n> --out <dir>`. Never commit keys or demo data.
++
++## Architecture
++
++Layering (ADR-0003, enforced by `internal/archtest`): `types` <- domain packages (`consensus`, `chain`, `app`, `wal`, ...) <- `node` <- runtimes (`runtime`, `transport`, `api`, `sim`) <- `cmd/*`. The core and the node have no goroutines, no wall-clock time and no I/O (ADR-0002); `go` statements are only in `transport`, `runtime`, `api`, `cmd/*` and `sim/runner`. `cmd/node` must not depend on `internal/byzantine`.
+diff --git a/Dockerfile b/Dockerfile
+new file mode 100644
+index 0000000..4da5f9a
+--- /dev/null
++++ b/Dockerfile
+@@ -0,0 +1,13 @@
++# Builder: the pinned golang image (ADR-0001), by tag and digest.
++FROM golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 AS build
++WORKDIR /src
++COPY go.mod ./
++COPY cmd ./cmd
++COPY internal ./internal
++# A static binary: no cgo, no VCS stamp, no debug data.
++RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/node ./cmd/node
++
++# Runtime: nothing but the binary.
++FROM scratch
++COPY --from=build /out/node /node
++ENTRYPOINT ["/node"]
+diff --git a/LICENSE b/LICENSE
+new file mode 100644
+index 0000000..d645695
+--- /dev/null
++++ b/LICENSE
+@@ -0,0 +1,202 @@
++
++                                 Apache License
++                           Version 2.0, January 2004
++                        http://www.apache.org/licenses/
++
++   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
++
++   1. Definitions.
++
++      "License" shall mean the terms and conditions for use, reproduction,
++      and distribution as defined by Sections 1 through 9 of this document.
++
++      "Licensor" shall mean the copyright owner or entity authorized by
++      the copyright owner that is granting the License.
++
++      "Legal Entity" shall mean the union of the acting entity and all
++      other entities that control, are controlled by, or are under common
++      control with that entity. For the purposes of this definition,
++      "control" means (i) the power, direct or indirect, to cause the
++      direction or management of such entity, whether by contract or
++      otherwise, or (ii) ownership of fifty percent (50%) or more of the
++      outstanding shares, or (iii) beneficial ownership of such entity.
++
++      "You" (or "Your") shall mean an individual or Legal Entity
++      exercising permissions granted by this License.
++
++      "Source" form shall mean the preferred form for making modifications,
++      including but not limited to software source code, documentation
++      source, and configuration files.
++
++      "Object" form shall mean any form resulting from mechanical
++      transformation or translation of a Source form, including but
++      not limited to compiled object code, generated documentation,
++      and conversions to other media types.
++
++      "Work" shall mean the work of authorship, whether in Source or
++      Object form, made available under the License, as indicated by a
++      copyright notice that is included in or attached to the work
++      (an example is provided in the Appendix below).
++
++      "Derivative Works" shall mean any work, whether in Source or Object
++      form, that is based on (or derived from) the Work and for which the
++      editorial revisions, annotations, elaborations, or other modifications
++      represent, as a whole, an original work of authorship. For the purposes
++      of this License, Derivative Works shall not include works that remain
++      separable from, or merely link (or bind by name) to the interfaces of,
++      the Work and Derivative Works thereof.
++
++      "Contribution" shall mean any work of authorship, including
++      the original version of the Work and any modifications or additions
++      to that Work or Derivative Works thereof, that is intentionally
++      submitted to Licensor for inclusion in the Work by the copyright owner
++      or by an individual or Legal Entity authorized to submit on behalf of
++      the copyright owner. For the purposes of this definition, "submitted"
++      means any form of electronic, verbal, or written communication sent
++      to the Licensor or its representatives, including but not limited to
++      communication on electronic mailing lists, source code control systems,
++      and issue tracking systems that are managed by, or on behalf of, the
++      Licensor for the purpose of discussing and improving the Work, but
++      excluding communication that is conspicuously marked or otherwise
++      designated in writing by the copyright owner as "Not a Contribution."
++
++      "Contributor" shall mean Licensor and any individual or Legal Entity
++      on behalf of whom a Contribution has been received by Licensor and
++      subsequently incorporated within the Work.
++
++   2. Grant of Copyright License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      copyright license to reproduce, prepare Derivative Works of,
++      publicly display, publicly perform, sublicense, and distribute the
++      Work and such Derivative Works in Source or Object form.
++
++   3. Grant of Patent License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      (except as stated in this section) patent license to make, have made,
++      use, offer to sell, sell, import, and otherwise transfer the Work,
++      where such license applies only to those patent claims licensable
++      by such Contributor that are necessarily infringed by their
++      Contribution(s) alone or by combination of their Contribution(s)
++      with the Work to which such Contribution(s) was submitted. If You
++      institute patent litigation against any entity (including a
++      cross-claim or counterclaim in a lawsuit) alleging that the Work
++      or a Contribution incorporated within the Work constitutes direct
++      or contributory patent infringement, then any patent licenses
++      granted to You under this License for that Work shall terminate
++      as of the date such litigation is filed.
++
++   4. Redistribution. You may reproduce and distribute copies of the
++      Work or Derivative Works thereof in any medium, with or without
++      modifications, and in Source or Object form, provided that You
++      meet the following conditions:
++
++      (a) You must give any other recipients of the Work or
++          Derivative Works a copy of this License; and
++
++      (b) You must cause any modified files to carry prominent notices
++          stating that You changed the files; and
++
++      (c) You must retain, in the Source form of any Derivative Works
++          that You distribute, all copyright, patent, trademark, and
++          attribution notices from the Source form of the Work,
++          excluding those notices that do not pertain to any part of
++          the Derivative Works; and
++
++      (d) If the Work includes a "NOTICE" text file as part of its
++          distribution, then any Derivative Works that You distribute must
++          include a readable copy of the attribution notices contained
++          within such NOTICE file, excluding those notices that do not
++          pertain to any part of the Derivative Works, in at least one
++          of the following places: within a NOTICE text file distributed
++          as part of the Derivative Works; within the Source form or
++          documentation, if provided along with the Derivative Works; or,
++          within a display generated by the Derivative Works, if and
++          wherever such third-party notices normally appear. The contents
++          of the NOTICE file are for informational purposes only and
++          do not modify the License. You may add Your own attribution
++          notices within Derivative Works that You distribute, alongside
++          or as an addendum to the NOTICE text from the Work, provided
++          that such additional attribution notices cannot be construed
++          as modifying the License.
++
++      You may add Your own copyright statement to Your modifications and
++      may provide additional or different license terms and conditions
++      for use, reproduction, or distribution of Your modifications, or
++      for any such Derivative Works as a whole, provided Your use,
++      reproduction, and distribution of the Work otherwise complies with
++      the conditions stated in this License.
++
++   5. Submission of Contributions. Unless You explicitly state otherwise,
++      any Contribution intentionally submitted for inclusion in the Work
++      by You to the Licensor shall be under the terms and conditions of
++      this License, without any additional terms or conditions.
++      Notwithstanding the above, nothing herein shall supersede or modify
++      the terms of any separate license agreement you may have executed
++      with Licensor regarding such Contributions.
++
++   6. Trademarks. This License does not grant permission to use the trade
++      names, trademarks, service marks, or product names of the Licensor,
++      except as required for reasonable and customary use in describing the
++      origin of the Work and reproducing the content of the NOTICE file.
++
++   7. Disclaimer of Warranty. Unless required by applicable law or
++      agreed to in writing, Licensor provides the Work (and each
++      Contributor provides its Contributions) on an "AS IS" BASIS,
++      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++      implied, including, without limitation, any warranties or conditions
++      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
++      PARTICULAR PURPOSE. You are solely responsible for determining the
++      appropriateness of using or redistributing the Work and assume any
++      risks associated with Your exercise of permissions under this License.
++
++   8. Limitation of Liability. In no event and under no legal theory,
++      whether in tort (including negligence), contract, or otherwise,
++      unless required by applicable law (such as deliberate and grossly
++      negligent acts) or agreed to in writing, shall any Contributor be
++      liable to You for damages, including any direct, indirect, special,
++      incidental, or consequential damages of any character arising as a
++      result of this License or out of the use or inability to use the
++      Work (including but not limited to damages for loss of goodwill,
++      work stoppage, computer failure or malfunction, or any and all
++      other commercial damages or losses), even if such Contributor
++      has been advised of the possibility of such damages.
++
++   9. Accepting Warranty or Additional Liability. While redistributing
++      the Work or Derivative Works thereof, You may choose to offer,
++      and charge a fee for, acceptance of support, warranty, indemnity,
++      or other liability obligations and/or rights consistent with this
++      License. However, in accepting such obligations, You may act only
++      on Your own behalf and on Your sole responsibility, not on behalf
++      of any other Contributor, and only if You agree to indemnify,
++      defend, and hold each Contributor harmless for any liability
++      incurred by, or claims asserted against, such Contributor by reason
++      of your accepting any such warranty or additional liability.
++
++   END OF TERMS AND CONDITIONS
++
++   APPENDIX: How to apply the Apache License to your work.
++
++      To apply the Apache License to your work, attach the following
++      boilerplate notice, with the fields enclosed by brackets "[]"
++      replaced with your own identifying information. (Don't include
++      the brackets!)  The text should be enclosed in the appropriate
++      comment syntax for the file format. We also recommend that a
++      file or class name and description of purpose be included on the
++      same "printed page" as the copyright notice for easier
++      identification within third-party archives.
++
++   Copyright [yyyy] [name of copyright owner]
++
++   Licensed under the Apache License, Version 2.0 (the "License");
++   you may not use this file except in compliance with the License.
++   You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++   Unless required by applicable law or agreed to in writing, software
++   distributed under the License is distributed on an "AS IS" BASIS,
++   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++   See the License for the specific language governing permissions and
++   limitations under the License.
+diff --git a/Makefile b/Makefile
+new file mode 100644
+index 0000000..311ce4d
+--- /dev/null
++++ b/Makefile
+@@ -0,0 +1,136 @@
++# Build, check and test commands. Tools are pinned here and installed outside
++# go.mod with `go install <pkg>@<version>` (`make tools`). Product code uses the
++# standard library only (PC-13).
++
++GO ?= go
++MODULE := github.com/adverax/consensus
++
++STATICCHECK_PKG := honnef.co/go/tools/cmd/staticcheck
++STATICCHECK_VERSION := v0.8.2
++GOVULNCHECK_PKG := golang.org/x/vuln/cmd/govulncheck
++GOVULNCHECK_VERSION := v1.10.0
++GITLEAKS_PKG := github.com/gitleaks/gitleaks/v8
++GITLEAKS_VERSION := v8.30.1
++
++FUZZTIME ?= 30s
++
++# The e2e build tag adds the process tests of e2e/ to vet, staticcheck and the stdlib guard.
++TAGS := -tags e2e
++
++# The pinned builder image (ADR-0001): the same tag and digest as the Dockerfile.
++GOLANG_IMAGE := golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4
++
++# Built binaries go to bin/; the demo keys and logs go to .demo/. Both are
++# ignored by Git (keys are never committed: C-04, T-17).
++BIN_DIR := bin
++
++.PHONY: all build tools check fmt-check vet staticcheck stdlib-guard vuln secrets test fuzz \
++	sim-full demo demo-smoke compose-smoke test-linux fscheck
++
++all: build check test
++
++build:
++	$(GO) build ./...
++
++# Install the pinned tools. The binaries go to $(go env GOPATH)/bin.
++tools:
++	$(GO) install $(STATICCHECK_PKG)@$(STATICCHECK_VERSION)
++	$(GO) install $(GOVULNCHECK_PKG)@$(GOVULNCHECK_VERSION)
++	$(GO) install $(GITLEAKS_PKG)@$(GITLEAKS_VERSION)
++
++# Each tool must be installed at its pinned version.
++# Arguments: tool name, version command, pinned version.
++define need_tool
++@command -v $(1) >/dev/null 2>&1 || { echo "$(1) is not installed: run 'make tools'"; exit 1; }
++@$(1) $(2) 2>&1 | grep -qF '$(patsubst v%,%,$(3))' || { echo "$(1) is not at the pinned version $(3): run 'make tools'"; exit 1; }
++endef
++
++# Security tooling baseline, static part: format, vet, staticcheck, stdlib guard.
++check: fmt-check vet staticcheck stdlib-guard
++
++fmt-check:
++	@bad="$$(gofmt -l .)"; if [ -n "$$bad" ]; then echo "gofmt: these files need formatting:"; echo "$$bad"; exit 1; fi
++
++vet:
++	$(GO) vet $(TAGS) ./...
++
++staticcheck:
++	$(call need_tool,staticcheck,-version,$(STATICCHECK_VERSION))
++	staticcheck $(TAGS) ./...
++
++# PC-13: no package outside the standard library and this module (test
++# dependencies included), no go.sum, no require or replace line in go.mod.
++# `go list -e` lists an unresolved import, so that the filter prints its name.
++stdlib-guard:
++	@out="$$($(GO) list $(TAGS) -e -deps -test -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./...)" || { echo "stdlib guard: go list failed"; exit 1; }; \
++	bad="$$(printf '%s\n' "$$out" | grep -v '^$$' | grep -E -v '^github\.com/adverax/consensus([/ .[]|$$)' || true)"; \
++	if [ -n "$$bad" ]; then echo "stdlib guard: packages outside the standard library and $(MODULE):"; echo "$$bad"; exit 1; fi; \
++	if [ -e go.sum ]; then echo "stdlib guard: go.sum exists"; exit 1; fi; \
++	if grep -qE '^[[:space:]]*(require|replace)' go.mod; then echo "stdlib guard: go.mod has require or replace"; exit 1; fi
++
++vuln:
++	$(call need_tool,govulncheck,-version,$(GOVULNCHECK_VERSION))
++	govulncheck ./...
++
++# Secret scan: Git history and working tree.
++secrets:
++	$(call need_tool,gitleaks,version,$(GITLEAKS_VERSION))
++	gitleaks git --no-banner --redact .
++	gitleaks dir --no-banner --redact .
++
++test:
++	$(GO) test -race ./...
++
++# One invocation per fuzz target; -fuzz accepts one match only.
++fuzz:
++	@set -e; grep -rHo '^func Fuzz[A-Za-z0-9_]*' --include='*_test.go' internal cmd | sort | while IFS=: read -r file decl; do \
++		dir=$$(dirname "$$file"); name=$${decl#func }; \
++		echo "== fuzz $$dir $$name ($(FUZZTIME))"; \
++		$(GO) test "./$$dir" -run='^$$' -fuzz="^$$name\$$" -fuzztime=$(FUZZTIME) || exit 1; \
++	done
++
++# Full mode (NFR-04): 1000 seeds, each to height 10, without the race detector.
++sim-full:
++	$(GO) run ./cmd/sim -mode full
++
++# `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
++# processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.
++# Status: curl 127.0.0.1:27000/status (ports 27000..27003).
++demo:
++	$(GO) build -o $(BIN_DIR)/node ./cmd/node
++	$(GO) build -o $(BIN_DIR)/consensusctl ./cmd/consensusctl
++	rm -rf .demo
++	$(BIN_DIR)/consensusctl keygen --n 4 --out .demo
++	@pids=""; trap 'kill $$pids 2>/dev/null; wait' INT TERM EXIT; \
++	for i in 0 1 2 3; do \
++		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i 2> .demo/node$$i.log & \
++		pids="$$pids $$!"; \
++	done; \
++	echo "4 nodes run; logs in .demo/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
++	wait
++
++# Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
++demo-smoke:
++	$(GO) test $(TAGS) -count=1 -timeout 5m -v -run '^TestDemoSmoke$$' ./e2e
++
++# Compose end-to-end test (AC-13): build, up, poll /status, check ports and volumes, down -v.
++compose-smoke:
++	$(GO) test $(TAGS) -count=1 -timeout 15m -v -run '^TestComposeSmoke$$' ./e2e
++
++# All tests on Linux, in the pinned golang container (NFR-09). The repository is
++# mounted read-only; the build cache and the file system check volume are named volumes.
++test-linux:
++	docker volume create consensus-gocache >/dev/null
++	docker volume create consensus-fscheck >/dev/null
++	docker run --rm -v "$(CURDIR)":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
++		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src $(GOLANG_IMAGE) go test -race -count=1 ./...
++
++# The file system check of ADR-0005 on a Docker named volume (AC-14). It prints
++# the file system type of the volume. The target fails if the test did not pass.
++fscheck:
++	docker volume create consensus-gocache >/dev/null
++	docker volume create consensus-fscheck >/dev/null
++	@out="$$(docker run --rm -v "$(CURDIR)":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
++		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src $(GOLANG_IMAGE) \
++		go test -count=1 -v -run '^TestFilesystemAtomicReplace$$' ./internal/wal 2>&1)" || { echo "$$out"; exit 1; }; \
++	echo "$$out"; echo "$$out" | grep -q -- '--- PASS: TestFilesystemAtomicReplace' || { echo "fscheck: the test did not pass"; exit 1; }
+diff --git a/docker-compose.yml b/docker-compose.yml
+new file mode 100644
+index 0000000..3c03bd8
+--- /dev/null
++++ b/docker-compose.yml
+@@ -0,0 +1,59 @@
++# Four validators on one compose network. Run it with `make compose-smoke`, which
++# makes the keys and the genesis in .demo/compose (ignored by Git, never committed)
++# and checks the result. Each node has one named volume (ADR-0008), kept for the
++# storage tasks: the walking skeleton keeps its chain in memory.
++#
++# Inside a container the node binds the container address (RAT-05). The host
++# reaches the HTTP port only on its loopback address, as 127.0.0.1:<port>:<port> (T-18).
++name: consensus
++
++x-node: &node
++  build: .
++  image: consensus-node:local
++  read_only: true
++  security_opt: ["no-new-privileges:true"]
++  configs:
++    - source: genesis
++      target: /genesis.json
++
++configs:
++  genesis:
++    file: ./.demo/compose/genesis.json
++
++secrets:
++  key0: {file: ./.demo/compose/node0.key}
++  key1: {file: ./.demo/compose/node1.key}
++  key2: {file: ./.demo/compose/node2.key}
++  key3: {file: ./.demo/compose/node3.key}
++
++volumes:
++  data0:
++  data1:
++  data2:
++  data3:
++
++services:
++  node0:
++    <<: *node
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key0", "-index", "0", "-p2p-listen", ":26000", "-http-listen", ":27000"]
++    secrets: [key0]
++    volumes: ["data0:/data"]
++    ports: ["127.0.0.1:27000:27000"]
++  node1:
++    <<: *node
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key1", "-index", "1", "-p2p-listen", ":26001", "-http-listen", ":27001"]
++    secrets: [key1]
++    volumes: ["data1:/data"]
++    ports: ["127.0.0.1:27001:27001"]
++  node2:
++    <<: *node
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key2", "-index", "2", "-p2p-listen", ":26002", "-http-listen", ":27002"]
++    secrets: [key2]
++    volumes: ["data2:/data"]
++    ports: ["127.0.0.1:27002:27002"]
++  node3:
++    <<: *node
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key3", "-index", "3", "-p2p-listen", ":26003", "-http-listen", ":27003"]
++    secrets: [key3]
++    volumes: ["data3:/data"]
++    ports: ["127.0.0.1:27003:27003"]
+diff --git a/e2e/compose_test.go b/e2e/compose_test.go
+new file mode 100644
+index 0000000..a8908d0
+--- /dev/null
++++ b/e2e/compose_test.go
+@@ -0,0 +1,151 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"encoding/json"
++	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"regexp"
++	"strings"
++	"testing"
++	"time"
++)
++
++// Compose ports: inside the container the node binds these ports; compose
++// publishes each one only to the loopback address of the host (T-18, RAT-05).
++const (
++	composeP2PBase  = 26000
++	composeHTTPBase = 27000
++)
++
++func docker(t *testing.T, dir string, args ...string) string {
++	t.Helper()
++	cmd := exec.Command("docker", args...)
++	cmd.Dir = dir
++	out, err := cmd.CombinedOutput()
++	if err != nil {
++		t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
++	}
++	return string(out)
++}
++
++// AC-13: the image builds from the pinned golang image to a scratch image;
++// compose starts 4 nodes; each GET /status from the host on 127.0.0.1 shows
++// height >= 1 within 120 s; each published port has the form
++// 127.0.0.1:<port>:<port>; each node has one named volume.
++func TestComposeSmoke(t *testing.T) {
++	r := root(t)
++
++	// The Dockerfile: pinned golang builder (tag and digest), scratch runtime, static build.
++	df, err := os.ReadFile(filepath.Join(r, "Dockerfile"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	var froms []string
++	for _, l := range strings.Split(string(df), "\n") {
++		if strings.HasPrefix(l, "FROM ") {
++			froms = append(froms, l)
++		}
++	}
++	if len(froms) != 2 || !regexp.MustCompile(`^FROM golang:1\.\d+\.\d+@sha256:[0-9a-f]{64} AS `).MatchString(froms[0]) || froms[1] != "FROM scratch" {
++		t.Fatalf("Dockerfile stages %q: want a pinned golang builder and a scratch runtime", froms)
++	}
++	if !strings.Contains(string(df), "CGO_ENABLED=0") {
++		t.Fatal("Dockerfile: the build is not static (no CGO_ENABLED=0)")
++	}
++
++	// Keys and genesis for the compose network, in the ignored demo directory (C-04).
++	keyDir := filepath.Join(r, ".demo", "compose")
++	if err := os.RemoveAll(keyDir); err != nil {
++		t.Fatal(err)
++	}
++	tmp := t.TempDir()
++	_, ctlBin := build(t, tmp)
++	run(t, r, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", keyDir)
++	t.Cleanup(func() { os.RemoveAll(keyDir) })
++	gpath := filepath.Join(keyDir, "genesis.json")
++	g := readGenesis(t, gpath)
++	var addrs []string
++	for i := range g.Validators {
++		g.Validators[i].P2PAddr = fmt.Sprintf("node%d:%d", i, composeP2PBase+i) // service names resolve in the compose network
++		g.Validators[i].HTTPAddr = fmt.Sprintf("node%d:%d", i, composeHTTPBase+i)
++		addrs = append(addrs, fmt.Sprintf("127.0.0.1:%d", composeHTTPBase+i))
++	}
++	writeGenesis(t, gpath, g)
++
++	// Docker Desktop (macOS) can need a moment before a new file is visible to a
++	// bind mount ("bind source path does not exist"). Wait for each file that
++	// compose mounts, with the same kind of mount, before compose starts.
++	builder := strings.TrimSuffix(strings.TrimPrefix(froms[0], "FROM "), " AS build")
++	for _, f := range []string{"genesis.json", "node0.key", "node1.key", "node2.key", "node3.key"} {
++		src := filepath.Join(keyDir, f)
++		waitFor(t, 60*time.Second, "Docker to see "+f, func() string {
++			out, err := exec.Command("docker", "run", "--rm", "-v", src+":/f:ro", builder, "test", "-f", "/f").CombinedOutput()
++			if err != nil {
++				return strings.TrimSpace(string(out))
++			}
++			return ""
++		})
++	}
++
++	project := fmt.Sprintf("consensus-smoke-%d", time.Now().UnixNano()%1_000_000)
++	compose := func(args ...string) string {
++		return docker(t, r, append([]string{"compose", "-p", project, "-f", "docker-compose.yml"}, args...)...)
++	}
++	t.Cleanup(func() { // logs on failure, then down -v (also on failure)
++		if t.Failed() {
++			cmd := exec.Command("docker", "compose", "-p", project, "-f", "docker-compose.yml", "logs", "--no-color", "--tail", "30")
++			cmd.Dir = r
++			out, _ := cmd.CombinedOutput()
++			t.Logf("compose logs:\n%s", out)
++		}
++		cmd := exec.Command("docker", "compose", "-p", project, "-f", "docker-compose.yml", "down", "-v", "--remove-orphans")
++		cmd.Dir = r
++		if out, err := cmd.CombinedOutput(); err != nil {
++			t.Errorf("docker compose down -v: %v\n%s", err, out)
++		}
++	})
++
++	// The resolved configuration: published ports and volumes.
++	var cfg struct {
++		Services map[string]struct {
++			Ports []struct {
++				HostIP    string `json:"host_ip"`
++				Published string `json:"published"`
++				Target    int    `json:"target"`
++			} `json:"ports"`
++			Volumes []struct {
++				Type   string `json:"type"`
++				Source string `json:"source"`
++				Target string `json:"target"`
++			} `json:"volumes"`
++		} `json:"services"`
++	}
++	if err := json.Unmarshal([]byte(compose("config", "--format", "json")), &cfg); err != nil {
++		t.Fatal(err)
++	}
++	if len(cfg.Services) != nodes {
++		t.Fatalf("%d services, want %d", len(cfg.Services), nodes)
++	}
++	seen := map[string]string{}
++	for name, s := range cfg.Services {
++		if len(s.Ports) != 1 || s.Ports[0].HostIP != "127.0.0.1" || s.Ports[0].Published != fmt.Sprint(s.Ports[0].Target) {
++			t.Errorf("%s: ports %+v, want one port of the form 127.0.0.1:<port>:<port>", name, s.Ports)
++		}
++		if len(s.Volumes) != 1 || s.Volumes[0].Type != "volume" || s.Volumes[0].Source == "" {
++			t.Errorf("%s: volumes %+v, want exactly one named volume", name, s.Volumes)
++			continue
++		}
++		if other, dup := seen[s.Volumes[0].Source]; dup {
++			t.Errorf("%s and %s share the volume %s", name, other, s.Volumes[0].Source)
++		}
++		seen[s.Volumes[0].Source] = name
++	}
++
++	compose("build")
++	compose("up", "-d")
++	waitFor(t, 120*time.Second, "height >= 1 on every node", allHeightAtLeast(addrs, 1))
++}
+diff --git a/e2e/e2e_test.go b/e2e/e2e_test.go
+new file mode 100644
+index 0000000..b81fca9
+--- /dev/null
++++ b/e2e/e2e_test.go
+@@ -0,0 +1,299 @@
++//go:build e2e
++
++// Package e2e holds the process end-to-end tests: `make demo-smoke` (4 node
++// processes on the local host) and `make compose-smoke` (4 containers). They
++// need the e2e build tag, so that `go test ./...` stays fast and needs no Docker.
++package e2e
++
++import (
++	"bufio"
++	"encoding/json"
++	"fmt"
++	"math/rand/v2"
++	"net"
++	"net/http"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"syscall"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/runtime"
++)
++
++const nodes = 4
++
++func root(t *testing.T) string {
++	t.Helper()
++	wd, err := os.Getwd()
++	if err != nil {
++		t.Fatal(err)
++	}
++	return filepath.Dir(wd) // go test runs in the package directory
++}
++
++func run(t *testing.T, dir string, name string, args ...string) {
++	t.Helper()
++	cmd := exec.Command(name, args...)
++	cmd.Dir = dir
++	if out, err := cmd.CombinedOutput(); err != nil {
++		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, out)
++	}
++}
++
++// build compiles the binaries into dir and returns their paths.
++func build(t *testing.T, dir string) (nodeBin, ctlBin string) {
++	t.Helper()
++	nodeBin, ctlBin = filepath.Join(dir, "node"), filepath.Join(dir, "consensusctl")
++	run(t, root(t), "go", "build", "-o", nodeBin, "./cmd/node")
++	run(t, root(t), "go", "build", "-o", ctlBin, "./cmd/consensusctl")
++	return
++}
++
++// freePorts returns n distinct loopback ports that are free at this moment.
++func freePorts(t *testing.T, n int) []int {
++	t.Helper()
++	var lns []net.Listener
++	var ports []int
++	for i := 0; i < n; i++ {
++		ln, err := net.Listen("tcp", "127.0.0.1:0")
++		if err != nil {
++			t.Fatal(err)
++		}
++		lns = append(lns, ln)
++		ports = append(ports, ln.Addr().(*net.TCPAddr).Port)
++	}
++	for _, ln := range lns {
++		ln.Close()
++	}
++	return ports
++}
++
++func readGenesis(t *testing.T, path string) runtime.Genesis {
++	t.Helper()
++	g, err := runtime.LoadGenesis(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return g
++}
++
++func writeGenesis(t *testing.T, path string, g runtime.Genesis) {
++	t.Helper()
++	b, err := json.MarshalIndent(g, "", "  ")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
++		t.Fatal(err)
++	}
++}
++
++type status struct {
++	ValidatorIndex int    `json:"validator_index"`
++	Height         uint64 `json:"height"`
++	LastBlockHash  string `json:"last_block_hash"`
++}
++
++func getStatus(addr string) (status, error) {
++	c := http.Client{Timeout: 2 * time.Second}
++	resp, err := c.Get("http://" + addr + "/status")
++	if err != nil {
++		return status{}, err
++	}
++	defer resp.Body.Close()
++	var st status
++	if resp.StatusCode != http.StatusOK {
++		return st, fmt.Errorf("status %d", resp.StatusCode)
++	}
++	return st, json.NewDecoder(resp.Body).Decode(&st)
++}
++
++// waitFor polls cond every 100 ms until it returns "" (done) or the limit passes.
++func waitFor(t *testing.T, limit time.Duration, what string, cond func() string) {
++	t.Helper()
++	deadline := time.Now().Add(limit)
++	for {
++		why := cond()
++		if why == "" {
++			return
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("timeout (%v) waiting for %s: %s", limit, what, why)
++		}
++		time.Sleep(100 * time.Millisecond)
++	}
++}
++
++// allHeightAtLeast reports "" when GET /status of every address shows height >= h.
++func allHeightAtLeast(addrs []string, h uint64) func() string {
++	return func() string {
++		for i, a := range addrs {
++			st, err := getStatus(a)
++			if err != nil {
++				return fmt.Sprintf("node %d (%s): %v", i, a, err)
++			}
++			if st.Height < h {
++				return fmt.Sprintf("node %d (%s): height %d", i, a, st.Height)
++			}
++		}
++		return ""
++	}
++}
++
++type proc struct {
++	cmd  *exec.Cmd
++	log  string
++	done chan struct{}
++	err  error
++}
++
++func (p *proc) exited() bool {
++	select {
++	case <-p.done:
++		return true
++	default:
++		return false
++	}
++}
++
++// startNode starts one node process; its stderr goes to a log file.
++func startNode(t *testing.T, nodeBin, dir string, i int, extra ...string) *proc {
++	t.Helper()
++	p := &proc{log: filepath.Join(dir, fmt.Sprintf("node%d.log", i)), done: make(chan struct{})}
++	f, err := os.OpenFile(p.log, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
++	if err != nil {
++		t.Fatal(err)
++	}
++	args := append([]string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", filepath.Join(dir, fmt.Sprintf("node%d.key", i)), "-index", fmt.Sprint(i)}, extra...)
++	p.cmd = exec.Command(nodeBin, args...)
++	p.cmd.Stderr = f
++	if err := p.cmd.Start(); err != nil {
++		t.Fatal(err)
++	}
++	f.Close()
++	go func() { p.err = p.cmd.Wait(); close(p.done) }()
++	return p
++}
++
++// stop sends SIGTERM and waits; after 10 s it kills the process. It is safe to call twice.
++func (p *proc) stop() {
++	if p.exited() {
++		return
++	}
++	p.cmd.Process.Signal(syscall.SIGTERM)
++	select {
++	case <-p.done:
++	case <-time.After(10 * time.Second):
++		p.cmd.Process.Kill()
++		<-p.done
++	}
++}
++
++func logTail(path string) string {
++	b, _ := os.ReadFile(path)
++	if len(b) > 2000 {
++		b = b[len(b)-2000:]
++	}
++	return string(b)
++}
++
++// decidedHash returns the block hash of the `decided` event of height h in a node log, or "".
++func decidedHash(path string, h uint64) string {
++	f, err := os.Open(path)
++	if err != nil {
++		return ""
++	}
++	defer f.Close()
++	sc := bufio.NewScanner(f)
++	sc.Buffer(nil, 1<<20)
++	for sc.Scan() {
++		var l struct {
++			Event     string `json:"event"`
++			Height    uint64 `json:"height"`
++			BlockHash string `json:"block_hash"`
++		}
++		if json.Unmarshal(sc.Bytes(), &l) == nil && l.Event == "decided" && l.Height == h {
++			return l.BlockHash
++		}
++	}
++	return ""
++}
++
++// AC-11: 4 processes start in a random order with random delays of 0-3 s. Within
++// 60 s after the last start, each GET /status shows height >= 1 and the height-1
++// `decided` events carry one block hash.
++func TestDemoSmoke(t *testing.T) {
++	seed := uint64(time.Now().UnixNano())
++	t.Logf("start order seed %d", seed)
++	rng := rand.New(rand.NewPCG(seed, 1))
++
++	dir := t.TempDir()
++	nodeBin, ctlBin := build(t, dir)
++	run(t, dir, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", dir)
++	g := readGenesis(t, filepath.Join(dir, "genesis.json"))
++	ports := freePorts(t, 2*nodes) // other tools or a running demo can use the default ports
++	var httpAddrs []string
++	for i := range g.Validators {
++		g.Validators[i].P2PAddr = fmt.Sprintf("127.0.0.1:%d", ports[i])
++		g.Validators[i].HTTPAddr = fmt.Sprintf("127.0.0.1:%d", ports[nodes+i])
++		httpAddrs = append(httpAddrs, g.Validators[i].HTTPAddr)
++	}
++	writeGenesis(t, filepath.Join(dir, "genesis.json"), g)
++
++	procs := make([]*proc, nodes)
++	t.Cleanup(func() { // also on failure: no process stays
++		for _, p := range procs {
++			if p != nil {
++				p.stop()
++			}
++		}
++	})
++	for _, i := range rng.Perm(nodes) {
++		d := time.Duration(rng.Int64N(int64(3 * time.Second)))
++		t.Logf("start node %d after %v", i, d.Round(time.Millisecond))
++		time.Sleep(d) // the scenario: a random start delay
++		procs[i] = startNode(t, nodeBin, dir, i)
++	}
++
++	crashed := func() string {
++		for i, p := range procs {
++			if p.exited() {
++				return fmt.Sprintf("node %d exited: %v\n%s", i, p.err, logTail(p.log))
++			}
++		}
++		return ""
++	}
++	waitFor(t, 60*time.Second, "height >= 1 on every node", func() string {
++		if c := crashed(); c != "" {
++			t.Fatal(c)
++		}
++		return allHeightAtLeast(httpAddrs, 1)()
++	})
++	var want string
++	for i, p := range procs {
++		var got string
++		waitFor(t, 60*time.Second, fmt.Sprintf("the height-1 decided event of node %d", i), func() string {
++			if got = decidedHash(p.log, 1); got == "" {
++				return "no decided line yet"
++			}
++			return ""
++		})
++		if i == 0 {
++			want = got
++		} else if got != want {
++			t.Errorf("node %d decided %s at height 1, node 0 decided %s", i, got, want)
++		}
++	}
++	if c := crashed(); c != "" {
++		t.Fatal(c)
++	}
++	for i, p := range procs {
++		p.stop()
++		if p.err != nil {
++			t.Errorf("node %d did not stop cleanly on SIGTERM: %v\n%s", i, p.err, logTail(p.log))
++		}
++	}
++}
+diff --git a/go.mod b/go.mod
+new file mode 100644
+index 0000000..c32863f
+--- /dev/null
++++ b/go.mod
+@@ -0,0 +1,3 @@
++module github.com/adverax/consensus
++
++go 1.27.5
+diff --git a/internal/archtest/arch_test.go b/internal/archtest/arch_test.go
+new file mode 100644
+index 0000000..2109042
+--- /dev/null
++++ b/internal/archtest/arch_test.go
+@@ -0,0 +1,392 @@
++// Package archtest holds the architecture test: the ADR-0002 ban list and the
++// ADR-0003 import directions, checked with go/parser over the source tree.
++//
++// Scope: the rules apply to non-test files. A test file can use goroutines or
++// time to drive a package, and it is not part of the node binary. Packages
++// that do not exist yet are skipped, so the test passes in every slice.
++package archtest
++
++import (
++	"go/ast"
++	"go/parser"
++	"go/token"
++	"io/fs"
++	"os"
++	"os/exec"
++	"path"
++	"path/filepath"
++	"sort"
++	"strconv"
++	"strings"
++	"testing"
++)
++
++const modPath = "github.com/adverax/consensus"
++
++// ADR-0002: packages that must stay deterministic. internal/sim/runner is
++// exempt (one goroutine per seed).
++var deterministic = []string{
++	"internal/consensus", "internal/node", "internal/app", "internal/chain",
++	"internal/evidence", "internal/mempool", "internal/wal", "internal/sim",
++}
++
++const simRunner = "internal/sim/runner"
++
++func isDeterministic(pkg string) bool {
++	if pkg == simRunner || strings.HasPrefix(pkg, simRunner+"/") {
++		return false
++	}
++	for _, p := range deterministic {
++		if pkg == p || strings.HasPrefix(pkg, p+"/") {
++			return true
++		}
++	}
++	return false
++}
++
++// goAllowed: `go` statements only in the sim runner and the real-runtime packages.
++func goAllowed(pkg string) bool {
++	switch pkg {
++	case simRunner, "internal/transport", "internal/runtime", "internal/api":
++		return true
++	}
++	return strings.HasPrefix(pkg, "cmd/")
++}
++
++var timeBanned = map[string]bool{
++	"Now": true, "Since": true, "Until": true, "After": true, "AfterFunc": true,
++	"Sleep": true, "NewTimer": true, "NewTicker": true, "Tick": true,
++}
++
++// math/rand names that do not use the global source.
++var randAllowed = map[string]bool{
++	"New": true, "NewSource": true, "NewPCG": true, "NewChaCha8": true, "NewZipf": true,
++	"Rand": true, "Source": true, "Source64": true, "PCG": true, "ChaCha8": true, "Zipf": true,
++}
++
++// log/slog functions that use the package-level default logger.
++var slogDefault = map[string]bool{
++	"Debug": true, "Info": true, "Warn": true, "Error": true, "Log": true, "LogAttrs": true,
++	"DebugContext": true, "InfoContext": true, "WarnContext": true, "ErrorContext": true,
++	"Default": true, "SetDefault": true, "With": true,
++}
++
++// ADR-0003: allowed internal imports of each package. types <- domain <- node
++// <- runtimes and cmd. internal/byzantine is imported only by internal/sim and
++// cmd/byznode (T-27).
++var (
++	domainPkgs = []string{"internal/consensus", "internal/chain", "internal/app", "internal/mempool", "internal/evidence", "internal/wal"}
++	allowed    = buildAllowed()
++)
++
++func buildAllowed() map[string][]string {
++	withDomain := func(extra ...string) []string {
++		return append(append([]string{"internal/types"}, domainPkgs...), extra...)
++	}
++	m := map[string][]string{
++		"internal/types":      {},
++		"internal/node":       withDomain(),
++		"internal/transport":  withDomain("internal/node"),
++		"internal/api":        withDomain("internal/node"),
++		"internal/runtime":    withDomain("internal/node", "internal/transport", "internal/api"),
++		"internal/byzantine":  withDomain("internal/node"),
++		"internal/sim":        withDomain("internal/node", "internal/byzantine"),
++		"internal/sim/runner": {"internal/types", "internal/sim"},
++	}
++	for _, p := range domainPkgs {
++		m[p] = withDomain()
++	}
++	return m
++}
++
++func importAllowed(pkg, imp string) (ok bool, why string) {
++	if imp == "internal/byzantine" {
++		if pkg == "internal/sim" || pkg == "cmd/byznode" {
++			return true, ""
++		}
++		return false, "internal/byzantine is imported only by internal/sim and cmd/byznode (ADR-0003, T-27)"
++	}
++	if strings.HasPrefix(pkg, "cmd/") {
++		return true, "" // cmd packages sit at the top of the layering
++	}
++	list, known := allowed[pkg]
++	if !known {
++		return false, "package is not in the ADR-0003 layout"
++	}
++	for _, a := range list {
++		if a == imp {
++			return true, ""
++		}
++	}
++	return false, "import direction violates ADR-0003 (types <- domain <- node <- runtimes and cmd)"
++}
++
++// checkFile returns the findings for one non-test file of package pkg
++// (a path relative to the module root, for example "internal/consensus").
++func checkFile(pkg string, fset *token.FileSet, f *ast.File) []string {
++	var out []string
++	report := func(p token.Pos, msg string) {
++		out = append(out, fset.Position(p).String()+": "+msg)
++	}
++	det := isDeterministic(pkg)
++	names := map[string]string{} // local name -> import path
++	for _, spec := range f.Imports {
++		p, err := strconv.Unquote(spec.Path.Value)
++		if err != nil {
++			report(spec.Pos(), "bad import path")
++			continue
++		}
++		name := path.Base(p)
++		if p == "math/rand/v2" {
++			name = "rand"
++		}
++		if spec.Name != nil {
++			name = spec.Name.Name
++		}
++		if name == "." && (det || p == "time") {
++			report(spec.Pos(), "dot import of "+p+" hides banned functions")
++		}
++		names[name] = p
++		if det && p == "crypto/rand" {
++			report(spec.Pos(), "crypto/rand is banned in "+pkg+" (ADR-0002)")
++		}
++		if rel, ok := strings.CutPrefix(p, modPath+"/"); ok {
++			if good, why := importAllowed(pkg, rel); !good {
++				report(spec.Pos(), "import of "+rel+": "+why)
++			}
++		}
++	}
++
++	ast.Inspect(f, func(n ast.Node) bool {
++		switch n := n.(type) {
++		case *ast.GoStmt:
++			if !goAllowed(pkg) {
++				report(n.Pos(), "go statement outside sim/runner and the real-runtime packages (ADR-0002)")
++			}
++		case *ast.SelectorExpr:
++			id, ok := n.X.(*ast.Ident)
++			if !ok || id.Obj != nil || !det { // Obj != nil: a local name shadows the import
++				return true
++			}
++			sel := n.Sel.Name
++			switch names[id.Name] {
++			case "time":
++				if timeBanned[sel] {
++					report(n.Pos(), "time."+sel+" is banned in "+pkg+" (ADR-0002)")
++				}
++			case "crypto/ed25519":
++				if sel == "GenerateKey" {
++					report(n.Pos(), "ed25519.GenerateKey is banned in "+pkg+" (ADR-0002)")
++				}
++			case "math/rand", "math/rand/v2":
++				if !randAllowed[sel] {
++					report(n.Pos(), "global math/rand source ("+sel+") is banned in "+pkg+" (ADR-0002)")
++				}
++			case "log/slog":
++				if slogDefault[sel] {
++					report(n.Pos(), "slog."+sel+" uses the package-level default logger (ADR-0002)")
++				}
++			}
++		}
++		return true
++	})
++
++	if det {
++		for _, d := range f.Decls {
++			gd, ok := d.(*ast.GenDecl)
++			if !ok || gd.Tok != token.VAR {
++				continue
++			}
++			for _, s := range gd.Specs {
++				if vs := s.(*ast.ValueSpec); !varAllowed(vs, names) {
++					report(vs.Pos(), "package-level var is not an error value or a table (ADR-0002)")
++				}
++			}
++		}
++	}
++	return out
++}
++
++// varAllowed: a package-level var may be blank (compile-time assertion), an
++// error value (errors.New, fmt.Errorf, or declared with type error), or a table
++// (a composite literal). Read-only use of a table is not provable here; review
++// covers it.
++func varAllowed(vs *ast.ValueSpec, names map[string]string) bool {
++	blank := true
++	for _, n := range vs.Names {
++		blank = blank && n.Name == "_"
++	}
++	if blank {
++		return true
++	}
++	if len(vs.Values) == 0 {
++		id, ok := vs.Type.(*ast.Ident)
++		return ok && id.Name == "error"
++	}
++	for _, v := range vs.Values {
++		switch v := v.(type) {
++		case *ast.CompositeLit:
++		case *ast.UnaryExpr:
++			if _, ok := v.X.(*ast.CompositeLit); !ok || v.Op != token.AND {
++				return false
++			}
++		case *ast.CallExpr:
++			sel, ok := v.Fun.(*ast.SelectorExpr)
++			if !ok {
++				return false
++			}
++			id, ok := sel.X.(*ast.Ident)
++			if !ok || id.Obj != nil {
++				return false
++			}
++			p := names[id.Name]
++			if !(p == "errors" && sel.Sel.Name == "New") && !(p == "fmt" && sel.Sel.Name == "Errorf") {
++				return false
++			}
++		default:
++			return false
++		}
++	}
++	return true
++}
++
++func moduleRoot(t testing.TB) string {
++	root, err := filepath.Abs(filepath.Join("..", ".."))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
++		t.Fatalf("module root not found: %v", err)
++	}
++	return root
++}
++
++func TestArchitecture(t *testing.T) {
++	root := moduleRoot(t)
++	fset := token.NewFileSet()
++	var findings []string
++	scanned := 0
++	for _, top := range []string{"internal", "cmd"} {
++		start := filepath.Join(root, top)
++		if _, err := os.Stat(start); err != nil {
++			continue
++		}
++		err := filepath.WalkDir(start, func(p string, d fs.DirEntry, err error) error {
++			if err != nil {
++				return err
++			}
++			if d.IsDir() && d.Name() == "testdata" {
++				return filepath.SkipDir
++			}
++			if d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
++				return nil
++			}
++			rel, err := filepath.Rel(root, filepath.Dir(p))
++			if err != nil {
++				return err
++			}
++			f, err := parser.ParseFile(fset, p, nil, 0)
++			if err != nil {
++				return err
++			}
++			scanned++
++			findings = append(findings, checkFile(filepath.ToSlash(rel), fset, f)...)
++			return nil
++		})
++		if err != nil {
++			t.Fatal(err)
++		}
++	}
++	sort.Strings(findings)
++	for _, f := range findings {
++		t.Error(f)
++	}
++	t.Logf("scanned %d non-test files", scanned)
++}
++
++// T-27: the honest node binary does not contain the attack modes.
++func TestNodeBinaryHasNoByzantine(t *testing.T) {
++	root := moduleRoot(t)
++	if _, err := os.Stat(filepath.Join(root, "cmd", "node")); err != nil {
++		t.Skip("cmd/node does not exist yet (slice S3 adds it); the rule runs from then on")
++	}
++	cmd := exec.Command("go", "list", "-deps", "./cmd/node")
++	cmd.Dir = root
++	out, err := cmd.Output()
++	if err != nil {
++		t.Fatalf("go list -deps ./cmd/node: %v", err)
++	}
++	for _, line := range strings.Split(string(out), "\n") {
++		if strings.Contains(line, "internal/byzantine") {
++			t.Errorf("cmd/node depends on %s", line)
++		}
++	}
++}
++
++// The checker itself: each rule must fire on a violation and stay quiet on
++// permitted code. Without this the test is vacuous while the packages are missing.
++func TestCheckerRules(t *testing.T) {
++	cases := []struct {
++		name string
++		pkg  string
++		src  string
++		want string // substring of a finding; "" means no finding
++	}{
++		{"time.Now in core", "internal/consensus", `package p; import "time"; func f() { _ = time.Now() }`, "time.Now"},
++		{"time.Now as value", "internal/node", `package p; import "time"; var _ = 0; func f() { g := time.Now; _ = g }`, "time.Now"},
++		{"time.Sleep renamed import", "internal/chain", `package p; import t "time"; func f() { t.Sleep(1) }`, "time.Sleep"},
++		{"time.After", "internal/sim", `package p; import "time"; func f() { <-time.After(1) }`, "time.After"},
++		{"time.NewTicker", "internal/wal", `package p; import "time"; func f() { time.NewTicker(1) }`, "time.NewTicker"},
++		{"time.Duration is fine", "internal/consensus", `package p; import "time"; func f(d time.Duration) time.Duration { return d * time.Second }`, ""},
++		{"local name shadows time", "internal/consensus", `package p; import "time"; var _ time.Duration; func f() { time := struct{ Now int }{}; _ = time.Now }`, ""},
++		{"time.Now in runner", "internal/sim/runner", `package p; import "time"; func f() { _ = time.Now() }`, ""},
++		{"time.Now in transport", "internal/transport", `package p; import "time"; func f() { _ = time.Now() }`, ""},
++		{"dot import of time", "internal/consensus", `package p; import . "time"; func f() { _ = Now() }`, "dot import"},
++		{"go in node", "internal/node", `package p; func f() { go func() {}() }`, "go statement"},
++		{"go in types", "internal/types", `package p; func f() { go func() {}() }`, "go statement"},
++		{"go in runner", "internal/sim/runner", `package p; func f() { go func() {}() }`, ""},
++		{"go in transport", "internal/transport", `package p; func f() { go func() {}() }`, ""},
++		{"go in cmd", "cmd/node", `package p; func f() { go func() {}() }`, ""},
++		{"crypto/rand import", "internal/consensus", `package p; import "crypto/rand"; var _ = rand.Reader`, "crypto/rand"},
++		{"crypto/rand in cmd", "cmd/consensusctl", `package p; import "crypto/rand"; var _ = rand.Reader`, ""},
++		{"ed25519.GenerateKey", "internal/evidence", `package p; import "crypto/ed25519"; func f() { ed25519.GenerateKey(nil) }`, "GenerateKey"},
++		{"ed25519.NewKeyFromSeed is fine", "internal/evidence", `package p; import "crypto/ed25519"; func f() { ed25519.NewKeyFromSeed(nil) }`, ""},
++		{"global math/rand", "internal/mempool", `package p; import "math/rand"; func f() int { return rand.Intn(3) }`, "global math/rand"},
++		{"global math/rand/v2", "internal/mempool", `package p; import "math/rand/v2"; func f() int { return rand.IntN(3) }`, "global math/rand"},
++		{"seeded math/rand/v2 is fine", "internal/sim", `package p; import "math/rand/v2"; func f() *rand.Rand { return rand.New(rand.NewPCG(1, 2)) }`, ""},
++		{"slog default logger", "internal/node", `package p; import "log/slog"; func f() { slog.Info("x") }`, "slog.Info"},
++		{"slog type and injected logger", "internal/node", `package p; import "log/slog"; func f(l *slog.Logger) { l.Info("x") }`, ""},
++		{"package-level var", "internal/consensus", `package p; var counter int`, "package-level var"},
++		{"package-level var with value", "internal/consensus", `package p; var m = make(map[int]int)`, "package-level var"},
++		{"error var", "internal/consensus", `package p; import "errors"; var ErrX = errors.New("x")`, ""},
++		{"wrapped error var", "internal/consensus", `package p; import "fmt"; var ErrX = fmt.Errorf("x")`, ""},
++		{"table var", "internal/consensus", `package p; var table = []string{"a"}`, ""},
++		{"interface assertion", "internal/consensus", `package p; type T struct{}; var _ interface{} = T{}`, ""},
++		{"var in function", "internal/consensus", `package p; func f() { var x int; _ = x }`, ""},
++		{"package-level var in cmd", "cmd/node", `package p; var counter int`, ""},
++		{"core imports node", "internal/consensus", `package p; import _ "github.com/adverax/consensus/internal/node"`, "import direction"},
++		{"core imports types", "internal/consensus", `package p; import _ "github.com/adverax/consensus/internal/types"`, ""},
++		{"types imports core", "internal/types", `package p; import _ "github.com/adverax/consensus/internal/consensus"`, "import direction"},
++		{"node imports transport", "internal/node", `package p; import _ "github.com/adverax/consensus/internal/transport"`, "import direction"},
++		{"runtime imports node", "internal/runtime", `package p; import _ "github.com/adverax/consensus/internal/node"`, ""},
++		{"byzantine from transport", "internal/transport", `package p; import _ "github.com/adverax/consensus/internal/byzantine"`, "byzantine"},
++		{"byzantine from cmd/node", "cmd/node", `package p; import _ "github.com/adverax/consensus/internal/byzantine"`, "byzantine"},
++		{"byzantine from sim", "internal/sim", `package p; import _ "github.com/adverax/consensus/internal/byzantine"`, ""},
++		{"byzantine from cmd/byznode", "cmd/byznode", `package p; import _ "github.com/adverax/consensus/internal/byzantine"`, ""},
++		{"unknown package", "internal/other", `package p; import _ "github.com/adverax/consensus/internal/types"`, "not in the ADR-0003 layout"},
++	}
++	for _, c := range cases {
++		fset := token.NewFileSet()
++		f, err := parser.ParseFile(fset, "x.go", c.src, 0)
++		if err != nil {
++			t.Fatalf("%s: %v", c.name, err)
++		}
++		got := checkFile(c.pkg, fset, f)
++		switch {
++		case c.want == "" && len(got) > 0:
++			t.Errorf("%s: unexpected findings %v", c.name, got)
++		case c.want != "" && !strings.Contains(strings.Join(got, "\n"), c.want):
++			t.Errorf("%s: want a finding with %q, got %v", c.name, c.want, got)
++		}
++	}
++}

@@ -1,0 +1,1851 @@
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+new file mode 100644
+index 0000000..e3fa59f
+--- /dev/null
++++ b/cmd/consensusctl/main.go
+@@ -0,0 +1,115 @@
++// Command consensusctl is the operator tool. The walking skeleton has one
++// command (contract C7):
++//
++//	consensusctl keygen --n <n> --out <dir>
++//
++// keygen writes genesis.json and one key file per validator (node<i>.key: the
++// hex of an ed25519 seed). Files have mode 0600. It never overwrites a file.
++// The default addresses are on 127.0.0.1 (threat T-18).
++//
++// Exit codes: 0 done, 1 failure, 2 usage error.
++package main
++
++import (
++	"crypto/ed25519"
++	"crypto/rand"
++	"encoding/hex"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"io"
++	"net"
++	"os"
++	"path/filepath"
++	"strconv"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/runtime"
++)
++
++// Default demo values. The addresses are loopback; the ports are in a range
++// that other tools rarely use.
++const (
++	chainID  = "consensus-local"
++	p2pBase  = 26000
++	httpBase = 27000
++)
++
++func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
++
++func run(args []string, stdout, stderr io.Writer) int {
++	if len(args) == 0 || args[0] != "keygen" {
++		fmt.Fprintln(stderr, "usage: consensusctl keygen --n <n> --out <dir>")
++		return 2
++	}
++	fs := flag.NewFlagSet("keygen", flag.ContinueOnError)
++	fs.SetOutput(stderr)
++	n := fs.Int("n", 0, "number of validators (n = 3f+1, at least 4)")
++	out := fs.String("out", "", "output directory")
++	if err := fs.Parse(args[1:]); err != nil {
++		return 2
++	}
++	if fs.NArg() != 0 || *out == "" || *n == 0 {
++		fmt.Fprintln(stderr, "usage: consensusctl keygen --n <n> --out <dir>")
++		return 2
++	}
++	if err := keygen(*n, *out); err != nil {
++		fmt.Fprintln(stderr, "keygen:", err)
++		return 1
++	}
++	fmt.Fprintf(stdout, "wrote %s and %d key files in %s\n", "genesis.json", *n, *out)
++	return 0
++}
++
++func keygen(n int, dir string) error {
++	g := runtime.Genesis{ChainID: chainID, Timeouts: runtime.Timeouts{BaseMS: 1000, DeltaMS: 500}}
++	if n < 1 || n > 1000 {
++		return fmt.Errorf("n = %d is out of range", n)
++	}
++	seeds := make([][]byte, n)
++	for i := range seeds {
++		pub, priv, err := ed25519.GenerateKey(rand.Reader)
++		if err != nil {
++			return err
++		}
++		seeds[i] = priv.Seed()
++		g.Validators = append(g.Validators, runtime.GenesisValidator{
++			Index: i, PubkeyHex: hex.EncodeToString(pub),
++			P2PAddr:  net.JoinHostPort(api.DefaultHost, strconv.Itoa(p2pBase+i)),
++			HTTPAddr: net.JoinHostPort(api.DefaultHost, strconv.Itoa(httpBase+i)),
++		})
++	}
++	data, err := json.MarshalIndent(g, "", "  ")
++	if err != nil {
++		return err
++	}
++	// Check the result like the node does, before anything is written.
++	if _, err := runtime.ParseGenesis(data); err != nil {
++		return err
++	}
++	if err := os.MkdirAll(dir, 0o700); err != nil {
++		return err
++	}
++	if err := writeNew(filepath.Join(dir, "genesis.json"), append(data, '\n')); err != nil {
++		return err
++	}
++	for i, s := range seeds {
++		if err := writeNew(filepath.Join(dir, fmt.Sprintf("node%d.key", i)), []byte(hex.EncodeToString(s)+"\n")); err != nil {
++			return err
++		}
++	}
++	return nil
++}
++
++// writeNew creates a file with mode 0600 and fails if it exists.
++func writeNew(path string, data []byte) error {
++	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	if err != nil {
++		return err
++	}
++	if _, err := f.Write(data); err != nil {
++		f.Close()
++		return err
++	}
++	return f.Close()
++}
+diff --git a/cmd/consensusctl/main_test.go b/cmd/consensusctl/main_test.go
+new file mode 100644
+index 0000000..50a9e90
+--- /dev/null
++++ b/cmd/consensusctl/main_test.go
+@@ -0,0 +1,73 @@
++package main
++
++import (
++	"bytes"
++	"crypto/ed25519"
++	"encoding/hex"
++	"fmt"
++	"net"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"github.com/adverax/consensus/internal/runtime"
++)
++
++func exec(args ...string) (int, string) {
++	var out, errb bytes.Buffer
++	code := run(args, &out, &errb)
++	return code, errb.String()
++}
++
++// keygen writes a valid genesis and key files of mode 0600 (T-17), with loopback addresses (T-18).
++func TestKeygen(t *testing.T) {
++	dir := filepath.Join(t.TempDir(), "out")
++	if code, msg := exec("keygen", "--n", "4", "--out", dir); code != 0 {
++		t.Fatalf("exit %d: %s", code, msg)
++	}
++	g, err := runtime.LoadGenesis(filepath.Join(dir, "genesis.json"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	for i, v := range g.Validators {
++		for _, a := range []string{v.P2PAddr, v.HTTPAddr} {
++			if host, _, _ := net.SplitHostPort(a); host != "127.0.0.1" {
++				t.Errorf("validator %d: address %q is not on 127.0.0.1", i, a)
++			}
++		}
++		key, err := runtime.LoadKey(filepath.Join(dir, fmt.Sprintf("node%d.key", i))) // LoadKey also checks mode 0600
++		if err != nil {
++			t.Fatal(err)
++		}
++		if hex.EncodeToString(key.Public().(ed25519.PublicKey)) != v.PubkeyHex {
++			t.Errorf("key %d does not match the genesis", i)
++		}
++	}
++	fi, _ := os.Stat(filepath.Join(dir, "genesis.json"))
++	if fi.Mode().Perm() != 0o600 {
++		t.Errorf("genesis mode %v", fi.Mode().Perm())
++	}
++	if code, _ := exec("keygen", "--n", "4", "--out", dir); code != 1 {
++		t.Errorf("second keygen into the same directory: exit %d, want 1 (no overwrite)", code)
++	}
++}
++
++func TestUsage(t *testing.T) {
++	for name, args := range map[string][]string{
++		"no command": {},
++		"unknown":    {"put"},
++		"no flags":   {"keygen"},
++		"no out":     {"keygen", "--n", "4"},
++		"extra flag": {"keygen", "--n", "4", "--out", "x", "--base", "1"},
++		"extra arg":  {"keygen", "--n", "4", "--out", "x", "y"},
++	} {
++		if code, _ := exec(args...); code != 2 {
++			t.Errorf("%s: exit %d, want 2", name, code)
++		}
++	}
++	for _, n := range []string{"3", "5", "1001", "-4"} { // n must be 3f+1 with f >= 1
++		if code, _ := exec("keygen", "--n", n, "--out", filepath.Join(t.TempDir(), "o")); code != 1 {
++			t.Errorf("n=%s: exit %d, want 1", n, code)
++		}
++	}
++}
+diff --git a/cmd/node/main.go b/cmd/node/main.go
+new file mode 100644
+index 0000000..af22d9f
+--- /dev/null
++++ b/cmd/node/main.go
+@@ -0,0 +1,131 @@
++// Command node runs one validator process.
++//
++//	node -genesis <file> -key <file> -index <i> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>]
++//
++// By default the node listens on the addresses that the genesis gives for its
++// index. The HTTP address from the genesis must be a loopback address (threat
++// T-18); a container passes an explicit -http-listen (RAT-05).
++//
++// Exit codes: 0 stopped by a signal, 1 runtime failure, 2 usage or configuration error.
++package main
++
++import (
++	"context"
++	"errors"
++	"flag"
++	"fmt"
++	"io"
++	"log/slog"
++	"net"
++	"net/http"
++	"net/netip"
++	"os"
++	"os/signal"
++	"syscall"
++	"time"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/runtime"
++	"github.com/adverax/consensus/internal/types"
++)
++
++func main() {
++	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
++	defer stop()
++	os.Exit(run(ctx, os.Args[1:], os.Stderr))
++}
++
++func run(ctx context.Context, args []string, stderr io.Writer) int {
++	fs := flag.NewFlagSet("node", flag.ContinueOnError)
++	fs.SetOutput(stderr)
++	genesisPath := fs.String("genesis", "", "genesis file (required)")
++	keyPath := fs.String("key", "", "key file, mode 0600 (required)")
++	index := fs.Int("index", -1, "validator index (required)")
++	p2p := fs.String("p2p-listen", "", "P2P listen address (default: p2p_addr of the genesis)")
++	httpAddr := fs.String("http-listen", "", "HTTP listen address (default: http_addr of the genesis, loopback only)")
++	interval := fs.Duration("block-interval", time.Second, "pause after each commit (the skeleton has no transactions)")
++	if err := fs.Parse(args); err != nil {
++		return 2
++	}
++	log := slog.New(slog.NewJSONHandler(stderr, nil))
++	fail := func(msg string, err error) int {
++		log.Error(msg, "event", "config_error", "err", err)
++		return 2
++	}
++	if fs.NArg() != 0 || *genesisPath == "" || *keyPath == "" || *index < 0 || *index > 0xFFFF {
++		fmt.Fprintln(stderr, "usage: node -genesis <file> -key <file> -index <i> [-p2p-listen <addr>] [-http-listen <addr>]")
++		return 2
++	}
++	g, err := runtime.LoadGenesis(*genesisPath)
++	if err != nil {
++		return fail("cannot load the genesis", err)
++	}
++	if *index >= len(g.Validators) {
++		return fail("bad index", fmt.Errorf("index %d is not in the genesis (%d validators)", *index, len(g.Validators)))
++	}
++	key, err := runtime.LoadKey(*keyPath)
++	if err != nil {
++		return fail("cannot load the key", err)
++	}
++	self := g.Validators[*index]
++	httpListen, err := resolveHTTP(self.HTTPAddr, *httpAddr)
++	if err != nil {
++		return fail("bad http address", err)
++	}
++	p2pListen := self.P2PAddr
++	if *p2p != "" {
++		p2pListen = *p2p
++	}
++	p2pLn, err := net.Listen("tcp", p2pListen)
++	if err != nil {
++		return fail("cannot listen for peers", err)
++	}
++	httpLn, err := net.Listen("tcp", httpListen)
++	if err != nil {
++		p2pLn.Close()
++		return fail("cannot listen for HTTP", err)
++	}
++	defer httpLn.Close()
++	rt, err := runtime.New(runtime.Config{Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval})
++	if err != nil {
++		p2pLn.Close()
++		return fail("cannot start the runtime", err)
++	}
++
++	ctx, cancel := context.WithCancel(ctx)
++	defer cancel()
++	srv := &http.Server{Handler: api.Handler(rt), ReadHeaderTimeout: 5 * time.Second}
++	go func() {
++		if err := srv.Serve(httpLn); !errors.Is(err, http.ErrServerClosed) {
++			log.Error("http server stopped", "event", "http_stopped", "err", err)
++			cancel()
++		}
++	}()
++	log.Info("node listening", "event", "listening", "node", *index, "p2p", p2pLn.Addr().String(), "http", httpLn.Addr().String())
++
++	code := 0
++	if err := rt.Run(ctx); err != nil {
++		log.Error("node stopped", "event", "node_failed", "node", *index, "err", err)
++		code = 1
++	}
++	shutdown, done := context.WithTimeout(context.Background(), 2*time.Second)
++	defer done()
++	srv.Shutdown(shutdown)
++	return code
++}
++
++// resolveHTTP returns the HTTP listen address: the explicit flag, or the
++// genesis address when its host is a loopback IP.
++func resolveHTTP(genesisAddr, flagValue string) (string, error) {
++	if flagValue != "" {
++		return flagValue, nil
++	}
++	host, _, err := net.SplitHostPort(genesisAddr)
++	if err != nil {
++		return "", err
++	}
++	if ip, err := netip.ParseAddr(host); err != nil || !ip.IsLoopback() {
++		return "", fmt.Errorf("http_addr %q of the genesis is not a loopback address: pass -http-listen to choose another", genesisAddr)
++	}
++	return genesisAddr, nil
++}
+diff --git a/cmd/node/main_test.go b/cmd/node/main_test.go
+new file mode 100644
+index 0000000..26a42b8
+--- /dev/null
++++ b/cmd/node/main_test.go
+@@ -0,0 +1,83 @@
++package main
++
++import (
++	"bytes"
++	"context"
++	"encoding/json"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/runtime"
++)
++
++// T-18: the HTTP address of the genesis is used only when it is a loopback IP.
++func TestResolveHTTP(t *testing.T) {
++	for _, c := range []struct {
++		genesis, flag, want string
++		ok                  bool
++	}{
++		{"127.0.0.1:27000", "", "127.0.0.1:27000", true},
++		{"[::1]:27000", "", "[::1]:27000", true},
++		{"0.0.0.0:27000", "", "", false},
++		{"192.168.1.5:27000", "", "", false},
++		{"node0:27000", "", "", false},
++		{"bad", "", "", false},
++		{"0.0.0.0:27000", ":8080", ":8080", true}, // an explicit choice (a container)
++	} {
++		got, err := resolveHTTP(c.genesis, c.flag)
++		if (err == nil) != c.ok || got != c.want {
++			t.Errorf("resolveHTTP(%q, %q) = %q, %v", c.genesis, c.flag, got, err)
++		}
++	}
++}
++
++func TestUsageErrors(t *testing.T) {
++	dir := t.TempDir()
++	for name, args := range map[string][]string{
++		"no flags":       {},
++		"bad flag":       {"-nope"},
++		"missing files":  {"-genesis", filepath.Join(dir, "g.json"), "-key", filepath.Join(dir, "k"), "-index", "0"},
++		"negative index": {"-genesis", "g", "-key", "k", "-index", "-1"},
++	} {
++		var out bytes.Buffer
++		if code := run(context.Background(), args, &out); code != 2 {
++			t.Errorf("%s: exit %d, want 2 (%s)", name, code, strings.TrimSpace(out.String()))
++		}
++	}
++}
++
++// T-17: a key file with a loose mode is refused, and its content is never logged.
++func TestKeyNotLogged(t *testing.T) {
++	dir := t.TempDir()
++	if code := keygenFor(t, dir); code != 0 {
++		t.Fatal("keygen failed")
++	}
++	seed := strings.Repeat("cd", 32)
++	key := filepath.Join(dir, "loose.key")
++	if err := os.WriteFile(key, []byte(seed), 0o644); err != nil {
++		t.Fatal(err)
++	}
++	var out bytes.Buffer
++	if code := run(context.Background(), []string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", key, "-index", "0"}, &out); code != 2 {
++		t.Fatalf("exit %d, want 2: %s", code, out.String())
++	}
++	if strings.Contains(out.String(), seed) || !strings.Contains(out.String(), "0600") {
++		t.Fatalf("unexpected log: %s", out.String())
++	}
++}
++
++// keygenFor writes a 4-validator genesis into dir without the consensusctl code.
++func keygenFor(t *testing.T, dir string) int {
++	t.Helper()
++	g := runtime.Genesis{ChainID: "c", Timeouts: runtime.Timeouts{BaseMS: 1000}}
++	for i := 0; i < 4; i++ {
++		g.Validators = append(g.Validators, runtime.GenesisValidator{Index: i, PubkeyHex: strings.Repeat("0a", 32), P2PAddr: "127.0.0.1:1", HTTPAddr: "127.0.0.1:2"})
++	}
++	b, _ := json.Marshal(g)
++	if err := os.WriteFile(filepath.Join(dir, "genesis.json"), b, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	return 0
++}
+diff --git a/internal/api/api.go b/internal/api/api.go
+new file mode 100644
+index 0000000..758c512
+--- /dev/null
++++ b/internal/api/api.go
+@@ -0,0 +1,61 @@
++// Package api serves the HTTP API of a node (contract C6). The walking
++// skeleton has GET /status only. The handler reads a source that is safe to call
++// from any goroutine; it never touches the node directly (ADR-0002).
++package api
++
++import (
++	"context"
++	"encoding/hex"
++	"encoding/json"
++	"net/http"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// DefaultHost is the host of a default listen address (threat T-18).
++const DefaultHost = "127.0.0.1"
++
++// Status is the body of GET /status. Height is the last committed height
++// (BlockStore.Height()), and LastBlockHash is the hash of the block at that
++// height. At height 0 there is no block, and the hash is the genesis hash.
++type Status struct {
++	ValidatorIndex uint16 `json:"validator_index"`
++	Height         uint64 `json:"height"`
++	LastBlockHash  string `json:"last_block_hash"`
++	StateHash      string `json:"state_hash"`
++}
++
++// NewStatus builds a Status from node values.
++func NewStatus(self types.ValidatorIndex, h types.Height, last, state types.Hash) Status {
++	return Status{
++		ValidatorIndex: uint16(self), Height: uint64(h),
++		LastBlockHash: hex.EncodeToString(last[:]), StateHash: hex.EncodeToString(state[:]),
++	}
++}
++
++// Source gives the current status. It must be safe for concurrent use.
++type Source interface {
++	Status(ctx context.Context) (Status, error)
++}
++
++// Handler returns the HTTP handler of the node.
++func Handler(src Source) http.Handler {
++	mux := http.NewServeMux()
++	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
++		st, err := src.Status(r.Context())
++		if err != nil {
++			problem(w, http.StatusServiceUnavailable, "status is not available")
++			return
++		}
++		w.Header().Set("Content-Type", "application/json")
++		json.NewEncoder(w).Encode(st)
++	})
++	return mux
++}
++
++// problem writes an RFC 9457 problem details body.
++func problem(w http.ResponseWriter, code int, detail string) {
++	w.Header().Set("Content-Type", "application/problem+json")
++	w.WriteHeader(code)
++	json.NewEncoder(w).Encode(map[string]any{"type": "about:blank", "title": http.StatusText(code), "status": code, "detail": detail})
++}
+diff --git a/internal/api/api_test.go b/internal/api/api_test.go
+new file mode 100644
+index 0000000..dbb0116
+--- /dev/null
++++ b/internal/api/api_test.go
+@@ -0,0 +1,86 @@
++package api
++
++import (
++	"context"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"net/http"
++	"net/http/httptest"
++	"reflect"
++	"sort"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++type fakeSource struct {
++	st  Status
++	err error
++}
++
++func (f fakeSource) Status(context.Context) (Status, error) { return f.st, f.err }
++
++// AC-12: GET /status returns 200 with exactly the four fields of C6.
++func TestStatusFields(t *testing.T) {
++	last, state := types.HashBytes([]byte("block")), types.HashBytes([]byte("state"))
++	srv := httptest.NewServer(Handler(fakeSource{st: NewStatus(2, 7, last, state)}))
++	defer srv.Close()
++
++	resp, err := http.Get(srv.URL + "/status")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer resp.Body.Close()
++	if resp.StatusCode != http.StatusOK {
++		t.Fatalf("status %d, want 200", resp.StatusCode)
++	}
++	var m map[string]any
++	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
++		t.Fatal(err)
++	}
++	var keys []string
++	for k := range m {
++		keys = append(keys, k)
++	}
++	sort.Strings(keys)
++	if want := []string{"height", "last_block_hash", "state_hash", "validator_index"}; !reflect.DeepEqual(keys, want) {
++		t.Fatalf("fields %v, want %v", keys, want)
++	}
++	if m["validator_index"] != 2.0 || m["height"] != 7.0 ||
++		m["last_block_hash"] != hex.EncodeToString(last[:]) || m["state_hash"] != hex.EncodeToString(state[:]) {
++		t.Fatalf("values %v", m)
++	}
++}
++
++func TestStatusErrors(t *testing.T) {
++	srv := httptest.NewServer(Handler(fakeSource{err: errors.New("down")}))
++	defer srv.Close()
++	resp, err := http.Get(srv.URL + "/status")
++	if err != nil {
++		t.Fatal(err)
++	}
++	resp.Body.Close()
++	if resp.StatusCode != http.StatusServiceUnavailable || !strings.HasPrefix(resp.Header.Get("Content-Type"), "application/problem+json") {
++		t.Errorf("source error: %d %q", resp.StatusCode, resp.Header.Get("Content-Type"))
++	}
++	for _, c := range []struct{ method, path string }{{"POST", "/status"}, {"GET", "/other"}} {
++		req, _ := http.NewRequest(c.method, srv.URL+c.path, nil)
++		resp, err := http.DefaultClient.Do(req)
++		if err != nil {
++			t.Fatal(err)
++		}
++		resp.Body.Close()
++		if resp.StatusCode != http.StatusMethodNotAllowed && resp.StatusCode != http.StatusNotFound {
++			t.Errorf("%s %s: %d", c.method, c.path, resp.StatusCode)
++		}
++	}
++}
++
++// T-18: the default host is the loopback address.
++func TestDefaultHost(t *testing.T) {
++	if DefaultHost != "127.0.0.1" {
++		t.Fatalf("DefaultHost = %q", DefaultHost)
++	}
++}
+diff --git a/internal/runtime/config.go b/internal/runtime/config.go
+new file mode 100644
+index 0000000..7c23fbd
+--- /dev/null
++++ b/internal/runtime/config.go
+@@ -0,0 +1,140 @@
++package runtime
++
++import (
++	"bytes"
++	"crypto/ed25519"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"net"
++	"os"
++	"time"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++)
++
++const maxValidators = 1000 // a sanity bound for the genesis file
++
++// Genesis is genesis.json (contract C9). The genesis hash (C10) covers the
++// chain ID and the public keys only: addresses and timeouts are not in it.
++type Genesis struct {
++	ChainID    string             `json:"chain_id"`
++	Validators []GenesisValidator `json:"validators"`
++	Timeouts   Timeouts           `json:"timeouts"`
++}
++
++// GenesisValidator is one validator entry.
++type GenesisValidator struct {
++	Index     int    `json:"index"`
++	PubkeyHex string `json:"pubkey_hex"`
++	P2PAddr   string `json:"p2p_addr"`
++	HTTPAddr  string `json:"http_addr"`
++}
++
++// Timeouts holds the consensus timeouts (C1 inv. 9): base + round * delta for
++// each step. The walking skeleton uses one pair for all steps.
++type Timeouts struct {
++	BaseMS  int64 `json:"base_ms"`
++	DeltaMS int64 `json:"delta_ms"`
++}
++
++// ParseGenesis decodes and validates a genesis file. Unknown fields are an error.
++func ParseGenesis(data []byte) (Genesis, error) {
++	var g Genesis
++	dec := json.NewDecoder(bytes.NewReader(data))
++	dec.DisallowUnknownFields()
++	if err := dec.Decode(&g); err != nil {
++		return Genesis{}, fmt.Errorf("genesis: %w", err)
++	}
++	if dec.More() {
++		return Genesis{}, errors.New("genesis: trailing data")
++	}
++	return g, g.validate()
++}
++
++// LoadGenesis reads and validates a genesis file.
++func LoadGenesis(path string) (Genesis, error) {
++	data, err := os.ReadFile(path)
++	if err != nil {
++		return Genesis{}, fmt.Errorf("genesis: %w", err)
++	}
++	return ParseGenesis(data)
++}
++
++func (g Genesis) validate() error {
++	if n := len(g.ChainID); n < 1 || n > types.MaxChainIDLen {
++		return fmt.Errorf("genesis: chain_id length %d, want 1..%d", n, types.MaxChainIDLen)
++	}
++	n := len(g.Validators)
++	if n < 4 || n > maxValidators || (n-1)%3 != 0 {
++		return fmt.Errorf("genesis: %d validators, want n = 3f+1 with f >= 1", n)
++	}
++	for i, v := range g.Validators {
++		if v.Index != i {
++			return fmt.Errorf("genesis: validator at position %d has index %d", i, v.Index)
++		}
++		if k, err := hex.DecodeString(v.PubkeyHex); err != nil || len(k) != ed25519.PublicKeySize {
++			return fmt.Errorf("genesis: validator %d: pubkey_hex is not a 32-byte hex key", i)
++		}
++		for _, a := range []string{v.P2PAddr, v.HTTPAddr} {
++			if _, _, err := net.SplitHostPort(a); err != nil {
++				return fmt.Errorf("genesis: validator %d: bad address %q: %w", i, a, err)
++			}
++		}
++	}
++	t := g.Timeouts
++	if t.BaseMS < 1 || t.DeltaMS < 0 || t.BaseMS > 3_600_000 || t.DeltaMS > 3_600_000 {
++		return errors.New("genesis: timeouts base_ms must be 1..3600000 and delta_ms 0..3600000")
++	}
++	return nil
++}
++
++// Set returns the validator set. The genesis must be valid.
++func (g Genesis) Set() types.ValidatorSet {
++	vs := types.ValidatorSet{Keys: make([]types.PublicKey, len(g.Validators))}
++	for i, v := range g.Validators {
++		k, _ := hex.DecodeString(v.PubkeyHex)
++		copy(vs.Keys[i][:], k)
++	}
++	return vs
++}
++
++// Hash is the genesis hash (C10).
++func (g Genesis) Hash() (types.Hash, error) { return types.GenesisHash(g.ChainID, g.Set()) }
++
++// Consensus returns the core timeouts.
++func (g Genesis) Consensus() consensus.Config {
++	base, delta := time.Duration(g.Timeouts.BaseMS)*time.Millisecond, time.Duration(g.Timeouts.DeltaMS)*time.Millisecond
++	return consensus.Config{
++		ProposeBase: base, ProposeDelta: delta, PrevoteBase: base, PrevoteDelta: delta,
++		PrecommitBase: base, PrecommitDelta: delta,
++	}
++}
++
++// ParseKey decodes a key file: the hex of a 32-byte ed25519 seed.
++func ParseKey(data []byte) (ed25519.PrivateKey, error) {
++	seed, err := hex.DecodeString(string(bytes.TrimSpace(data)))
++	if err != nil || len(seed) != ed25519.SeedSize {
++		return nil, errors.New("key file: want the hex of a 32-byte seed") // the content is never echoed
++	}
++	return ed25519.NewKeyFromSeed(seed), nil
++}
++
++// LoadKey reads a key file. It refuses a file that group or others can access
++// (threat T-17).
++func LoadKey(path string) (ed25519.PrivateKey, error) {
++	fi, err := os.Stat(path)
++	if err != nil {
++		return nil, fmt.Errorf("key file: %w", err)
++	}
++	if !fi.Mode().IsRegular() || fi.Mode().Perm()&0o077 != 0 {
++		return nil, fmt.Errorf("key file %s: mode %v, want a regular file with mode 0600", path, fi.Mode())
++	}
++	data, err := os.ReadFile(path)
++	if err != nil {
++		return nil, fmt.Errorf("key file: %w", err)
++	}
++	return ParseKey(data)
++}
+diff --git a/internal/runtime/config_test.go b/internal/runtime/config_test.go
+new file mode 100644
+index 0000000..3272dff
+--- /dev/null
++++ b/internal/runtime/config_test.go
+@@ -0,0 +1,122 @@
++package runtime
++
++import (
++	"crypto/ed25519"
++	"encoding/hex"
++	"encoding/json"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++func validGenesis(t testing.TB, n int) Genesis {
++	t.Helper()
++	g := Genesis{ChainID: "c", Timeouts: Timeouts{BaseMS: 1000, DeltaMS: 500}}
++	for i := 0; i < n; i++ {
++		pub := make([]byte, ed25519.PublicKeySize)
++		pub[0] = byte(i)
++		g.Validators = append(g.Validators, GenesisValidator{Index: i, PubkeyHex: hex.EncodeToString(pub), P2PAddr: "127.0.0.1:1", HTTPAddr: "127.0.0.1:2"})
++	}
++	return g
++}
++
++func marshal(t testing.TB, g Genesis) []byte {
++	t.Helper()
++	b, err := json.Marshal(g)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return b
++}
++
++// C9: n = 3f+1 and the other genesis checks, at start (T-23).
++func TestGenesisValidation(t *testing.T) {
++	for _, n := range []int{4, 7, 10} {
++		if _, err := ParseGenesis(marshal(t, validGenesis(t, n))); err != nil {
++			t.Errorf("n=%d: %v", n, err)
++		}
++	}
++	for _, n := range []int{0, 1, 3, 5, 6} {
++		if _, err := ParseGenesis(marshal(t, validGenesis(t, n))); err == nil {
++			t.Errorf("n=%d is not 3f+1 with f >= 1, but it was accepted", n)
++		}
++	}
++	for name, mutate := range map[string]func(*Genesis){
++		"empty chain id":  func(g *Genesis) { g.ChainID = "" },
++		"long chain id":   func(g *Genesis) { g.ChainID = strings.Repeat("x", 65) },
++		"wrong index":     func(g *Genesis) { g.Validators[1].Index = 2 },
++		"short key":       func(g *Genesis) { g.Validators[0].PubkeyHex = "00" },
++		"key not hex":     func(g *Genesis) { g.Validators[0].PubkeyHex = strings.Repeat("zz", 32) },
++		"address no port": func(g *Genesis) { g.Validators[0].P2PAddr = "127.0.0.1" },
++		"zero base":       func(g *Genesis) { g.Timeouts.BaseMS = 0 },
++		"negative delta":  func(g *Genesis) { g.Timeouts.DeltaMS = -1 },
++		"huge base":       func(g *Genesis) { g.Timeouts.BaseMS = 1 << 40 },
++	} {
++		g := validGenesis(t, 4)
++		mutate(&g)
++		if _, err := ParseGenesis(marshal(t, g)); err == nil {
++			t.Errorf("%s: accepted", name)
++		}
++	}
++	good := string(marshal(t, validGenesis(t, 4)))
++	for name, in := range map[string]string{
++		"unknown field": strings.Replace(good, `"chain_id"`, `"extra":1,"chain_id"`, 1),
++		"trailing data": good + "{}",
++		"not json":      "genesis",
++	} {
++		if _, err := ParseGenesis([]byte(in)); err == nil {
++			t.Errorf("%s: accepted", name)
++		}
++	}
++}
++
++// T-17: the key file must have mode 0600, and an error never shows its content.
++func TestLoadKey(t *testing.T) {
++	seed := strings.Repeat("ab", 32)
++	path := filepath.Join(t.TempDir(), "k")
++	if err := os.WriteFile(path, []byte(seed+"\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := LoadKey(path); err != nil {
++		t.Fatalf("mode 0600: %v", err)
++	}
++	for _, mode := range []os.FileMode{0o640, 0o604, 0o644, 0o666} {
++		os.Chmod(path, mode)
++		if _, err := LoadKey(path); err == nil {
++			t.Errorf("mode %v accepted", mode)
++		}
++	}
++	os.Chmod(path, 0o600)
++	for _, bad := range []string{"", "zz", seed[:62], seed + "00", "ab ab"} {
++		_, err := ParseKey([]byte(bad))
++		if err == nil {
++			t.Errorf("%q accepted", bad)
++		} else if bad != "" && strings.Contains(err.Error(), bad) {
++			t.Errorf("the error shows the key content: %v", err)
++		}
++	}
++}
++
++func FuzzParseGenesis(f *testing.F) {
++	f.Add(marshal(f, validGenesis(f, 4)))
++	f.Add([]byte(`{}`))
++	f.Fuzz(func(t *testing.T, data []byte) {
++		g, err := ParseGenesis(data) // must not panic
++		if err == nil {
++			g.Set()
++			if _, err := g.Hash(); err != nil {
++				t.Fatalf("valid genesis without a hash: %v", err)
++			}
++		}
++	})
++}
++
++func FuzzParseKey(f *testing.F) {
++	f.Add([]byte(strings.Repeat("ab", 32) + "\n"))
++	f.Fuzz(func(t *testing.T, data []byte) {
++		if k, err := ParseKey(data); err == nil && len(k) != ed25519.PrivateKeySize {
++			t.Fatal("bad key size")
++		}
++	})
++}
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+new file mode 100644
+index 0000000..0158131
+--- /dev/null
++++ b/internal/runtime/runtime.go
+@@ -0,0 +1,199 @@
++// Package runtime is the real event loop of one node process: it drives the
++// node (contract C2) on ONE goroutine, with real timers and the TCP transport.
++// Every input reaches the node through the loop: received frames, timer
++// events. The API reads a snapshot that the loop publishes.
++//
++// Start barrier (RAT-10, task constraint C-02): the walking skeleton has no
++// retransmission and no block sync, so a frame sent before a peer is connected
++// is lost for good. The loop therefore calls node.Start only after the
++// outbound connection to every peer has been up once. Frames that arrive
++// earlier wait in the transport inbox, which the loop does not read before
++// the start. The tcp-transport task removes the barrier or keeps it as an option.
++package runtime
++
++import (
++	"context"
++	"crypto/ed25519"
++	"fmt"
++	"log/slog"
++	"net"
++	"sync/atomic"
++	"time"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/transport"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// Config configures a runtime.
++type Config struct {
++	Genesis  Genesis
++	Self     types.ValidatorIndex
++	Key      ed25519.PrivateKey
++	Listener net.Listener // the P2P listener, bound by the caller
++	Log      *slog.Logger
++	// OnStart, if set, is called on the loop goroutine just before node.Start.
++	// Tests use it to observe the start barrier.
++	OnStart func()
++	// BlockInterval is the pause after each commit: the loop reads no frames
++	// for this time (they wait in the transport). The skeleton has no
++	// transactions, so without a pause a node commits thousands of empty
++	// blocks per second. Zero means no pause.
++	BlockInterval time.Duration
++}
++
++// Runtime is one node process.
++type Runtime struct {
++	cfg     Config
++	tr      *transport.Transport
++	node    *node.Node
++	store   *chain.MemStore
++	app     app.Stub
++	timerCh chan node.TimerEvent
++	done    <-chan struct{} // closed when Run ends
++	started atomic.Bool
++	snap    atomic.Pointer[snapshot]
++}
++
++type snapshot struct {
++	status   api.Status
++	discards uint64
++}
++
++// New builds a runtime. The key must belong to validator Self.
++func New(cfg Config) (*Runtime, error) {
++	g := cfg.Genesis
++	if err := g.validate(); err != nil {
++		return nil, err
++	}
++	if int(cfg.Self) >= len(g.Validators) {
++		return nil, fmt.Errorf("runtime: index %d is not in the genesis", cfg.Self)
++	}
++	vs := g.Set()
++	if pub, _ := vs.Key(cfg.Self); string(pub[:]) != string(cfg.Key.Public().(ed25519.PublicKey)) {
++		return nil, fmt.Errorf("runtime: the key file does not match the genesis key of validator %d", cfg.Self)
++	}
++	gh, err := g.Hash()
++	if err != nil {
++		return nil, err
++	}
++	var peers []transport.Peer
++	for _, v := range g.Validators {
++		if v.Index != int(cfg.Self) {
++			peers = append(peers, transport.Peer{Index: types.ValidatorIndex(v.Index), Addr: v.P2PAddr})
++		}
++	}
++	r := &Runtime{cfg: cfg, store: chain.NewMemStore(gh), timerCh: make(chan node.TimerEvent, 1024)}
++	if r.tr, err = transport.New(transport.Config{
++		Self: cfg.Self, ChainID: g.ChainID, GenesisHash: gh, Peers: peers, Listener: cfg.Listener, Log: cfg.Log,
++	}); err != nil {
++		return nil, err
++	}
++	r.node = node.New(
++		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: 4},
++		node.Deps{Net: r.tr, Timers: timers{r}, Clock: wallClock{}, WAL: wal.NewMem(), Store: r.store, App: r.app,
++			Signer: signer{cfg.Key}, Log: cfg.Log})
++	r.publish()
++	return r, nil
++}
++
++// Run serves until ctx ends (it then returns nil) or the node stops with an
++// error. It owns the listener and closes it.
++func (r *Runtime) Run(ctx context.Context) error {
++	ctx, cancel := context.WithCancel(ctx)
++	r.done = ctx.Done()
++	r.tr.Start(ctx)
++	defer r.tr.Wait()
++	defer cancel()
++
++	ready := r.tr.Ready()
++	var in <-chan transport.Inbound // nil until the start: a nil channel never fires
++	var resume <-chan time.Time     // fires at the end of a pause after a commit
++	var committed types.Height
++	for {
++		var err error
++		select {
++		case <-ready:
++			ready = nil
++			if r.cfg.OnStart != nil {
++				r.cfg.OnStart()
++			}
++			r.started.Store(true)
++			in = r.tr.In()
++			err = r.node.Start()
++		case m := <-in:
++			err = r.node.OnMessage(m.From, m.Conn, m.Frame)
++		case ev := <-r.timerCh:
++			err = r.node.OnTimer(ev)
++		case <-resume:
++			resume, in = nil, r.tr.In()
++		case <-ctx.Done():
++			return nil
++		}
++		r.publish()
++		if err != nil {
++			return err
++		}
++		if h := r.node.Height(); h > committed {
++			committed = h
++			if r.cfg.BlockInterval > 0 && in != nil {
++				in, resume = nil, time.After(r.cfg.BlockInterval)
++			}
++		}
++	}
++}
++
++// publish stores the status snapshot. Only the loop (and New) calls it.
++func (r *Runtime) publish() {
++	h := r.node.Height()
++	r.snap.Store(&snapshot{
++		status:   api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash()),
++		discards: r.node.SyncDiscards(),
++	})
++}
++
++// Status implements api.Source. It reads the published snapshot and is safe
++// for concurrent use.
++func (r *Runtime) Status(context.Context) (api.Status, error) { return r.snap.Load().status, nil }
++
++// Diag is a view of the runtime for test diagnostics.
++type Diag struct {
++	Started  bool
++	Height   uint64
++	Up       int    // outbound connections that are up now
++	Dropped  uint64 // outbound frames dropped
++	Refused  uint64 // inbound peers refused by the Hello check
++	Discards uint64 // frames of height h+2 or more that the node discarded
++}
++
++// Diag returns the diagnostics. It is safe for concurrent use.
++func (r *Runtime) Diag() Diag {
++	s := r.snap.Load()
++	return Diag{Started: r.started.Load(), Height: s.status.Height, Up: r.tr.Up(), Dropped: r.tr.Dropped(),
++		Refused: r.tr.Refused(), Discards: s.discards}
++}
++
++type timers struct{ r *Runtime }
++
++// After posts the event to the loop after d. The time.AfterFunc callback runs
++// on its own goroutine, but it only sends to the loop channel.
++func (t timers) After(d time.Duration, ev node.TimerEvent) {
++	time.AfterFunc(d, func() {
++		select {
++		case t.r.timerCh <- ev:
++		case <-t.r.done:
++		}
++	})
++}
++
++type wallClock struct{}
++
++func (wallClock) Now() time.Time { return time.Now() }
++
++type signer struct{ key ed25519.PrivateKey }
++
++func (s signer) Sign(sb []byte) types.Signature { return types.Sign(s.key, sb) }
+diff --git a/internal/runtime/runtime_test.go b/internal/runtime/runtime_test.go
+new file mode 100644
+index 0000000..2263866
+--- /dev/null
++++ b/internal/runtime/runtime_test.go
+@@ -0,0 +1,327 @@
++package runtime
++
++import (
++	"context"
++	"crypto/ed25519"
++	"crypto/rand"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"log/slog"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/types"
++)
++
++const (
++	nodes     = 4
++	waitLimit = 30 * time.Second // the limit of every wait for a condition (AC-17)
++)
++
++// decisions records the `decided` log events of one node: height -> block hash.
++type decisions struct {
++	mu sync.Mutex
++	m  map[uint64]string
++}
++
++func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
++func (d *decisions) WithAttrs([]slog.Attr) slog.Handler       { return d }
++func (d *decisions) WithGroup(string) slog.Handler            { return d }
++func (d *decisions) Handle(_ context.Context, r slog.Record) error {
++	if r.Message != "decided" {
++		return nil
++	}
++	var h uint64
++	var hash string
++	r.Attrs(func(a slog.Attr) bool {
++		switch a.Key {
++		case "height":
++			h = uint64(a.Value.Any().(types.Height))
++		case "block_hash":
++			hash = a.Value.String()
++		}
++		return true
++	})
++	d.mu.Lock()
++	defer d.mu.Unlock()
++	d.m[h] = hash
++	return nil
++}
++
++func (d *decisions) at(h uint64) string {
++	d.mu.Lock()
++	defer d.mu.Unlock()
++	return d.m[h]
++}
++
++type testNode struct {
++	rt     *Runtime
++	dec    *decisions
++	cancel context.CancelFunc
++	done   chan error
++	http   *httptest.Server
++}
++
++type cluster struct {
++	t     *testing.T
++	g     Genesis
++	keys  []ed25519.PrivateKey
++	nodes [nodes]*testNode
++
++	interval time.Duration // Config.BlockInterval of the nodes
++}
++
++// newCluster makes the keys and the genesis for addresses that are already known.
++func newCluster(t *testing.T, addrs [nodes]string) *cluster {
++	c := &cluster{t: t, g: Genesis{ChainID: "test-chain", Timeouts: Timeouts{BaseMS: 1000, DeltaMS: 500}}}
++	for i := 0; i < nodes; i++ {
++		pub, priv, err := ed25519.GenerateKey(rand.Reader)
++		if err != nil {
++			t.Fatal(err)
++		}
++		c.keys = append(c.keys, priv)
++		c.g.Validators = append(c.g.Validators, GenesisValidator{
++			Index: i, PubkeyHex: hex.EncodeToString(pub), P2PAddr: addrs[i], HTTPAddr: "127.0.0.1:0",
++		})
++	}
++	return c
++}
++
++// start runs node i on the listener ln. onStart is the start-barrier hook.
++func (c *cluster) start(i int, ln net.Listener, onStart func(*Runtime)) {
++	dec := &decisions{m: map[uint64]string{}}
++	tn := &testNode{dec: dec, done: make(chan error, 1)}
++	rt, err := New(Config{
++		Genesis: c.g, Self: types.ValidatorIndex(i), Key: c.keys[i], Listener: ln, Log: slog.New(dec), BlockInterval: c.interval,
++		OnStart: func() {
++			if onStart != nil {
++				onStart(tn.rt)
++			}
++		},
++	})
++	if err != nil {
++		c.t.Fatal(err)
++	}
++	tn.rt = rt
++	tn.http = httptest.NewServer(api.Handler(rt))
++	ctx, cancel := context.WithCancel(context.Background())
++	tn.cancel = cancel
++	go func() { tn.done <- rt.Run(ctx) }()
++	c.nodes[i] = tn
++	c.t.Cleanup(func() {
++		cancel()
++		tn.http.Close()
++		if err := <-tn.done; err != nil {
++			c.t.Errorf("node %d stopped with an error: %v", i, err)
++		}
++	})
++}
++
++func (c *cluster) diag() string {
++	s := ""
++	for i, n := range c.nodes {
++		if n == nil {
++			s += fmt.Sprintf("\n  node %d: not started", i)
++			continue
++		}
++		s += fmt.Sprintf("\n  node %d: %+v", i, n.rt.Diag())
++	}
++	return s
++}
++
++// waitFor polls cond until it holds. It fails the test after the limit.
++func (c *cluster) waitFor(what string, cond func() bool) {
++	c.t.Helper()
++	deadline := time.Now().Add(waitLimit)
++	for !cond() {
++		if time.Now().After(deadline) {
++			c.t.Fatalf("timeout (%v) waiting for %s%s", waitLimit, what, c.diag())
++		}
++		time.Sleep(10 * time.Millisecond)
++	}
++}
++
++func (c *cluster) allAtLeast(h uint64) bool {
++	for _, n := range c.nodes {
++		if n == nil || n.rt.Diag().Height < h {
++			return false
++		}
++	}
++	return true
++}
++
++// agree checks that all nodes decided the same block at each height 1..h.
++func (c *cluster) agree(h uint64) {
++	c.t.Helper()
++	for k := uint64(1); k <= h; k++ {
++		want := c.nodes[0].dec.at(k)
++		if want == "" {
++			c.t.Fatalf("node 0 has no decision at height %d", k)
++		}
++		for i, n := range c.nodes {
++			if got := n.dec.at(k); got != want {
++				c.t.Fatalf("height %d: node %d decided %q, node 0 decided %q", k, i, got, want)
++			}
++		}
++	}
++}
++
++func listen(t *testing.T, addr string) net.Listener {
++	t.Helper()
++	ln, err := net.Listen("tcp", addr)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return ln
++}
++
++// AC-17 case (a): all links come up; while the nodes run, several goroutines
++// call GET /status on each node. Run under -race.
++func TestInProcessCluster(t *testing.T) {
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	c := newCluster(t, addrs)
++	for i := range lns {
++		c.start(i, lns[i], nil)
++	}
++
++	stop := make(chan struct{})
++	var wg sync.WaitGroup
++	var calls, bad atomic.Int64
++	var firstBad atomic.Value
++	for _, n := range c.nodes {
++		for k := 0; k < 3; k++ {
++			wg.Add(1)
++			go func(url string) {
++				defer wg.Done()
++				for {
++					select {
++					case <-stop:
++						return
++					default:
++					}
++					resp, err := http.Get(url + "/status")
++					if err != nil {
++						bad.Add(1)
++						firstBad.CompareAndSwap(nil, err.Error())
++						continue
++					}
++					var st api.Status
++					err = json.NewDecoder(resp.Body).Decode(&st)
++					resp.Body.Close()
++					calls.Add(1)
++					if resp.StatusCode != http.StatusOK || err != nil {
++						bad.Add(1)
++						firstBad.CompareAndSwap(nil, fmt.Sprintf("status %d, decode error %v", resp.StatusCode, err))
++					}
++				}
++			}(n.http.URL)
++		}
++	}
++	c.waitFor("every node at height 3", func() bool { return c.allAtLeast(3) })
++	close(stop)
++	wg.Wait()
++	c.agree(3)
++	if bad.Load() != 0 || calls.Load() == 0 {
++		t.Fatalf("GET /status: %d calls, %d not 200 (first: %v)", calls.Load(), bad.Load(), firstBad.Load())
++	}
++}
++
++// AC-17 case (b): nodes 0, 1, 2 start in this order while the listener of
++// node 3 is held back (its port is not bound, so a dial is refused). No node
++// that needs node 3 starts height 1 before node 3 accepts connections.
++func TestStartBarrier(t *testing.T) {
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	heldAddr := addrs[3]
++	lns[3].Close() // hold node 3 back: nobody listens on its address
++	c := newCluster(t, addrs)
++
++	var seq atomic.Int64
++	var listenSeq atomic.Int64 // the sequence number taken just before node 3 binds its port; 0 = held
++	var started [nodes]atomic.Int64
++	onStart := func(i int) func(*Runtime) {
++		return func(rt *Runtime) {
++			started[i].Store(seq.Add(1))
++			if up := rt.Diag().Up; up != nodes-1 {
++				t.Errorf("node %d starts height 1 with %d outbound connections up, want %d", i, up, nodes-1)
++			}
++			if i != 3 && listenSeq.Load() == 0 {
++				t.Errorf("node %d starts height 1 while node 3 is not listening", i)
++			}
++		}
++	}
++	for i := 0; i < 3; i++ {
++		c.start(i, lns[i], onStart(i))
++	}
++	// The three nodes dial each other, and the dials to node 3 are refused.
++	c.waitFor("nodes 0..2 connected to each other", func() bool {
++		for i := 0; i < 3; i++ {
++			if c.nodes[i].rt.Diag().Up != 2 {
++				return false
++			}
++		}
++		return true
++	})
++	hold := time.After(500 * time.Millisecond) // the fixed hold time of the scenario, not an oracle
++	<-hold
++	for i := 0; i < 3; i++ {
++		if d := c.nodes[i].rt.Diag(); d.Started || d.Height != 0 {
++			t.Fatalf("node %d started while node 3 is held back: %+v", i, d)
++		}
++	}
++
++	listenSeq.Store(seq.Add(1))
++	var ln3 net.Listener
++	c.waitFor("node 3 binds its held-back port", func() bool { // the port can be busy for a moment
++		var err error
++		ln3, err = net.Listen("tcp", heldAddr)
++		return err == nil
++	})
++	c.start(3, ln3, onStart(3))
++
++	c.waitFor("every node at height 1", func() bool { return c.allAtLeast(1) })
++	c.agree(1)
++	for i := 0; i < 3; i++ {
++		if s := started[i].Load(); s <= listenSeq.Load() {
++			t.Errorf("node %d started (seq %d) before node 3 listened (seq %d)", i, s, listenSeq.Load())
++		}
++	}
++}
++
++// BlockInterval: a node pauses after each commit, so that three heights need
++// at least two pauses. (A lower bound cannot be flaky.)
++func TestBlockInterval(t *testing.T) {
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	c := newCluster(t, addrs)
++	c.interval = 150 * time.Millisecond
++	begin := time.Now()
++	for i := range lns {
++		c.start(i, lns[i], nil)
++	}
++	c.waitFor("every node at height 3", func() bool { return c.allAtLeast(3) })
++	c.agree(3)
++	if took := time.Since(begin); took < 2*c.interval {
++		t.Fatalf("height 3 after %v, want at least %v", took, 2*c.interval)
++	}
++}
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+new file mode 100644
+index 0000000..98cc093
+--- /dev/null
++++ b/internal/transport/transport.go
+@@ -0,0 +1,298 @@
++// Package transport carries the C4 frames over TCP. Each node dials every peer
++// at its genesis address and sends only on these outbound connections. An
++// inbound connection is receive-only, and its first frame must be a Hello with
++// the same chain ID and genesis hash (threat T-23). Message authenticity comes
++// from the C3 signatures, not from the transport.
++//
++// Loss rules: a frame for a peer whose queue is full is dropped and counted
++// (the fault model permits loss). A frame that arrived is never dropped: the
++// reader blocks until the runtime takes it, so TCP back-pressure holds the
++// sender. The walking skeleton has no retransmission or sync, so the runtime
++// uses Ready as its start barrier (RAT-10).
++package transport
++
++import (
++	"context"
++	"log/slog"
++	"net"
++	"sync"
++	"sync/atomic"
++	"time"
++
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++const (
++	sendQueue    = 4096            // frames per peer; a full queue drops
++	inboxSize    = 4096            // received frames that wait for the runtime
++	helloTimeout = 5 * time.Second // an inbound peer must say Hello within this time
++	writeTimeout = 5 * time.Second
++	dialTimeout  = 2 * time.Second
++	minBackoff   = 20 * time.Millisecond
++	maxBackoff   = time.Second
++)
++
++// Peer is another validator and the address that the genesis gives for it.
++type Peer struct {
++	Index types.ValidatorIndex
++	Addr  string
++}
++
++// Config configures a transport.
++type Config struct {
++	Self        types.ValidatorIndex
++	ChainID     string
++	GenesisHash types.Hash
++	Peers       []Peer       // all validators except Self
++	Listener    net.Listener // bound by the caller; closed by the transport on stop
++	Log         *slog.Logger
++}
++
++// Inbound is a received frame, in the form of node.OnMessage.
++type Inbound struct {
++	From  node.Peer // the peer index on an outbound connection, node.Unknown on an inbound one
++	Conn  node.ConnID
++	Frame []byte
++}
++
++// Transport is the TCP layer of one node.
++type Transport struct {
++	cfg   Config
++	hello []byte // the Hello frame that this node sends
++	out   map[types.ValidatorIndex]chan []byte
++	in    chan Inbound
++	ready chan struct{}
++
++	mu       sync.Mutex
++	everUp   map[types.ValidatorIndex]bool
++	up       atomic.Int32 // peers whose outbound connection is up now
++	dropped  atomic.Uint64
++	refused  atomic.Uint64 // inbound peers refused by the Hello check
++	nextConn atomic.Uint64
++	wg       sync.WaitGroup
++}
++
++// New builds a transport. Call Start to run it.
++func New(cfg Config) (*Transport, error) {
++	body, err := types.Hello{ChainID: cfg.ChainID, GenesisHash: cfg.GenesisHash}.Encode()
++	if err != nil {
++		return nil, err
++	}
++	hello, err := types.EncodeFrame(types.FrameHello, body)
++	if err != nil {
++		return nil, err
++	}
++	t := &Transport{
++		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{},
++		in: make(chan Inbound, inboxSize), ready: make(chan struct{}), everUp: map[types.ValidatorIndex]bool{},
++	}
++	for _, p := range cfg.Peers {
++		t.out[p.Index] = make(chan []byte, sendQueue)
++	}
++	if len(cfg.Peers) == 0 {
++		close(t.ready)
++	}
++	return t, nil
++}
++
++// Start runs the accept loop and one dial loop per peer. It returns at once.
++// Cancel ctx to stop; Wait returns when all goroutines have ended.
++func (t *Transport) Start(ctx context.Context) {
++	t.wg.Add(1)
++	go t.accept(ctx)
++	for _, p := range t.cfg.Peers {
++		t.wg.Add(1)
++		go t.dial(ctx, p)
++	}
++}
++
++// Wait blocks until all goroutines of the transport have ended.
++func (t *Transport) Wait() { t.wg.Wait() }
++
++// Ready is closed when the outbound connection to every peer has been up once:
++// the connection is made and the Hello frame is written. The runtime starts
++// height 1 only after that (RAT-10).
++func (t *Transport) Ready() <-chan struct{} { return t.ready }
++
++// In delivers the received frames. Hello frames stay inside the transport.
++func (t *Transport) In() <-chan Inbound { return t.in }
++
++// Up is the number of peers whose outbound connection is up now.
++func (t *Transport) Up() int { return int(t.up.Load()) }
++
++// Dropped is the number of outbound frames dropped on a full queue.
++func (t *Transport) Dropped() uint64 { return t.dropped.Load() }
++
++// Refused is the number of inbound connections refused by the Hello check.
++func (t *Transport) Refused() uint64 { return t.refused.Load() }
++
++// Send queues a frame for one peer. It never blocks.
++func (t *Transport) Send(to types.ValidatorIndex, frame []byte) {
++	q, ok := t.out[to]
++	if !ok {
++		return // self or unknown
++	}
++	select {
++	case q <- frame:
++	default:
++		if n := t.dropped.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... drop
++			t.cfg.Log.Warn("outbound queue full: frame dropped", "event", "send_dropped", "node", t.cfg.Self, "to", to, "dropped", n)
++		}
++	}
++}
++
++// Broadcast queues a frame for every peer.
++func (t *Transport) Broadcast(frame []byte) {
++	for _, p := range t.cfg.Peers {
++		t.Send(p.Index, frame)
++	}
++}
++
++// Reply is for BlockResponse (a later task). The skeleton never calls it.
++func (t *Transport) Reply(node.ConnID, []byte) {}
++
++func (t *Transport) deliver(ctx context.Context, m Inbound) bool {
++	select {
++	case t.in <- m:
++		return true
++	case <-ctx.Done():
++		return false
++	}
++}
++
++// accept takes inbound connections until ctx ends.
++func (t *Transport) accept(ctx context.Context) {
++	defer t.wg.Done()
++	stop := context.AfterFunc(ctx, func() { t.cfg.Listener.Close() })
++	defer stop()
++	for {
++		c, err := t.cfg.Listener.Accept()
++		if err != nil {
++			if ctx.Err() == nil {
++				t.cfg.Log.Error("accept failed", "event", "accept_failed", "node", t.cfg.Self, "err", err)
++			}
++			return
++		}
++		t.wg.Add(1)
++		go t.serve(ctx, c)
++	}
++}
++
++// serve reads one inbound connection: Hello first, then frames for the node.
++func (t *Transport) serve(ctx context.Context, c net.Conn) {
++	defer t.wg.Done()
++	defer c.Close()
++	stop := context.AfterFunc(ctx, func() { c.Close() })
++	defer stop()
++
++	c.SetReadDeadline(time.Now().Add(helloTimeout))
++	typ, body, err := types.ReadFrame(c)
++	if err != nil || typ != types.FrameHello {
++		t.refuse(c, "no hello", err)
++		return
++	}
++	h, err := types.DecodeHello(body)
++	if err != nil {
++		t.refuse(c, "bad hello", err)
++		return
++	}
++	if h.ChainID != t.cfg.ChainID || h.GenesisHash != t.cfg.GenesisHash {
++		t.refuse(c, "chain id or genesis hash differs", nil)
++		return
++	}
++	c.SetReadDeadline(time.Time{})
++	t.read(ctx, c, node.Unknown, node.ConnID(t.nextConn.Add(1)))
++}
++
++func (t *Transport) refuse(c net.Conn, why string, err error) {
++	t.refused.Add(1)
++	t.cfg.Log.Warn("inbound peer refused", "event", "peer_refused", "node", t.cfg.Self, "remote", c.RemoteAddr().String(), "reason", why, "err", err)
++}
++
++// read delivers the frames of c until it fails. Only the Hello frame is
++// consumed by the transport; a second Hello is a protocol error.
++func (t *Transport) read(ctx context.Context, c net.Conn, from node.Peer, id node.ConnID) {
++	for {
++		typ, body, err := types.ReadFrame(c)
++		if err != nil || typ == types.FrameHello {
++			return
++		}
++		frame, err := types.EncodeFrame(typ, body)
++		if err != nil || !t.deliver(ctx, Inbound{From: from, Conn: id, Frame: frame}) {
++			return
++		}
++	}
++}
++
++// dial keeps one outbound connection to the peer: dial, send Hello, then write
++// the queued frames. It redials with a growing pause after a failure.
++func (t *Transport) dial(ctx context.Context, p Peer) {
++	defer t.wg.Done()
++	backoff := minBackoff
++	for ctx.Err() == nil {
++		d := net.Dialer{Timeout: dialTimeout}
++		c, err := d.DialContext(ctx, "tcp", p.Addr)
++		if err == nil {
++			backoff = minBackoff
++			t.session(ctx, p, c)
++		}
++		select {
++		case <-ctx.Done():
++			return
++		case <-time.After(backoff):
++		}
++		backoff = min(backoff*2, maxBackoff)
++	}
++}
++
++// session runs one connected outbound session until it breaks.
++func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
++	defer c.Close()
++	stop := context.AfterFunc(ctx, func() { c.Close() })
++	defer stop()
++
++	c.SetWriteDeadline(time.Now().Add(writeTimeout))
++	if _, err := c.Write(t.hello); err != nil {
++		return
++	}
++	t.markUp(p.Index)
++	defer t.up.Add(-1)
++
++	broken := make(chan struct{})
++	t.wg.Add(1)
++	go func() { // the peer sends nothing in the skeleton, but a read ends when it closes
++		defer t.wg.Done()
++		defer close(broken)
++		t.read(ctx, c, node.Peer(p.Index), node.ConnID(t.nextConn.Add(1)))
++	}()
++	defer func() { c.Close(); <-broken }()
++
++	for {
++		select {
++		case f := <-t.out[p.Index]:
++			c.SetWriteDeadline(time.Now().Add(writeTimeout))
++			if _, err := c.Write(f); err != nil {
++				return
++			}
++		case <-broken:
++			return
++		case <-ctx.Done():
++			return
++		}
++	}
++}
++
++func (t *Transport) markUp(i types.ValidatorIndex) {
++	t.up.Add(1)
++	t.mu.Lock()
++	defer t.mu.Unlock()
++	t.everUp[i] = true
++	if len(t.everUp) == len(t.cfg.Peers) {
++		select {
++		case <-t.ready:
++		default:
++			close(t.ready)
++		}
++	}
++}
+diff --git a/internal/transport/transport_test.go b/internal/transport/transport_test.go
+new file mode 100644
+index 0000000..286d27a
+--- /dev/null
++++ b/internal/transport/transport_test.go
+@@ -0,0 +1,144 @@
++package transport
++
++import (
++	"context"
++	"io"
++	"log/slog"
++	"net"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++const limit = 30 * time.Second
++
++func waitFor(t *testing.T, what string, cond func() bool) {
++	t.Helper()
++	deadline := time.Now().Add(limit)
++	for !cond() {
++		if time.Now().After(deadline) {
++			t.Fatalf("timeout waiting for %s", what)
++		}
++		time.Sleep(5 * time.Millisecond)
++	}
++}
++
++// side is the chain ID and the genesis hash that a transport announces and expects.
++type side struct {
++	chainID string
++	genesis types.Hash
++}
++
++// pair makes transports 0 and 1 that dial each other.
++func pair(t *testing.T, s0, s1 side) (*Transport, *Transport) {
++	t.Helper()
++	var lns [2]net.Listener
++	for i := range lns {
++		ln, err := net.Listen("tcp", "127.0.0.1:0")
++		if err != nil {
++			t.Fatal(err)
++		}
++		lns[i] = ln
++	}
++	log := slog.New(slog.NewTextHandler(io.Discard, nil))
++	mk := func(self, other types.ValidatorIndex, s side) *Transport {
++		tr, err := New(Config{Self: self, ChainID: s.chainID, GenesisHash: s.genesis, Listener: lns[self],
++			Peers: []Peer{{Index: other, Addr: lns[other].Addr().String()}}, Log: log})
++		if err != nil {
++			t.Fatal(err)
++		}
++		return tr
++	}
++	a, b := mk(0, 1, s0), mk(1, 0, s1)
++	ctx, cancel := context.WithCancel(context.Background())
++	a.Start(ctx)
++	b.Start(ctx)
++	t.Cleanup(func() { cancel(); a.Wait(); b.Wait() })
++	return a, b
++}
++
++func voteFrame(t *testing.T) []byte {
++	t.Helper()
++	body, err := types.VoteMsg{ChainID: "c", Vote: types.SignedVote{Vote: types.Vote{Kind: types.KindPrevote, Height: 1, Value: types.ValueOf(types.Hash{1})}}}.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	f, err := types.EncodeFrame(types.FrameVote, body)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return f
++}
++
++func TestDelivery(t *testing.T) {
++	a, b := pair(t, side{"c", types.Hash{1}}, side{"c", types.Hash{1}})
++	<-a.Ready()
++	<-b.Ready()
++	f := voteFrame(t)
++	a.Send(1, f)
++	select {
++	case m := <-b.In():
++		if string(m.Frame) != string(f) || m.From != node.Unknown {
++			t.Fatalf("got from=%d, frame differs: %v", m.From, string(m.Frame) != string(f))
++		}
++	case <-time.After(limit):
++		t.Fatal("no frame")
++	}
++}
++
++// T-23: a peer with another genesis hash or chain ID is refused, and none of
++// its frames reaches the node.
++func TestHelloMismatch(t *testing.T) {
++	for name, s1 := range map[string]side{
++		"genesis hash": {"c", types.Hash{2}},
++		"chain id":     {"other", types.Hash{1}},
++	} {
++		t.Run(name, func(t *testing.T) { helloMismatch(t, s1) })
++	}
++}
++
++func helloMismatch(t *testing.T, s1 side) {
++	a, b := pair(t, side{"c", types.Hash{1}}, s1)
++	<-a.Ready() // the dialer cannot know that the peer will refuse it
++	f := voteFrame(t)
++	waitFor(t, "b to refuse a", func() bool { a.Send(1, f); return b.Refused() > 0 })
++	select {
++	case m := <-b.In():
++		t.Fatalf("a frame of a refused peer reached the node: %d bytes", len(m.Frame))
++	case <-time.After(200 * time.Millisecond): // the refusal is already counted; this only looks for a late frame
++	}
++}
++
++// The first frame of an inbound connection must be Hello (T-23).
++func TestFirstFrameMustBeHello(t *testing.T) {
++	_, b := pair(t, side{"c", types.Hash{1}}, side{"c", types.Hash{1}})
++	conn, err := net.Dial("tcp", b.cfg.Listener.Addr().String())
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++	conn.Write(voteFrame(t))
++	waitFor(t, "b to refuse a connection without Hello", func() bool { return b.Refused() > 0 })
++	select {
++	case m := <-b.In():
++		t.Fatalf("a frame without Hello reached the node: %d bytes", len(m.Frame))
++	default:
++	}
++}
++
++// A full queue drops the frame and counts it; Send never blocks.
++func TestQueueDrop(t *testing.T) {
++	tr, err := New(Config{Self: 0, ChainID: "c", Peers: []Peer{{Index: 1, Addr: "127.0.0.1:1"}}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
++	if err != nil {
++		t.Fatal(err)
++	}
++	for i := 0; i < sendQueue+10; i++ {
++		tr.Send(1, []byte{1})
++	}
++	tr.Send(0, []byte{1}) // self: ignored
++	if tr.Dropped() != 10 {
++		t.Fatalf("dropped %d, want 10", tr.Dropped())
++	}
++}

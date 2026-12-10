@@ -1,0 +1,8 @@
+clean copy: stdlib-guard and archtest pass
+clean copy: gitleaks passes
+detected: a: x/text import (stdlib-guard)
+detected: b: go.sum (stdlib-guard)
+detected: c: fake PEM private key (gitleaks dir)
+detected: d: time.Now in internal/consensus (archtest)
+detected: e: go statement in internal/node (archtest)
+after revert: clean again
