@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "message-validation",
-  "status": "ready",
-  "candidate": null,
+  "status": "in-progress",
+  "candidate": "943ee54c70da96a15e14a51daab33ecf0f92577c",
   "owner_queue": [],
   "ratification": ["RAT-13", "RAT-14", "RAT-15", "RAT-16", "RAT-17"],
-  "reason": "The task contract revision 4 is approved under the mandate after three contract review rounds (last round PASS); five interface and plan decisions wait for owner ratification."
+  "reason": "The code and the quick checks are done; the long regression run is in progress and the independent review has not started yet."
 }

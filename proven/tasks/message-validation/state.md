@@ -52,7 +52,10 @@ Environment: owner macOS laptop, factory clone; Linux through the pinned `golang
 | LINUX | check | `make test-linux` | 943ee54 | 0 | pass (AC-11) |
 | SMOKE | check | `make demo-smoke` | 943ee54 | 0 | pass (smoke set) |
 | VECTORS | check | `git diff --numstat 7e2c3c5… HEAD -- internal/types/testdata/vectors.txt` | 943ee54 | 0 | `4 0`: 4 lines added, 0 removed (AC-11, C-01) |
-Not run yet: full regression (`proven-check regress`, includes `make fuzz FUZZTIME=5m`, sim-full, compose-smoke) — next, before the review (factory mode).
+Full regression (`proven-check regress message-validation`, ID REG) on code 943ee54 (HEAD 458e883, `proven/` only above the candidate):
+- First start by the integrator (19:11): static, vuln, secrets, test-race, test-linux, sim-full recorded with exit 0; fuzz-long was terminated (`make: *** [fuzz] Terminated: 15`) when the integrator turn ended, because a subagent cannot wait for a background command (sleep and Monitor are denied in the factory) and 14 fuzz targets × 5 min is longer than one 60-min foreground call.
+- Routing deviation (recorded, not silent): the coordinator started the same recorded command `proven-check regress message-validation` as a background command of the main session (re-run of the steps that did not pass: fuzz-long, demo-smoke, compose-smoke). The coordinator only starts the recorder; it does not interpret or edit output. Results: pending.
+Review package: `review-package/manifest.md`, `review-package/diff.patch` (clerk; 7 files, +1383/−3; no untracked file outside `proven/`; review gate exit 0).
 Candidate commits: a4e890f (types codecs, vectors, fuzz), 943ee54 (node ingress and tests). Changed paths: `internal/types/messages.go` (new), `internal/types/messages_test.go` (new), `internal/types/golden_test.go`, `internal/types/fuzz_test.go`, `internal/types/testdata/vectors.txt`, `internal/node/node.go`, `internal/node/ingress_test.go` (new).
 
 ## Blockers
