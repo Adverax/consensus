@@ -80,7 +80,13 @@ func TestComposeSmoke(t *testing.T) {
 	compose := func(args ...string) string {
 		return docker(t, r, append([]string{"compose", "-p", project, "-f", "docker-compose.yml"}, args...)...)
 	}
-	t.Cleanup(func() { // down -v also on failure
+	t.Cleanup(func() { // logs on failure, then down -v (also on failure)
+		if t.Failed() {
+			cmd := exec.Command("docker", "compose", "-p", project, "-f", "docker-compose.yml", "logs", "--no-color", "--tail", "30")
+			cmd.Dir = r
+			out, _ := cmd.CombinedOutput()
+			t.Logf("compose logs:\n%s", out)
+		}
 		cmd := exec.Command("docker", "compose", "-p", project, "-f", "docker-compose.yml", "down", "-v", "--remove-orphans")
 		cmd.Dir = r
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -127,7 +133,4 @@ func TestComposeSmoke(t *testing.T) {
 	compose("build")
 	compose("up", "-d")
 	waitFor(t, 120*time.Second, "height >= 1 on every node", allHeightAtLeast(addrs, 1))
-	if t.Failed() {
-		t.Logf("compose logs:\n%s", compose("logs", "--no-color", "--tail", "20"))
-	}
 }

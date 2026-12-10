@@ -25,9 +25,14 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// pair makes transports 0 and 1. Transport 1 has the genesis hash g1; both
-// dial each other.
-func pair(t *testing.T, g0, g1 types.Hash) (*Transport, *Transport) {
+// side is the chain ID and the genesis hash that a transport announces and expects.
+type side struct {
+	chainID string
+	genesis types.Hash
+}
+
+// pair makes transports 0 and 1 that dial each other.
+func pair(t *testing.T, s0, s1 side) (*Transport, *Transport) {
 	t.Helper()
 	var lns [2]net.Listener
 	for i := range lns {
@@ -38,15 +43,15 @@ func pair(t *testing.T, g0, g1 types.Hash) (*Transport, *Transport) {
 		lns[i] = ln
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mk := func(self, other types.ValidatorIndex, g types.Hash) *Transport {
-		tr, err := New(Config{Self: self, ChainID: "c", GenesisHash: g, Listener: lns[self],
+	mk := func(self, other types.ValidatorIndex, s side) *Transport {
+		tr, err := New(Config{Self: self, ChainID: s.chainID, GenesisHash: s.genesis, Listener: lns[self],
 			Peers: []Peer{{Index: other, Addr: lns[other].Addr().String()}}, Log: log})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return tr
 	}
-	a, b := mk(0, 1, g0), mk(1, 0, g1)
+	a, b := mk(0, 1, s0), mk(1, 0, s1)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.Start(ctx)
 	b.Start(ctx)
@@ -68,7 +73,7 @@ func voteFrame(t *testing.T) []byte {
 }
 
 func TestDelivery(t *testing.T) {
-	a, b := pair(t, types.Hash{1}, types.Hash{1})
+	a, b := pair(t, side{"c", types.Hash{1}}, side{"c", types.Hash{1}})
 	<-a.Ready()
 	<-b.Ready()
 	f := voteFrame(t)
@@ -83,9 +88,19 @@ func TestDelivery(t *testing.T) {
 	}
 }
 
-// T-23: a peer with another genesis hash is refused, and none of its frames reaches the node.
+// T-23: a peer with another genesis hash or chain ID is refused, and none of
+// its frames reaches the node.
 func TestHelloMismatch(t *testing.T) {
-	a, b := pair(t, types.Hash{1}, types.Hash{2})
+	for name, s1 := range map[string]side{
+		"genesis hash": {"c", types.Hash{2}},
+		"chain id":     {"other", types.Hash{1}},
+	} {
+		t.Run(name, func(t *testing.T) { helloMismatch(t, s1) })
+	}
+}
+
+func helloMismatch(t *testing.T, s1 side) {
+	a, b := pair(t, side{"c", types.Hash{1}}, s1)
 	<-a.Ready() // the dialer cannot know that the peer will refuse it
 	f := voteFrame(t)
 	waitFor(t, "b to refuse a", func() bool { a.Send(1, f); return b.Refused() > 0 })
@@ -98,7 +113,7 @@ func TestHelloMismatch(t *testing.T) {
 
 // The first frame of an inbound connection must be Hello (T-23).
 func TestFirstFrameMustBeHello(t *testing.T) {
-	_, b := pair(t, types.Hash{1}, types.Hash{1})
+	_, b := pair(t, side{"c", types.Hash{1}}, side{"c", types.Hash{1}})
 	conn, err := net.Dial("tcp", b.cfg.Listener.Addr().String())
 	if err != nil {
 		t.Fatal(err)

@@ -20,8 +20,8 @@ TAGS := -tags e2e
 # The pinned builder image (ADR-0001): the same tag and digest as the Dockerfile.
 GOLANG_IMAGE := golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4
 
-# The ignored demo directory (keys and logs, never committed: C-04, T-17).
-DEMO_DIR := .demo
+# Built binaries go to bin/; the demo keys and logs go to .demo/. Both are
+# ignored by Git (keys are never committed: C-04, T-17).
 BIN_DIR := bin
 
 .PHONY: all build tools check fmt-check vet staticcheck stdlib-guard vuln secrets test fuzz \
@@ -94,19 +94,19 @@ sim-full:
 	$(GO) run ./cmd/sim -mode full
 
 # `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
-# processes on 127.0.0.1. Ctrl-C stops them. Logs: $(DEMO_DIR)/node<i>.log.
+# processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.
 # Status: curl 127.0.0.1:27000/status (ports 27000..27003).
 demo:
 	$(GO) build -o $(BIN_DIR)/node ./cmd/node
 	$(GO) build -o $(BIN_DIR)/consensusctl ./cmd/consensusctl
 	rm -rf .demo
-	$(BIN_DIR)/consensusctl keygen --n 4 --out $(DEMO_DIR)
+	$(BIN_DIR)/consensusctl keygen --n 4 --out .demo
 	@pids=""; trap 'kill $$pids 2>/dev/null; wait' INT TERM EXIT; \
 	for i in 0 1 2 3; do \
-		$(BIN_DIR)/node -genesis $(DEMO_DIR)/genesis.json -key $(DEMO_DIR)/node$$i.key -index $$i 2> $(DEMO_DIR)/node$$i.log & \
+		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i 2> .demo/node$$i.log & \
 		pids="$$pids $$!"; \
 	done; \
-	echo "4 nodes run; logs in $(DEMO_DIR)/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
+	echo "4 nodes run; logs in .demo/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
 	wait
 
 # Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
