@@ -81,8 +81,8 @@ func report(stdout, stderr io.Writer, results []sim.Result, scenario string) int
 			if len(results) == 1 {
 				fmt.Fprintf(stdout, "PASS seed=%d scenario=%s heights=%v events=%d digest=%x\n", r.Seed, r.Scenario, r.Heights, r.Events, r.Digest)
 			}
-		case "usage":
-			fmt.Fprintln(stderr, r.Detail)
+		case "usage", "internal": // C8: exit 2 is usage or internal error
+			fmt.Fprintf(stderr, "%s error: %s\n", r.Failure, r.Detail)
 			return 2
 		default:
 			code = 1
