@@ -1,6 +1,6 @@
 # Shared interface contracts (v1)
 
-Status: accepted — revision 11 = revision 10 (design review 7 PASS; sha256 fa37b667ae918b4098bca96e95b4dc28a814d5b50cf4c71ffd5f4c5268eddb1f recorded in `reviews/owner-package-manifest.txt`) plus one clarification in C6 (`height` of `GET /status`); coordinator under the standing delegation (Q-024), RAT-08, 2026-12-09; ratified by the owner (Q-060, 2026-12-10)
+Status: accepted (delegated) — revision 12 = revision 11 (accepted, Q-060) plus the C3/C4/C10 encoding clarifications of the walking skeleton (section "Encoding clarifications (revision 12)"); coordinator under the standing delegation (Q-024), RAT-11, 2026-12-10, pending owner ratification
 Date: 2026-12-09
 Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
 Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
@@ -128,6 +128,16 @@ The decoder rejects trailing bytes, flag values other than 0 or 1, unknown kinds
   - `Hello{chainID, genesisHash[32]}`.
 - TCP: each node dials each peer at its genesis `p2p_addr` and sends only on these outbound connections. Inbound connections are receive-only, with one exception: a `BlockResponse` goes back on the connection that carried the `BlockRequest` (R2-01). Hello is not trusted: it only refuses a peer with a different chain ID or genesis hash. Message authenticity comes from C3 signatures.
 - The sim carries the same frames.
+
+### Encoding clarifications (revision 12, walking skeleton; frozen by its golden vectors)
+1. Frame type codes: Proposal = 1, Vote = 2, Tx = 3, BlockRequest = 4, BlockResponse = 5, Hello = 6.
+2. Frame `length` counts the type byte and the body (1..MaxFrameSize). MaxFrameSize is 4 MiB in the walking skeleton; tcp-transport sets the final value.
+3. "C3 fields" in the `Proposal` and `Vote` bodies are the full C3 sign bytes, with the domain string: Proposal body = `signBytes | Block | sig[64]`, Vote body = `signBytes | sig[64]`.
+4. A nil Value in C3 is the single byte `0x00` (no hash bytes).
+5. The C3 decoder accepts any u16 validator index; the node and signature verification reject an index outside the validator set (C2 ingress step 2).
+6. Chain ID length: 1..64 in C3, Hello and the genesis hash. The C10 header decoder accepts a u16 length; `Valid` compares the chain ID with the genesis chain ID.
+7. The block decoder checks the header domain, rejects block height 0, and enforces the C10 LastCommit rule at height 1 (only the empty encoding) and at height ≥ 2 (commit height ≥ 1). A standalone commit decoder rejects height 0 and a round above 2^31−1.
+8. In Go, `types.Round` is `int32` (−1 = no round, for C1 snapshots); on the wire a round is a u32 in 0..2^31−1.
 
 ## C5. WAL and block files (atomic file replacement, owner Q-046)
 Atomic procedure `WriteAtomic(dir, name, content)`:

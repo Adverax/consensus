@@ -35,7 +35,7 @@ Linked risks: RISK-01 open, RISK-08 reduced, RISK-11 open, RISK-12 open, RISK-17
 Sequential (skeleton.md: task 1 is sequential; owner review of the core). One integrator in the integration checkout.
 | Slice / acceptance IDs | Dependencies | Owned paths/resources | Expected base / goal rev | Actual checkout/ref | Status |
 |---|---|---|---|---|---|
-| S1 build, codecs, tools: AC-01..AC-05, AC-10 | — | all non-`proven/` paths | c59b3f9 / r1 | task/walking-skeleton | pending |
+| S1 build, codecs, tools: AC-01..AC-05, AC-10 | — | all non-`proven/` paths | c59b3f9 / r1 | task/walking-skeleton @ 60be770 | done (worker checks green; contracts r12 from its ambiguity list, RAT-11) |
 | S2 core, node, sim: AC-06..AC-09, AC-15 (part) | S1 | same | S1 commit / r1 | task/walking-skeleton | pending |
 | S3 runtime, TCP, API, demo, Docker, fs check: AC-11..AC-14, AC-17 | S2 | same; local ports, Docker | S2 commit / r1 | task/walking-skeleton | pending |
 
