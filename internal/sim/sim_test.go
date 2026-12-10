@@ -2,6 +2,7 @@ package sim
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"testing"
 	"time"
 
@@ -99,4 +100,36 @@ func TestDigestRecordsActions(t *testing.T) {
 		digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 2}}) }) {
 		t.Error("timer fires of two steps give one record")
 	}
+}
+
+// WS-R2-02: one Run records, for each node, a Decide record for each committed
+// height, both proposal and vote sends, and the consensus timeouts.
+func TestRunRecordsActions(t *testing.T) {
+	var counts [0x100]int
+	decided := map[int]map[uint64]bool{}
+	r := run(Config{Seed: 42, Scenario: ScenarioHappy, TargetHeight: target}, func(kind byte, n int, data []byte) {
+		counts[kind]++
+		if kind == recDecide {
+			if decided[n] == nil {
+				decided[n] = map[uint64]bool{}
+			}
+			decided[n][binary.BigEndian.Uint64(data)] = true
+		}
+	})
+	if r.Failure != "" {
+		t.Fatalf("%s: %s", r.Failure, r.Detail)
+	}
+	for i, h := range r.Heights {
+		for k := types.Height(1); k <= h; k++ {
+			if !decided[i][uint64(k)] {
+				t.Errorf("node %d: no Decide record for height %d", i, k)
+			}
+		}
+	}
+	for name, kind := range map[string]byte{"proposal send": recSendPropose, "vote send": recSendVote, "ScheduleTimeout": recSchedule, "deliver": recDeliver, "final": recFinal} {
+		if counts[kind] == 0 {
+			t.Errorf("no %s records", name)
+		}
+	}
+	t.Logf("records: propose %d vote %d other %d schedule %d fire %d decide %d", counts[recSendPropose], counts[recSendVote], counts[recSendOther], counts[recSchedule], counts[recTimerFire], counts[recDecide])
 }

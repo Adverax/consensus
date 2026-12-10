@@ -110,16 +110,21 @@ type sim struct {
 	nodes  [nodes]*node.Node
 	stores [nodes]*chain.MemStore
 	events int
+	// onRecord is a test hook: it sees each digest record before it is hashed.
+	onRecord func(kind byte, node int, data []byte)
 }
 
 // Run executes one seed to the target height, or to the first failure.
-func Run(cfg Config) Result {
+func Run(cfg Config) Result { return run(cfg, nil) }
+
+// run is Run with an optional observer of the digest records (tests only).
+func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
 	if cfg.Scenario != ScenarioHappy {
 		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
 		return res
 	}
-	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New()}
+	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New(), onRecord: onRecord}
 	vs, keys := validators(cfg.Seed)
 	gen, err := types.GenesisHash(chainID, vs)
 	if err != nil {
@@ -218,6 +223,9 @@ func (s *sim) finish(res Result) Result {
 
 // record adds one record to the event digest: kind, virtual time, node, content hash.
 func (s *sim) record(kind byte, node int, data []byte) {
+	if s.onRecord != nil {
+		s.onRecord(kind, node, data)
+	}
 	var b [10]byte
 	b[0], b[1] = kind, byte(node)
 	binary.BigEndian.PutUint64(b[2:], uint64(s.now))
