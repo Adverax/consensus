@@ -102,6 +102,16 @@ func goldenVectors(t testing.TB) []vector {
 	add("body_proposal", body, err)
 	frame, err = EncodeFrame(FrameProposal, body)
 	add("frame_proposal", frame, err)
+
+	// Contracts r14 body layouts (task message-validation). Appended only.
+	body, err = TxMsg{Tx: []byte("abc")}.Encode()
+	add("body_tx", body, err)
+	body, err = BlockRequestMsg{Height: 7}.Encode()
+	add("body_block_request", body, err)
+	body, err = BlockResponseMsg{Height: 9}.Encode()
+	add("body_block_response_notfound", body, err)
+	body, err = BlockResponseMsg{Height: 1, Found: true, Block: block1, Commit: commit}.Encode()
+	add("body_block_response_found", body, err)
 	return out
 }
 
@@ -152,6 +162,27 @@ func TestGoldenVectors(t *testing.T) {
 	}
 }
 
+// The r14 body vectors are derived by hand from the layout, not from the
+// encoders: `u32 len | bytes`; `u64 height`; `u64 height | 0`;
+// `u64 height | 1 | block | commit`.
+func TestGoldenBodyLayoutsByHand(t *testing.T) {
+	got := map[string]string{}
+	for _, v := range goldenVectors(t) {
+		got[v.name] = hex.EncodeToString(v.data)
+	}
+	want := map[string]string{
+		"body_tx":                      "00000003" + "616263",
+		"body_block_request":           "0000000000000007",
+		"body_block_response_notfound": "0000000000000009" + "00",
+		"body_block_response_found":    "0000000000000001" + "01" + got["block1"] + got["commit"],
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s:\n got  %s\n want %s", name, got[name], w)
+		}
+	}
+}
+
 // Every golden message decodes and re-encodes to the same bytes.
 func TestGoldenVectorsDecode(t *testing.T) {
 	for _, v := range goldenVectors(t) {
@@ -172,6 +203,23 @@ func TestGoldenVectorsDecode(t *testing.T) {
 		case "commit":
 			if _, err := DecodeCommit(v.data); err != nil {
 				t.Errorf("%s: %v", v.name, err)
+			}
+		case "body_tx":
+			if _, err := DecodeTx(v.data); err != nil {
+				t.Errorf("%s: %v", v.name, err)
+			}
+		case "body_block_request":
+			if _, err := DecodeBlockRequest(v.data); err != nil {
+				t.Errorf("%s: %v", v.name, err)
+			}
+		case "body_block_response_notfound", "body_block_response_found":
+			m, err := DecodeBlockResponse(v.data)
+			if err != nil {
+				t.Errorf("%s: %v", v.name, err)
+				continue
+			}
+			if again, err := m.Encode(); err != nil || string(again) != string(v.data) {
+				t.Errorf("%s: re-encode differs (%v)", v.name, err)
 			}
 		case "frame_vote", "frame_hello", "frame_proposal":
 			typ, body, err := DecodeFrame(v.data)

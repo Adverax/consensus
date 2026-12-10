@@ -61,8 +61,67 @@ func FuzzReadFrame(f *testing.F) {
 	addSeeds(f, "frame_vote", "frame_hello")
 	f.Add([]byte{0xFF, 0xFF, 0xFF, 0xFF, 1})
 	f.Fuzz(func(t *testing.T, in []byte) {
-		// Reads at most one frame from an arbitrary stream; must not panic.
-		_, _, _ = ReadFrame(bytes.NewReader(in))
+		// Reads at most one frame from an arbitrary stream. It must not panic, and
+		// an accepted frame encodes again to the bytes that the reader consumed.
+		rd := bytes.NewReader(in)
+		typ, body, err := ReadFrame(rd)
+		if err != nil {
+			return
+		}
+		consumed := in[:len(in)-rd.Len()]
+		again, err := EncodeFrame(typ, body)
+		if err != nil || !bytes.Equal(again, consumed) {
+			t.Fatalf("not canonical: %x -> %x (%v)", consumed, again, err)
+		}
+		// The bounded reader accepts the same frame under a limit that holds it.
+		rd2 := bytes.NewReader(in)
+		typ2, body2, err := ReadFrameMax(rd2, uint32(1+len(body)))
+		if err != nil || typ2 != typ || !bytes.Equal(body2, body) || rd2.Len() != rd.Len() {
+			t.Fatalf("ReadFrameMax differs: %v", err)
+		}
+	})
+}
+
+func FuzzDecodeTx(f *testing.F) {
+	addSeeds(f, "body_tx")
+	f.Add(append(be32(0xFFFFFFFF), 1))
+	f.Fuzz(func(t *testing.T, in []byte) {
+		m, err := DecodeTx(in)
+		if err != nil {
+			return
+		}
+		again, err := m.Encode()
+		if err != nil || !bytes.Equal(again, in) {
+			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
+		}
+	})
+}
+
+func FuzzDecodeBlockRequest(f *testing.F) {
+	addSeeds(f, "body_block_request")
+	f.Fuzz(func(t *testing.T, in []byte) {
+		m, err := DecodeBlockRequest(in)
+		if err != nil {
+			return
+		}
+		again, err := m.Encode()
+		if err != nil || !bytes.Equal(again, in) {
+			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
+		}
+	})
+}
+
+func FuzzDecodeBlockResponse(f *testing.F) {
+	addSeeds(f, "body_block_response_notfound", "body_block_response_found")
+	f.Fuzz(func(t *testing.T, in []byte) {
+		m, err := DecodeBlockResponse(in)
+		if err != nil {
+			return
+		}
+		again, err := m.Encode()
+		if err != nil || !bytes.Equal(again, in) {
+			t.Fatalf("not canonical: %x -> %x (%v)", in, again, err)
+		}
 	})
 }
 
