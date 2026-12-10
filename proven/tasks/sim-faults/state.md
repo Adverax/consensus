@@ -55,12 +55,18 @@ Sequential writer: one integrator at a time in the checkout; slice B starts afte
 - ID collision: `main` 23a6b6c used RAT-26 and Q-076 for profile r7 (practice wording, no material change). The branch used the same IDs for contracts r15 §C11. The trunk keeps its IDs; the branch items are renumbered RAT-27 and Q-077 (`ratification.md`, `requirements.md`, `contracts.md` Status line, `design.md` Status line). `review-evidence.md` keeps the old text as a historical record.
 - Plan: (1) integrator merges `main` into `factory/sim-faults` (changes only `proven/`; candidate code unchanged); (2) clerk evidence package for review round 2; (3) one new `proven:reviewer` (Opus) examines the repair diff 6b34af1..5156e6c against the round 1 findings and the full candidate; (4) done gate; (5) integrator merges into `main` and runs the smoke set. The long checks already passed on the candidate code (REG, foreground in session 1); no run again unless the code changes.
 
+- Merge of `main` 23a6b6c into the branch: a153f66 (integrator; conflicts only in the append-only rows of `ratification.md` and `requirements.md`; code unchanged).
+- Evidence package round 2 (clerk): `review-evidence-r2.md`, `evidence/review-diff-r2-repair.patch` (sha256 86d02209…8f54), `evidence/review-diff-r2-full.patch` (sha256 00732eae…06ed); commit ffb1a8a. Review gate exit 0. Each check item ran on code equal to 5156e6c; BASE items on code equal to 6707574.
+- Last review round 2 (`proven:reviewer` ade616654d0f9b101): PASS, 0 blocker, 0 major, 0 minor, 3 notes (SF-R3-01..03, recorded, no change). HEAD ffb1a8a before and after; code diff to 4fdff55 empty. Recorded: `proven-check set sim-faults --review PASS --blocker 0 --major 0 --round 2`. Done gate exit 0.
+- No new full regression run: the code did not change after REG (session 1, foreground recorder on code 5156e6c).
+
 ## Current design and decisions
-- Assumptions A-01..A-08 (`goal.md`), accepted under the mandate: RAT-18..RAT-25 (pending ratification).
-- Disk port: operations and semantics fixed in `goal.md` §Interface contracts; the Go form goes into contracts r15 with its own `RAT-` row before `done` (C-06).
+- Assumptions A-01..A-08 (`goal.md`), accepted under the mandate: RAT-18..RAT-25 (pending ratification, OQ-41).
+- Disk port: contracts r15 §C11, accepted (mandate), RAT-27 (pending ratification, OQ-41). Test API: `design.md`.
+- No new ADR: the task adds no architecture decision outside ADR-0002, ADR-0003, ADR-0005 (port placement in `internal/wal` keeps the ADR-0003 layout; archtest adds only the `cmd/node` → `internal/sim` ban that C-05 names).
 
 ## Interface contracts
-- Disk port (new): `goal.md` §Interface contracts; contracts r15 owed before `done` (C-06).
+- Disk port (new): contracts r15 §C11 (`proven/architecture/contracts.md`, git blob 098a0499…6549); the candidate agrees (review round 1 area 2 and round 2).
 - Sim fault configuration, observer hook, restart seam: internal to the sim context, documented in the package doc.
 - C8: crash and restart digest records (already named by C8); `cmd/sim` unchanged.
 
@@ -68,20 +74,27 @@ Sequential writer: one integrator at a time in the checkout; slice B starts afte
 | AC / contract / security / regression ID | Evidence ID | Command/check + environment | Result / exit | Observation or evidence path |
 |---|---|---|---|---|
 | contract trace check | CR-1..CR-4 | `proven:reviewer` rounds 1–4 | round 1, 2 CHANGES_REQUIRED; round 3, 4 PASS | `review.md` §Contract review |
+| baseline | BASE, BASE.check | `go test -race ./...`; `make check` on base code 6707574 (macOS host, Go 1.27) | exit 0, exit 0 | `evidence/BASE.log`, `evidence/BASE.check.log` |
+| AC-01..AC-12, R-01..R-07, C-01, C-03, C-05 | C.test | `go test -race -count=1 ./...` on code 5156e6c | exit 0 | `evidence/C.test.log` |
+| static, C-05 layering | C.check | `make check` (gofmt, vet, staticcheck, stdlib guard) | exit 0 | `evidence/C.check.log` |
+| AC-13, C-04 | C.sim42, C.quick, C.deps | `go run -buildvcs=true ./cmd/sim -seed 42` (digest e251557a…, 267 events, equal to walking-skeleton); `-mode quick`; `go list -deps ./cmd/node` (0 `internal/sim`) | exit 0 ×3 | `evidence/C.*.log` |
+| full regression (9 steps of the profile table) | REG.static, vuln, secrets, test-race, test-linux, sim-full, fuzz-long, demo-smoke, compose-smoke | `proven-check regress sim-faults` on code equal to 5156e6c (commits ff8580e, e750f4f) | exit 0 ×9 | `evidence/REG.*.log` |
+| last review | round 1 (777e48c), round 2 (4fdff55) | `proven:reviewer` ×2, then ×1 | CHANGES_REQUIRED, then PASS | `review.md` |
 
-Baseline suite run and pre-existing failures: not run (issue session)
-Final gate: full regression run (no CI, Q-038)
+Baseline suite run and pre-existing failures: BASE and BASE.check exit 0; no baseline failure. Pre-existing outside the profile seed range: RISK-21 (seed 1328081).
+Final gate: full regression run (no CI, Q-038) — REG 9 steps exit 0.
 Threat model entries covered and updates: T-14, T-15 (model part); no threat model change
-Security tooling results vs thresholds and exceptions: not run (issue session)
-Security areas not applicable (with reason) and evidence gaps: real hardware power loss (ADR-0005 limit, RISK-16)
+Security tooling results vs thresholds and exceptions: REG.static (staticcheck, vet), REG.vuln (govulncheck), REG.secrets (gitleaks), REG.test-race, REG.fuzz-long exit 0; no exception.
+Security areas not applicable (with reason) and evidence gaps: real hardware power loss (ADR-0005 limit, RISK-16). No trust boundary, asset or untrusted input changes: sim and test code only; `cmd/node` does not link `internal/sim` (C.deps, archtest). Injection, authz, SSRF, data exposure: not applicable (no input from outside the process).
 
 ## Review and minimality
 Contract review: `review.md` rounds 1–4; last verdict PASS (round 4, r4); r5 = round 4 remedies only (coordinator check recorded in `review.md`).
+Last review: round 1 CHANGES_REQUIRED (2 major, fixed in 5156e6c); round 2 PASS on 4fdff55 (3 notes recorded, no change). Minimality: reviewers found no speculative or dead code and no later-task behavior.
 
 ## Checkpoints and recovery
 Issue session files committed on `main` in 935a8cc: `proven/tasks/sim-faults/{goal.md,review.md,state.md,outcome.json}`, `proven/ratification.md`, `proven/requirements.md`, `proven/risks.md`, `proven/plan.md`, `proven/project.md` (task sequence status). Driver records in `proven/factory/` stay for the driver.
 
 ## Blockers and next action
-No blocker. Next: `/proven:deliver sim-faults --factory`.
+No blocker. Next: the integrator merges `factory/sim-faults` into `main` and runs the smoke set (delivery policy section 13); then the checkout goes back to `main`. Ratification batch: OQ-41 (RAT-18..RAT-27).
 
 Resume: `/proven:deliver sim-faults` from a new Opus session in the specified checkout.

@@ -1,7 +1,7 @@
 # Owner queue
 
 This queue is an index of the items that wait for the owner: questions, approvals, decisions and data. It is not a source of approval. The source item stays in its usual location: the profile, the requirements register, a task, a risk or a POC. The owner answers go into the answers log of the requirements register.
-Last updated: 2026-12-10, factory delivery of message-validation
+Last updated: 2026-12-11, factory delivery of sim-faults
 
 ## Queue
 Type: question | approval | decision | data | ratification
@@ -50,3 +50,4 @@ Due: a date (YYYY-MM-DD), or `-` if there is no date.
 | OQ-38 | data | Give the factory mandate fields: budget per run and per session (USD), time limits, the release version for the end of the run, and how the factory runs safely without push credentials. | factory mandate, profile r4 | - | `proven/project.md` r4 §Factory mandate | answered | Q-067 |
 | OQ-39 | approval | Approve profile r4 (owner core review per Q-065, environment updates, permitted network, factory mandate) and the factory plan. | factory start | - | `proven/project.md` r4 (sha256 8983eed1…d44d), `proven/plan.md` (sha256 cffbf3e4…ad86) | answered | Q-068 |
 | OQ-40 | ratification | Ratify the pending rows RAT-13..RAT-17 of `proven/ratification.md`: the exact byte forms of the transaction, block request and block response messages (four rows), and the move of three attack checks to the later tasks byzantine-nodes and evidence. The task message-validation is done; this is the ratification batch of its report. | - | - | `proven/ratification.md` (RAT-13..RAT-17), contracts r14 §Body layouts | open | - |
+| OQ-41 | ratification | Ratify the pending rows RAT-18..RAT-27 of `proven/ratification.md`: eight simulation fault assumptions of the task sim-faults (partitions, GST, no default fault values, independent loss, crash and restart, power loss order, injected disk errors, run time limit), the profile r7 wording of the factory session practice line, and the Go form of the disk port (contracts r15, section C11). The task sim-faults is done; this is the ratification batch of its report. | - | - | `proven/ratification.md` (RAT-18..RAT-27), contracts r15 §C11, profile r7 | open | - |

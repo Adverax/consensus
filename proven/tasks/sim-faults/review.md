@@ -102,3 +102,32 @@ Area verdicts: (1) PASS (0 blocker, 0 major); (2) CHANGES_REQUIRED (0 blocker, 2
 | SF-R2-06 | minor | C11 rule | Disk test-API comment not in the package doc | move into package doc | open → repair round 1 |
 | SF-R2-07 | note | C-01 doc | Comment says "never iterates a map" | reword | open → repair round 1 |
 | SF-R2-08 | note | AC-12 | `tornsOf` looks only at `f`, `f.tmp`; junk inode can come back torn under `f.tmp` | no effect on the check of `f`; optional | open → repair round 1 |
+
+Repair round 1: code commit 5156e6c (candidate 4fdff55). Dispositions after round 2 are in the round 2 table below.
+
+### Round 2 — candidate 4fdff55 (code 5156e6c), base 6707574
+Reviewer: one new `proven:reviewer` (Opus), agent ade616654d0f9b101, delivery session 2. Scope: each round 1 finding against the repair delta 6b34af1..5156e6c; both majors traced again with their counterexamples; six new counterexamples on the byte-range set and the lost set traced by hand against R-05, R-06, C5, C11; new defects of the repair (C-01, C-04, ADR-0003, races, edge inputs, dead code); AC-01..AC-13 coverage of the full candidate. Inputs: goal r5, contracts r15 (C2, C5, C8, C11), design.md, round 1 table, `review-evidence-r2.md`, `evidence/review-diff-r2-repair.patch` (sha256 86d02209…8f54), `evidence/review-diff-r2-full.patch` (sha256 00732eae…06ed), evidence logs. No author rationale given. Limits stated by the reviewer: ADR texts and the threat model text not read again (layering and the `go` rule rely on `internal/archtest` in C.test; round 1 read them); the logs of vuln, secrets, fuzz-long, demo-smoke, compose-smoke not opened (recorded exit 0).
+Identity: HEAD ffb1a8a before and after the review; `git diff --stat 4fdff55 HEAD -- . ':!proven'` empty (coordinator).
+Verdict: PASS — 0 blocker, 0 major, 0 minor, 3 notes. The candidate is minimal: each added function of the byte-range set is used; no speculative or dead code; no later-task behavior (C-02).
+
+| ID | Severity | Req / AC | Finding (short) | Disposition |
+|---|---|---|---|---|
+| SF-R2-01 | major | R-05, AC-09 (c) | hull of unsynced range | fixed: byte-range set (`disk.go:98-167, 557-561, 716-753`); test `disk_test.go:807` fails on 6b34af1 |
+| SF-R2-02 | major | R-05, R-06 | lost bytes stay after rewrite | fixed: write removes its bytes from the lost set (`disk.go:560`); test `disk_test.go:856` fails on 6b34af1 |
+| SF-R2-03 | minor | AC-11 | fault by number on wrong op | fixed (`disk.go:330`; test `:910`) |
+| SF-R2-04 | minor | AC-11 | deleted inode comes back | fixed (`disk.go:688-692`; test `:932`) |
+| SF-R2-05 | minor | AC-09, AC-11 | missing tests | fixed (tests `:948`, `:970`, `:1002`, `:1024`) |
+| SF-R2-06, SF-R2-07 | minor, note | doc | test-API doc, map wording | fixed (`sim.go:40-56`, `disk.go:17-19`) |
+| SF-R2-08 | note | AC-12 | `tornsOf` scope | not done; accepted by the reviewer: a rename records the new temp inode, so the junk inode cannot reach `f` |
+| SF-R1-01 | minor | R-04 | crash reason order | fixed (`faults.go:211-220`; tests `faults_test.go:595, 630`) |
+| SF-R1-02 | minor | AC-05 | limit boundary | fixed (test `:663`) |
+| SF-R1-03 | minor | R-04 | tie rule | fixed (test `:680`) |
+| SF-R1-04 | minor | AC-07 | first action at restart | mostly fixed (time and record kind, `:524-535`); height not decoded → SF-R3-02 |
+| SF-R1-05 | note | AC-06 | record counts | fixed (`runner_test.go:31-41`) |
+| SF-R1-06 | note | R-01 | NaN, overflow | fixed (`faults.go:76, 79, 39-43`; test `:704`) |
+| SF-R1-07..09 | note | doc, minimality | crash at 0, hash guard, observer doc | fixed |
+| SF-R3-01 | note | R-05, R-06 (RISK-20) | after `OpenWrite(truncate)`, write, failed `Sync`, then a nil `Sync`, the model restores old synced bytes inside the truncated range (`disk.go:584-599`, `:420-424`); R-05 does not pin this case; the path needs a second `Sync` after a failed one, which C5 forbids | recorded as a residual of RISK-20 (history 2026-12-11); no AC affected; no change in this task |
+| SF-R3-02 | note | AC-07 | proposal height not decoded in the proposer branch | recorded; low risk (node unchanged, C-03); no change |
+| SF-R3-03 | note | doc | package doc omits "bytes of a failed `Sync` not written again" | recorded; no change (wording only; wal-signguard contract can cite R-05 and R-06 directly) |
+
+Coordinator decision on the notes: notes do not stop `done` (delivery policy section 7). A code change for a note would invalidate the full regression run for no requirement gain.
