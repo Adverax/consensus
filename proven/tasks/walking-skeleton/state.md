@@ -1,6 +1,7 @@
 # Task state: walking-skeleton
 
-Status: review
+Status: done
+Previous status: review (2026-12-10; owner core review Q-066)
 Previous status: in-progress (2026-12-10)
 Previous status: ready (Q-059, 2026-12-10)
 Last updated: 2026-12-10
@@ -77,6 +78,6 @@ Not added / removed as not necessary: unread diagnostic fields (WS-R1-09); the w
 Last durable refs: candidate 533e4d1 on `task/walking-skeleton`; records committed up to b81c331 and this update. Old pre-rewrite head a30ec32 in the reflog only.
 
 ## Blockers and next action
-Waits for the owner: AC-16 — owner review of the core part (`internal/consensus`), OQ-37. After the answer: record it, run the done gate, set `done`, merge into local `main`, open the ratification batch (OQ-35).
+Done. AC-16 accepted by the owner (Q-066). Done gate exit 0 on candidate 533e4d1. Next: merge `task/walking-skeleton` into local `main` (fast-forward; no push); ratification batch OQ-35 (RAT-11, RAT-12) waits for the owner; then factory readiness (`/proven:elicit factory`, profile r4 with Q-065).
 
 Resume: `/proven:deliver walking-skeleton` from a new Opus session in the specified checkout.
