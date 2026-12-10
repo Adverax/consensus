@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "message-validation",
+  "evidence": [],
+  "base": {
+    "commit": "7e2c3c5e92a95ce4e6d533ad2d4e9f31d409ab49"
+  },
+  "contract": {
+    "revision": 4,
+    "approval": "mandate r5"
+  }
+}

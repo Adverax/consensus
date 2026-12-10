@@ -11,7 +11,7 @@ Parked by: `OQ-` IDs, or `-`.
 | Task ID | Milestone | Features / scenarios | Depends on | Status | Parked by |
 |---|---|---|---|---|---|
 | walking-skeleton | M0 | F-01, F-04, F-10, F-11, F-15, F-21 (parts); S-02, S-04 | - | done | - |
-| message-validation | M1 | F-04; S-F4 | walking-skeleton | ready | - |
+| message-validation | M1 | F-04; S-F4 | walking-skeleton | in-progress | - |
 | sim-faults | M1 | F-10; S-03, S-04, S-F5, S-F6 | walking-skeleton | planned | - |
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | planned | - |
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | planned | - |
