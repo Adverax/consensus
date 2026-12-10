@@ -1,6 +1,6 @@
 # Shared interface contracts (v1)
 
-Status: accepted (delegated) — revision 13 = revision 12 (RAT-11, pending ratification) plus two clarifications found in slice S3 (section "Clarifications (revision 13)"); coordinator under the standing delegation (Q-024), RAT-12, 2026-12-10, pending owner ratification
+Status: accepted (mandate) — revision 14 = revision 13 plus the exact body layouts of `Tx`, `BlockRequest` and `BlockResponse` (section "Body layouts (revision 14)"); coordinator under the factory mandate (profile r5), task message-validation, RAT-13..RAT-16, 2026-12-10, pending owner ratification. Revision 13: accepted (delegated) — revision 12 (RAT-11, pending ratification) plus two clarifications found in slice S3 (section "Clarifications (revision 13)"); coordinator under the standing delegation (Q-024), RAT-12, 2026-12-10, pending owner ratification
 Date: 2026-12-09
 Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
 Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
@@ -142,6 +142,12 @@ The decoder rejects trailing bytes, flag values other than 0 or 1, unknown kinds
 ### Clarifications (revision 13, walking skeleton)
 1. C6: at height 0 (no committed block), `last_block_hash` is the genesis hash (C10), the same value that `BlockStore.LastHash()` gives.
 2. C9: `timeouts` is `{base_ms, delta_ms}`; the same base and delta apply to the propose, prevote and precommit steps (C1 inv. 9). Later tasks can split them per step with a new contract revision.
+
+### Body layouts (revision 14, task message-validation; frozen by its golden vectors)
+Line 6 lets later tasks give exact field lists. These layouts add detail to the C4 types. They do not change the frame header, `Proposal`, `Vote`, `Hello`, C3 or C10. Each value has exactly one encoding. Each decoder rejects trailing bytes.
+1. `Tx` body = `u32 len | bytes`. `len` = body length − 4, and `len` ≥ 1. This is the same form as one entry of the C10 transaction list. The content is opaque; the kv-app task sets the content and its limits (C10). In this revision, the only upper size limit is MaxFrameSize (RAT-13, RAT-14).
+2. `BlockRequest` body = `u64 height`, exactly 8 bytes, any value (one height, T-32). A node answers each request as C2 says, also height 0, with `found` = 0 when it has no block (RAT-16).
+3. `BlockResponse` body = `u64 height | u8 found`, then: if `found` = 0, no more bytes, and `height` can be any value; if `found` = 1, the C10 block encoding, then the C10 standalone commit encoding. The decoder rejects `found` other than 0 or 1, and for `found` = 1 a block height ≠ `height` or a commit height ≠ `height` (so `found` = 1 has `height` ≥ 1, because the C10 decoders reject height 0). The decoder does not check signatures, the hash link or `VerifyCommit`; the sync acceptance rules of C2 do (RAT-15).
 
 ## C5. WAL and block files (atomic file replacement, owner Q-046)
 Atomic procedure `WriteAtomic(dir, name, content)`:

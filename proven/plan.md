@@ -11,7 +11,7 @@ Parked by: `OQ-` IDs, or `-`.
 | Task ID | Milestone | Features / scenarios | Depends on | Status | Parked by |
 |---|---|---|---|---|---|
 | walking-skeleton | M0 | F-01, F-04, F-10, F-11, F-15, F-21 (parts); S-02, S-04 | - | done | - |
-| message-validation | M1 | F-04; S-F4 | walking-skeleton | planned | - |
+| message-validation | M1 | F-04; S-F4 | walking-skeleton | ready | - |
 | sim-faults | M1 | F-10; S-03, S-04, S-F5, S-F6 | walking-skeleton | planned | - |
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | planned | - |
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | planned | - |
@@ -33,5 +33,15 @@ Parked by: `OQ-` IDs, or `-`.
 
 `design-doc` (F-17) is outside the mandate scope: the owner writes it (Q-019); it stays in the profile task sequence, not in this plan.
 
+## Carried checks
+Checks that a task contract gives to a later task (mandate decisions; the later contract must include them):
+| Check | From | To | Source |
+|---|---|---|---|
+| T-09 simulation check: a vote at height h+10^9 from a Byzantine sender gives no core input and no buffer entry, and the honest nodes keep their progress | message-validation (goal r3, non-goals) | byzantine-nodes | threat model T-09; RAT-17 |
+| T-01 / S-F4 simulation check: a Byzantine validator sends messages with bad signatures; the honest core gets no input from them and the honest state does not change | message-validation (goal r4, non-goals) | byzantine-nodes | threat model T-01; profile S-F4; RAT-17 |
+| T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
+
 ## Change history
+- 2026-12-10 — message-validation `ready` (goal r4, issued under the mandate).
+- 2026-12-10 — §Carried checks added (message-validation contract, RAT-17, mandate decision); no sequence or dependency change.
 - 2026-12-10 — first plan (draft), from the task sequence of the profile and `proven/architecture/skeleton.md` §Proposed task sequence; approved with the mandate (owner Q-068, OQ-39; sha256 cffbf3e4032398906a89d445d4754e814da02d2a8fd6febce7bb72b0698bad86).

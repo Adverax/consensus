@@ -216,7 +216,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | # | Task ID | Title | Status |
 |---|---|---|---|
 | 1 | walking-skeleton | Walking skeleton: build, tools, sim and 4 TCP nodes reach height ≥ 1 | done |
-| 2 | message-validation | Message validation and wire v1 | planned |
+| 2 | message-validation | Message validation and wire v1 | ready |
 | 3 | sim-faults | Simulation faults, GST, sim disk, crash hooks | planned |
 | 4 | consensus-core | Consensus core: Algorithm 1, locks, timeouts, rotation | planned |
 | 5 | lock-properties | Lock properties and adversarial schedules | planned |
