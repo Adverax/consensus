@@ -12,7 +12,7 @@ A BFT consensus node in Go (module `github.com/adverax/consensus`), standard lib
 - Tests: `go test -race ./...` (`make test`); on Linux in the pinned golang container: `make test-linux`.
 - Static checks and security baseline: `make check` (gofmt, vet, staticcheck, stdlib guard), `make vuln`, `make secrets`. `make tools` installs the pinned tool versions.
 - Fuzz: `make fuzz FUZZTIME=30s`.
-- Simulation: `go run ./cmd/sim -seed 42`, `go run ./cmd/sim -mode quick|full [-seeds k] [-base n]` (`make sim-full`). Exit codes: 0 pass, 1 invariant failure, 2 usage.
+- Simulation: `go run -buildvcs=true ./cmd/sim -seed 42`, `go run -buildvcs=true ./cmd/sim -mode quick|full [-seeds k] [-base n]` (`-buildvcs=true` stamps the commit into the repeat line) (`make sim-full`). Exit codes: 0 pass, 1 invariant failure, 2 usage.
 - Local cluster: `make demo` (4 processes on 127.0.0.1, keys in the ignored `.demo/`, status on `127.0.0.1:27000..27003/status`). End-to-end checks: `make demo-smoke`, `make compose-smoke` (needs Docker; the e2e tests have the build tag `e2e`).
 - File system check (ADR-0005) on a Docker named volume: `make fscheck`.
 - Keys and genesis: `consensusctl keygen --n <n> --out <dir>`. Never commit keys or demo data.
