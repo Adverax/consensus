@@ -76,3 +76,29 @@ Reviewer: new `proven:reviewer` (Opus by definition), agent abb88d0bbb4aef860. C
 Coordinator check (2026-12-10): r5 contains only the round 4 remedies above, each the reviewer's smallest remedy. No requirement, AC selection, constraint or assumption selection changed, so the round 4 PASS covers r5 (precedent: message-validation r4). r5 sha256 before the status change: bab0d3c9b97f54f42d77bbfefdccc16487f918d999806587d2b29ddf7f918e11.
 
 Residual risks and unverified checks: RISK-20 (disk model fidelity; reduce); RISK-01 (open until AC-06 evidence); a restarted proposer signs its proposal again before wal-signguard (no sign guard yet; expected; the invariants task can flag it); RAT-18..RAT-25 pending owner ratification; C-06 contracts r15 owed before `done`.
+
+## Last review of the integrated candidate (delivery)
+
+### Round 1 — candidate 777e48c (code 6b34af1), base 6707574
+Reviewers: two new `proven:reviewer` (Opus), concern areas that do not overlap: (1) network faults, GST, crash hooks, time limit, determinism (`internal/sim/{sim.go,faults.go,faults_test.go}`, `internal/sim/runner/runner_test.go`); (2) disk port and disk model (`internal/wal/disk.go`, `internal/sim/disk*.go`, `internal/archtest/arch_test.go`). Inputs: goal r5, contracts r15 (C2, C5, C8, C11), design.md, ADR-0002, ADR-0003, skeleton.md row "Crash/restart", evidence package `review-evidence.md` and `evidence/review-diff.patch` (sha256 22accd52…c442). No author rationale given.
+Area verdicts: (1) PASS (0 blocker, 0 major); (2) CHANGES_REQUIRED (0 blocker, 2 major). Consolidated verdict (coordinator): CHANGES_REQUIRED, 0 blocker, 2 major. Both reviewers: no speculative or dead code; no later-task behavior (C-02); C11 port matches exactly; happy path unchanged (C-04, seed 42 digest and 267 events equal to the walking-skeleton evidence).
+
+| ID | Severity | Req / AC | Finding (short) | Remedy | Disposition |
+|---|---|---|---|---|---|
+| SF-R1-01 | minor | R-04 | A crash schedule changes observer loss records before the crash: `down(to, at)` is tested before partition and rate, so a send at 290 ms lost by partition is reported late with reason crash (faults.go:197-206) | test crash last; test with partition or loss rate + crash, compare pre-crash records | open → repair round 1 |
+| SF-R1-02 | minor | AC-05, A-08 | Time-limit boundary not tested (`>=` → `>` mutant survives) | crashes at 499 ms and 500 ms in the limited run | open → repair round 1 |
+| SF-R1-03 | minor | R-04 tie rule | No test of crash/restart before other events at the same time (deleting `first()` survives) | crash a non-proposer at its 1 s propose timer | open → repair round 1 |
+| SF-R1-04 | minor | AC-07 | First action at restart: proposal not decoded, `At == restart` not asserted | decode height, assert time | open → repair round 1 |
+| SF-R1-05 | note | AC-06 | Runner test uses other seeds and does not count crash/restart records | count records | open → repair round 1 |
+| SF-R1-06 | note | R-01 | NaN rates accepted; very large delays can overflow; touching crash windows refused | refuse NaN and overflow; keep touching-window refusal (stricter, documented) | open → repair round 1 |
+| SF-R1-07 | note | doc | Crash at time 0 comes after `Start` actions | document or require `At > 0` | open → repair round 1 |
+| SF-R1-08 | note | minimality | Frame SHA-256 computed with no observer | guard on observer | open → repair round 1 |
+| SF-R1-09 | note | doc | Observer not safe for parallel seeds | document per-run use | open → repair round 1 |
+| SF-R2-01 | major | R-05, AC-09 (c) | Unsynced range kept as one hull: synced bytes not written again inside it are torn (counterexample: synced `AAAAAAAAAA`, append `BBBB`, `OpenWrite` write `XY`, PL zero → 14 zero bytes; expected `\0\0AAAAAAAA\0\0\0\0`) | track the written byte set; AC-09 (c) test with a gap, zero and garbage | open → repair round 1 |
+| SF-R2-02 | major | R-05, R-06 | Bytes of a failed `Sync` stay "lost" after a later rewrite and good `Sync` (counterexample: `EEEE` durable, `DDDD` + SyncLost, `OpenWrite` `NNNNNNNN`, `Sync` nil, PL → `NNNN\0\0\0\0`; expected `NNNNNNNN`) | a later write removes bytes from the lost set; AC-10 variant | open → repair round 1 |
+| SF-R2-03 | minor | AC-11, A-07 | `Fault{N>0, Op: OpSync, Mode: SyncLost}` hitting a Write returns (0, nil) | with `N > 0` and `Op` set, require the op to match | open → repair round 1 |
+| SF-R2-04 | minor | AC-11 | `Delete` after an unsynced rename: the inode comes back under its old name after PL | drop gone inodes at PL | open → repair round 1 |
+| SF-R2-05 | minor | AC-09 (a)/(d), AC-11 | Missing tests: seeded directory choice coverage; PC after OpenWrite/truncate and failed-Sync sequences; Write fault by number; durable truncation | add the tests; mutation check `seededChoice` returns all | open → repair round 1 |
+| SF-R2-06 | minor | C11 rule | Disk test-API comment not in the package doc | move into package doc | open → repair round 1 |
+| SF-R2-07 | note | C-01 doc | Comment says "never iterates a map" | reword | open → repair round 1 |
+| SF-R2-08 | note | AC-12 | `tornsOf` looks only at `f`, `f.tmp`; junk inode can come back torn under `f.tmp` | no effect on the check of `f`; optional | open → repair round 1 |
