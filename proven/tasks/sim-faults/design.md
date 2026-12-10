@@ -1,6 +1,6 @@
 # sim-faults: design of the disk port and the sim disk model
 
-Status: accepted (mandate) — coordinator, 2026-12-10, from the `proven:architect` design of delivery session 1. The port part is normative in `proven/architecture/contracts.md` r15 §C11 (RAT-26). This file gives the test API of the sim disk model. The test API is internal to the sim (goal r5 §Interface contracts); the implementer can change names if the behavior stays.
+Status: accepted (mandate) — coordinator, 2026-12-10, from the `proven:architect` design of delivery session 1. The port part is normative in `proven/architecture/contracts.md` r15 §C11 (RAT-27; first written as RAT-26). This file gives the test API of the sim disk model. The test API is internal to the sim (goal r5 §Interface contracts); the implementer can change names if the behavior stays.
 
 ## Placement
 - Port: `internal/wal/disk.go` (`wal.Disk`, `wal.File`, `wal.Dir`), exactly as contracts r15 §C11.
