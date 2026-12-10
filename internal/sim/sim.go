@@ -1,7 +1,38 @@
 // Package sim runs n = 4 honest validators on one goroutine with a virtual
-// clock and a seeded event queue (contract C8, ADR-0002). It injects no faults
-// in the walking skeleton; message delays are random but seeded, so one seed
-// gives one run and one event digest.
+// clock and a seeded event queue (contract C8, ADR-0002). Message delays are
+// random but seeded, so one seed and one fault configuration give one run and
+// one event digest.
+//
+// Fault configuration. Config.Faults (type Faults) sets, all from the seed:
+// the pre-GST delay range (Delay), an optional GST with Delta (HasGST, GST,
+// Delta), the loss rate before and after GST (PreLoss, PostLoss), partitions
+// with half-open intervals [Start, End) (Partitions), a crash and restart
+// schedule with the crash type PC or PL (Crashes, CrashProcess, CrashPower)
+// and a virtual-time limit (TimeLimit). The zero value is no fault. A
+// configuration with no defined meaning (a partition active at or after GST,
+// groups that overlap or do not cover all nodes, GST without Delta >= 1 ms,
+// and so on) is refused before the run: Result.Failure is "usage".
+//
+// Network model. A message to one receiver is delivered at most one time, at
+// least 1 ms after its send. It is lost if its send time or its drawn delivery
+// time is in an active partition between the two nodes, or in the crash window
+// of the receiver, or by the loss rate. After GST the delay is in [1 ms, Delta]
+// and a message arrives not later than max(send, GST) + Delta. The model
+// (type network) has no queue and no node, so a unit test drives it with
+// synthetic sends.
+//
+// Observer. Config.Observer is a test hook. It gets an Observation for each
+// send, delivery, loss (with the reason and the drawn delivery time), timer
+// schedule and fire, crash and restart. It must not change the run. A send
+// before a crash whose drawn delivery time is in the crash window is a loss that
+// the observer sees at that delivery time (with the send time in At), so the
+// records before the crash are the records of the run without the crash.
+//
+// Restart seam. A crash and a restart are queue events, ordered before the
+// other events of the same virtual time. A crash discards the timers of the
+// node instance; a restart builds a new node with node.New on the same block
+// store and WAL, and calls Node.Start. The digest has a record for each crash
+// (time, node, type) and each restart (time, node).
 package sim
 
 import (
@@ -44,6 +75,8 @@ type Config struct {
 	Seed         uint64
 	Scenario     string
 	TargetHeight types.Height // each node must commit this height
+	Faults       Faults       // the zero value is no fault
+	Observer     func(Observation)
 }
 
 // Result is the outcome of one run.
@@ -62,6 +95,8 @@ type eventKind byte
 const (
 	evDeliver eventKind = iota + 1
 	evTimer
+	evCrash
+	evRestart
 )
 
 // Record kinds of the event digest (C8). Inputs and timer fires, then one kind
@@ -74,6 +109,8 @@ const (
 	recSendOther   byte = 0x13 // any other frame type sent by the node
 	recSchedule    byte = 0x20 // ScheduleTimeout: H, R, Step, Delay
 	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
+	recCrash       byte = 0x40 // crash: the crash type
+	recRestart     byte = 0x41 // restart
 	recFinal       byte = 0xFF
 )
 
@@ -82,15 +119,30 @@ type event struct {
 	seq   uint64
 	kind  eventKind
 	node  int
+	from  int // sender of a delivery
 	frame []byte
 	timer node.TimerEvent
+	inst  uint64 // node instance that scheduled the timer
+	crash CrashType
+	// doomed: the delivery is in a crash window of the receiver, so it is a loss; sent is the send time.
+	doomed bool
+	sent   time.Duration
 }
 
 type queue []event
 
+// Crash and restart events come before the other events of the same time.
+func (e event) first() bool { return e.kind == evCrash || e.kind == evRestart }
+
 func (q queue) Len() int { return len(q) }
 func (q queue) Less(i, j int) bool {
-	return q[i].at < q[j].at || (q[i].at == q[j].at && q[i].seq < q[j].seq)
+	if q[i].at != q[j].at {
+		return q[i].at < q[j].at
+	}
+	if q[i].first() != q[j].first() {
+		return q[i].first()
+	}
+	return q[i].seq < q[j].seq
 }
 func (q queue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
 func (q *queue) Push(x any)   { *q = append(*q, x.(event)) }
@@ -102,14 +154,19 @@ func (q *queue) Pop() any {
 }
 
 type sim struct {
-	rng    *rand.Rand
+	net    *network
 	now    time.Duration // virtual time
 	seq    uint64
 	q      queue
 	digest hash.Hash
 	nodes  [nodes]*node.Node
 	stores [nodes]*chain.MemStore
+	wals   [nodes]*wal.Mem
+	inst   [nodes]uint64 // node instance; a crash starts a new one
+	vs     types.ValidatorSet
+	keys   [nodes]ed25519.PrivateKey
 	events int
+	obs    func(Observation)
 	// onRecord is a test hook: it sees each digest record before it is hashed.
 	onRecord func(kind byte, node int, data []byte)
 }
@@ -119,41 +176,74 @@ func Run(cfg Config) Result { return run(cfg, nil) }
 
 // run is Run with an optional observer of the digest records (tests only).
 func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
+	_, res := runSim(cfg, onRecord)
+	return res
+}
+
+// observe gives an observation to the test hook.
+func (s *sim) observe(o Observation) {
+	if s.obs != nil {
+		s.obs(o)
+	}
+}
+
+// build makes a node instance on the stores of node i (a restart uses the same stores).
+func (s *sim) build(i int) *node.Node {
+	return node.New(
+		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: 4, Consensus: consensus.Config{
+			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
+			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
+			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
+		}},
+		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.wals[i],
+			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+}
+
+// runSim is run that also gives the sim (tests only).
+func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, Result) {
 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
 	if cfg.Scenario != ScenarioHappy {
 		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
-		return res
+		return nil, res
 	}
-	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New(), onRecord: onRecord}
-	vs, keys := validators(cfg.Seed)
-	gen, err := types.GenesisHash(chainID, vs)
+	if err := cfg.Faults.validate(nodes); err != nil {
+		res.Failure, res.Detail = "usage", "faults: "+err.Error()
+		return nil, res
+	}
+	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
+	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer}
+	var keys [nodes]ed25519.PrivateKey
+	s.vs, keys = validators(cfg.Seed)
+	s.keys = keys
+	gen, err := types.GenesisHash(chainID, s.vs)
 	if err != nil {
 		res.Failure, res.Detail = "internal", err.Error()
-		return res
+		return nil, res
 	}
 	for i := range s.nodes {
 		s.stores[i] = chain.NewMemStore(gen)
-		s.nodes[i] = node.New(
-			node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: vs, BufferRounds: 4, Consensus: consensus.Config{
-				ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
-				PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
-				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
-			}},
-			node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i}, Clock: s, WAL: wal.NewMem(),
-				Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
+		s.wals[i] = wal.NewMem()
+		s.nodes[i] = s.build(i)
 	}
 
-	fail := func(inv, detail string) Result {
+	fail := func(inv, detail string) (*sim, Result) {
 		res.Failure, res.Detail = inv, detail
-		return s.finish(res)
+		return s, s.finish(res)
 	}
 	for i, n := range s.nodes {
 		if err := n.Start(); err != nil {
 			return fail(InvNodeAlive, fmt.Sprintf("node %d: %v", i, err))
 		}
 	}
+	for _, c := range cfg.Faults.Crashes {
+		s.schedule(c.At, event{kind: evCrash, node: c.Node, crash: c.Type})
+		if c.RestartAt != 0 {
+			s.schedule(c.RestartAt, event{kind: evRestart, node: c.Node})
+		}
+	}
+	limit := cfg.Faults.TimeLimit
 	for !s.reached(cfg.TargetHeight) {
-		if len(s.q) == 0 || s.events >= maxEvents {
+		if len(s.q) == 0 || s.events >= maxEvents || (limit > 0 && s.q[0].at >= limit) {
 			return fail(InvLiveness, fmt.Sprintf("heights %v after %d events", s.heights(), s.events))
 		}
 		e := heap.Pop(&s.q).(event)
@@ -161,11 +251,29 @@ func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
 		var err error
 		switch e.kind {
 		case evDeliver:
+			if e.doomed {
+				s.observe(Observation{Kind: ObsLoss, At: e.sent, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame)), Reason: LossCrash, DeliverAt: e.at})
+				continue
+			}
+			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame))})
 			s.record(recDeliver, e.node, sum(e.frame))
 			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
 		case evTimer:
+			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
+				continue
+			}
+			s.observe(Observation{Kind: ObsFire, At: s.now, Node: e.node, Timer: e.timer})
 			s.recordTimerFire(e.node, e.timer)
 			err = s.nodes[e.node].OnTimer(e.timer)
+		case evCrash:
+			s.observe(Observation{Kind: ObsCrash, At: s.now, Node: e.node, Crash: e.crash})
+			s.record(recCrash, e.node, []byte{byte(e.crash)})
+			s.inst[e.node]++
+		case evRestart:
+			s.observe(Observation{Kind: ObsRestart, At: s.now, Node: e.node})
+			s.record(recRestart, e.node, nil)
+			s.nodes[e.node] = s.build(e.node)
+			err = s.nodes[e.node].Start()
 		}
 		if err != nil {
 			return fail(InvNodeAlive, fmt.Sprintf("node %d: %v", e.node, err))
@@ -180,7 +288,7 @@ func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
 			}
 		}
 	}
-	return s.finish(res)
+	return s, s.finish(res)
 }
 
 func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
@@ -281,11 +389,6 @@ func (s *sim) schedule(after time.Duration, e event) {
 	heap.Push(&s.q, e)
 }
 
-// delay is the message latency: 1 ms to 20 ms, from the seeded generator.
-func (s *sim) delay() time.Duration {
-	return time.Millisecond + time.Duration(s.rng.Int64N(int64(19*time.Millisecond)))
-}
-
 // Now is the virtual time, for logs only.
 func (s *sim) Now() time.Time { return time.Unix(0, 0).Add(s.now) }
 
@@ -297,7 +400,7 @@ type simNet struct {
 // Send records one send action and queues the delivery.
 func (n *simNet) Send(to types.ValidatorIndex, frame []byte) {
 	n.s.recordSend(n.self, frame)
-	n.s.deliver(to, frame)
+	n.s.deliver(n.self, to, frame)
 }
 
 // Broadcast records one send action (the core action is one broadcast) and
@@ -306,13 +409,23 @@ func (n *simNet) Broadcast(frame []byte) {
 	n.s.recordSend(n.self, frame)
 	for i := 0; i < nodes; i++ {
 		if i != n.self {
-			n.s.deliver(types.ValidatorIndex(i), frame)
+			n.s.deliver(n.self, types.ValidatorIndex(i), frame)
 		}
 	}
 }
 
-func (s *sim) deliver(to types.ValidatorIndex, frame []byte) {
-	s.schedule(s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
+// deliver asks the network model for the fate of one send and queues the delivery.
+func (s *sim) deliver(from int, to types.ValidatorIndex, frame []byte) {
+	r := s.net.route(s.now, from, int(to))
+	h := [32]byte(sum(frame))
+	s.observe(Observation{Kind: ObsSend, At: s.now, Node: int(to), From: from, Frame: h, DeliverAt: r.at})
+	if r.lost && !r.late {
+		s.observe(Observation{Kind: ObsLoss, At: s.now, Node: int(to), From: from, Frame: h, Reason: r.reason, DeliverAt: r.at})
+		return
+	}
+	// A send before a crash with the delivery in the crash window is lost at the
+	// delivery time, so that the run before the crash is the same (R-04).
+	s.schedule(r.at-s.now, event{kind: evDeliver, node: int(to), from: from, frame: frame, doomed: r.late, sent: s.now})
 }
 
 // Reply has no caller in the skeleton (BlockResponse is a later task).
@@ -321,11 +434,13 @@ func (n *simNet) Reply(node.ConnID, []byte) {}
 type simTimers struct {
 	s    *sim
 	self int
+	inst uint64 // the node instance that owns the timers
 }
 
 func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
+	t.s.observe(Observation{Kind: ObsSchedule, At: t.s.now, Node: t.self, DeliverAt: t.s.now + d, Timer: ev})
 	t.s.recordSchedule(t.self, d, ev)
-	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev})
+	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev, inst: t.inst})
 }
 
 // recStore records the Decide action of the core: the node appends the block

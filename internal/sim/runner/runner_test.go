@@ -3,10 +3,39 @@ package runner
 import (
 	"flag"
 	"math/rand/v2"
+	"reflect"
 	"testing"
+	"time"
 
 	"github.com/adverax/consensus/internal/sim"
 )
+
+// AC-06 (R-03): the seeds of a fault run give the same results in parallel as
+// one by one. The configuration is the one of the AC-06 test in package sim.
+func TestAC06_ParallelFaultRuns(t *testing.T) {
+	ms := time.Millisecond
+	cfg := sim.Config{Scenario: sim.ScenarioHappy, TargetHeight: 10, Faults: sim.Faults{
+		Delay: sim.Delay{Min: ms, Max: 300 * ms}, HasGST: true, GST: 3 * time.Second, Delta: 20 * ms,
+		PreLoss: 0.05, PostLoss: 0.05, TimeLimit: 10 * time.Second,
+		Partitions: []sim.Partition{{Groups: [][]int{{0, 1}, {2, 3}}, Start: 500 * ms, End: time.Second}},
+		Crashes: []sim.Crash{
+			{Node: 2, At: 300 * ms, Type: sim.CrashProcess, RestartAt: 600 * ms},
+			{Node: 3, At: 400 * ms, Type: sim.CrashPower, RestartAt: 800 * ms},
+		},
+	}}
+	const first, count = 100, 12
+	parallel := Run(first, count, cfg)
+	for i, r := range parallel {
+		c := cfg
+		c.Seed = first + uint64(i)
+		if single := sim.Run(c); !reflect.DeepEqual(single, r) {
+			t.Errorf("seed %d: parallel %+v, single %+v", c.Seed, r, single)
+		}
+		if r.Failure == "usage" || r.Failure == "internal" {
+			t.Errorf("seed %d: %s: %s", r.Seed, r.Failure, r.Detail)
+		}
+	}
+}
 
 var base = flag.Uint64("base", 0, "base seed of the quick-mode test (0: random); repeat a run with the printed value")
 
