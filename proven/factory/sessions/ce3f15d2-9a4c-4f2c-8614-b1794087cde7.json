@@ -1,0 +1,71 @@
+{
+  "prompt": "/proven:deliver sim-faults --factory",
+  "startedAt": 1796939794918,
+  "endedAt": 1796940490585,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a39492d3117abf8d5",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "abb6bea9ba7d1e704",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ade616654d0f9b101",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a6ae9e3ac39e55415",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 5.3550952999999994,
+  "denials": [
+    {
+      "at": "2026-12-10T21:56:38.814Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Count lines of the reference files\"}",
+      "reason": "variable or ~ in the arguments of wc"
+    },
+    {
+      "at": "2026-12-10T22:05:42.687Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '13p;32p' proven/risks.md | cut -c1-400; tail -4 proven/risks.md | cut -c1-200; sed -n '1,16p' proven/plan.md; sed -n '40,50p' proven/plan.md | cut -c1-200\",\"description\":\"Read risk rows and plan\"}",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-10T22:07:10.218Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run sim-faults --id SMOKE.build --kind check -- go build ./... 2>&1 | tail -5; echo \\\"exit=${pipestatus[1]}\\\"\"}",
+      "reason": "command not readable (variable in a command position)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "ce3f15d2-9a4c-4f2c-8614-b1794087cde7"
+}

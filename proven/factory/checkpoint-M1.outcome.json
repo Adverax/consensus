@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "release",
+  "task": "M1",
+  "status": "done",
+  "candidate": "8d95e31a08785c186786da5f1781ba963be445a9",
+  "owner_queue": ["OQ-42"],
+  "ratification": ["RAT-11", "RAT-12", "RAT-13", "RAT-14", "RAT-15", "RAT-16", "RAT-17", "RAT-18", "RAT-19", "RAT-20", "RAT-21", "RAT-22", "RAT-23", "RAT-24", "RAT-25", "RAT-26", "RAT-27"],
+  "reason": "M1 checkpoint: no staging exists (NG-07), so nothing was deployed; the local stack starts with `make demo`; the trunk code equals 7f3ca66, where the smoke set passed; the 17 pending ratification rows are batched in OQ-42."
+}
