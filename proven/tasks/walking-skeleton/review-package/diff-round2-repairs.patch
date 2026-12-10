@@ -1,0 +1,326 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 7776ded..0004d0a 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -12,7 +12,7 @@ A BFT consensus node in Go (module `github.com/adverax/consensus`), standard lib
+ - Tests: `go test -race ./...` (`make test`); on Linux in the pinned golang container: `make test-linux`.
+ - Static checks and security baseline: `make check` (gofmt, vet, staticcheck, stdlib guard), `make vuln`, `make secrets`. `make tools` installs the pinned tool versions.
+ - Fuzz: `make fuzz FUZZTIME=30s`.
+-- Simulation: `go run ./cmd/sim -seed 42`, `go run ./cmd/sim -mode quick|full [-seeds k] [-base n]` (`make sim-full`). Exit codes: 0 pass, 1 invariant failure, 2 usage.
++- Simulation: `go run -buildvcs=true ./cmd/sim -seed 42`, `go run -buildvcs=true ./cmd/sim -mode quick|full [-seeds k] [-base n]` (`-buildvcs=true` stamps the commit into the repeat line) (`make sim-full`). Exit codes: 0 pass, 1 invariant failure, 2 usage.
+ - Local cluster: `make demo` (4 processes on 127.0.0.1, keys in the ignored `.demo/`, status on `127.0.0.1:27000..27003/status`). End-to-end checks: `make demo-smoke`, `make compose-smoke` (needs Docker; the e2e tests have the build tag `e2e`).
+ - File system check (ADR-0005) on a Docker named volume: `make fscheck`.
+ - Keys and genesis: `consensusctl keygen --n <n> --out <dir>`. Never commit keys or demo data.
+diff --git a/Makefile b/Makefile
+index 311ce4d..22f307a 100644
+--- a/Makefile
++++ b/Makefile
+@@ -91,7 +91,7 @@ fuzz:
+ 
+ # Full mode (NFR-04): 1000 seeds, each to height 10, without the race detector.
+ sim-full:
+-	$(GO) run ./cmd/sim -mode full
++	$(GO) run -buildvcs=true ./cmd/sim -mode full
+ 
+ # `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
+ # processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.
+diff --git a/cmd/sim/main.go b/cmd/sim/main.go
+index f0f3ec7..cf63617 100644
+--- a/cmd/sim/main.go
++++ b/cmd/sim/main.go
+@@ -1,7 +1,7 @@
+ // Command sim runs the deterministic simulation (contract C8).
+ //
+-//	go run ./cmd/sim -seed <n> [-scenario <name>]
+-//	go run ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>]
++//	go run -buildvcs=true ./cmd/sim -seed <n> [-scenario <name>]
++//	go run -buildvcs=true ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>]
+ //
+ // Exit codes: 0 pass, 1 invariant failure, 2 usage or internal error.
+ package main
+@@ -86,7 +86,7 @@ func report(stdout, stderr io.Writer, results []sim.Result, scenario string) int
+ 			return 2
+ 		default:
+ 			code = 1
+-			fmt.Fprintf(stdout, "FAIL seed=%d scenario=%s invariant=%s\n  %s\n  repeat: go run ./cmd/sim -seed %d -scenario %s (%s, commit %s)\n",
++			fmt.Fprintf(stdout, "FAIL seed=%d scenario=%s invariant=%s\n  %s\n  repeat: go run -buildvcs=true ./cmd/sim -seed %d -scenario %s (%s, commit %s)\n",
+ 				r.Seed, r.Scenario, r.Failure, r.Detail, r.Seed, scenario, runtime.Version(), commit())
+ 		}
+ 	}
+@@ -96,8 +96,12 @@ func report(stdout, stderr io.Writer, results []sim.Result, scenario string) int
+ 	return code
+ }
+ 
+-func commit() string {
+-	if bi, ok := debug.ReadBuildInfo(); ok {
++// commit is the revision of the build. Plain `go run` does not stamp it, so
++// the repeat command and `make sim-full` use `go run -buildvcs=true`.
++func commit() string { return revision(debug.ReadBuildInfo()) }
++
++func revision(bi *debug.BuildInfo, ok bool) string {
++	if ok {
+ 		for _, s := range bi.Settings {
+ 			if s.Key == "vcs.revision" {
+ 				return s.Value
+diff --git a/cmd/sim/main_test.go b/cmd/sim/main_test.go
+index 59835fa..e9c0057 100644
+--- a/cmd/sim/main_test.go
++++ b/cmd/sim/main_test.go
+@@ -2,6 +2,7 @@ package main
+ 
+ import (
+ 	"bytes"
++	"runtime/debug"
+ 	"strings"
+ 	"testing"
+ 
+@@ -48,9 +49,13 @@ func TestReportPaths(t *testing.T) {
+ 	code := report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: sim.InvAgreement, Detail: "height 3: differ"}}, "happy")
+ 	got := out.String()
+ 	if code != 1 || !strings.HasPrefix(got, "FAIL seed=9 scenario=happy invariant=agreement\n") ||
+-		!strings.Contains(got, "repeat: go run ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
++		!strings.Contains(got, "repeat: go run -buildvcs=true ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
+ 		t.Errorf("invariant failure: exit %d, out %q", code, got)
+ 	}
++	// The commit in the line is the build revision when there is one.
++	if want := revision(debug.ReadBuildInfo()); !strings.Contains(got, "commit "+want+")") {
++		t.Errorf("repeat line has no commit %q: %q", want, got)
++	}
+ 	out.Reset()
+ 	errb.Reset()
+ 	code = report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: "internal", Detail: "boom"}}, "happy")
+@@ -58,3 +63,17 @@ func TestReportPaths(t *testing.T) {
+ 		t.Errorf("internal error: exit %d, out %q, err %q", code, out.String(), errb.String())
+ 	}
+ }
++
++// WS-R2-03: the revision comes from the build info; "unknown" only if it has none.
++func TestRevision(t *testing.T) {
++	bi := &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs", Value: "git"}, {Key: "vcs.revision", Value: "abc123"}}}
++	if got := revision(bi, true); got != "abc123" {
++		t.Errorf("revision %q, want abc123", got)
++	}
++	if got := revision(&debug.BuildInfo{}, true); got != "unknown" {
++		t.Errorf("no revision: %q", got)
++	}
++	if got := revision(nil, false); got != "unknown" {
++		t.Errorf("no build info: %q", got)
++	}
++}
+diff --git a/internal/runtime/runtime_test.go b/internal/runtime/runtime_test.go
+index d4813a3..10d8db7 100644
+--- a/internal/runtime/runtime_test.go
++++ b/internal/runtime/runtime_test.go
+@@ -1,9 +1,11 @@
+ package runtime
+ 
+ import (
++	"bytes"
+ 	"context"
+ 	"crypto/ed25519"
+ 	"crypto/rand"
++	"encoding/base64"
+ 	"encoding/hex"
+ 	"encoding/json"
+ 	"fmt"
+@@ -30,22 +32,33 @@ const (
+ type decisions struct {
+ 	mu  sync.Mutex
+ 	m   map[uint64]string
+-	log strings.Builder // every record of the node: message and attributes (T-17)
++	log bytes.Buffer // every record of the node, as the production JSON handler writes it (T-17)
++	js  slog.Handler // the production handler over log
+ }
+ 
+ func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
+-func (d *decisions) WithAttrs([]slog.Attr) slog.Handler       { return d }
+-func (d *decisions) WithGroup(string) slog.Handler            { return d }
+-func (d *decisions) Handle(_ context.Context, r slog.Record) error {
++func (d *decisions) WithAttrs(as []slog.Attr) slog.Handler {
++	d.mu.Lock()
++	defer d.mu.Unlock()
++	d.js = d.js.WithAttrs(as)
++	return d
++}
++func (d *decisions) WithGroup(g string) slog.Handler {
++	d.mu.Lock()
++	defer d.mu.Unlock()
++	d.js = d.js.WithGroup(g)
++	return d
++}
++func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
+ 	var h uint64
+ 	var hash string
+ 	d.mu.Lock()
+-	d.log.WriteString(r.Message)
++	err := d.js.Handle(ctx, r)
+ 	d.mu.Unlock()
++	if err != nil {
++		return err
++	}
+ 	r.Attrs(func(a slog.Attr) bool {
+-		d.mu.Lock()
+-		fmt.Fprintf(&d.log, " %s=%v", a.Key, a.Value)
+-		d.mu.Unlock()
+ 		if r.Message != "decided" {
+ 			return true
+ 		}
+@@ -66,6 +79,12 @@ func (d *decisions) Handle(_ context.Context, r slog.Record) error {
+ 	return nil
+ }
+ 
++func newDecisions() *decisions {
++	d := &decisions{m: map[uint64]string{}}
++	d.js = slog.NewJSONHandler(&d.log, &slog.HandlerOptions{Level: slog.LevelDebug})
++	return d
++}
++
+ func (d *decisions) logText() string {
+ 	d.mu.Lock()
+ 	defer d.mu.Unlock()
+@@ -113,7 +132,7 @@ func newCluster(t *testing.T, addrs [nodes]string) *cluster {
+ 
+ // start runs node i on the listener ln. onStart is the start-barrier hook.
+ func (c *cluster) start(i int, ln net.Listener, onStart func(*Runtime)) {
+-	dec := &decisions{m: map[uint64]string{}}
++	dec := newDecisions()
+ 	tn := &testNode{dec: dec, done: make(chan error, 1)}
+ 	rt, err := New(Config{
+ 		Genesis: c.g, Self: types.ValidatorIndex(i), Key: c.keys[i], Listener: ln, Log: slog.New(dec), BlockInterval: c.interval,
+@@ -274,13 +293,27 @@ func TestInProcessCluster(t *testing.T) {
+ 			t.Errorf("node %d: height %d last_block_hash %s, decided %q", i, st.Height, st.LastBlockHash, c.nodes[i].dec.at(st.Height))
+ 		}
+ 	}
+-	// WS-R1-10 (T-17): no log record contains the hex key seed.
++	// WS-R1-10, WS-R2-04 (T-17): no log record, as the production JSON handler
++	// writes it, contains the key seed or the private key in any usual form.
+ 	for i, n := range c.nodes {
+-		if strings.Contains(n.dec.logText(), hex.EncodeToString(c.keys[i].Seed())) {
+-			t.Errorf("node %d: the log contains the key seed", i)
++		text := n.dec.logText()
++		if text == "" {
++			t.Errorf("node %d: no log records, the key scan checks nothing", i)
+ 		}
+-		if n.dec.logText() == "" {
+-			t.Errorf("node %d: no log records, the seed scan checks nothing", i)
++		for what, secret := range map[string][]byte{"seed": c.keys[i].Seed(), "private key": c.keys[i]} {
++			forms := map[string]string{
++				"hex":           hex.EncodeToString(secret),
++				"base64":        base64.StdEncoding.EncodeToString(secret),
++				"base64-raw":    base64.RawStdEncoding.EncodeToString(secret),
++				"base64-url":    base64.URLEncoding.EncodeToString(secret),
++				"base64-rawurl": base64.RawURLEncoding.EncodeToString(secret),
++				"raw bytes":     string(secret),
++			}
++			for form, needle := range forms {
++				if strings.Contains(text, needle) {
++					t.Errorf("node %d: the log contains the %s in %s form", i, what, form)
++				}
++			}
+ 		}
+ 	}
+ 	if bad.Load() != 0 || calls.Load() == 0 {
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 811df5a..bf2ce89 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -110,16 +110,21 @@ type sim struct {
+ 	nodes  [nodes]*node.Node
+ 	stores [nodes]*chain.MemStore
+ 	events int
++	// onRecord is a test hook: it sees each digest record before it is hashed.
++	onRecord func(kind byte, node int, data []byte)
+ }
+ 
+ // Run executes one seed to the target height, or to the first failure.
+-func Run(cfg Config) Result {
++func Run(cfg Config) Result { return run(cfg, nil) }
++
++// run is Run with an optional observer of the digest records (tests only).
++func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
+ 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
+ 	if cfg.Scenario != ScenarioHappy {
+ 		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
+ 		return res
+ 	}
+-	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New()}
++	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New(), onRecord: onRecord}
+ 	vs, keys := validators(cfg.Seed)
+ 	gen, err := types.GenesisHash(chainID, vs)
+ 	if err != nil {
+@@ -218,6 +223,9 @@ func (s *sim) finish(res Result) Result {
+ 
+ // record adds one record to the event digest: kind, virtual time, node, content hash.
+ func (s *sim) record(kind byte, node int, data []byte) {
++	if s.onRecord != nil {
++		s.onRecord(kind, node, data)
++	}
+ 	var b [10]byte
+ 	b[0], b[1] = kind, byte(node)
+ 	binary.BigEndian.PutUint64(b[2:], uint64(s.now))
+diff --git a/internal/sim/sim_test.go b/internal/sim/sim_test.go
+index a0fafc6..43e9ca0 100644
+--- a/internal/sim/sim_test.go
++++ b/internal/sim/sim_test.go
+@@ -2,6 +2,7 @@ package sim
+ 
+ import (
+ 	"crypto/sha256"
++	"encoding/binary"
+ 	"testing"
+ 	"time"
+ 
+@@ -100,3 +101,35 @@ func TestDigestRecordsActions(t *testing.T) {
+ 		t.Error("timer fires of two steps give one record")
+ 	}
+ }
++
++// WS-R2-02: one Run records, for each node, a Decide record for each committed
++// height, both proposal and vote sends, and the consensus timeouts.
++func TestRunRecordsActions(t *testing.T) {
++	var counts [0x100]int
++	decided := map[int]map[uint64]bool{}
++	r := run(Config{Seed: 42, Scenario: ScenarioHappy, TargetHeight: target}, func(kind byte, n int, data []byte) {
++		counts[kind]++
++		if kind == recDecide {
++			if decided[n] == nil {
++				decided[n] = map[uint64]bool{}
++			}
++			decided[n][binary.BigEndian.Uint64(data)] = true
++		}
++	})
++	if r.Failure != "" {
++		t.Fatalf("%s: %s", r.Failure, r.Detail)
++	}
++	for i, h := range r.Heights {
++		for k := types.Height(1); k <= h; k++ {
++			if !decided[i][uint64(k)] {
++				t.Errorf("node %d: no Decide record for height %d", i, k)
++			}
++		}
++	}
++	for name, kind := range map[string]byte{"proposal send": recSendPropose, "vote send": recSendVote, "ScheduleTimeout": recSchedule, "deliver": recDeliver, "final": recFinal} {
++		if counts[kind] == 0 {
++			t.Errorf("no %s records", name)
++		}
++	}
++	t.Logf("records: propose %d vote %d other %d schedule %d fire %d decide %d", counts[recSendPropose], counts[recSendVote], counts[recSendOther], counts[recSchedule], counts[recTimerFire], counts[recDecide])
++}
+diff --git a/internal/transport/transport_test.go b/internal/transport/transport_test.go
+index bcd86db..f09c267 100644
+--- a/internal/transport/transport_test.go
++++ b/internal/transport/transport_test.go
+@@ -138,7 +138,13 @@ func TestFirstFrameLengthBound(t *testing.T) {
+ 	}
+ 	defer conn.Close()
+ 	conn.Write([]byte{0, 0x20, 0, 0, byte(types.FrameHello)}) // 2 MiB announced, 1 byte sent
++	// The refusal must come from the header alone, far below the Hello timeout
++	// (a transport that used ReadFrame would wait for the payload until then).
++	start := time.Now()
+ 	waitFor(t, "b to refuse the oversized first frame", func() bool { return b.Refused() > 0 })
++	if d := time.Since(start); d > time.Second {
++		t.Errorf("refusal took %v, want under 1s (Hello timeout %v)", d, helloTimeout)
++	}
+ 	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+ 	if _, err := conn.Read(make([]byte, 1)); err == nil {
+ 		t.Error("connection still open")

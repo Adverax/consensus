@@ -1,13 +1,13 @@
 diff --git a/cmd/sim/main.go b/cmd/sim/main.go
 new file mode 100644
-index 0000000..f0f3ec7
+index 0000000..cf63617
 --- /dev/null
 +++ b/cmd/sim/main.go
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,112 @@
 +// Command sim runs the deterministic simulation (contract C8).
 +//
-+//	go run ./cmd/sim -seed <n> [-scenario <name>]
-+//	go run ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>]
++//	go run -buildvcs=true ./cmd/sim -seed <n> [-scenario <name>]
++//	go run -buildvcs=true ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>]
 +//
 +// Exit codes: 0 pass, 1 invariant failure, 2 usage or internal error.
 +package main
@@ -92,7 +92,7 @@ index 0000000..f0f3ec7
 +			return 2
 +		default:
 +			code = 1
-+			fmt.Fprintf(stdout, "FAIL seed=%d scenario=%s invariant=%s\n  %s\n  repeat: go run ./cmd/sim -seed %d -scenario %s (%s, commit %s)\n",
++			fmt.Fprintf(stdout, "FAIL seed=%d scenario=%s invariant=%s\n  %s\n  repeat: go run -buildvcs=true ./cmd/sim -seed %d -scenario %s (%s, commit %s)\n",
 +				r.Seed, r.Scenario, r.Failure, r.Detail, r.Seed, scenario, runtime.Version(), commit())
 +		}
 +	}
@@ -102,8 +102,12 @@ index 0000000..f0f3ec7
 +	return code
 +}
 +
-+func commit() string {
-+	if bi, ok := debug.ReadBuildInfo(); ok {
++// commit is the revision of the build. Plain `go run` does not stamp it, so
++// the repeat command and `make sim-full` use `go run -buildvcs=true`.
++func commit() string { return revision(debug.ReadBuildInfo()) }
++
++func revision(bi *debug.BuildInfo, ok bool) string {
++	if ok {
 +		for _, s := range bi.Settings {
 +			if s.Key == "vcs.revision" {
 +				return s.Value
@@ -114,14 +118,15 @@ index 0000000..f0f3ec7
 +}
 diff --git a/cmd/sim/main_test.go b/cmd/sim/main_test.go
 new file mode 100644
-index 0000000..59835fa
+index 0000000..e9c0057
 --- /dev/null
 +++ b/cmd/sim/main_test.go
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,79 @@
 +package main
 +
 +import (
 +	"bytes"
++	"runtime/debug"
 +	"strings"
 +	"testing"
 +
@@ -168,14 +173,32 @@ index 0000000..59835fa
 +	code := report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: sim.InvAgreement, Detail: "height 3: differ"}}, "happy")
 +	got := out.String()
 +	if code != 1 || !strings.HasPrefix(got, "FAIL seed=9 scenario=happy invariant=agreement\n") ||
-+		!strings.Contains(got, "repeat: go run ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
++		!strings.Contains(got, "repeat: go run -buildvcs=true ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
 +		t.Errorf("invariant failure: exit %d, out %q", code, got)
++	}
++	// The commit in the line is the build revision when there is one.
++	if want := revision(debug.ReadBuildInfo()); !strings.Contains(got, "commit "+want+")") {
++		t.Errorf("repeat line has no commit %q: %q", want, got)
 +	}
 +	out.Reset()
 +	errb.Reset()
 +	code = report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: "internal", Detail: "boom"}}, "happy")
 +	if code != 2 || strings.Contains(out.String(), "FAIL") || !strings.Contains(errb.String(), "boom") {
 +		t.Errorf("internal error: exit %d, out %q, err %q", code, out.String(), errb.String())
++	}
++}
++
++// WS-R2-03: the revision comes from the build info; "unknown" only if it has none.
++func TestRevision(t *testing.T) {
++	bi := &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs", Value: "git"}, {Key: "vcs.revision", Value: "abc123"}}}
++	if got := revision(bi, true); got != "abc123" {
++		t.Errorf("revision %q, want abc123", got)
++	}
++	if got := revision(&debug.BuildInfo{}, true); got != "unknown" {
++		t.Errorf("no revision: %q", got)
++	}
++	if got := revision(nil, false); got != "unknown" {
++		t.Errorf("no build info: %q", got)
 +	}
 +}
 diff --git a/internal/sim/runner/runner.go b/internal/sim/runner/runner.go
@@ -257,10 +280,10 @@ index 0000000..59fc741
 +}
 diff --git a/internal/sim/sim.go b/internal/sim/sim.go
 new file mode 100644
-index 0000000..811df5a
+index 0000000..bf2ce89
 --- /dev/null
 +++ b/internal/sim/sim.go
-@@ -0,0 +1,351 @@
+@@ -0,0 +1,359 @@
 +// Package sim runs n = 4 honest validators on one goroutine with a virtual
 +// clock and a seeded event queue (contract C8, ADR-0002). It injects no faults
 +// in the walking skeleton; message delays are random but seeded, so one seed
@@ -373,16 +396,21 @@ index 0000000..811df5a
 +	nodes  [nodes]*node.Node
 +	stores [nodes]*chain.MemStore
 +	events int
++	// onRecord is a test hook: it sees each digest record before it is hashed.
++	onRecord func(kind byte, node int, data []byte)
 +}
 +
 +// Run executes one seed to the target height, or to the first failure.
-+func Run(cfg Config) Result {
++func Run(cfg Config) Result { return run(cfg, nil) }
++
++// run is Run with an optional observer of the digest records (tests only).
++func run(cfg Config, onRecord func(kind byte, node int, data []byte)) Result {
 +	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
 +	if cfg.Scenario != ScenarioHappy {
 +		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
 +		return res
 +	}
-+	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New()}
++	s := &sim{rng: rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375)), digest: sha256.New(), onRecord: onRecord}
 +	vs, keys := validators(cfg.Seed)
 +	gen, err := types.GenesisHash(chainID, vs)
 +	if err != nil {
@@ -481,6 +509,9 @@ index 0000000..811df5a
 +
 +// record adds one record to the event digest: kind, virtual time, node, content hash.
 +func (s *sim) record(kind byte, node int, data []byte) {
++	if s.onRecord != nil {
++		s.onRecord(kind, node, data)
++	}
 +	var b [10]byte
 +	b[0], b[1] = kind, byte(node)
 +	binary.BigEndian.PutUint64(b[2:], uint64(s.now))
@@ -614,14 +645,15 @@ index 0000000..811df5a
 +}
 diff --git a/internal/sim/sim_test.go b/internal/sim/sim_test.go
 new file mode 100644
-index 0000000..a0fafc6
+index 0000000..43e9ca0
 --- /dev/null
 +++ b/internal/sim/sim_test.go
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,135 @@
 +package sim
 +
 +import (
 +	"crypto/sha256"
++	"encoding/binary"
 +	"testing"
 +	"time"
 +
@@ -719,4 +751,36 @@ index 0000000..a0fafc6
 +		digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 2}}) }) {
 +		t.Error("timer fires of two steps give one record")
 +	}
++}
++
++// WS-R2-02: one Run records, for each node, a Decide record for each committed
++// height, both proposal and vote sends, and the consensus timeouts.
++func TestRunRecordsActions(t *testing.T) {
++	var counts [0x100]int
++	decided := map[int]map[uint64]bool{}
++	r := run(Config{Seed: 42, Scenario: ScenarioHappy, TargetHeight: target}, func(kind byte, n int, data []byte) {
++		counts[kind]++
++		if kind == recDecide {
++			if decided[n] == nil {
++				decided[n] = map[uint64]bool{}
++			}
++			decided[n][binary.BigEndian.Uint64(data)] = true
++		}
++	})
++	if r.Failure != "" {
++		t.Fatalf("%s: %s", r.Failure, r.Detail)
++	}
++	for i, h := range r.Heights {
++		for k := types.Height(1); k <= h; k++ {
++			if !decided[i][uint64(k)] {
++				t.Errorf("node %d: no Decide record for height %d", i, k)
++			}
++		}
++	}
++	for name, kind := range map[string]byte{"proposal send": recSendPropose, "vote send": recSendVote, "ScheduleTimeout": recSchedule, "deliver": recDeliver, "final": recFinal} {
++		if counts[kind] == 0 {
++			t.Errorf("no %s records", name)
++		}
++	}
++	t.Logf("records: propose %d vote %d other %d schedule %d fire %d decide %d", counts[recSendPropose], counts[recSendVote], counts[recSendOther], counts[recSchedule], counts[recTimerFire], counts[recDecide])
 +}

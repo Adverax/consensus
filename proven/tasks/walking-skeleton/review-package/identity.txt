@@ -1,8 +1,12 @@
 branch: task/walking-skeleton
-candidate commit: c1401fde2c43e36925720b473728c71e6d320db7
-candidate tree: afb3a51a75632feb2560b524d4d7f7b49b310940
+candidate commit: 533e4d15059603ea1ce2651db8c19e586bd1bf53
+candidate tree: 129a6ade391b12d88bba119c507eba9dcee62ab5
 base: c59b3f9be56a29378fa6944f4fe7c76a334e419b
-earlier candidate (round 1 review): bb20abfe7a13139fe27711409998a8f17101035d
-HEAD at the time of the runs: 5c8619c7bbe89e1d69e65c20f2e46e6e9d50b27e (differs from the candidate only in proven/)
-git diff --name-only c1401fd HEAD -- . ':!proven' : (empty:        0 paths)
-git status --short before package files were written: only proven/tasks/walking-skeleton/evidence.json, runs.jsonl, evidence/*.log (recorder output), review-package/ files
+previous candidate (round 2): c1401fde2c43e36925720b473728c71e6d320db7
+earlier reviewed commit (round 1 review): bb20abfe7a13139fe27711409998a8f17101035d
+HEAD at the time of the round 3 runs: 57b7a61a25faa6f477a4f6c45d8cd544d562675f
+HEAD differs from the candidate only in proven/: git diff --stat 533e4d1 HEAD -- . ':!proven' : (empty, 0 paths)
+git status --short before the round 3 runs: clean
+git status --short after the runs: only proven/tasks/walking-skeleton/evidence.json, runs.jsonl, evidence/*.log, review-package/ files
+Files in c1401fd..533e4d1 outside proven/: CLAUDE.md Makefile cmd/sim/main.go cmd/sim/main_test.go internal/runtime/runtime_test.go internal/sim/sim.go internal/sim/sim_test.go internal/transport/transport_test.go
+Patch coverage: 52 paths in changed-paths.txt (c59b3f9..533e4d1 excl. proven); the six area patches contain the same 52 paths, none missing, none extra.

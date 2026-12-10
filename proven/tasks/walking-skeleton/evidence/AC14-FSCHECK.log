@@ -1,14 +1,14 @@
 === RUN   TestFilesystemAtomicReplace
-    fscheck_test.go:29: directory /var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestFilesystemAtomicReplace3606221959/001, file system: darwin (no /proc/mounts)
+    fscheck_test.go:29: directory /var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestFilesystemAtomicReplace2110669747/001, file system: darwin (no /proc/mounts)
     fscheck_test.go:58: file system type of the directory: apfs
     fscheck_test.go:58: fcntl(directory fd, F_FULLFSYNC) returned 0
---- PASS: TestFilesystemAtomicReplace (0.05s)
+--- PASS: TestFilesystemAtomicReplace (0.01s)
 PASS
-ok  	github.com/adverax/consensus/internal/wal	0.136s
+ok  	github.com/adverax/consensus/internal/wal	0.101s
 docker volume create consensus-gocache >/dev/null
 docker volume create consensus-fscheck >/dev/null
 === RUN   TestFilesystemAtomicReplace
-    fscheck_test.go:29: directory /fscheck/fscheck-860782108, file system: ext4 on /fscheck (device /dev/vda1)
---- PASS: TestFilesystemAtomicReplace (0.02s)
+    fscheck_test.go:29: directory /fscheck/fscheck-713900519, file system: ext4 on /fscheck (device /dev/vda1)
+--- PASS: TestFilesystemAtomicReplace (0.01s)
 PASS
-ok  	github.com/adverax/consensus/internal/wal	0.028s
+ok  	github.com/adverax/consensus/internal/wal	0.008s
