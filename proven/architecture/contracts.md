@@ -1,6 +1,6 @@
 # Shared interface contracts (v1)
 
-Status: accepted (mandate) — revision 14 = revision 13 plus the exact body layouts of `Tx`, `BlockRequest` and `BlockResponse` (section "Body layouts (revision 14)"); coordinator under the factory mandate (profile r5), task message-validation, RAT-13..RAT-16, 2026-12-10, pending owner ratification. Revision 13: accepted (delegated) — revision 12 (RAT-11, pending ratification) plus two clarifications found in slice S3 (section "Clarifications (revision 13)"); coordinator under the standing delegation (Q-024), RAT-12, 2026-12-10, pending owner ratification
+Status: accepted (mandate) — revision 15 = revision 14 plus the new section "C11. Disk port (revision 15)"; no change of C1–C10; coordinator under the factory mandate (profile r6), task sim-faults (goal r5, C-06), design by `proven:architect`, RAT-26, 2026-12-10, pending owner ratification. Revision 14: accepted (mandate) — revision 13 plus the exact body layouts of `Tx`, `BlockRequest` and `BlockResponse` (section "Body layouts (revision 14)"); coordinator under the factory mandate (profile r5), task message-validation, RAT-13..RAT-16, 2026-12-10, pending owner ratification. Revision 13: accepted (delegated) — revision 12 (RAT-11, pending ratification) plus two clarifications found in slice S3 (section "Clarifications (revision 13)"); coordinator under the standing delegation (Q-024), RAT-12, 2026-12-10, pending owner ratification
 Date: 2026-12-09
 Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
 Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
@@ -254,3 +254,40 @@ Header (canonical binary):
 - `VerifyCommit` is used by Decide output tests, by `Valid()`, by sync and by the F-13 Integrity oracle.
 - Honest nodes can store different commits for one height (other 2f+1 subsets or a later round); the block hash fixes the LastCommit in block H. The invariants contract compares block hashes for Agreement and applies `VerifyCommit` to each stored commit and each LastCommit for Integrity (R2-12).
 - Genesis hash: SHA-256 of `consensus.gen.v1 | chainID (u16 length + bytes) | u16 n | for each validator in index order: u16 index + 32-byte public key`.
+
+## C11. Disk port (revision 15; package `internal/wal`)
+Source: task sim-faults, goal r5 §Interface contracts (operations and semantics, fixed there) and C-06. This section gives the Go form. Implementations: the sim disk model `*sim.Disk` (sim-faults); an OS adapter (wal-signguard). Consumers: the file WAL, the file block store and restart (wal-signguard); block-sync tests.
+
+```go
+// dir: slash path relative to the disk root; fs.ValidPath(dir) is true; dir is an existing directory.
+// name, from, to: one path element ("", ".", ".." or a '/' give fs.ErrInvalid).
+// Rename takes one dir: "inside one directory" holds by the signature.
+type Disk interface {
+    CreateExcl(dir, name string) (File, error)               // O_CREATE|O_EXCL|O_WRONLY, mode 0600; existing name: fs.ErrExist
+    OpenWrite(dir, name string, truncate bool) (File, error) // O_CREATE|O_WRONLY[|O_TRUNC], mode 0600; writes start at offset 0; test mutants only (W3, W5)
+    Rename(dir, from, to string) error                       // replaces an existing `to` in one atomic directory operation; absent `from`: fs.ErrNotExist
+    Remove(dir, name string) error                           // absent name: fs.ErrNotExist
+    ReadFile(dir, name string) ([]byte, error)               // whole current content; absent name: fs.ErrNotExist
+    ReadDir(dir string) ([]string, error)                    // entry names in byte order (as os.ReadDir)
+    OpenDir(dir string) (Dir, error)
+}
+type File interface {
+    Write(p []byte) (n int, err error) // io.Writer rules: n < len(p) only with err != nil
+    Sync() error
+    Close() error
+}
+type Dir interface {
+    Sync() error
+    Close() error
+}
+```
+
+Rules:
+- Errors: callers examine errors only with `errors.Is`, against `fs.ErrExist`, `fs.ErrNotExist`, `fs.ErrInvalid` and `fs.ErrClosed`. The concrete error type is not part of the contract. An absent `dir` gives `fs.ErrNotExist` for each operation. A call on a handle after its `Close` (also a second `Close`) gives `fs.ErrClosed`; a sim handle from before a crash also gives `fs.ErrClosed`. Each other non-nil error is an I/O failure: the caller applies C5 (fail-stop; no second `Sync` on a file whose `Sync` failed).
+- `Rename(dir, x, x)`: `x` present gives nil and no change; `x` absent gives `fs.ErrNotExist`. `ReadDir` lists all entries.
+- "Open a directory, `Sync` it and close it" is three port calls (`OpenDir`, `Dir.Sync`, `Dir.Close`).
+- The port creates no directory (C5: "a directory cannot be new"). The OS adapter (wal-signguard) makes the data directories outside the port, for example in its constructor. The sim model has a test-only `Mkdir`.
+- Concurrency: callers serialize all calls on one goroutine (the node goroutine). An implementation does not have to be safe for concurrent use.
+- Import rule for consumers: `internal/sim` imports `internal/wal` and `internal/chain`. Thus a test that uses `sim.Disk` is in an external test package (`package wal_test`, `package chain_test`), with `export_test.go` if it needs unexported names. No new package and no `internal/archtest` change (ADR-0003 r2).
+- The test API of the sim disk model (crash, power loss, torn forms, arrangements, fault injection, fsync-error mode, corruption, operation log, boundary enumeration) is not part of this contract. The `internal/sim` package doc records it.
+- Named residual: a directory `Sync` after a failed directory `Sync` makes the entries durable in the model (RISK-16; goal r5 non-goals).
