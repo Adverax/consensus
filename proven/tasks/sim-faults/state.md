@@ -1,6 +1,7 @@
 # Task state: sim-faults
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery sessions 1 and 2)
 Previous status: ready (issue session)
 Previous status: planned (plan, factory readiness)
 Last updated: 2026-12-10 (delivery session 2, `/proven:deliver sim-faults --factory`)

@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "sim-faults",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-18", "RAT-19", "RAT-20", "RAT-21", "RAT-22", "RAT-23", "RAT-24", "RAT-25"],
-  "reason": "The task contract for simulation faults, GST, the sim disk model and crash hooks passed an independent trace review and is ready under the mandate; eight agent assumptions wait for owner ratification."
+  "status": "done",
+  "candidate": "4fdff5525805720dbe30971c42f8886bdac43fd2",
+  "owner_queue": ["OQ-41"],
+  "ratification": ["RAT-18", "RAT-19", "RAT-20", "RAT-21", "RAT-22", "RAT-23", "RAT-24", "RAT-25", "RAT-27"],
+  "reason": "Simulation faults, GST, crash and restart hooks and the sim disk model pass all checks and the full regression run, and the second independent review passed; the agent decisions wait for owner ratification."
 }
