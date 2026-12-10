@@ -2,18 +2,18 @@ docker volume create consensus-gocache >/dev/null
 docker volume create consensus-fscheck >/dev/null
 docker run --rm -v "/Users/romanmiakotin/factory/consensus":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
 		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -race -count=1 ./...
-ok  	github.com/adverax/consensus/cmd/consensusctl	1.022s
-ok  	github.com/adverax/consensus/cmd/node	1.012s
-ok  	github.com/adverax/consensus/cmd/sim	1.493s
-ok  	github.com/adverax/consensus/internal/api	1.017s
+ok  	github.com/adverax/consensus/cmd/consensusctl	1.021s
+ok  	github.com/adverax/consensus/cmd/node	1.014s
+ok  	github.com/adverax/consensus/cmd/sim	1.452s
+ok  	github.com/adverax/consensus/internal/api	1.015s
 ?   	github.com/adverax/consensus/internal/app	[no test files]
-ok  	github.com/adverax/consensus/internal/archtest	1.302s
-ok  	github.com/adverax/consensus/internal/chain	1.010s
-ok  	github.com/adverax/consensus/internal/consensus	1.296s
-ok  	github.com/adverax/consensus/internal/node	6.281s
-ok  	github.com/adverax/consensus/internal/runtime	2.060s
-ok  	github.com/adverax/consensus/internal/sim	10.965s
-ok  	github.com/adverax/consensus/internal/sim/runner	2.657s
-ok  	github.com/adverax/consensus/internal/transport	1.454s
-ok  	github.com/adverax/consensus/internal/types	2.569s
-ok  	github.com/adverax/consensus/internal/wal	1.028s
+ok  	github.com/adverax/consensus/internal/archtest	1.219s
+ok  	github.com/adverax/consensus/internal/chain	1.007s
+ok  	github.com/adverax/consensus/internal/consensus	1.300s
+ok  	github.com/adverax/consensus/internal/node	6.163s
+ok  	github.com/adverax/consensus/internal/runtime	2.048s
+ok  	github.com/adverax/consensus/internal/sim	10.334s
+ok  	github.com/adverax/consensus/internal/sim/runner	2.570s
+ok  	github.com/adverax/consensus/internal/transport	1.455s
+ok  	github.com/adverax/consensus/internal/types	2.444s
+ok  	github.com/adverax/consensus/internal/wal	1.027s

@@ -21,3 +21,9 @@
 {"at":"2026-12-10T20:46:16.544Z","id":"C.sim42","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":488,"commit":"5156e6c0bf78c130a0fe0bc37be01b87b5d4009a"}
 {"at":"2026-12-10T20:46:19.269Z","id":"C.quick","kind":"check","command":"go run -buildvcs=true ./cmd/sim -mode quick","exit":0,"duration_ms":394,"commit":"5156e6c0bf78c130a0fe0bc37be01b87b5d4009a"}
 {"at":"2026-12-10T20:46:22.480Z","id":"C.deps","kind":"check","command":"go list -deps ./cmd/node","exit":0,"duration_ms":104,"commit":"5156e6c0bf78c130a0fe0bc37be01b87b5d4009a"}
+{"at":"2026-12-10T20:47:09.851Z","id":"REG.static","kind":"full-regression","step":"static","command":"make check","exit":0,"duration_ms":478,"commit":"ff8580eb0568f8ff467b1203164cd178efc40309"}
+{"at":"2026-12-10T20:47:09.851Z","id":"REG.vuln","kind":"full-regression","step":"vuln","command":"make vuln","exit":0,"duration_ms":1708,"commit":"ff8580eb0568f8ff467b1203164cd178efc40309"}
+{"at":"2026-12-10T20:47:09.851Z","id":"REG.secrets","kind":"full-regression","step":"secrets","command":"make secrets","exit":0,"duration_ms":380,"commit":"ff8580eb0568f8ff467b1203164cd178efc40309"}
+{"at":"2026-12-10T20:47:11.612Z","id":"REG.test-race","kind":"full-regression","step":"test-race","command":"go test -race ./...","exit":0,"duration_ms":10439,"commit":"ff8580eb0568f8ff467b1203164cd178efc40309"}
+{"at":"2026-12-10T20:47:22.093Z","id":"REG.test-linux","kind":"full-regression","step":"test-linux","command":"make test-linux","exit":0,"duration_ms":11552,"commit":"ff8580eb0568f8ff467b1203164cd178efc40309"}
+{"at":"2026-12-10T20:47:33.694Z","id":"REG.sim-full","kind":"full-regression","step":"sim-full","command":"make sim-full","exit":0,"duration_ms":1785,"commit":"ff8580eb0568f8ff467b1203164cd178efc40309"}
