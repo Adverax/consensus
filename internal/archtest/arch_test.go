@@ -317,7 +317,7 @@ func TestNodeBinaryHasNoByzantine(t *testing.T) {
 		t.Fatalf("go list -deps ./cmd/node: %v", err)
 	}
 	for _, line := range strings.Split(string(out), "\n") {
-		if strings.Contains(line, "internal/byzantine") {
+		if strings.Contains(line, "internal/byzantine") || strings.HasSuffix(line, "internal/sim") || strings.Contains(line, "internal/sim/") {
 			t.Errorf("cmd/node depends on %s", line)
 		}
 	}
