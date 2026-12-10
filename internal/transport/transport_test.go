@@ -138,7 +138,13 @@ func TestFirstFrameLengthBound(t *testing.T) {
 	}
 	defer conn.Close()
 	conn.Write([]byte{0, 0x20, 0, 0, byte(types.FrameHello)}) // 2 MiB announced, 1 byte sent
+	// The refusal must come from the header alone, far below the Hello timeout
+	// (a transport that used ReadFrame would wait for the payload until then).
+	start := time.Now()
 	waitFor(t, "b to refuse the oversized first frame", func() bool { return b.Refused() > 0 })
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("refusal took %v, want under 1s (Hello timeout %v)", d, helloTimeout)
+	}
 	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	if _, err := conn.Read(make([]byte, 1)); err == nil {
 		t.Error("connection still open")
