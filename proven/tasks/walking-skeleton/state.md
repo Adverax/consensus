@@ -8,7 +8,7 @@ Contract: `goal.md` revision 1, approval/source owner Q-059 (sha256 af726d91…f
 Project profile revision / architecture baseline: r3 (Q-051) / accepted (Q-050..Q-053); contracts r11 accepted (Q-060), r12 (RAT-11) and r13 (RAT-12) accepted under the standing delegation, pending ratification (OQ-35)
 Normative input identities: contracts.md r13; ADR-0001 r1, ADR-0002 r4, ADR-0003 r2, ADR-0004 r4, ADR-0005 r10, ADR-0006 r6, ADR-0007 r4, ADR-0008 r2; threat model r9
 Base commit: c59b3f9be5 (branch `main`)
-Candidate: c1401fde2c43e36925720b473728c71e6d320db7 (round 1 repairs on top of bb20abf; earlier candidate bb20abf)
+Candidate: 533e4d15059603ea1ce2651db8c19e586bd1bf53 (round 2 repairs and CLAUDE.md on top of c1401fd; earlier candidates bb20abf, c1401fd)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/` (profile: none added)
 Integration checkout/branch: /Users/romanmiakotin/go/src/github.com/adverax/consensus, branch `task/walking-skeleton`; round 2 repairs in worktree /Users/romanmiakotin/go/src/github.com/adverax/consensus-ws-r2fix, branch `task/walking-skeleton-r2fix` (from dac5033)
@@ -41,7 +41,7 @@ Sequential (task 1 is sequential; owner review of the core). One integrator at a
 | S2 core, node, sim: AC-06..AC-09 | S1 | same | S1 / r1 | 32f588b, e3eabc1, 376eef8 | done (C2 buffer correction; line IDs corrected) |
 | S3 runtime, TCP, API, demo, Docker, fs check: AC-11..AC-15, AC-17 | S2 | same; local ports, Docker | S2 / r1 | 0af2639, b03d9aa, 7e7d676, 172cf4e | done |
 | Round 1 repairs | review round 1 | same | bb20abf / r1 | 02e0159..c1401fd | done |
-| Round 2 repairs (WS-R2-01..04) | review round 2 | same, in worktree; no Docker/demo ports during the regress run | dac5033 / r1 | task/walking-skeleton-r2fix | in progress |
+| Round 2 repairs (WS-R2-01..04) | review round 2 | same, in worktree; no Docker/demo ports during the regress run | dac5033 / r1 | worktree commits 7ae0a78..4eefe3e, cherry-picked as 14a2276..5759010; CLAUDE.md 533e4d1; worktree removed | done |
 
 ## Evidence
 Recorded on candidate c1401fd (recorder commit 5c8619c/dac5033; only `proven/` differs).
