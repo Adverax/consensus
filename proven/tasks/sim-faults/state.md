@@ -46,7 +46,7 @@ Security areas not applicable (with reason) and evidence gaps: real hardware pow
 Contract review: `review.md` rounds 1–4; last verdict PASS (round 4, r4); r5 = round 4 remedies only (coordinator check recorded in `review.md`).
 
 ## Checkpoints and recovery
-Issue session files (uncommitted at the end of the session; the driver commits them): `proven/tasks/sim-faults/{goal.md,review.md,state.md,outcome.json}`, `proven/ratification.md`, `proven/requirements.md`, `proven/risks.md`, `proven/plan.md`, `proven/project.md` (task sequence status).
+Issue session files committed on `main` in 935a8cc: `proven/tasks/sim-faults/{goal.md,review.md,state.md,outcome.json}`, `proven/ratification.md`, `proven/requirements.md`, `proven/risks.md`, `proven/plan.md`, `proven/project.md` (task sequence status). Driver records in `proven/factory/` stay for the driver.
 
 ## Blockers and next action
 No blocker. Next: `/proven:deliver sim-faults --factory`.
