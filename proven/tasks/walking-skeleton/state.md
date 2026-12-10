@@ -8,7 +8,7 @@ Contract: `goal.md` revision 1, approval/source owner Q-059 (sha256 af726d91…f
 Project profile revision / architecture baseline: r3 (Q-051) / accepted (Q-050..Q-053); contracts r11 accepted (Q-060)
 Normative input identities: contracts.md r11; ADR-0001 r1, ADR-0002 r4, ADR-0003 r2, ADR-0004 r4, ADR-0005 r10, ADR-0006 r6, ADR-0007 r4, ADR-0008 r2; threat model r9
 Base commit: c59b3f9be5 (branch `main`)
-Candidate: none yet
+Candidate: bb20abfe7a13139fe27711409998a8f17101035d (code identical to 172cf4e; later commits change only `proven/`)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/` (profile: none added)
 Integration checkout/branch: /Users/romanmiakotin/go/src/github.com/adverax/consensus, branch `task/walking-skeleton`
@@ -43,6 +43,15 @@ Sequential (skeleton.md: task 1 is sequential; owner review of the core). One in
 | AC / contract / security / regression ID | Evidence ID | Command/check + environment | Result / exit | Observation or evidence path |
 |---|---|---|---|---|
 | baseline | BASE | greenfield listing, macOS | pass / 0 | `evidence/BASE.log`: no go.mod, no tests |
+| AC-01 | AC01-BUILD | build, vet, mod verify, no go.sum, `go 1.27.5` = go.dev latest, module path, LICENSE; macOS | pass / 0 | `evidence/AC01-BUILD.log` |
+| AC-04, AC-06, AC-07, AC-10, AC-12, AC-17, NFR-03, NFR-05 | TEST-RACE | `go test -race -count=1 ./...`; macOS arm64, go1.27.5 | pass / 0 | `evidence/TEST-RACE.log` (e2e tag not in this run) |
+| AC-17 | AC17-REPEAT | `go test -race -count=5 -run '^(TestInProcessCluster|TestStartBarrier)$' ./internal/runtime` | pass / 0 | 5 × (a) and (b) |
+| AC-08 | AC08-SIM | built `cmd/sim -seed 42` → 0; `-nosuchflag` → 2 | pass / 0 | `evidence/AC08-SIM.log` |
+| AC-09 (quick part) | AC09-QUICK | quick mode test, `-race`, base seed printed | pass / 0 | base 899367349589; 267 events/seed |
+| AC-02, R-12 | STATIC | `make check` | pass / 0 | gofmt, vet, staticcheck, stdlib guard |
+| AC-03 | VULN, SECRETS | `make vuln`, `make secrets` | pass / 0 | no vulnerability; no leak (history 16 commits + tree) |
+| AC-14 | AC14-FSCHECK | darwin fs test + `make fscheck` (golang container, named volume) | pass / 0 | APFS: all calls nil, `F_FULLFSYNC` dir = 0; volume ext4: all nil |
+| AC-02, AC-03, AC-10 | AC-MUTATION | mutation script on a `git archive` copy | pass / 0 | 5/5 mutations detected; first run exit 1 was a script defect (gitleaks did not flag the fixed PEM body), recorded in `runs.jsonl` |
 
 Baseline suite run and pre-existing failures: BASE (greenfield, nothing to run)
 Final gate: full regression run (`proven-check regress`)
