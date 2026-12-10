@@ -1,0 +1,4 @@
+{"at":"2026-12-10T19:12:18.476Z","id":"BASE","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":3420,"commit":"7db2f874f49a0efce62345b4bfbaa1a269af12ba"}
+{"at":"2026-12-10T19:12:28.331Z","id":"BASE.check","kind":"baseline","command":"make check","exit":0,"duration_ms":533,"commit":"7db2f874f49a0efce62345b4bfbaa1a269af12ba"}
+{"at":"2026-12-10T19:18:42.625Z","id":"A.test","kind":"check","command":"go test -race -count=1 ./...","exit":0,"duration_ms":10794,"manifest":"sha256:c54344f0ad66c703d7a085f60086ea1dcd989b2e855576c427b33699f43ca4e6"}
+{"at":"2026-12-10T19:18:53.606Z","id":"A.check","kind":"check","command":"make check","exit":0,"duration_ms":449,"manifest":"sha256:c54344f0ad66c703d7a085f60086ea1dcd989b2e855576c427b33699f43ca4e6"}

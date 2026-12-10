@@ -1,7 +1,56 @@
 {
   "schema": 1,
   "task": "sim-faults",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "7db2f874f49a0efce62345b4bfbaa1a269af12ba",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/BASE.log",
+      "at": "2026-12-10T19:12:18.476Z",
+      "duration_ms": 3420,
+      "recorder": "proven-check",
+      "log_sha256": "0e0a4ad7962b14efc6bac9fc31ed20282158cc8ebf2bb2f233411368f44dc88c"
+    },
+    {
+      "id": "BASE.check",
+      "kind": "baseline",
+      "command": "make check",
+      "commit": "7db2f874f49a0efce62345b4bfbaa1a269af12ba",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/BASE.check.log",
+      "at": "2026-12-10T19:12:28.331Z",
+      "duration_ms": 533,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "A.test",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "manifest": "sha256:c54344f0ad66c703d7a085f60086ea1dcd989b2e855576c427b33699f43ca4e6",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/A.test.log",
+      "at": "2026-12-10T19:18:42.625Z",
+      "duration_ms": 10794,
+      "recorder": "proven-check",
+      "log_sha256": "96fd0eb65c3c916e9e54224c260e3300fc67c3cbc73cbe53db457827f41131a7"
+    },
+    {
+      "id": "A.check",
+      "kind": "check",
+      "command": "make check",
+      "manifest": "sha256:c54344f0ad66c703d7a085f60086ea1dcd989b2e855576c427b33699f43ca4e6",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/A.check.log",
+      "at": "2026-12-10T19:18:53.606Z",
+      "duration_ms": 449,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    }
+  ],
   "base": {
     "commit": "6707574356cb30e373993d677c6eb1cee517acaa"
   },
