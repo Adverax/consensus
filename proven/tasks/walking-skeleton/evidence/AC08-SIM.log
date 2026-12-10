@@ -1,4 +1,4 @@
-PASS seed=42 scenario=happy heights=[10 10 10 10] events=267 digest=308d9e02ab2b4fae70b71026b6b5db01b03a307e58b2a9913ba24e832d81709f
+PASS seed=42 scenario=happy heights=[10 10 10 10] events=267 digest=e251557a1284266bef11137f4a94a4a639ce275e522968de83a80f8319756a8a
 flag provided but not defined: -nosuchflag
 Usage of sim:
   -base uint

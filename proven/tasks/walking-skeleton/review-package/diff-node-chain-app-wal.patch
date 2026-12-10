@@ -124,24 +124,121 @@ index 0000000..7c61ee6
 +	e := s.blocks[h-1]
 +	return e.block, e.commit, true
 +}
+diff --git a/internal/chain/chain_test.go b/internal/chain/chain_test.go
+new file mode 100644
+index 0000000..657e8f5
+--- /dev/null
++++ b/internal/chain/chain_test.go
+@@ -0,0 +1,87 @@
++package chain
++
++import (
++	"errors"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// valid2 returns a block at height 2 and the Expect that it satisfies.
++func valid2(t *testing.T) (types.Block, Expect) {
++	t.Helper()
++	prev := types.Hash{0xAA}
++	c := types.Commit{Height: 1, Round: 0, BlockHash: prev}
++	lch, err := c.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
++	txs := [][]byte{{1}, {2, 3}}
++	b := types.Block{
++		Header:     types.Header{ChainID: "c", Height: 2, PrevHash: prev, TxsHash: types.TxsHash(txs), LastCommitHash: lch, StateHash: types.Hash{9}},
++		Txs:        txs,
++		LastCommit: c,
++	}
++	return b, Expect{ChainID: "c", Height: 2, PrevHash: prev, StateHash: types.Hash{9}}
++}
++
++// relink recomputes LastCommitHash after a change of the commit, so that only
++// the commit rule under test can reject the block.
++func relink(t *testing.T, b *types.Block) {
++	t.Helper()
++	h, err := b.LastCommit.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
++	b.Header.LastCommitHash = h
++}
++
++// WS-R1-07: each check of the minimal Valid has a mutant that must fail.
++func TestCheckBlockHeightAbove1(t *testing.T) {
++	b, e := valid2(t)
++	if err := CheckBlock(b, e); err != nil {
++		t.Fatalf("valid block at height 2: %v", err)
++	}
++	for name, mut := range map[string]func(b *types.Block){
++		"chain id":                   func(b *types.Block) { b.Header.ChainID = "x" },
++		"height":                     func(b *types.Block) { b.Header.Height = 3 },
++		"prev hash":                  func(b *types.Block) { b.Header.PrevHash = types.Hash{1} },
++		"txs hash":                   func(b *types.Block) { b.Txs = append(b.Txs, []byte{4}) },
++		"state hash":                 func(b *types.Block) { b.Header.StateHash = types.Hash{8} },
++		"last commit hash":           func(b *types.Block) { b.Header.LastCommitHash[0] ^= 1 },
++		"last commit hash is zero":   func(b *types.Block) { b.Header.LastCommitHash = types.Hash{} },
++		"last commit changed":        func(b *types.Block) { b.LastCommit.Round = 1 },
++		"last commit height":         func(b *types.Block) { b.LastCommit.Height = 2; relink(t, b) },
++		"last commit height zero":    func(b *types.Block) { b.LastCommit.Height = 0; relink(t, b) },
++		"last commit block hash":     func(b *types.Block) { b.LastCommit.BlockHash = types.Hash{0xBB}; relink(t, b) },
++		"last commit empty at h > 1": func(b *types.Block) { b.LastCommit = types.Commit{}; relink(t, b) },
++	} {
++		m, _ := valid2(t)
++		mut(&m)
++		if err := CheckBlock(m, e); !errors.Is(err, ErrInvalidBlock) {
++			t.Errorf("%s: err %v, want ErrInvalidBlock", name, err)
++		}
++	}
++}
++
++func TestCheckBlockHeight1(t *testing.T) {
++	gen := types.Hash{0x77}
++	b := types.Block{Header: types.Header{ChainID: "c", Height: 1, PrevHash: gen, TxsHash: types.TxsHash(nil), StateHash: types.Hash{9}}}
++	e := Expect{ChainID: "c", Height: 1, PrevHash: gen, StateHash: types.Hash{9}}
++	if err := CheckBlock(b, e); err != nil {
++		t.Fatalf("valid block at height 1: %v", err)
++	}
++	nonEmpty := b
++	nonEmpty.LastCommit = types.Commit{Height: 1}
++	nonZero := b
++	nonZero.Header.LastCommitHash = types.Hash{1}
++	empty := types.Commit{}
++	emptyHash, _ := empty.Hash() // intended: the empty commit hash is not the LastCommitHash of block 1
++	hashed := b
++	hashed.Header.LastCommitHash = emptyHash
++	for name, m := range map[string]types.Block{"non-empty last commit": nonEmpty, "non-zero last commit hash": nonZero, "hash of the empty encoding": hashed} {
++		if err := CheckBlock(m, e); !errors.Is(err, ErrInvalidBlock) {
++			t.Errorf("%s: err %v, want ErrInvalidBlock", name, err)
++		}
++	}
++}
 diff --git a/internal/node/node.go b/internal/node/node.go
 new file mode 100644
-index 0000000..7f515af
+index 0000000..3b3bc69
 --- /dev/null
 +++ b/internal/node/node.go
-@@ -0,0 +1,454 @@
+@@ -0,0 +1,458 @@
 +// Package node connects the consensus core to its ports (contract C2). A node
 +// runs on one goroutine: each public call pushes to the input queue Q and then
 +// processes Q until it is empty. The runtime, not the node, owns goroutines,
 +// sockets and timers.
 +//
-+// Walking-skeleton scope (task requirement R-05): ingress steps 1-4 (messages
-+// of a height above the current one go to a small bounded buffer and replay
-+// after the commit; the buffer rules of step 5, the Evidence detector and sync
-+// belong to later tasks), action processing without
-+// the sign guard (wal-signguard), and the commit path with an in-memory block
-+// store and a stub application. SubmitTx, Query, retransmission and restart are
-+// later tasks.
++// Walking-skeleton scope (task requirement R-05): ingress steps 1-6, action
++// processing without the sign guard (wal-signguard), and the commit path with
++// an in-memory block store and a stub application.
++//
++// Ingress step 5: a valid message of height h+1 goes to a bounded buffer (M
++// lowest rounds per validator, M = Config.BufferRounds; one slot per height,
++// round, kind and validator) and replays after the commit of h. Step 6: a
++// message of height h+2 or more is sync trigger (a); the skeleton has no sync,
++// so it discards the message and counts it (SyncDiscards). The Evidence
++// detector and SyncDelay, SubmitTx, Query, retransmission and restart are later
++// tasks.
 +package node
 +
 +import (
@@ -586,10 +683,10 @@ index 0000000..7f515af
 +}
 diff --git a/internal/node/node_test.go b/internal/node/node_test.go
 new file mode 100644
-index 0000000..cfd4fcb
+index 0000000..9b9d970
 --- /dev/null
 +++ b/internal/node/node_test.go
-@@ -0,0 +1,407 @@
+@@ -0,0 +1,431 @@
 +package node
 +
 +import (
@@ -743,9 +840,33 @@ index 0000000..cfd4fcb
 +
 +	b1 := blk(1, 0)
 +	b2 := blk(2, 0)
++
++	// WS-R1-06: flip a byte of the signed Value. The frame still decodes, the
++	// chain ID is right, and only the signature check can reject it.
++	vh := b1.Hash()
++	at := bytes.Index(good, vh[:])
++	if at < 0 {
++		t.Fatal("value not found in the vote frame")
++	}
++	flipped := flip(good, at)
++	_, body, err := types.DecodeFrame(flipped)
++	if err != nil {
++		t.Fatal(err)
++	}
++	m, err := types.DecodeVote(body)
++	if err != nil || m.ChainID != chainID {
++		t.Fatalf("flipped frame must decode with the right chain ID: %v", err)
++	}
++	if m.Vote.Verify(chainID, r.n.cfg.Validators) {
++		t.Fatal("flipped vote verifies")
++	}
++	_, gbody, _ := types.DecodeFrame(good)
++	if gm, err := types.DecodeVote(gbody); err != nil || !gm.Vote.Verify(chainID, r.n.cfg.Validators) {
++		t.Fatal("the unflipped vote does not verify")
++	}
 +	cases := map[string][]byte{
 +		"bad signature":                flip(good, len(good)-1),
-+		"bit flip in the signed bytes": flip(good, 30),
++		"bit flip in the signed value": flipped,
 +		"index outside the set":        voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: types.ValueOf(b1.Hash()), Validator: 9}),
 +		"other chain ID":               badChain,
 +		"hash(block) != Value":         proposalFrame(t, 0, types.Proposal{Height: 1, ValidRound: types.NoRound, Value: types.Hash{7}, Validator: 0}, b1),
@@ -999,10 +1120,10 @@ index 0000000..cfd4fcb
 +}
 diff --git a/internal/wal/fscheck_darwin_test.go b/internal/wal/fscheck_darwin_test.go
 new file mode 100644
-index 0000000..65d69f7
+index 0000000..202f795
 --- /dev/null
 +++ b/internal/wal/fscheck_darwin_test.go
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,46 @@
 +package wal
 +
 +import (
@@ -1022,7 +1143,10 @@ index 0000000..65d69f7
 +	}
 +	var errno syscall.Errno
 +	var ret uintptr
++	var fs syscall.Statfs_t
++	var statErr error
 +	if err := rc.Control(func(fd uintptr) {
++		statErr = syscall.Fstatfs(int(fd), &fs)
 +		ret, _, errno = syscall.Syscall(syscall.SYS_FCNTL, fd, syscall.F_FULLFSYNC, 0)
 +	}); err != nil {
 +		t.Fatalf("Control: %v", err)
@@ -1030,6 +1154,20 @@ index 0000000..65d69f7
 +	if errno != 0 || ret != 0 {
 +		t.Fatalf("fcntl(directory fd, F_FULLFSYNC) = %d, errno %v", int(ret), errno)
 +	}
++	if statErr != nil {
++		t.Fatalf("Fstatfs: %v", statErr)
++	}
++	var name []byte
++	for _, c := range fs.Fstypename {
++		if c == 0 {
++			break
++		}
++		name = append(name, byte(c))
++	}
++	if len(name) == 0 {
++		t.Fatal("the file system type is empty")
++	}
++	t.Logf("file system type of the directory: %s", name)
 +	t.Logf("fcntl(directory fd, F_FULLFSYNC) returned 0")
 +}
 diff --git a/internal/wal/fscheck_other_test.go b/internal/wal/fscheck_other_test.go

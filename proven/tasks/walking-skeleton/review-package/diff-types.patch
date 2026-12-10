@@ -563,10 +563,10 @@ index 0000000..c2d0391
 +}
 diff --git a/internal/types/frame.go b/internal/types/frame.go
 new file mode 100644
-index 0000000..2622a3a
+index 0000000..7dfe451
 --- /dev/null
 +++ b/internal/types/frame.go
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,207 @@
 +package types
 +
 +import (
@@ -619,16 +619,26 @@ index 0000000..2622a3a
 +	return nil
 +}
 +
++// MaxHelloFrame is the largest payload of a Hello frame: type byte, u16 chain
++// ID length, the longest chain ID, and the 32-byte genesis hash.
++const MaxHelloFrame = 1 + 2 + MaxChainIDLen + 32
++
 +// ReadFrame reads one frame from r. The length is checked before the buffer is
 +// allocated. A clean end of stream before the first byte gives io.EOF.
-+func ReadFrame(r io.Reader) (FrameType, []byte, error) {
++func ReadFrame(r io.Reader) (FrameType, []byte, error) { return ReadFrameMax(r, MaxFrameSize) }
++
++// ReadFrameMax is ReadFrame with a payload limit of max bytes (at most
++// MaxFrameSize). The transport uses MaxHelloFrame for the first frame of an
++// inbound connection, so that a peer that did not say Hello cannot make the
++// node allocate a large buffer.
++func ReadFrameMax(r io.Reader, max uint32) (FrameType, []byte, error) {
 +	var hdr [4]byte
 +	if _, err := io.ReadFull(r, hdr[:]); err != nil {
 +		return 0, nil, err // io.EOF, or io.ErrUnexpectedEOF for a partial header
 +	}
 +	n := binary.BigEndian.Uint32(hdr[:])
-+	if err := checkLength(n); err != nil {
-+		return 0, nil, err
++	if err := checkLength(n); err != nil || n > max {
++		return 0, nil, ErrFrameSize
 +	}
 +	payload := make([]byte, n)
 +	if _, err := io.ReadFull(r, payload); err != nil {
@@ -766,10 +776,10 @@ index 0000000..2622a3a
 +}
 diff --git a/internal/types/frame_test.go b/internal/types/frame_test.go
 new file mode 100644
-index 0000000..3e4d2ca
+index 0000000..6fc694e
 --- /dev/null
 +++ b/internal/types/frame_test.go
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,221 @@
 +package types
 +
 +import (
@@ -778,6 +788,7 @@ index 0000000..3e4d2ca
 +	"io"
 +	"math/rand/v2"
 +	"reflect"
++	"runtime"
 +	"testing"
 +)
 +
@@ -962,6 +973,32 @@ index 0000000..3e4d2ca
 +	}
 +	if _, _, err := ReadFrame(two); err != io.EOF {
 +		t.Errorf("after the last frame: %v", err)
++	}
++}
++
++// WS-R1-04: a length above the limit is refused after the 4-byte header, with
++// no payload allocation and no payload read.
++func TestReadFrameMaxBoundsAllocation(t *testing.T) {
++	hdr := []byte{0, 0x10, 0, 0} // 1 MiB: valid for ReadFrame, above MaxHelloFrame
++	r := bytes.NewReader(append(hdr, make([]byte, 64)...))
++	var before, after runtime.MemStats
++	runtime.ReadMemStats(&before)
++	_, _, err := ReadFrameMax(r, MaxHelloFrame)
++	runtime.ReadMemStats(&after)
++	if !errors.Is(err, ErrFrameSize) || r.Len() != 64 {
++		t.Fatalf("err %v, %d bytes left, want ErrFrameSize and 64", err, r.Len())
++	}
++	if d := after.TotalAlloc - before.TotalAlloc; d > 64<<10 {
++		t.Errorf("allocated %d bytes for a refused frame", d)
++	}
++	// The largest Hello passes the bound.
++	body, err := Hello{ChainID: string(bytes.Repeat([]byte{'a'}, MaxChainIDLen))}.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	frame, _ := EncodeFrame(FrameHello, body)
++	if typ, _, err := ReadFrameMax(bytes.NewReader(frame), MaxHelloFrame); err != nil || typ != FrameHello {
++		t.Errorf("largest Hello: %v", err)
 +	}
 +}
 diff --git a/internal/types/fuzz_test.go b/internal/types/fuzz_test.go

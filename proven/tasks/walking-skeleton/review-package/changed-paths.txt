@@ -1,56 +1,3 @@
- .dockerignore                        |   4 +
- .gitignore                           |   5 +
- CLAUDE.md                            |  21 +-
- Dockerfile                           |  13 +
- LICENSE                              | 202 ++++++++++++++++
- Makefile                             | 136 +++++++++++
- cmd/consensusctl/main.go             | 115 +++++++++
- cmd/consensusctl/main_test.go        |  73 ++++++
- cmd/node/main.go                     | 131 ++++++++++
- cmd/node/main_test.go                |  83 +++++++
- cmd/sim/main.go                      | 108 +++++++++
- cmd/sim/main_test.go                 |  40 +++
- docker-compose.yml                   |  59 +++++
- e2e/compose_test.go                  | 151 ++++++++++++
- e2e/e2e_test.go                      | 299 +++++++++++++++++++++++
- go.mod                               |   3 +
- internal/api/api.go                  |  61 +++++
- internal/api/api_test.go             |  86 +++++++
- internal/app/stub.go                 |  14 ++
- internal/archtest/arch_test.go       | 392 ++++++++++++++++++++++++++++++
- internal/chain/chain.go              | 100 ++++++++
- internal/consensus/consensus.go      | 412 +++++++++++++++++++++++++++++++
- internal/consensus/consensus_test.go | 368 ++++++++++++++++++++++++++++
- internal/node/node.go                | 454 +++++++++++++++++++++++++++++++++++
- internal/node/node_test.go           | 407 +++++++++++++++++++++++++++++++
- internal/runtime/config.go           | 140 +++++++++++
- internal/runtime/config_test.go      | 122 ++++++++++
- internal/runtime/runtime.go          | 199 +++++++++++++++
- internal/runtime/runtime_test.go     | 327 +++++++++++++++++++++++++
- internal/sim/runner/runner.go        |  31 +++
- internal/sim/runner/runner_test.go   |  34 +++
- internal/sim/sim.go                  | 279 +++++++++++++++++++++
- internal/sim/sim_test.go             |  42 ++++
- internal/transport/transport.go      | 298 +++++++++++++++++++++++
- internal/transport/transport_test.go | 144 +++++++++++
- internal/types/block.go              | 231 ++++++++++++++++++
- internal/types/block_test.go         | 191 +++++++++++++++
- internal/types/codec.go              | 123 ++++++++++
- internal/types/frame.go              | 197 +++++++++++++++
- internal/types/frame_test.go         | 194 +++++++++++++++
- internal/types/fuzz_test.go          | 138 +++++++++++
- internal/types/golden_test.go        | 195 +++++++++++++++
- internal/types/helpers_test.go       | 153 ++++++++++++
- internal/types/sign.go               | 181 ++++++++++++++
- internal/types/sign_test.go          | 217 +++++++++++++++++
- internal/types/testdata/vectors.txt  |  24 ++
- internal/types/types.go              | 147 ++++++++++++
- internal/wal/fscheck_darwin_test.go  |  29 +++
- internal/wal/fscheck_other_test.go   |  11 +
- internal/wal/fscheck_test.go         |  90 +++++++
- internal/wal/mem.go                  |  43 ++++
- 51 files changed, 7512 insertions(+), 5 deletions(-)
-
 A	.dockerignore
 M	.gitignore
 M	CLAUDE.md
@@ -72,6 +19,7 @@ A	internal/api/api_test.go
 A	internal/app/stub.go
 A	internal/archtest/arch_test.go
 A	internal/chain/chain.go
+A	internal/chain/chain_test.go
 A	internal/consensus/consensus.go
 A	internal/consensus/consensus_test.go
 A	internal/node/node.go

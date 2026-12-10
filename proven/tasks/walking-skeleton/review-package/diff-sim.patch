@@ -1,6 +1,6 @@
 diff --git a/cmd/sim/main.go b/cmd/sim/main.go
 new file mode 100644
-index 0000000..b5acbdb
+index 0000000..f0f3ec7
 --- /dev/null
 +++ b/cmd/sim/main.go
 @@ -0,0 +1,108 @@
@@ -87,8 +87,8 @@ index 0000000..b5acbdb
 +			if len(results) == 1 {
 +				fmt.Fprintf(stdout, "PASS seed=%d scenario=%s heights=%v events=%d digest=%x\n", r.Seed, r.Scenario, r.Heights, r.Events, r.Digest)
 +			}
-+		case "usage":
-+			fmt.Fprintln(stderr, r.Detail)
++		case "usage", "internal": // C8: exit 2 is usage or internal error
++			fmt.Fprintf(stderr, "%s error: %s\n", r.Failure, r.Detail)
 +			return 2
 +		default:
 +			code = 1
@@ -114,16 +114,18 @@ index 0000000..b5acbdb
 +}
 diff --git a/cmd/sim/main_test.go b/cmd/sim/main_test.go
 new file mode 100644
-index 0000000..248e2de
+index 0000000..59835fa
 --- /dev/null
 +++ b/cmd/sim/main_test.go
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,60 @@
 +package main
 +
 +import (
 +	"bytes"
 +	"strings"
 +	"testing"
++
++	"github.com/adverax/consensus/internal/sim"
 +)
 +
 +func exec(args ...string) (int, string, string) {
@@ -156,6 +158,24 @@ index 0000000..248e2de
 +	_, b, _ := exec("-mode", "quick", "-seeds", "5", "-base", "100")
 +	if code != 0 || a != b || !strings.Contains(a, "base=100 seeds=5") {
 +		t.Errorf("%d\n%s\n%s", code, a, b)
++	}
++}
++
++// WS-R1-03: the report paths. An invariant failure is exit 1 with the FAIL
++// line and the repeat command; an internal error is exit 2.
++func TestReportPaths(t *testing.T) {
++	var out, errb bytes.Buffer
++	code := report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: sim.InvAgreement, Detail: "height 3: differ"}}, "happy")
++	got := out.String()
++	if code != 1 || !strings.HasPrefix(got, "FAIL seed=9 scenario=happy invariant=agreement\n") ||
++		!strings.Contains(got, "repeat: go run ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
++		t.Errorf("invariant failure: exit %d, out %q", code, got)
++	}
++	out.Reset()
++	errb.Reset()
++	code = report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: "internal", Detail: "boom"}}, "happy")
++	if code != 2 || strings.Contains(out.String(), "FAIL") || !strings.Contains(errb.String(), "boom") {
++		t.Errorf("internal error: exit %d, out %q, err %q", code, out.String(), errb.String())
 +	}
 +}
 diff --git a/internal/sim/runner/runner.go b/internal/sim/runner/runner.go
@@ -237,10 +257,10 @@ index 0000000..59fc741
 +}
 diff --git a/internal/sim/sim.go b/internal/sim/sim.go
 new file mode 100644
-index 0000000..0f9ec2a
+index 0000000..811df5a
 --- /dev/null
 +++ b/internal/sim/sim.go
-@@ -0,0 +1,279 @@
+@@ -0,0 +1,351 @@
 +// Package sim runs n = 4 honest validators on one goroutine with a virtual
 +// clock and a seeded event queue (contract C8, ADR-0002). It injects no faults
 +// in the walking skeleton; message delays are random but seeded, so one seed
@@ -295,7 +315,6 @@ index 0000000..0f9ec2a
 +	Scenario string
 +	Digest   [sha256.Size]byte
 +	Events   int            // events processed
-+	Discards uint64         // messages of height h+2 or more that the nodes discarded (sync trigger (a))
 +	Heights  []types.Height // committed height of each node
 +	Failure  string         // name of the violated invariant, or ""
 +	Detail   string
@@ -306,6 +325,19 @@ index 0000000..0f9ec2a
 +const (
 +	evDeliver eventKind = iota + 1
 +	evTimer
++)
++
++// Record kinds of the event digest (C8). Inputs and timer fires, then one kind
++// per core action, then the final chain.
++const (
++	recDeliver     byte = byte(evDeliver)
++	recTimerFire   byte = byte(evTimer)
++	recSendPropose byte = 0x11 // SendProposal: the signed frame
++	recSendVote    byte = 0x12 // SendVote: the signed frame
++	recSendOther   byte = 0x13 // any other frame type sent by the node
++	recSchedule    byte = 0x20 // ScheduleTimeout: H, R, Step, Delay
++	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
++	recFinal       byte = 0xFF
 +)
 +
 +type event struct {
@@ -366,7 +398,7 @@ index 0000000..0f9ec2a
 +				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 +			}},
 +			node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i}, Clock: s, WAL: wal.NewMem(),
-+				Store: s.stores[i], App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
++				Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
 +	}
 +
 +	fail := func(inv, detail string) Result {
@@ -387,10 +419,10 @@ index 0000000..0f9ec2a
 +		var err error
 +		switch e.kind {
 +		case evDeliver:
-+			s.record(byte(e.kind), e.node, sum(e.frame))
++			s.record(recDeliver, e.node, sum(e.frame))
 +			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
 +		case evTimer:
-+			s.record(byte(e.kind), e.node, nil)
++			s.recordTimerFire(e.node, e.timer)
 +			err = s.nodes[e.node].OnTimer(e.timer)
 +		}
 +		if err != nil {
@@ -439,13 +471,10 @@ index 0000000..0f9ec2a
 +		h, _ := s.stores[i].Height()
 +		for k := types.Height(1); k <= h; k++ {
 +			bh := s.blockHash(i, k)
-+			s.record(0xFF, i, bh[:])
++			s.record(recFinal, i, bh[:])
 +		}
 +	}
 +	res.Events, res.Heights = s.events, s.heights()
-+	for _, n := range s.nodes {
-+		res.Discards += n.SyncDiscards()
-+	}
 +	s.digest.Sum(res.Digest[:0])
 +	return res
 +}
@@ -457,6 +486,48 @@ index 0000000..0f9ec2a
 +	binary.BigEndian.PutUint64(b[2:], uint64(s.now))
 +	s.digest.Write(b[:])
 +	s.digest.Write(data)
++}
++
++func (s *sim) recordSend(node int, frame []byte) {
++	kind := recSendOther
++	if t, _, err := types.DecodeFrame(frame); err == nil {
++		switch t {
++		case types.FrameProposal:
++			kind = recSendPropose
++		case types.FrameVote:
++			kind = recSendVote
++		}
++	}
++	s.record(kind, node, sum(frame))
++}
++
++func (s *sim) recordTimerFire(node int, ev node.TimerEvent) {
++	s.record(recTimerFire, node, timerBytes(ev, 0))
++}
++
++func (s *sim) recordSchedule(node int, d time.Duration, ev node.TimerEvent) {
++	s.record(recSchedule, node, timerBytes(ev, d))
++}
++
++// timerBytes is H, R, Step and the delay of a consensus timeout.
++func timerBytes(ev node.TimerEvent, d time.Duration) []byte {
++	ct, ok := ev.(node.ConsensusTimeout)
++	if !ok {
++		return binary.BigEndian.AppendUint64([]byte{0}, uint64(d))
++	}
++	b := binary.BigEndian.AppendUint64([]byte{1}, uint64(ct.In.H))
++	b = binary.BigEndian.AppendUint32(b, uint32(ct.In.R))
++	b = append(b, byte(ct.In.Step))
++	return binary.BigEndian.AppendUint64(b, uint64(d))
++}
++
++func (s *sim) recordDecide(node int, b types.Block, c types.Commit) {
++	enc, _ := c.Encode()
++	bh := b.Hash()
++	d := binary.BigEndian.AppendUint64(nil, uint64(b.Header.Height))
++	d = binary.BigEndian.AppendUint32(d, uint32(c.Round))
++	d = append(d, bh[:]...)
++	s.record(recDecide, node, append(d, enc...))
 +}
 +
 +func (s *sim) schedule(after time.Duration, e event) {
@@ -478,17 +549,25 @@ index 0000000..0f9ec2a
 +	self int
 +}
 +
++// Send records one send action and queues the delivery.
 +func (n *simNet) Send(to types.ValidatorIndex, frame []byte) {
-+	n.s.record(0x10, n.self, sum(frame))
-+	n.s.schedule(n.s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
++	n.s.recordSend(n.self, frame)
++	n.s.deliver(to, frame)
 +}
 +
++// Broadcast records one send action (the core action is one broadcast) and
++// queues a delivery to each other node.
 +func (n *simNet) Broadcast(frame []byte) {
++	n.s.recordSend(n.self, frame)
 +	for i := 0; i < nodes; i++ {
 +		if i != n.self {
-+			n.Send(types.ValidatorIndex(i), frame)
++			n.s.deliver(types.ValidatorIndex(i), frame)
 +		}
 +	}
++}
++
++func (s *sim) deliver(to types.ValidatorIndex, frame []byte) {
++	s.schedule(s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
 +}
 +
 +// Reply has no caller in the skeleton (BlockResponse is a later task).
@@ -500,8 +579,21 @@ index 0000000..0f9ec2a
 +}
 +
 +func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
-+	t.s.record(0x20, t.self, binary.BigEndian.AppendUint64(nil, uint64(d)))
++	t.s.recordSchedule(t.self, d, ev)
 +	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev})
++}
++
++// recStore records the Decide action of the core: the node appends the block
++// and the commit at the moment of the decision.
++type recStore struct {
++	*chain.MemStore
++	s    *sim
++	self int
++}
++
++func (r *recStore) Append(b types.Block, c types.Commit) error {
++	r.s.recordDecide(r.self, b, c)
++	return r.MemStore.Append(b, c)
 +}
 +
 +type signer struct{ key ed25519.PrivateKey }
@@ -522,15 +614,19 @@ index 0000000..0f9ec2a
 +}
 diff --git a/internal/sim/sim_test.go b/internal/sim/sim_test.go
 new file mode 100644
-index 0000000..5f0cdd7
+index 0000000..a0fafc6
 --- /dev/null
 +++ b/internal/sim/sim_test.go
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,102 @@
 +package sim
 +
 +import (
++	"crypto/sha256"
 +	"testing"
++	"time"
 +
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
 +	"github.com/adverax/consensus/internal/types"
 +)
 +
@@ -566,5 +662,61 @@ index 0000000..5f0cdd7
 +func TestUnknownScenario(t *testing.T) {
 +	if r := Run(Config{Seed: 1, Scenario: "nope", TargetHeight: 1}); r.Failure == "" {
 +		t.Error("unknown scenario accepted")
++	}
++}
++
++// digestOf runs f on a fresh recorder and returns its digest (C8 records).
++func digestOf(f func(s *sim)) [32]byte {
++	s := &sim{digest: sha256.New()}
++	f(s)
++	var d [32]byte
++	s.digest.Sum(d[:0])
++	return d
++}
++
++// WS-R1-02: each core action changes the digest through its own fields.
++func TestDigestRecordsActions(t *testing.T) {
++	var bh types.Hash
++	blk := func(h types.Height) types.Block { return types.Block{Header: types.Header{Height: h, PrevHash: bh}} }
++	decide := func(at time.Duration, b types.Block, c types.Commit) [32]byte {
++		return digestOf(func(s *sim) { s.now = at; s.recordDecide(1, b, c) })
++	}
++	base := decide(time.Second, blk(3), types.Commit{Height: 3, Round: 0})
++	for name, d := range map[string][32]byte{
++		"round":  decide(time.Second, blk(3), types.Commit{Height: 3, Round: 1}),
++		"time":   decide(2*time.Second, blk(3), types.Commit{Height: 3, Round: 0}),
++		"height": decide(time.Second, blk(4), types.Commit{Height: 4, Round: 0}),
++		"hash":   decide(time.Second, types.Block{Header: types.Header{Height: 3, StateHash: types.Hash{1}}}, types.Commit{Height: 3, Round: 0}),
++	} {
++		if d == base {
++			t.Errorf("decide: a change of %s does not change the digest", name)
++		}
++	}
++
++	sched := func(step consensus.Step, delay time.Duration, r types.Round, h types.Height) [32]byte {
++		return digestOf(func(s *sim) {
++			s.recordSchedule(0, delay, node.ConsensusTimeout{In: consensus.TimeoutIn{H: h, R: r, Step: step}})
++		})
++	}
++	sb := sched(consensus.StepPrevote, time.Second, 0, 1)
++	for name, d := range map[string][32]byte{
++		"step":   sched(consensus.StepPrecommit, time.Second, 0, 1),
++		"delay":  sched(consensus.StepPrevote, 2*time.Second, 0, 1),
++		"round":  sched(consensus.StepPrevote, time.Second, 1, 1),
++		"height": sched(consensus.StepPrevote, time.Second, 0, 2),
++	} {
++		if d == sb {
++			t.Errorf("schedule: a change of %s does not change the digest", name)
++		}
++	}
++
++	pf, _ := types.EncodeFrame(types.FrameProposal, []byte{1})
++	vf, _ := types.EncodeFrame(types.FrameVote, []byte{1})
++	if digestOf(func(s *sim) { s.recordSend(0, pf) }) == digestOf(func(s *sim) { s.recordSend(0, vf) }) {
++		t.Error("a proposal send and a vote send give one record")
++	}
++	if digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 1}}) }) ==
++		digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 2}}) }) {
++		t.Error("timer fires of two steps give one record")
 +	}
 +}

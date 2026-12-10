@@ -859,10 +859,10 @@ index 0000000..3272dff
 +}
 diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
 new file mode 100644
-index 0000000..0158131
+index 0000000..c8e234c
 --- /dev/null
 +++ b/internal/runtime/runtime.go
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,189 @@
 +// Package runtime is the real event loop of one node process: it drives the
 +// node (contract C2) on ONE goroutine, with real timers and the TCP transport.
 +// Every input reaches the node through the loop: received frames, timer
@@ -924,10 +924,7 @@ index 0000000..0158131
 +	snap    atomic.Pointer[snapshot]
 +}
 +
-+type snapshot struct {
-+	status   api.Status
-+	discards uint64
-+}
++type snapshot struct{ status api.Status }
 +
 +// New builds a runtime. The key must belong to validator Self.
 +func New(cfg Config) (*Runtime, error) {
@@ -1015,10 +1012,7 @@ index 0000000..0158131
 +// publish stores the status snapshot. Only the loop (and New) calls it.
 +func (r *Runtime) publish() {
 +	h := r.node.Height()
-+	r.snap.Store(&snapshot{
-+		status:   api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash()),
-+		discards: r.node.SyncDiscards(),
-+	})
++	r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash())})
 +}
 +
 +// Status implements api.Source. It reads the published snapshot and is safe
@@ -1027,19 +1021,15 @@ index 0000000..0158131
 +
 +// Diag is a view of the runtime for test diagnostics.
 +type Diag struct {
-+	Started  bool
-+	Height   uint64
-+	Up       int    // outbound connections that are up now
-+	Dropped  uint64 // outbound frames dropped
-+	Refused  uint64 // inbound peers refused by the Hello check
-+	Discards uint64 // frames of height h+2 or more that the node discarded
++	Started bool
++	Height  uint64
++	Up      int // outbound connections that are up now (AC-17(b))
 +}
 +
 +// Diag returns the diagnostics. It is safe for concurrent use.
 +func (r *Runtime) Diag() Diag {
 +	s := r.snap.Load()
-+	return Diag{Started: r.started.Load(), Height: s.status.Height, Up: r.tr.Up(), Dropped: r.tr.Dropped(),
-+		Refused: r.tr.Refused(), Discards: s.discards}
++	return Diag{Started: r.started.Load(), Height: s.status.Height, Up: r.tr.Up()}
 +}
 +
 +type timers struct{ r *Runtime }
@@ -1064,10 +1054,10 @@ index 0000000..0158131
 +func (s signer) Sign(sb []byte) types.Signature { return types.Sign(s.key, sb) }
 diff --git a/internal/runtime/runtime_test.go b/internal/runtime/runtime_test.go
 new file mode 100644
-index 0000000..2263866
+index 0000000..d4813a3
 --- /dev/null
 +++ b/internal/runtime/runtime_test.go
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,385 @@
 +package runtime
 +
 +import (
@@ -1081,6 +1071,7 @@ index 0000000..2263866
 +	"net"
 +	"net/http"
 +	"net/http/httptest"
++	"strings"
 +	"sync"
 +	"sync/atomic"
 +	"testing"
@@ -1097,20 +1088,27 @@ index 0000000..2263866
 +
 +// decisions records the `decided` log events of one node: height -> block hash.
 +type decisions struct {
-+	mu sync.Mutex
-+	m  map[uint64]string
++	mu  sync.Mutex
++	m   map[uint64]string
++	log strings.Builder // every record of the node: message and attributes (T-17)
 +}
 +
 +func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
 +func (d *decisions) WithAttrs([]slog.Attr) slog.Handler       { return d }
 +func (d *decisions) WithGroup(string) slog.Handler            { return d }
 +func (d *decisions) Handle(_ context.Context, r slog.Record) error {
-+	if r.Message != "decided" {
-+		return nil
-+	}
 +	var h uint64
 +	var hash string
++	d.mu.Lock()
++	d.log.WriteString(r.Message)
++	d.mu.Unlock()
 +	r.Attrs(func(a slog.Attr) bool {
++		d.mu.Lock()
++		fmt.Fprintf(&d.log, " %s=%v", a.Key, a.Value)
++		d.mu.Unlock()
++		if r.Message != "decided" {
++			return true
++		}
 +		switch a.Key {
 +		case "height":
 +			h = uint64(a.Value.Any().(types.Height))
@@ -1119,10 +1117,19 @@ index 0000000..2263866
 +		}
 +		return true
 +	})
++	if r.Message != "decided" {
++		return nil
++	}
 +	d.mu.Lock()
 +	defer d.mu.Unlock()
 +	d.m[h] = hash
 +	return nil
++}
++
++func (d *decisions) logText() string {
++	d.mu.Lock()
++	defer d.mu.Unlock()
++	return d.log.String()
 +}
 +
 +func (d *decisions) at(h uint64) string {
@@ -1243,6 +1250,21 @@ index 0000000..2263866
 +	}
 +}
 +
++// status reads GET /status of node i.
++func (c *cluster) status(i int) api.Status {
++	c.t.Helper()
++	resp, err := http.Get(c.nodes[i].http.URL + "/status")
++	if err != nil {
++		c.t.Fatal(err)
++	}
++	defer resp.Body.Close()
++	var st api.Status
++	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil || resp.StatusCode != http.StatusOK {
++		c.t.Fatalf("GET /status: %d, %v", resp.StatusCode, err)
++	}
++	return st
++}
++
 +func listen(t *testing.T, addr string) net.Listener {
 +	t.Helper()
 +	ln, err := net.Listen("tcp", addr)
@@ -1303,6 +1325,24 @@ index 0000000..2263866
 +	close(stop)
 +	wg.Wait()
 +	c.agree(3)
++	// WS-R1-07: after a commit, last_block_hash is the block hash of the
++	// `decided` event at the status height (the event is logged before the
++	// snapshot is published, so the height of a status has its event).
++	for i := range c.nodes {
++		st := c.status(i)
++		if st.Height < 1 || st.LastBlockHash != c.nodes[i].dec.at(st.Height) {
++			t.Errorf("node %d: height %d last_block_hash %s, decided %q", i, st.Height, st.LastBlockHash, c.nodes[i].dec.at(st.Height))
++		}
++	}
++	// WS-R1-10 (T-17): no log record contains the hex key seed.
++	for i, n := range c.nodes {
++		if strings.Contains(n.dec.logText(), hex.EncodeToString(c.keys[i].Seed())) {
++			t.Errorf("node %d: the log contains the key seed", i)
++		}
++		if n.dec.logText() == "" {
++			t.Errorf("node %d: no log records, the seed scan checks nothing", i)
++		}
++	}
 +	if bad.Load() != 0 || calls.Load() == 0 {
 +		t.Fatalf("GET /status: %d calls, %d not 200 (first: %v)", calls.Load(), bad.Load(), firstBad.Load())
 +	}
@@ -1350,9 +1390,17 @@ index 0000000..2263866
 +	})
 +	hold := time.After(500 * time.Millisecond) // the fixed hold time of the scenario, not an oracle
 +	<-hold
++	gh, err := c.g.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
 +	for i := 0; i < 3; i++ {
 +		if d := c.nodes[i].rt.Diag(); d.Started || d.Height != 0 {
 +			t.Fatalf("node %d started while node 3 is held back: %+v", i, d)
++		}
++		// WS-R1-07: at height 0 last_block_hash is the genesis hash.
++		if st := c.status(i); st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
++			t.Errorf("node %d at height 0: %+v, genesis hash %x", i, st, gh)
 +		}
 +	}
 +
@@ -1397,7 +1445,7 @@ index 0000000..2263866
 +}
 diff --git a/internal/transport/transport.go b/internal/transport/transport.go
 new file mode 100644
-index 0000000..98cc093
+index 0000000..ab9bc9e
 --- /dev/null
 +++ b/internal/transport/transport.go
 @@ -0,0 +1,298 @@
@@ -1590,7 +1638,7 @@ index 0000000..98cc093
 +	defer stop()
 +
 +	c.SetReadDeadline(time.Now().Add(helloTimeout))
-+	typ, body, err := types.ReadFrame(c)
++	typ, body, err := types.ReadFrameMax(c, types.MaxHelloFrame) // bound the length before the allocation
 +	if err != nil || typ != types.FrameHello {
 +		t.refuse(c, "no hello", err)
 +		return
@@ -1701,10 +1749,10 @@ index 0000000..98cc093
 +}
 diff --git a/internal/transport/transport_test.go b/internal/transport/transport_test.go
 new file mode 100644
-index 0000000..286d27a
+index 0000000..bcd86db
 --- /dev/null
 +++ b/internal/transport/transport_test.go
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,163 @@
 +package transport
 +
 +import (
@@ -1832,6 +1880,25 @@ index 0000000..286d27a
 +	case m := <-b.In():
 +		t.Fatalf("a frame without Hello reached the node: %d bytes", len(m.Frame))
 +	default:
++	}
++}
++
++// WS-R1-04: a first frame with a length above the Hello maximum is refused
++// from its header alone: the node does not wait for, or allocate, the payload.
++func TestFirstFrameLengthBound(t *testing.T) {
++	_, b := pair(t, side{"c", types.Hash{1}}, side{"c", types.Hash{1}})
++	conn, err := net.Dial("tcp", b.cfg.Listener.Addr().String())
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++	conn.Write([]byte{0, 0x20, 0, 0, byte(types.FrameHello)}) // 2 MiB announced, 1 byte sent
++	waitFor(t, "b to refuse the oversized first frame", func() bool { return b.Refused() > 0 })
++	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
++	if _, err := conn.Read(make([]byte, 1)); err == nil {
++		t.Error("connection still open")
++	} else if ne, ok := err.(net.Error); ok && ne.Timeout() {
++		t.Error("connection not closed after the oversized first frame")
 +	}
 +}
 +

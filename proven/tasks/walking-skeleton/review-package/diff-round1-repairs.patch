@@ -1,0 +1,801 @@
+diff --git a/cmd/sim/main.go b/cmd/sim/main.go
+index b5acbdb..f0f3ec7 100644
+--- a/cmd/sim/main.go
++++ b/cmd/sim/main.go
+@@ -81,8 +81,8 @@ func report(stdout, stderr io.Writer, results []sim.Result, scenario string) int
+ 			if len(results) == 1 {
+ 				fmt.Fprintf(stdout, "PASS seed=%d scenario=%s heights=%v events=%d digest=%x\n", r.Seed, r.Scenario, r.Heights, r.Events, r.Digest)
+ 			}
+-		case "usage":
+-			fmt.Fprintln(stderr, r.Detail)
++		case "usage", "internal": // C8: exit 2 is usage or internal error
++			fmt.Fprintf(stderr, "%s error: %s\n", r.Failure, r.Detail)
+ 			return 2
+ 		default:
+ 			code = 1
+diff --git a/cmd/sim/main_test.go b/cmd/sim/main_test.go
+index 248e2de..59835fa 100644
+--- a/cmd/sim/main_test.go
++++ b/cmd/sim/main_test.go
+@@ -4,6 +4,8 @@ import (
+ 	"bytes"
+ 	"strings"
+ 	"testing"
++
++	"github.com/adverax/consensus/internal/sim"
+ )
+ 
+ func exec(args ...string) (int, string, string) {
+@@ -38,3 +40,21 @@ func TestModeRunIsRepeatable(t *testing.T) {
+ 		t.Errorf("%d\n%s\n%s", code, a, b)
+ 	}
+ }
++
++// WS-R1-03: the report paths. An invariant failure is exit 1 with the FAIL
++// line and the repeat command; an internal error is exit 2.
++func TestReportPaths(t *testing.T) {
++	var out, errb bytes.Buffer
++	code := report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: sim.InvAgreement, Detail: "height 3: differ"}}, "happy")
++	got := out.String()
++	if code != 1 || !strings.HasPrefix(got, "FAIL seed=9 scenario=happy invariant=agreement\n") ||
++		!strings.Contains(got, "repeat: go run ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
++		t.Errorf("invariant failure: exit %d, out %q", code, got)
++	}
++	out.Reset()
++	errb.Reset()
++	code = report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: "internal", Detail: "boom"}}, "happy")
++	if code != 2 || strings.Contains(out.String(), "FAIL") || !strings.Contains(errb.String(), "boom") {
++		t.Errorf("internal error: exit %d, out %q, err %q", code, out.String(), errb.String())
++	}
++}
+diff --git a/internal/chain/chain_test.go b/internal/chain/chain_test.go
+new file mode 100644
+index 0000000..657e8f5
+--- /dev/null
++++ b/internal/chain/chain_test.go
+@@ -0,0 +1,87 @@
++package chain
++
++import (
++	"errors"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// valid2 returns a block at height 2 and the Expect that it satisfies.
++func valid2(t *testing.T) (types.Block, Expect) {
++	t.Helper()
++	prev := types.Hash{0xAA}
++	c := types.Commit{Height: 1, Round: 0, BlockHash: prev}
++	lch, err := c.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
++	txs := [][]byte{{1}, {2, 3}}
++	b := types.Block{
++		Header:     types.Header{ChainID: "c", Height: 2, PrevHash: prev, TxsHash: types.TxsHash(txs), LastCommitHash: lch, StateHash: types.Hash{9}},
++		Txs:        txs,
++		LastCommit: c,
++	}
++	return b, Expect{ChainID: "c", Height: 2, PrevHash: prev, StateHash: types.Hash{9}}
++}
++
++// relink recomputes LastCommitHash after a change of the commit, so that only
++// the commit rule under test can reject the block.
++func relink(t *testing.T, b *types.Block) {
++	t.Helper()
++	h, err := b.LastCommit.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
++	b.Header.LastCommitHash = h
++}
++
++// WS-R1-07: each check of the minimal Valid has a mutant that must fail.
++func TestCheckBlockHeightAbove1(t *testing.T) {
++	b, e := valid2(t)
++	if err := CheckBlock(b, e); err != nil {
++		t.Fatalf("valid block at height 2: %v", err)
++	}
++	for name, mut := range map[string]func(b *types.Block){
++		"chain id":                   func(b *types.Block) { b.Header.ChainID = "x" },
++		"height":                     func(b *types.Block) { b.Header.Height = 3 },
++		"prev hash":                  func(b *types.Block) { b.Header.PrevHash = types.Hash{1} },
++		"txs hash":                   func(b *types.Block) { b.Txs = append(b.Txs, []byte{4}) },
++		"state hash":                 func(b *types.Block) { b.Header.StateHash = types.Hash{8} },
++		"last commit hash":           func(b *types.Block) { b.Header.LastCommitHash[0] ^= 1 },
++		"last commit hash is zero":   func(b *types.Block) { b.Header.LastCommitHash = types.Hash{} },
++		"last commit changed":        func(b *types.Block) { b.LastCommit.Round = 1 },
++		"last commit height":         func(b *types.Block) { b.LastCommit.Height = 2; relink(t, b) },
++		"last commit height zero":    func(b *types.Block) { b.LastCommit.Height = 0; relink(t, b) },
++		"last commit block hash":     func(b *types.Block) { b.LastCommit.BlockHash = types.Hash{0xBB}; relink(t, b) },
++		"last commit empty at h > 1": func(b *types.Block) { b.LastCommit = types.Commit{}; relink(t, b) },
++	} {
++		m, _ := valid2(t)
++		mut(&m)
++		if err := CheckBlock(m, e); !errors.Is(err, ErrInvalidBlock) {
++			t.Errorf("%s: err %v, want ErrInvalidBlock", name, err)
++		}
++	}
++}
++
++func TestCheckBlockHeight1(t *testing.T) {
++	gen := types.Hash{0x77}
++	b := types.Block{Header: types.Header{ChainID: "c", Height: 1, PrevHash: gen, TxsHash: types.TxsHash(nil), StateHash: types.Hash{9}}}
++	e := Expect{ChainID: "c", Height: 1, PrevHash: gen, StateHash: types.Hash{9}}
++	if err := CheckBlock(b, e); err != nil {
++		t.Fatalf("valid block at height 1: %v", err)
++	}
++	nonEmpty := b
++	nonEmpty.LastCommit = types.Commit{Height: 1}
++	nonZero := b
++	nonZero.Header.LastCommitHash = types.Hash{1}
++	empty := types.Commit{}
++	emptyHash, _ := empty.Hash() // intended: the empty commit hash is not the LastCommitHash of block 1
++	hashed := b
++	hashed.Header.LastCommitHash = emptyHash
++	for name, m := range map[string]types.Block{"non-empty last commit": nonEmpty, "non-zero last commit hash": nonZero, "hash of the empty encoding": hashed} {
++		if err := CheckBlock(m, e); !errors.Is(err, ErrInvalidBlock) {
++			t.Errorf("%s: err %v, want ErrInvalidBlock", name, err)
++		}
++	}
++}
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 7f515af..3b3bc69 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -3,13 +3,17 @@
+ // processes Q until it is empty. The runtime, not the node, owns goroutines,
+ // sockets and timers.
+ //
+-// Walking-skeleton scope (task requirement R-05): ingress steps 1-4 (messages
+-// of a height above the current one go to a small bounded buffer and replay
+-// after the commit; the buffer rules of step 5, the Evidence detector and sync
+-// belong to later tasks), action processing without
+-// the sign guard (wal-signguard), and the commit path with an in-memory block
+-// store and a stub application. SubmitTx, Query, retransmission and restart are
+-// later tasks.
++// Walking-skeleton scope (task requirement R-05): ingress steps 1-6, action
++// processing without the sign guard (wal-signguard), and the commit path with
++// an in-memory block store and a stub application.
++//
++// Ingress step 5: a valid message of height h+1 goes to a bounded buffer (M
++// lowest rounds per validator, M = Config.BufferRounds; one slot per height,
++// round, kind and validator) and replays after the commit of h. Step 6: a
++// message of height h+2 or more is sync trigger (a); the skeleton has no sync,
++// so it discards the message and counts it (SyncDiscards). The Evidence
++// detector and SyncDelay, SubmitTx, Query, retransmission and restart are later
++// tasks.
+ package node
+ 
+ import (
+diff --git a/internal/node/node_test.go b/internal/node/node_test.go
+index cfd4fcb..9b9d970 100644
+--- a/internal/node/node_test.go
++++ b/internal/node/node_test.go
+@@ -151,9 +151,33 @@ func TestIngressDiscardsBadFrames(t *testing.T) {
+ 
+ 	b1 := blk(1, 0)
+ 	b2 := blk(2, 0)
++
++	// WS-R1-06: flip a byte of the signed Value. The frame still decodes, the
++	// chain ID is right, and only the signature check can reject it.
++	vh := b1.Hash()
++	at := bytes.Index(good, vh[:])
++	if at < 0 {
++		t.Fatal("value not found in the vote frame")
++	}
++	flipped := flip(good, at)
++	_, body, err := types.DecodeFrame(flipped)
++	if err != nil {
++		t.Fatal(err)
++	}
++	m, err := types.DecodeVote(body)
++	if err != nil || m.ChainID != chainID {
++		t.Fatalf("flipped frame must decode with the right chain ID: %v", err)
++	}
++	if m.Vote.Verify(chainID, r.n.cfg.Validators) {
++		t.Fatal("flipped vote verifies")
++	}
++	_, gbody, _ := types.DecodeFrame(good)
++	if gm, err := types.DecodeVote(gbody); err != nil || !gm.Vote.Verify(chainID, r.n.cfg.Validators) {
++		t.Fatal("the unflipped vote does not verify")
++	}
+ 	cases := map[string][]byte{
+ 		"bad signature":                flip(good, len(good)-1),
+-		"bit flip in the signed bytes": flip(good, 30),
++		"bit flip in the signed value": flipped,
+ 		"index outside the set":        voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: types.ValueOf(b1.Hash()), Validator: 9}),
+ 		"other chain ID":               badChain,
+ 		"hash(block) != Value":         proposalFrame(t, 0, types.Proposal{Height: 1, ValidRound: types.NoRound, Value: types.Hash{7}, Validator: 0}, b1),
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index 0158131..c8e234c 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -59,10 +59,7 @@ type Runtime struct {
+ 	snap    atomic.Pointer[snapshot]
+ }
+ 
+-type snapshot struct {
+-	status   api.Status
+-	discards uint64
+-}
++type snapshot struct{ status api.Status }
+ 
+ // New builds a runtime. The key must belong to validator Self.
+ func New(cfg Config) (*Runtime, error) {
+@@ -150,10 +147,7 @@ func (r *Runtime) Run(ctx context.Context) error {
+ // publish stores the status snapshot. Only the loop (and New) calls it.
+ func (r *Runtime) publish() {
+ 	h := r.node.Height()
+-	r.snap.Store(&snapshot{
+-		status:   api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash()),
+-		discards: r.node.SyncDiscards(),
+-	})
++	r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash())})
+ }
+ 
+ // Status implements api.Source. It reads the published snapshot and is safe
+@@ -162,19 +156,15 @@ func (r *Runtime) Status(context.Context) (api.Status, error) { return r.snap.Lo
+ 
+ // Diag is a view of the runtime for test diagnostics.
+ type Diag struct {
+-	Started  bool
+-	Height   uint64
+-	Up       int    // outbound connections that are up now
+-	Dropped  uint64 // outbound frames dropped
+-	Refused  uint64 // inbound peers refused by the Hello check
+-	Discards uint64 // frames of height h+2 or more that the node discarded
++	Started bool
++	Height  uint64
++	Up      int // outbound connections that are up now (AC-17(b))
+ }
+ 
+ // Diag returns the diagnostics. It is safe for concurrent use.
+ func (r *Runtime) Diag() Diag {
+ 	s := r.snap.Load()
+-	return Diag{Started: r.started.Load(), Height: s.status.Height, Up: r.tr.Up(), Dropped: r.tr.Dropped(),
+-		Refused: r.tr.Refused(), Discards: s.discards}
++	return Diag{Started: r.started.Load(), Height: s.status.Height, Up: r.tr.Up()}
+ }
+ 
+ type timers struct{ r *Runtime }
+diff --git a/internal/runtime/runtime_test.go b/internal/runtime/runtime_test.go
+index 2263866..d4813a3 100644
+--- a/internal/runtime/runtime_test.go
++++ b/internal/runtime/runtime_test.go
+@@ -11,6 +11,7 @@ import (
+ 	"net"
+ 	"net/http"
+ 	"net/http/httptest"
++	"strings"
+ 	"sync"
+ 	"sync/atomic"
+ 	"testing"
+@@ -27,20 +28,27 @@ const (
+ 
+ // decisions records the `decided` log events of one node: height -> block hash.
+ type decisions struct {
+-	mu sync.Mutex
+-	m  map[uint64]string
++	mu  sync.Mutex
++	m   map[uint64]string
++	log strings.Builder // every record of the node: message and attributes (T-17)
+ }
+ 
+ func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
+ func (d *decisions) WithAttrs([]slog.Attr) slog.Handler       { return d }
+ func (d *decisions) WithGroup(string) slog.Handler            { return d }
+ func (d *decisions) Handle(_ context.Context, r slog.Record) error {
+-	if r.Message != "decided" {
+-		return nil
+-	}
+ 	var h uint64
+ 	var hash string
++	d.mu.Lock()
++	d.log.WriteString(r.Message)
++	d.mu.Unlock()
+ 	r.Attrs(func(a slog.Attr) bool {
++		d.mu.Lock()
++		fmt.Fprintf(&d.log, " %s=%v", a.Key, a.Value)
++		d.mu.Unlock()
++		if r.Message != "decided" {
++			return true
++		}
+ 		switch a.Key {
+ 		case "height":
+ 			h = uint64(a.Value.Any().(types.Height))
+@@ -49,12 +57,21 @@ func (d *decisions) Handle(_ context.Context, r slog.Record) error {
+ 		}
+ 		return true
+ 	})
++	if r.Message != "decided" {
++		return nil
++	}
+ 	d.mu.Lock()
+ 	defer d.mu.Unlock()
+ 	d.m[h] = hash
+ 	return nil
+ }
+ 
++func (d *decisions) logText() string {
++	d.mu.Lock()
++	defer d.mu.Unlock()
++	return d.log.String()
++}
++
+ func (d *decisions) at(h uint64) string {
+ 	d.mu.Lock()
+ 	defer d.mu.Unlock()
+@@ -173,6 +190,21 @@ func (c *cluster) agree(h uint64) {
+ 	}
+ }
+ 
++// status reads GET /status of node i.
++func (c *cluster) status(i int) api.Status {
++	c.t.Helper()
++	resp, err := http.Get(c.nodes[i].http.URL + "/status")
++	if err != nil {
++		c.t.Fatal(err)
++	}
++	defer resp.Body.Close()
++	var st api.Status
++	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil || resp.StatusCode != http.StatusOK {
++		c.t.Fatalf("GET /status: %d, %v", resp.StatusCode, err)
++	}
++	return st
++}
++
+ func listen(t *testing.T, addr string) net.Listener {
+ 	t.Helper()
+ 	ln, err := net.Listen("tcp", addr)
+@@ -233,6 +265,24 @@ func TestInProcessCluster(t *testing.T) {
+ 	close(stop)
+ 	wg.Wait()
+ 	c.agree(3)
++	// WS-R1-07: after a commit, last_block_hash is the block hash of the
++	// `decided` event at the status height (the event is logged before the
++	// snapshot is published, so the height of a status has its event).
++	for i := range c.nodes {
++		st := c.status(i)
++		if st.Height < 1 || st.LastBlockHash != c.nodes[i].dec.at(st.Height) {
++			t.Errorf("node %d: height %d last_block_hash %s, decided %q", i, st.Height, st.LastBlockHash, c.nodes[i].dec.at(st.Height))
++		}
++	}
++	// WS-R1-10 (T-17): no log record contains the hex key seed.
++	for i, n := range c.nodes {
++		if strings.Contains(n.dec.logText(), hex.EncodeToString(c.keys[i].Seed())) {
++			t.Errorf("node %d: the log contains the key seed", i)
++		}
++		if n.dec.logText() == "" {
++			t.Errorf("node %d: no log records, the seed scan checks nothing", i)
++		}
++	}
+ 	if bad.Load() != 0 || calls.Load() == 0 {
+ 		t.Fatalf("GET /status: %d calls, %d not 200 (first: %v)", calls.Load(), bad.Load(), firstBad.Load())
+ 	}
+@@ -280,10 +330,18 @@ func TestStartBarrier(t *testing.T) {
+ 	})
+ 	hold := time.After(500 * time.Millisecond) // the fixed hold time of the scenario, not an oracle
+ 	<-hold
++	gh, err := c.g.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
+ 	for i := 0; i < 3; i++ {
+ 		if d := c.nodes[i].rt.Diag(); d.Started || d.Height != 0 {
+ 			t.Fatalf("node %d started while node 3 is held back: %+v", i, d)
+ 		}
++		// WS-R1-07: at height 0 last_block_hash is the genesis hash.
++		if st := c.status(i); st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
++			t.Errorf("node %d at height 0: %+v, genesis hash %x", i, st, gh)
++		}
+ 	}
+ 
+ 	listenSeq.Store(seq.Add(1))
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 0f9ec2a..811df5a 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -52,7 +52,6 @@ type Result struct {
+ 	Scenario string
+ 	Digest   [sha256.Size]byte
+ 	Events   int            // events processed
+-	Discards uint64         // messages of height h+2 or more that the nodes discarded (sync trigger (a))
+ 	Heights  []types.Height // committed height of each node
+ 	Failure  string         // name of the violated invariant, or ""
+ 	Detail   string
+@@ -65,6 +64,19 @@ const (
+ 	evTimer
+ )
+ 
++// Record kinds of the event digest (C8). Inputs and timer fires, then one kind
++// per core action, then the final chain.
++const (
++	recDeliver     byte = byte(evDeliver)
++	recTimerFire   byte = byte(evTimer)
++	recSendPropose byte = 0x11 // SendProposal: the signed frame
++	recSendVote    byte = 0x12 // SendVote: the signed frame
++	recSendOther   byte = 0x13 // any other frame type sent by the node
++	recSchedule    byte = 0x20 // ScheduleTimeout: H, R, Step, Delay
++	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
++	recFinal       byte = 0xFF
++)
++
+ type event struct {
+ 	at    time.Duration
+ 	seq   uint64
+@@ -123,7 +135,7 @@ func Run(cfg Config) Result {
+ 				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
+ 			}},
+ 			node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i}, Clock: s, WAL: wal.NewMem(),
+-				Store: s.stores[i], App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
++				Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{keys[i]}, Log: slog.New(slog.DiscardHandler)})
+ 	}
+ 
+ 	fail := func(inv, detail string) Result {
+@@ -144,10 +156,10 @@ func Run(cfg Config) Result {
+ 		var err error
+ 		switch e.kind {
+ 		case evDeliver:
+-			s.record(byte(e.kind), e.node, sum(e.frame))
++			s.record(recDeliver, e.node, sum(e.frame))
+ 			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
+ 		case evTimer:
+-			s.record(byte(e.kind), e.node, nil)
++			s.recordTimerFire(e.node, e.timer)
+ 			err = s.nodes[e.node].OnTimer(e.timer)
+ 		}
+ 		if err != nil {
+@@ -196,13 +208,10 @@ func (s *sim) finish(res Result) Result {
+ 		h, _ := s.stores[i].Height()
+ 		for k := types.Height(1); k <= h; k++ {
+ 			bh := s.blockHash(i, k)
+-			s.record(0xFF, i, bh[:])
++			s.record(recFinal, i, bh[:])
+ 		}
+ 	}
+ 	res.Events, res.Heights = s.events, s.heights()
+-	for _, n := range s.nodes {
+-		res.Discards += n.SyncDiscards()
+-	}
+ 	s.digest.Sum(res.Digest[:0])
+ 	return res
+ }
+@@ -216,6 +225,48 @@ func (s *sim) record(kind byte, node int, data []byte) {
+ 	s.digest.Write(data)
+ }
+ 
++func (s *sim) recordSend(node int, frame []byte) {
++	kind := recSendOther
++	if t, _, err := types.DecodeFrame(frame); err == nil {
++		switch t {
++		case types.FrameProposal:
++			kind = recSendPropose
++		case types.FrameVote:
++			kind = recSendVote
++		}
++	}
++	s.record(kind, node, sum(frame))
++}
++
++func (s *sim) recordTimerFire(node int, ev node.TimerEvent) {
++	s.record(recTimerFire, node, timerBytes(ev, 0))
++}
++
++func (s *sim) recordSchedule(node int, d time.Duration, ev node.TimerEvent) {
++	s.record(recSchedule, node, timerBytes(ev, d))
++}
++
++// timerBytes is H, R, Step and the delay of a consensus timeout.
++func timerBytes(ev node.TimerEvent, d time.Duration) []byte {
++	ct, ok := ev.(node.ConsensusTimeout)
++	if !ok {
++		return binary.BigEndian.AppendUint64([]byte{0}, uint64(d))
++	}
++	b := binary.BigEndian.AppendUint64([]byte{1}, uint64(ct.In.H))
++	b = binary.BigEndian.AppendUint32(b, uint32(ct.In.R))
++	b = append(b, byte(ct.In.Step))
++	return binary.BigEndian.AppendUint64(b, uint64(d))
++}
++
++func (s *sim) recordDecide(node int, b types.Block, c types.Commit) {
++	enc, _ := c.Encode()
++	bh := b.Hash()
++	d := binary.BigEndian.AppendUint64(nil, uint64(b.Header.Height))
++	d = binary.BigEndian.AppendUint32(d, uint32(c.Round))
++	d = append(d, bh[:]...)
++	s.record(recDecide, node, append(d, enc...))
++}
++
+ func (s *sim) schedule(after time.Duration, e event) {
+ 	s.seq++
+ 	e.at, e.seq = s.now+after, s.seq
+@@ -235,19 +286,27 @@ type simNet struct {
+ 	self int
+ }
+ 
++// Send records one send action and queues the delivery.
+ func (n *simNet) Send(to types.ValidatorIndex, frame []byte) {
+-	n.s.record(0x10, n.self, sum(frame))
+-	n.s.schedule(n.s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
++	n.s.recordSend(n.self, frame)
++	n.s.deliver(to, frame)
+ }
+ 
++// Broadcast records one send action (the core action is one broadcast) and
++// queues a delivery to each other node.
+ func (n *simNet) Broadcast(frame []byte) {
++	n.s.recordSend(n.self, frame)
+ 	for i := 0; i < nodes; i++ {
+ 		if i != n.self {
+-			n.Send(types.ValidatorIndex(i), frame)
++			n.s.deliver(types.ValidatorIndex(i), frame)
+ 		}
+ 	}
+ }
+ 
++func (s *sim) deliver(to types.ValidatorIndex, frame []byte) {
++	s.schedule(s.delay(), event{kind: evDeliver, node: int(to), frame: frame})
++}
++
+ // Reply has no caller in the skeleton (BlockResponse is a later task).
+ func (n *simNet) Reply(node.ConnID, []byte) {}
+ 
+@@ -257,10 +316,23 @@ type simTimers struct {
+ }
+ 
+ func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
+-	t.s.record(0x20, t.self, binary.BigEndian.AppendUint64(nil, uint64(d)))
++	t.s.recordSchedule(t.self, d, ev)
+ 	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev})
+ }
+ 
++// recStore records the Decide action of the core: the node appends the block
++// and the commit at the moment of the decision.
++type recStore struct {
++	*chain.MemStore
++	s    *sim
++	self int
++}
++
++func (r *recStore) Append(b types.Block, c types.Commit) error {
++	r.s.recordDecide(r.self, b, c)
++	return r.MemStore.Append(b, c)
++}
++
+ type signer struct{ key ed25519.PrivateKey }
+ 
+ func (s signer) Sign(sb []byte) types.Signature { return types.Sign(s.key, sb) }
+diff --git a/internal/sim/sim_test.go b/internal/sim/sim_test.go
+index 5f0cdd7..a0fafc6 100644
+--- a/internal/sim/sim_test.go
++++ b/internal/sim/sim_test.go
+@@ -1,8 +1,12 @@
+ package sim
+ 
+ import (
++	"crypto/sha256"
+ 	"testing"
++	"time"
+ 
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
+ 	"github.com/adverax/consensus/internal/types"
+ )
+ 
+@@ -40,3 +44,59 @@ func TestUnknownScenario(t *testing.T) {
+ 		t.Error("unknown scenario accepted")
+ 	}
+ }
++
++// digestOf runs f on a fresh recorder and returns its digest (C8 records).
++func digestOf(f func(s *sim)) [32]byte {
++	s := &sim{digest: sha256.New()}
++	f(s)
++	var d [32]byte
++	s.digest.Sum(d[:0])
++	return d
++}
++
++// WS-R1-02: each core action changes the digest through its own fields.
++func TestDigestRecordsActions(t *testing.T) {
++	var bh types.Hash
++	blk := func(h types.Height) types.Block { return types.Block{Header: types.Header{Height: h, PrevHash: bh}} }
++	decide := func(at time.Duration, b types.Block, c types.Commit) [32]byte {
++		return digestOf(func(s *sim) { s.now = at; s.recordDecide(1, b, c) })
++	}
++	base := decide(time.Second, blk(3), types.Commit{Height: 3, Round: 0})
++	for name, d := range map[string][32]byte{
++		"round":  decide(time.Second, blk(3), types.Commit{Height: 3, Round: 1}),
++		"time":   decide(2*time.Second, blk(3), types.Commit{Height: 3, Round: 0}),
++		"height": decide(time.Second, blk(4), types.Commit{Height: 4, Round: 0}),
++		"hash":   decide(time.Second, types.Block{Header: types.Header{Height: 3, StateHash: types.Hash{1}}}, types.Commit{Height: 3, Round: 0}),
++	} {
++		if d == base {
++			t.Errorf("decide: a change of %s does not change the digest", name)
++		}
++	}
++
++	sched := func(step consensus.Step, delay time.Duration, r types.Round, h types.Height) [32]byte {
++		return digestOf(func(s *sim) {
++			s.recordSchedule(0, delay, node.ConsensusTimeout{In: consensus.TimeoutIn{H: h, R: r, Step: step}})
++		})
++	}
++	sb := sched(consensus.StepPrevote, time.Second, 0, 1)
++	for name, d := range map[string][32]byte{
++		"step":   sched(consensus.StepPrecommit, time.Second, 0, 1),
++		"delay":  sched(consensus.StepPrevote, 2*time.Second, 0, 1),
++		"round":  sched(consensus.StepPrevote, time.Second, 1, 1),
++		"height": sched(consensus.StepPrevote, time.Second, 0, 2),
++	} {
++		if d == sb {
++			t.Errorf("schedule: a change of %s does not change the digest", name)
++		}
++	}
++
++	pf, _ := types.EncodeFrame(types.FrameProposal, []byte{1})
++	vf, _ := types.EncodeFrame(types.FrameVote, []byte{1})
++	if digestOf(func(s *sim) { s.recordSend(0, pf) }) == digestOf(func(s *sim) { s.recordSend(0, vf) }) {
++		t.Error("a proposal send and a vote send give one record")
++	}
++	if digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 1}}) }) ==
++		digestOf(func(s *sim) { s.recordTimerFire(0, node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, Step: 2}}) }) {
++		t.Error("timer fires of two steps give one record")
++	}
++}
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index 98cc093..ab9bc9e 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -187,7 +187,7 @@ func (t *Transport) serve(ctx context.Context, c net.Conn) {
+ 	defer stop()
+ 
+ 	c.SetReadDeadline(time.Now().Add(helloTimeout))
+-	typ, body, err := types.ReadFrame(c)
++	typ, body, err := types.ReadFrameMax(c, types.MaxHelloFrame) // bound the length before the allocation
+ 	if err != nil || typ != types.FrameHello {
+ 		t.refuse(c, "no hello", err)
+ 		return
+diff --git a/internal/transport/transport_test.go b/internal/transport/transport_test.go
+index 286d27a..bcd86db 100644
+--- a/internal/transport/transport_test.go
++++ b/internal/transport/transport_test.go
+@@ -128,6 +128,25 @@ func TestFirstFrameMustBeHello(t *testing.T) {
+ 	}
+ }
+ 
++// WS-R1-04: a first frame with a length above the Hello maximum is refused
++// from its header alone: the node does not wait for, or allocate, the payload.
++func TestFirstFrameLengthBound(t *testing.T) {
++	_, b := pair(t, side{"c", types.Hash{1}}, side{"c", types.Hash{1}})
++	conn, err := net.Dial("tcp", b.cfg.Listener.Addr().String())
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++	conn.Write([]byte{0, 0x20, 0, 0, byte(types.FrameHello)}) // 2 MiB announced, 1 byte sent
++	waitFor(t, "b to refuse the oversized first frame", func() bool { return b.Refused() > 0 })
++	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
++	if _, err := conn.Read(make([]byte, 1)); err == nil {
++		t.Error("connection still open")
++	} else if ne, ok := err.(net.Error); ok && ne.Timeout() {
++		t.Error("connection not closed after the oversized first frame")
++	}
++}
++
+ // A full queue drops the frame and counts it; Send never blocks.
+ func TestQueueDrop(t *testing.T) {
+ 	tr, err := New(Config{Self: 0, ChainID: "c", Peers: []Peer{{Index: 1, Addr: "127.0.0.1:1"}}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+diff --git a/internal/types/frame.go b/internal/types/frame.go
+index 2622a3a..7dfe451 100644
+--- a/internal/types/frame.go
++++ b/internal/types/frame.go
+@@ -50,16 +50,26 @@ func checkLength(n uint32) error {
+ 	return nil
+ }
+ 
++// MaxHelloFrame is the largest payload of a Hello frame: type byte, u16 chain
++// ID length, the longest chain ID, and the 32-byte genesis hash.
++const MaxHelloFrame = 1 + 2 + MaxChainIDLen + 32
++
+ // ReadFrame reads one frame from r. The length is checked before the buffer is
+ // allocated. A clean end of stream before the first byte gives io.EOF.
+-func ReadFrame(r io.Reader) (FrameType, []byte, error) {
++func ReadFrame(r io.Reader) (FrameType, []byte, error) { return ReadFrameMax(r, MaxFrameSize) }
++
++// ReadFrameMax is ReadFrame with a payload limit of max bytes (at most
++// MaxFrameSize). The transport uses MaxHelloFrame for the first frame of an
++// inbound connection, so that a peer that did not say Hello cannot make the
++// node allocate a large buffer.
++func ReadFrameMax(r io.Reader, max uint32) (FrameType, []byte, error) {
+ 	var hdr [4]byte
+ 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
+ 		return 0, nil, err // io.EOF, or io.ErrUnexpectedEOF for a partial header
+ 	}
+ 	n := binary.BigEndian.Uint32(hdr[:])
+-	if err := checkLength(n); err != nil {
+-		return 0, nil, err
++	if err := checkLength(n); err != nil || n > max {
++		return 0, nil, ErrFrameSize
+ 	}
+ 	payload := make([]byte, n)
+ 	if _, err := io.ReadFull(r, payload); err != nil {
+diff --git a/internal/types/frame_test.go b/internal/types/frame_test.go
+index 3e4d2ca..6fc694e 100644
+--- a/internal/types/frame_test.go
++++ b/internal/types/frame_test.go
+@@ -6,6 +6,7 @@ import (
+ 	"io"
+ 	"math/rand/v2"
+ 	"reflect"
++	"runtime"
+ 	"testing"
+ )
+ 
+@@ -192,3 +193,29 @@ func TestFrameRejects(t *testing.T) {
+ 		t.Errorf("after the last frame: %v", err)
+ 	}
+ }
++
++// WS-R1-04: a length above the limit is refused after the 4-byte header, with
++// no payload allocation and no payload read.
++func TestReadFrameMaxBoundsAllocation(t *testing.T) {
++	hdr := []byte{0, 0x10, 0, 0} // 1 MiB: valid for ReadFrame, above MaxHelloFrame
++	r := bytes.NewReader(append(hdr, make([]byte, 64)...))
++	var before, after runtime.MemStats
++	runtime.ReadMemStats(&before)
++	_, _, err := ReadFrameMax(r, MaxHelloFrame)
++	runtime.ReadMemStats(&after)
++	if !errors.Is(err, ErrFrameSize) || r.Len() != 64 {
++		t.Fatalf("err %v, %d bytes left, want ErrFrameSize and 64", err, r.Len())
++	}
++	if d := after.TotalAlloc - before.TotalAlloc; d > 64<<10 {
++		t.Errorf("allocated %d bytes for a refused frame", d)
++	}
++	// The largest Hello passes the bound.
++	body, err := Hello{ChainID: string(bytes.Repeat([]byte{'a'}, MaxChainIDLen))}.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	frame, _ := EncodeFrame(FrameHello, body)
++	if typ, _, err := ReadFrameMax(bytes.NewReader(frame), MaxHelloFrame); err != nil || typ != FrameHello {
++		t.Errorf("largest Hello: %v", err)
++	}
++}
+diff --git a/internal/wal/fscheck_darwin_test.go b/internal/wal/fscheck_darwin_test.go
+index 65d69f7..202f795 100644
+--- a/internal/wal/fscheck_darwin_test.go
++++ b/internal/wal/fscheck_darwin_test.go
+@@ -17,7 +17,10 @@ func fullFsync(t *testing.T, d *os.File) {
+ 	}
+ 	var errno syscall.Errno
+ 	var ret uintptr
++	var fs syscall.Statfs_t
++	var statErr error
+ 	if err := rc.Control(func(fd uintptr) {
++		statErr = syscall.Fstatfs(int(fd), &fs)
+ 		ret, _, errno = syscall.Syscall(syscall.SYS_FCNTL, fd, syscall.F_FULLFSYNC, 0)
+ 	}); err != nil {
+ 		t.Fatalf("Control: %v", err)
+@@ -25,5 +28,19 @@ func fullFsync(t *testing.T, d *os.File) {
+ 	if errno != 0 || ret != 0 {
+ 		t.Fatalf("fcntl(directory fd, F_FULLFSYNC) = %d, errno %v", int(ret), errno)
+ 	}
++	if statErr != nil {
++		t.Fatalf("Fstatfs: %v", statErr)
++	}
++	var name []byte
++	for _, c := range fs.Fstypename {
++		if c == 0 {
++			break
++		}
++		name = append(name, byte(c))
++	}
++	if len(name) == 0 {
++		t.Fatal("the file system type is empty")
++	}
++	t.Logf("file system type of the directory: %s", name)
+ 	t.Logf("fcntl(directory fd, F_FULLFSYNC) returned 0")
+ }

@@ -11,12 +11,12 @@
 === RUN   TestStartBarrier
 --- PASS: TestStartBarrier (0.64s)
 === RUN   TestInProcessCluster
---- PASS: TestInProcessCluster (0.02s)
+--- PASS: TestInProcessCluster (0.03s)
 === RUN   TestStartBarrier
 --- PASS: TestStartBarrier (0.64s)
 === RUN   TestInProcessCluster
---- PASS: TestInProcessCluster (0.02s)
+--- PASS: TestInProcessCluster (0.03s)
 === RUN   TestStartBarrier
---- PASS: TestStartBarrier (0.65s)
+--- PASS: TestStartBarrier (0.64s)
 PASS
-ok  	github.com/adverax/consensus/internal/runtime	4.510s
+ok  	github.com/adverax/consensus/internal/runtime	4.478s

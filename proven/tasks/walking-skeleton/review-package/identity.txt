@@ -1,18 +1,8 @@
 branch: task/walking-skeleton
-commit: bb20abfe7a13139fe27711409998a8f17101035d
-tree: 57dd70ff50197d730fcd714e219d2dbbbb691ed1
+candidate commit: c1401fde2c43e36925720b473728c71e6d320db7
+candidate tree: afb3a51a75632feb2560b524d4d7f7b49b310940
 base: c59b3f9be56a29378fa6944f4fe7c76a334e419b
-git status --short at HEAD before package files were written (the list then: only proven/tasks/walking-skeleton/evidence.json, runs.jsonl, evidence/ logs, review-package/ — recorder and package files):
- M proven/tasks/walking-skeleton/evidence.json
- M proven/tasks/walking-skeleton/runs.jsonl
-?? proven/tasks/walking-skeleton/evidence/AC-MUTATION.log
-?? proven/tasks/walking-skeleton/evidence/AC01-BUILD.log
-?? proven/tasks/walking-skeleton/evidence/AC08-SIM.log
-?? proven/tasks/walking-skeleton/evidence/AC09-QUICK.log
-?? proven/tasks/walking-skeleton/evidence/AC14-FSCHECK.log
-?? proven/tasks/walking-skeleton/evidence/AC17-REPEAT.log
-?? proven/tasks/walking-skeleton/evidence/SECRETS.log
-?? proven/tasks/walking-skeleton/evidence/STATIC.log
-?? proven/tasks/walking-skeleton/evidence/TEST-RACE.log
-?? proven/tasks/walking-skeleton/evidence/VULN.log
-?? proven/tasks/walking-skeleton/review-package/
+earlier candidate (round 1 review): bb20abfe7a13139fe27711409998a8f17101035d
+HEAD at the time of the runs: 5c8619c7bbe89e1d69e65c20f2e46e6e9d50b27e (differs from the candidate only in proven/)
+git diff --name-only c1401fd HEAD -- . ':!proven' : (empty:        0 paths)
+git status --short before package files were written: only proven/tasks/walking-skeleton/evidence.json, runs.jsonl, evidence/*.log (recorder output), review-package/ files
