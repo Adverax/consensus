@@ -1,0 +1,327 @@
+package runtime
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/adverax/consensus/internal/api"
+	"github.com/adverax/consensus/internal/types"
+)
+
+const (
+	nodes     = 4
+	waitLimit = 30 * time.Second // the limit of every wait for a condition (AC-17)
+)
+
+// decisions records the `decided` log events of one node: height -> block hash.
+type decisions struct {
+	mu sync.Mutex
+	m  map[uint64]string
+}
+
+func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
+func (d *decisions) WithAttrs([]slog.Attr) slog.Handler       { return d }
+func (d *decisions) WithGroup(string) slog.Handler            { return d }
+func (d *decisions) Handle(_ context.Context, r slog.Record) error {
+	if r.Message != "decided" {
+		return nil
+	}
+	var h uint64
+	var hash string
+	r.Attrs(func(a slog.Attr) bool {
+		switch a.Key {
+		case "height":
+			h = uint64(a.Value.Any().(types.Height))
+		case "block_hash":
+			hash = a.Value.String()
+		}
+		return true
+	})
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.m[h] = hash
+	return nil
+}
+
+func (d *decisions) at(h uint64) string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.m[h]
+}
+
+type testNode struct {
+	rt     *Runtime
+	dec    *decisions
+	cancel context.CancelFunc
+	done   chan error
+	http   *httptest.Server
+}
+
+type cluster struct {
+	t     *testing.T
+	g     Genesis
+	keys  []ed25519.PrivateKey
+	nodes [nodes]*testNode
+
+	interval time.Duration // Config.BlockInterval of the nodes
+}
+
+// newCluster makes the keys and the genesis for addresses that are already known.
+func newCluster(t *testing.T, addrs [nodes]string) *cluster {
+	c := &cluster{t: t, g: Genesis{ChainID: "test-chain", Timeouts: Timeouts{BaseMS: 1000, DeltaMS: 500}}}
+	for i := 0; i < nodes; i++ {
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.keys = append(c.keys, priv)
+		c.g.Validators = append(c.g.Validators, GenesisValidator{
+			Index: i, PubkeyHex: hex.EncodeToString(pub), P2PAddr: addrs[i], HTTPAddr: "127.0.0.1:0",
+		})
+	}
+	return c
+}
+
+// start runs node i on the listener ln. onStart is the start-barrier hook.
+func (c *cluster) start(i int, ln net.Listener, onStart func(*Runtime)) {
+	dec := &decisions{m: map[uint64]string{}}
+	tn := &testNode{dec: dec, done: make(chan error, 1)}
+	rt, err := New(Config{
+		Genesis: c.g, Self: types.ValidatorIndex(i), Key: c.keys[i], Listener: ln, Log: slog.New(dec), BlockInterval: c.interval,
+		OnStart: func() {
+			if onStart != nil {
+				onStart(tn.rt)
+			}
+		},
+	})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	tn.rt = rt
+	tn.http = httptest.NewServer(api.Handler(rt))
+	ctx, cancel := context.WithCancel(context.Background())
+	tn.cancel = cancel
+	go func() { tn.done <- rt.Run(ctx) }()
+	c.nodes[i] = tn
+	c.t.Cleanup(func() {
+		cancel()
+		tn.http.Close()
+		if err := <-tn.done; err != nil {
+			c.t.Errorf("node %d stopped with an error: %v", i, err)
+		}
+	})
+}
+
+func (c *cluster) diag() string {
+	s := ""
+	for i, n := range c.nodes {
+		if n == nil {
+			s += fmt.Sprintf("\n  node %d: not started", i)
+			continue
+		}
+		s += fmt.Sprintf("\n  node %d: %+v", i, n.rt.Diag())
+	}
+	return s
+}
+
+// waitFor polls cond until it holds. It fails the test after the limit.
+func (c *cluster) waitFor(what string, cond func() bool) {
+	c.t.Helper()
+	deadline := time.Now().Add(waitLimit)
+	for !cond() {
+		if time.Now().After(deadline) {
+			c.t.Fatalf("timeout (%v) waiting for %s%s", waitLimit, what, c.diag())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func (c *cluster) allAtLeast(h uint64) bool {
+	for _, n := range c.nodes {
+		if n == nil || n.rt.Diag().Height < h {
+			return false
+		}
+	}
+	return true
+}
+
+// agree checks that all nodes decided the same block at each height 1..h.
+func (c *cluster) agree(h uint64) {
+	c.t.Helper()
+	for k := uint64(1); k <= h; k++ {
+		want := c.nodes[0].dec.at(k)
+		if want == "" {
+			c.t.Fatalf("node 0 has no decision at height %d", k)
+		}
+		for i, n := range c.nodes {
+			if got := n.dec.at(k); got != want {
+				c.t.Fatalf("height %d: node %d decided %q, node 0 decided %q", k, i, got, want)
+			}
+		}
+	}
+}
+
+func listen(t *testing.T, addr string) net.Listener {
+	t.Helper()
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ln
+}
+
+// AC-17 case (a): all links come up; while the nodes run, several goroutines
+// call GET /status on each node. Run under -race.
+func TestInProcessCluster(t *testing.T) {
+	var lns [nodes]net.Listener
+	var addrs [nodes]string
+	for i := range lns {
+		lns[i] = listen(t, "127.0.0.1:0")
+		addrs[i] = lns[i].Addr().String()
+	}
+	c := newCluster(t, addrs)
+	for i := range lns {
+		c.start(i, lns[i], nil)
+	}
+
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	var calls, bad atomic.Int64
+	var firstBad atomic.Value
+	for _, n := range c.nodes {
+		for k := 0; k < 3; k++ {
+			wg.Add(1)
+			go func(url string) {
+				defer wg.Done()
+				for {
+					select {
+					case <-stop:
+						return
+					default:
+					}
+					resp, err := http.Get(url + "/status")
+					if err != nil {
+						bad.Add(1)
+						firstBad.CompareAndSwap(nil, err.Error())
+						continue
+					}
+					var st api.Status
+					err = json.NewDecoder(resp.Body).Decode(&st)
+					resp.Body.Close()
+					calls.Add(1)
+					if resp.StatusCode != http.StatusOK || err != nil {
+						bad.Add(1)
+						firstBad.CompareAndSwap(nil, fmt.Sprintf("status %d, decode error %v", resp.StatusCode, err))
+					}
+				}
+			}(n.http.URL)
+		}
+	}
+	c.waitFor("every node at height 3", func() bool { return c.allAtLeast(3) })
+	close(stop)
+	wg.Wait()
+	c.agree(3)
+	if bad.Load() != 0 || calls.Load() == 0 {
+		t.Fatalf("GET /status: %d calls, %d not 200 (first: %v)", calls.Load(), bad.Load(), firstBad.Load())
+	}
+}
+
+// AC-17 case (b): nodes 0, 1, 2 start in this order while the listener of
+// node 3 is held back (its port is not bound, so a dial is refused). No node
+// that needs node 3 starts height 1 before node 3 accepts connections.
+func TestStartBarrier(t *testing.T) {
+	var lns [nodes]net.Listener
+	var addrs [nodes]string
+	for i := range lns {
+		lns[i] = listen(t, "127.0.0.1:0")
+		addrs[i] = lns[i].Addr().String()
+	}
+	heldAddr := addrs[3]
+	lns[3].Close() // hold node 3 back: nobody listens on its address
+	c := newCluster(t, addrs)
+
+	var seq atomic.Int64
+	var listenSeq atomic.Int64 // the sequence number taken just before node 3 binds its port; 0 = held
+	var started [nodes]atomic.Int64
+	onStart := func(i int) func(*Runtime) {
+		return func(rt *Runtime) {
+			started[i].Store(seq.Add(1))
+			if up := rt.Diag().Up; up != nodes-1 {
+				t.Errorf("node %d starts height 1 with %d outbound connections up, want %d", i, up, nodes-1)
+			}
+			if i != 3 && listenSeq.Load() == 0 {
+				t.Errorf("node %d starts height 1 while node 3 is not listening", i)
+			}
+		}
+	}
+	for i := 0; i < 3; i++ {
+		c.start(i, lns[i], onStart(i))
+	}
+	// The three nodes dial each other, and the dials to node 3 are refused.
+	c.waitFor("nodes 0..2 connected to each other", func() bool {
+		for i := 0; i < 3; i++ {
+			if c.nodes[i].rt.Diag().Up != 2 {
+				return false
+			}
+		}
+		return true
+	})
+	hold := time.After(500 * time.Millisecond) // the fixed hold time of the scenario, not an oracle
+	<-hold
+	for i := 0; i < 3; i++ {
+		if d := c.nodes[i].rt.Diag(); d.Started || d.Height != 0 {
+			t.Fatalf("node %d started while node 3 is held back: %+v", i, d)
+		}
+	}
+
+	listenSeq.Store(seq.Add(1))
+	var ln3 net.Listener
+	c.waitFor("node 3 binds its held-back port", func() bool { // the port can be busy for a moment
+		var err error
+		ln3, err = net.Listen("tcp", heldAddr)
+		return err == nil
+	})
+	c.start(3, ln3, onStart(3))
+
+	c.waitFor("every node at height 1", func() bool { return c.allAtLeast(1) })
+	c.agree(1)
+	for i := 0; i < 3; i++ {
+		if s := started[i].Load(); s <= listenSeq.Load() {
+			t.Errorf("node %d started (seq %d) before node 3 listened (seq %d)", i, s, listenSeq.Load())
+		}
+	}
+}
+
+// BlockInterval: a node pauses after each commit, so that three heights need
+// at least two pauses. (A lower bound cannot be flaky.)
+func TestBlockInterval(t *testing.T) {
+	var lns [nodes]net.Listener
+	var addrs [nodes]string
+	for i := range lns {
+		lns[i] = listen(t, "127.0.0.1:0")
+		addrs[i] = lns[i].Addr().String()
+	}
+	c := newCluster(t, addrs)
+	c.interval = 150 * time.Millisecond
+	begin := time.Now()
+	for i := range lns {
+		c.start(i, lns[i], nil)
+	}
+	c.waitFor("every node at height 3", func() bool { return c.allAtLeast(3) })
+	c.agree(3)
+	if took := time.Since(begin); took < 2*c.interval {
+		t.Fatalf("height 3 after %v, want at least %v", took, 2*c.interval)
+	}
+}
