@@ -202,6 +202,66 @@
       "duration_ms": 8176,
       "recorder": "proven-check",
       "log_sha256": "b707bfaa43e13b69e3d890f29e5f1afb859cc0321da39a2228fc161b327d81da"
+    },
+    {
+      "id": "SMOKE.build",
+      "kind": "check",
+      "command": "go build ./...",
+      "commit": "bbc52a105690c2860e0bc02dc4db60de1a5b39ac",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/SMOKE.build.log",
+      "at": "2026-12-10T22:07:12.347Z",
+      "duration_ms": 663,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "SMOKE.vet",
+      "kind": "check",
+      "command": "go vet ./...",
+      "commit": "bbc52a105690c2860e0bc02dc4db60de1a5b39ac",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/SMOKE.vet.log",
+      "at": "2026-12-10T22:07:15.018Z",
+      "duration_ms": 142,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "SMOKE.sim42a",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "bbc52a105690c2860e0bc02dc4db60de1a5b39ac",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/SMOKE.sim42a.log",
+      "at": "2026-12-10T22:07:15.627Z",
+      "duration_ms": 655,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
+    },
+    {
+      "id": "SMOKE.sim42b",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "bbc52a105690c2860e0bc02dc4db60de1a5b39ac",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/SMOKE.sim42b.log",
+      "at": "2026-12-10T22:07:18.230Z",
+      "duration_ms": 292,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
+    },
+    {
+      "id": "SMOKE.demo",
+      "kind": "check",
+      "command": "make demo-smoke",
+      "commit": "bbc52a105690c2860e0bc02dc4db60de1a5b39ac",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/SMOKE.demo.log",
+      "at": "2026-12-10T22:07:20.738Z",
+      "duration_ms": 5969,
+      "recorder": "proven-check",
+      "log_sha256": "e59e6126d1025e9c78c233d042a4678af293e44a00ed041bad16dc530284cdd1"
     }
   ],
   "base": {
