@@ -79,6 +79,10 @@ fuzz:
 		$(GO) test "./$$dir" -run='^$$' -fuzz="^$$name\$$" -fuzztime=$(FUZZTIME) || exit 1; \
 	done
 
+# Full mode (NFR-04): 1000 seeds, each to height 10, without the race detector.
+sim-full:
+	$(GO) run ./cmd/sim -mode full
+
 # Later slices replace these targets.
-sim-full demo demo-smoke compose-smoke test-linux:
+demo demo-smoke compose-smoke test-linux:
 	@echo "make $@: implemented in slice S2/S3 (not part of slice S1)"; exit 1

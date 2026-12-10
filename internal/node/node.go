@@ -1,0 +1,427 @@
+// Package node connects the consensus core to its ports (contract C2). A node
+// runs on one goroutine: each public call pushes to the input queue Q and then
+// processes Q until it is empty. The runtime, not the node, owns goroutines,
+// sockets and timers.
+//
+// Walking-skeleton scope (task requirement R-05): ingress steps 1-4 (messages
+// of a height above the current one go to a small bounded buffer and replay
+// after the commit; the buffer rules of step 5, the Evidence detector and sync
+// belong to later tasks), action processing without
+// the sign guard (wal-signguard), and the commit path with an in-memory block
+// store and a stub application. SubmitTx, Query, retransmission and restart are
+// later tasks.
+package node
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/adverax/consensus/internal/chain"
+	"github.com/adverax/consensus/internal/consensus"
+	"github.com/adverax/consensus/internal/types"
+	"github.com/adverax/consensus/internal/wal"
+)
+
+// Peer is the index of the peer that sent a frame on an outbound connection,
+// or Unknown for a frame on an inbound connection.
+type Peer int32
+
+// Unknown is the Peer of a frame on an inbound connection.
+const Unknown Peer = -1
+
+// ConnID identifies the connection that carried a frame, for Network.Reply.
+type ConnID uint64
+
+// Network sends frames. Calls are non-blocking and best effort, and never call
+// back into the node on the same stack.
+type Network interface {
+	Send(to types.ValidatorIndex, frame []byte)
+	Broadcast(frame []byte)
+	Reply(conn ConnID, frame []byte)
+}
+
+// TimerEvent is delivered back to OnTimer.
+type TimerEvent interface{ isTimerEvent() }
+
+// ConsensusTimeout is the timer event of a core ScheduleTimeout.
+type ConsensusTimeout struct{ In consensus.TimeoutIn }
+
+func (ConsensusTimeout) isTimerEvent() {}
+
+// Timers calls OnTimer(ev) on the node goroutine after d.
+type Timers interface {
+	After(d time.Duration, ev TimerEvent)
+}
+
+// Clock is for logs only.
+type Clock interface{ Now() time.Time }
+
+// WAL records intents before signing. The wal-signguard task adds the restart
+// methods (Load, Segments, CleanTemps).
+type WAL interface {
+	Persist(wal.Intent) error
+	DropBelow(h types.Height)
+}
+
+// BlockStore keeps the committed chain.
+type BlockStore interface {
+	Append(b types.Block, c types.Commit) error
+	Height() (types.Height, error)
+	LastHash() types.Hash
+	Load(h types.Height) (types.Block, types.Commit, bool)
+}
+
+// App is the replicated state machine.
+type App interface {
+	Apply(b types.Block) error
+	StateHash() types.Hash
+}
+
+// Signer signs sign bytes with the validator key (ed25519, deterministic).
+type Signer interface {
+	Sign(signBytes []byte) types.Signature
+}
+
+// Config is the static configuration of a node.
+type Config struct {
+	ChainID    string
+	Self       types.ValidatorIndex
+	Validators types.ValidatorSet
+	Consensus  consensus.Config
+}
+
+// Deps are the ports of a node.
+type Deps struct {
+	Net    Network
+	Timers Timers
+	Clock  Clock
+	WAL    WAL
+	Store  BlockStore
+	App    App
+	Signer Signer
+	Log    *slog.Logger // injected: no package-level default logger
+}
+
+// ErrStopped is returned after a fail-stop error (a WAL or store error).
+var ErrStopped = errors.New("node: stopped")
+
+// Node is one validator.
+type Node struct {
+	cfg  Config
+	d    Deps
+	core core
+	q    []consensus.Input
+	err  error // fail-stop error
+
+	future map[futureKey]consensus.Input // authenticated messages of heights above the current one
+}
+
+// The skeleton has no retransmission and no block sync, so a node that is a
+// little behind would lose the messages of the heights ahead of it. It keeps
+// the first message of each (height, round, kind, validator) for the next
+// futureHorizon heights, up to futureLimit messages. Ingress step 5 (one
+// message per validator and kind, M lowest rounds, SyncDelay) and step 6
+// (sync) replace this.
+const (
+	futureHorizon = 16
+	futureLimit   = 4096
+)
+
+type futureKey struct {
+	h         types.Height
+	round     types.Round
+	kind      types.Kind // KindProposal for proposals
+	validator types.ValidatorIndex
+}
+
+// core is the part of consensus.Machine that the node uses; tests replace it.
+type core interface {
+	Handle(consensus.Input) []consensus.Action
+}
+
+// New makes a node. Call Start to begin.
+func New(cfg Config, d Deps) *Node {
+	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}}
+	n.core, _ = consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, nil)
+	return n
+}
+
+// Err returns the fail-stop error, or nil.
+func (n *Node) Err() error { return n.err }
+
+// Height is the last committed height.
+func (n *Node) Height() types.Height {
+	h, _ := n.d.Store.Height()
+	return h
+}
+
+// Start begins the node at the height after the last committed block.
+func (n *Node) Start() error {
+	h, err := n.d.Store.Height()
+	if err != nil {
+		return n.fail("block store height", err)
+	}
+	n.q = append(n.q, consensus.StartHeight{H: h + 1})
+	return n.drain()
+}
+
+// OnTimer delivers a timer event.
+func (n *Node) OnTimer(ev TimerEvent) error {
+	if n.err != nil {
+		return n.err
+	}
+	if t, ok := ev.(ConsensusTimeout); ok {
+		n.q = append(n.q, t.In)
+	}
+	return n.drain()
+}
+
+// OnMessage processes one frame (ingress, C2). A frame that fails a check is
+// discarded and logged; the node never panics on input.
+func (n *Node) OnMessage(from Peer, conn ConnID, frame []byte) error {
+	if n.err != nil {
+		return n.err
+	}
+	if in, ok := n.ingress(from, frame); ok {
+		n.q = append(n.q, in)
+	}
+	return n.drain()
+}
+
+func (n *Node) invalid(from Peer, why string, err error) {
+	n.d.Log.Warn("invalid message", "event", "invalid_message", "node", n.cfg.Self, "from", from, "reason", why, "err", err)
+}
+
+// ingress runs steps 1-4 of the ingress rule and returns the core input.
+func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
+	typ, body, err := types.DecodeFrame(frame) // step 1
+	if err != nil {
+		n.invalid(from, "frame", err)
+		return nil, false
+	}
+	var in consensus.Input
+	var key futureKey
+	switch typ {
+	case types.FrameProposal:
+		m, err := types.DecodeProposal(body)
+		if err != nil {
+			n.invalid(from, "proposal body", err)
+			return nil, false
+		}
+		p := m.Proposal.Proposal
+		// Step 2: chain, sender in the set, signature, and the block bound to the signed hash.
+		if m.ChainID != n.cfg.ChainID || !m.Proposal.Verify(n.cfg.ChainID, n.cfg.Validators) ||
+			m.Block.Hash() != p.Value || m.Block.Header.Height != p.Height {
+			n.invalid(from, "proposal check", nil)
+			return nil, false
+		}
+		in, key = consensus.ProposalIn{Proposal: m.Proposal, Block: m.Block}, futureKey{p.Height, p.Round, types.KindProposal, p.Validator}
+	case types.FrameVote:
+		m, err := types.DecodeVote(body)
+		if err != nil {
+			n.invalid(from, "vote body", err)
+			return nil, false
+		}
+		if m.ChainID != n.cfg.ChainID || !m.Vote.Verify(n.cfg.ChainID, n.cfg.Validators) {
+			n.invalid(from, "vote check", nil)
+			return nil, false
+		}
+		v := m.Vote.Vote
+		in, key = consensus.VoteIn{Vote: m.Vote}, futureKey{v.Height, v.Round, v.Kind, v.Validator}
+	default: // Hello is the transport's; Tx and block sync are later tasks.
+		return nil, false
+	}
+	switch cur := n.Height() + 1; {
+	case key.h < cur: // step 3
+		return nil, false
+	case key.h > cur: // steps 5 and 6, see futureHorizon
+		if _, dup := n.future[key]; !dup && key.h <= cur+futureHorizon && len(n.future) < futureLimit {
+			n.future[key] = in
+		}
+		return nil, false
+	}
+	return in, true // step 4
+}
+
+func (n *Node) fail(what string, err error) error {
+	n.err = fmt.Errorf("%w: %s: %v", ErrStopped, what, err)
+	n.d.Log.Error("node stopped", "event", "node_stopped", "node", n.cfg.Self, "reason", what, "err", err)
+	return n.err
+}
+
+// drain processes Q until it is empty or the node stops.
+func (n *Node) drain() error {
+	for n.err == nil && len(n.q) > 0 {
+		in := n.q[0]
+		n.q = n.q[1:]
+		for _, a := range n.core.Handle(in) {
+			if n.err != nil {
+				break
+			}
+			n.process(a)
+		}
+	}
+	return n.err
+}
+
+func (n *Node) process(a consensus.Action) {
+	switch a := a.(type) {
+	case consensus.SendProposal:
+		n.sendProposal(a)
+	case consensus.SendVote:
+		n.sendVote(a)
+	case consensus.ScheduleTimeout:
+		n.d.Timers.After(a.Delay, ConsensusTimeout{In: consensus.TimeoutIn{H: a.H, R: a.R, Step: a.Step}})
+	case consensus.Decide:
+		n.commit(a)
+	}
+}
+
+// refuse is action step 0: an intent for another height than the next one.
+func (n *Node) refuse(h, snapH types.Height) bool {
+	if h != n.Height()+1 || snapH != h {
+		n.d.Log.Error("intent refused", "event", "intent_refused", "node", n.cfg.Self, "height", h)
+		return true
+	}
+	return false
+}
+
+// persistAndSign implements steps 1-3 of action processing: record the
+// intent, then sign. It returns false after a fail-stop. The sign guard
+// (step 0, rules 1-3 of C5) is the wal-signguard task.
+func (n *Node) persistAndSign(i wal.Intent) (types.Signature, bool) {
+	if err := n.d.WAL.Persist(i); err != nil {
+		n.fail("wal persist", err)
+		return types.Signature{}, false
+	}
+	return n.d.Signer.Sign(i.SignBytes), true
+}
+
+func (n *Node) sendProposal(a consensus.SendProposal) {
+	if n.refuse(a.Proposal.Height, a.Snap.H) {
+		return
+	}
+	sb, err := a.Proposal.SignBytes(n.cfg.ChainID)
+	if err != nil {
+		n.d.Log.Error("bad own proposal", "event", "intent_refused", "node", n.cfg.Self, "err", err)
+		return
+	}
+	sig, ok := n.persistAndSign(wal.Intent{H: a.Proposal.Height, SignBytes: sb, ProposalBlock: &a.Block, Snap: a.Snap})
+	if !ok {
+		return
+	}
+	sp := types.SignedProposal{Proposal: a.Proposal, Sig: sig}
+	n.q = append(n.q, consensus.ProposalIn{Proposal: sp, Block: a.Block}) // step 4: back of Q
+	n.broadcast(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: a.Block})
+}
+
+func (n *Node) sendVote(a consensus.SendVote) {
+	if n.refuse(a.Vote.Height, a.Snap.H) {
+		return
+	}
+	sb, err := a.Vote.SignBytes(n.cfg.ChainID)
+	if err != nil {
+		n.d.Log.Error("bad own vote", "event", "intent_refused", "node", n.cfg.Self, "err", err)
+		return
+	}
+	sig, ok := n.persistAndSign(wal.Intent{H: a.Vote.Height, SignBytes: sb, Snap: a.Snap})
+	if !ok {
+		return
+	}
+	sv := types.SignedVote{Vote: a.Vote, Sig: sig}
+	n.q = append(n.q, consensus.VoteIn{Vote: sv}) // step 4: back of Q
+	n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: sv})
+}
+
+type bodyEncoder interface{ Encode() ([]byte, error) }
+
+func (n *Node) broadcast(t types.FrameType, m bodyEncoder) {
+	body, err := m.Encode()
+	if err == nil {
+		var frame []byte
+		if frame, err = types.EncodeFrame(t, body); err == nil {
+			n.d.Net.Broadcast(frame)
+			return
+		}
+	}
+	n.d.Log.Error("cannot encode own message", "event", "encode_failed", "node", n.cfg.Self, "err", err)
+}
+
+// commit is the commit path (C2): append, apply, drop the WAL, start H+1.
+func (n *Node) commit(d consensus.Decide) {
+	if d.H != n.Height()+1 { // step 1: H <= Height() is ignored
+		return
+	}
+	if err := n.d.Store.Append(d.Block, d.Commit); err != nil { // step 2
+		n.fail("block store append", err)
+		return
+	}
+	if err := n.d.App.Apply(d.Block); err != nil { // step 3
+		n.fail("app apply", err)
+		return
+	}
+	n.d.WAL.DropBelow(d.H + 1)            // step 4
+	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
+	n.d.Log.Info("decided", "event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
+		"block_hash", fmt.Sprintf("%x", d.Block.Hash()), "clock", n.d.Clock.Now())
+}
+
+// replay returns StartHeight{h} followed by the buffered messages of height h,
+// sorted by round, kind and validator index, and drops the buffered messages of
+// heights up to h.
+func (n *Node) replay(h types.Height) []consensus.Input {
+	var keys []futureKey
+	for k := range n.future {
+		if k.h == h {
+			keys = append(keys, k)
+		}
+	}
+	slices.SortFunc(keys, func(a, b futureKey) int {
+		switch {
+		case a.round != b.round:
+			return int(a.round) - int(b.round)
+		case a.kind != b.kind:
+			return int(a.kind) - int(b.kind)
+		}
+		return int(a.validator) - int(b.validator)
+	})
+	out := []consensus.Input{consensus.StartHeight{H: h}}
+	for _, k := range keys {
+		out = append(out, n.future[k])
+	}
+	for k := range n.future {
+		if k.h <= h {
+			delete(n.future, k)
+		}
+	}
+	return out
+}
+
+// ports are the synchronous services that the core calls.
+type ports struct{ n *Node }
+
+func (p ports) expect(h types.Height) chain.Expect {
+	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash()}
+}
+
+// GetValue builds the block of height h on top of the stored chain: no
+// transactions in the skeleton.
+func (p ports) GetValue(h types.Height) types.Block {
+	b := types.Block{Header: types.Header{
+		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
+		TxsHash: types.TxsHash(nil), StateHash: p.n.d.App.StateHash(),
+	}}
+	if h > 1 {
+		_, c, _ := p.n.d.Store.Load(h - 1)
+		b.LastCommit = c
+		b.Header.LastCommitHash, _ = c.Hash()
+	}
+	return b
+}
+
+func (p ports) Valid(b types.Block) bool {
+	return chain.CheckBlock(b, p.expect(p.n.Height()+1)) == nil
+}
