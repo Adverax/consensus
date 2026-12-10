@@ -8,7 +8,7 @@ Contract: `goal.md` revision 1, approval/source owner Q-059 (sha256 af726d91…f
 Project profile revision / architecture baseline: r3 (Q-051) / accepted (Q-050..Q-053); contracts r11 accepted (Q-060)
 Normative input identities: contracts.md r11; ADR-0001 r1, ADR-0002 r4, ADR-0003 r2, ADR-0004 r4, ADR-0005 r10, ADR-0006 r6, ADR-0007 r4, ADR-0008 r2; threat model r9
 Base commit: c59b3f9be5 (branch `main`)
-Candidate: bb20abfe7a13139fe27711409998a8f17101035d (code identical to 172cf4e; later commits change only `proven/`)
+Candidate: c1401fde2c43e36925720b473728c71e6d320db7 (round 1 repairs on top of bb20abf; earlier candidate bb20abf)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/` (profile: none added)
 Integration checkout/branch: /Users/romanmiakotin/go/src/github.com/adverax/consensus, branch `task/walking-skeleton`
@@ -60,7 +60,7 @@ Security tooling results vs thresholds and exceptions: pending
 Security areas not applicable (with reason) and evidence gaps: ASVS not applicable (Q-022); browser e2e not applicable (Q-023)
 
 ## Review and minimality
-Not started.
+Round 1 on bb20abf: CHANGES_REQUIRED (0 blocker, 2 major) — `review.md`. WS-R1-01 fixed by the owner-authorized rewrite of the local branch history (Q-064; old head a30ec32 in reflog; gitleaks history clean). Other accepted findings repaired in 02e0159..c1401fd. Round 2 pending on c1401fd.
 
 ## Checkpoints and recovery
 Last durable ref: c59b3f9 (records). Branch `task/walking-skeleton` created from it.

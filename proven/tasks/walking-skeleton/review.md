@@ -23,3 +23,5 @@ Verdict: CHANGES_REQUIRED (0 blocker, 2 major, 7 minor, 6 notes).
 | WS-R1-13 | note | Mutation (d) uses a package-level `var` with `time.Now()`, so it also breaks the var rule. | accepted: put `time.Now()` inside a function in the mutation script. |
 | WS-R1-14 | note | Height-1 block is a pure function of the genesis, so "equal height-1 hashes" cannot fail. | no change: AC-11 and AC-17(b) state this check; AC-17(a) checks height ≥ 3. Recorded as a weak oracle. |
 | WS-R1-15 | note | The `scratch` image runs as root; `read_only` and `no-new-privileges` are set. | no change: demo image, P2P not published, HTTP on host loopback only (RAT-05, T-18); no AC requires a non-root user. Revisit in the demo task. |
+
+Repairs (candidate c1401fde2c43e36925720b473728c71e6d320db7): WS-R1-01 — local history rewritten (Q-064), `make secrets` clean on 27 commits; WS-R1-02 02e0159; WS-R1-03 4b3b15b; WS-R1-04 cfd50cb; WS-R1-05, -06 0eb68f6; WS-R1-07 b72490f, d50d8ba; WS-R1-09 02e0159, b72490f; WS-R1-10 b72490f; WS-R1-12 c1401fd; WS-R1-13 script outside the repository; WS-R1-08 recorded by the clerk (AC09-REPEAT).
