@@ -82,5 +82,7 @@ none
 
 Done gate: `proven-check task message-validation --gate done` exit 0 at 8310928 (records commit after the review); completion conditions 1–8 hold.
 
+Merge (delivery policy 13): `proven:integrator` fast-forwarded `main` a9994cb → bde49bd (`git merge --ff-only factory/message-validation`, exit 0); code outside `proven/` = 943ee54 (empty diff); smoke set `make demo-smoke` on `main` exit 0 (TestDemoSmoke PASS). Checkout left on `main`. Branch `factory/message-validation` kept.
+
 ## Next action
-The integrator merges `factory/message-validation` into `main` and runs the smoke set (delivery policy 13). A smoke failure makes the task `reopened`.
+None for this task. Owner: ratification OQ-40 (RAT-13..RAT-17). Next plan task: sim-faults (M1).
