@@ -25,3 +25,19 @@ Verdict: CHANGES_REQUIRED (0 blocker, 2 major, 7 minor, 6 notes).
 | WS-R1-15 | note | The `scratch` image runs as root; `read_only` and `no-new-privileges` are set. | no change: demo image, P2P not published, HTTP on host loopback only (RAT-05, T-18); no AC requires a non-root user. Revisit in the demo task. |
 
 Repairs (candidate c1401fde2c43e36925720b473728c71e6d320db7): WS-R1-01 — local history rewritten (Q-064), `make secrets` clean on 27 commits; WS-R1-02 02e0159; WS-R1-03 4b3b15b; WS-R1-04 cfd50cb; WS-R1-05, -06 0eb68f6; WS-R1-07 b72490f, d50d8ba; WS-R1-09 02e0159, b72490f; WS-R1-10 b72490f; WS-R1-12 c1401fd; WS-R1-13 script outside the repository; WS-R1-08 recorded by the clerk (AC09-REPEAT).
+
+## Round 2 — last review of the repaired candidate
+Reviewer: new `proven:reviewer` (Opus), read-only, 2026-12-10. Candidate c1401fde2c43e36925720b473728c71e6d320db7; base c59b3f9; previous bb20abf.
+Verdict: PASS conditional on the long checks (REG.fuzz-long, REG.demo-smoke, REG.compose-smoke) and on the identity of dac5033 vs c1401fd outside `proven/` (0 blocker, 0 major, 5 minor, 3 notes).
+Round 1 status: WS-R1-01, -05, -06, -07, -08, -09, -12, -13 resolved; WS-R1-02, -03, -04, -10 code fixed with weak test guards (WS-R2-02, -03, -01, -04); WS-R1-11 deferred; WS-R1-14, -15 no change.
+
+| ID | Severity | Finding (short) | Disposition |
+|---|---|---|---|
+| WS-R2-01 | minor | `TestFirstFrameLengthBound` still passes if the transport reverts to `ReadFrame` (refusal after the 5 s Hello timeout). | accepted: assert refusal well under the Hello timeout. |
+| WS-R2-02 | minor | No `Run`-level test that the sim actually records Decide and per-kind sends (only helper calls are tested). | accepted: a `Run`-level count of records by kind for one seed. |
+| WS-R2-03 | minor | Under `go run`, `vcs.revision` is not stamped, so the repeat line shows `commit unknown` (C8 asks for the commit). | accepted: verify; if confirmed, `go run -buildvcs=true` in the Makefile and the printed repeat command, or a Git fallback. |
+| WS-R2-04 | minor | The key-in-logs test scans only the hex seed with a `%v` handler; base64 (production JSON) or decimal forms pass. | accepted: use the production JSON handler and scan hex, base64 and raw forms of the seed and the private key. |
+| WS-R2-05 | minor | `state.md` and the evidence summary are stale (contract revision, slice status, durations, threat and tool rows, identity of dac5033; AC09-QUICK exit through `tail`). | accepted: coordinator updates `state.md`; the clerk re-records AC09-QUICK without the pipe on the next candidate. |
+| WS-R2-06 | note | Decide is recorded at `BlockStore.Append`; block sync will reuse the commit path. | recorded for the block-sync task (record Decide at the node action instead). |
+| WS-R2-07 | note | After Hello, a peer can fill the 4096-frame inbox with 4 MiB frames; no connection limit. | recorded for the tcp-transport task (with WS-R1-04 connection limit). |
+| WS-R2-08 | note | `recSendOther` and the non-consensus timer branch are unreachable in this task. | no change (small, defensive). |
