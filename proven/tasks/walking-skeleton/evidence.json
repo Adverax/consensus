@@ -274,6 +274,30 @@
       "duration_ms": 9202,
       "recorder": "proven-check",
       "log_sha256": "58d349ba1cca70eff3956ab88add49930648c2abc42b211d9bf993a9046a9eb8"
+    },
+    {
+      "id": "AC08-VCS",
+      "kind": "check",
+      "command": "sh /private/tmp/claude-501/ws-vcs.sh",
+      "commit": "1cb635c5792fb7c33126534cdb2f8aa84441d4f0",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/AC08-VCS.log",
+      "at": "2026-12-10T15:37:15.061Z",
+      "duration_ms": 804,
+      "recorder": "proven-check",
+      "log_sha256": "c9a3a4f095b647abb6a66d87b0a6d9e98889041cc69b9377550e271866ebb830"
+    },
+    {
+      "id": "R2-MUTATION",
+      "kind": "check",
+      "command": "sh /private/tmp/claude-501/ws-r2-mutation.sh",
+      "commit": "1cb635c5792fb7c33126534cdb2f8aa84441d4f0",
+      "exit": 0,
+      "log": "proven/tasks/walking-skeleton/evidence/R2-MUTATION.log",
+      "at": "2026-12-10T15:37:17.877Z",
+      "duration_ms": 15426,
+      "recorder": "proven-check",
+      "log_sha256": "93f79f4d495cb8f1d724746e16ebd629368c4b77ebcd1c61e9d0c088a10f5b24"
     }
   ],
   "base": {

@@ -70,3 +70,5 @@
 {"at":"2026-12-10T14:45:36.833Z","id":"REG.fuzz-long","kind":"full-regression","step":"fuzz-long","command":"make fuzz FUZZTIME=5m","exit":0,"duration_ms":3010073,"commit":"6cd5e68f373bc2b2ae3c5c054140925c51ad2340"}
 {"at":"2026-12-10T15:35:46.964Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":9923,"commit":"6cd5e68f373bc2b2ae3c5c054140925c51ad2340"}
 {"at":"2026-12-10T15:35:56.930Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":9202,"commit":"6cd5e68f373bc2b2ae3c5c054140925c51ad2340"}
+{"at":"2026-12-10T15:37:15.061Z","id":"AC08-VCS","kind":"check","command":"sh /private/tmp/claude-501/ws-vcs.sh","exit":0,"duration_ms":804,"commit":"1cb635c5792fb7c33126534cdb2f8aa84441d4f0"}
+{"at":"2026-12-10T15:37:17.877Z","id":"R2-MUTATION","kind":"check","command":"sh /private/tmp/claude-501/ws-r2-mutation.sh","exit":0,"duration_ms":15426,"commit":"1cb635c5792fb7c33126534cdb2f8aa84441d4f0"}

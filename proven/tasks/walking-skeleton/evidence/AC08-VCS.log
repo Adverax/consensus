@@ -1,0 +1,23 @@
+HEAD=1cb635c5792fb7c33126534cdb2f8aa84441d4f0
+--- (a) go run -buildvcs=true
+/var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/go-build3759307436/b001/exe/sim: go1.27.5
+	path	github.com/adverax/consensus/cmd/sim
+	mod	github.com/adverax/consensus	v0.0.0-20261210153612-1cb635c5792f+dirty	
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	CGO_ENABLED=1
+	build	CGO_CFLAGS=
+	build	CGO_CPPFLAGS=
+	build	CGO_CXXFLAGS=
+	build	CGO_LDFLAGS=
+	build	GOARCH=arm64
+	build	GOOS=darwin
+	build	GOARM64=v8.0
+	build	vcs=git
+	build	vcs.revision=1cb635c5792fb7c33126534cdb2f8aa84441d4f0
+	build	vcs.time=2026-12-10T15:36:12Z
+	build	vcs.modified=true
+(a) vcs.revision=1cb635c5792fb7c33126534cdb2f8aa84441d4f0
+--- (b) go run default (informational)
+(b) vcs.revision line absent
+(a) OK: vcs.revision equals HEAD

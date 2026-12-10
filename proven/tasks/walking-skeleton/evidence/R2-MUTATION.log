@@ -1,0 +1,33 @@
+== clean
+clean PASS: go test -race -count=1 -run ^TestFirstFrameLengthBound$ ./internal/transport
+clean PASS: go test -count=1 -run ^TestRunRecordsActions$ ./internal/sim
+clean PASS: go test -race -count=1 -run ^TestInProcessCluster$ ./internal/runtime
+M1: edit applied
+M1: test FAILED (mutation detected)
+--- FAIL: TestFirstFrameLengthBound (5.01s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	5.262s
+M2: edit applied
+M2: test FAILED (mutation detected)
+--- FAIL: TestRunRecordsActions (0.02s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.306s
+M3: edit applied
+M3: test FAILED (mutation detected)
+--- FAIL: TestRunRecordsActions (0.02s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.246s
+M4a: edit applied
+M4a: test FAILED (mutation detected)
+--- FAIL: TestInProcessCluster (0.04s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	0.324s
+M4b: edit applied
+M4b: test FAILED (mutation detected)
+--- FAIL: TestInProcessCluster (0.04s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	0.313s
+== clean again
+clean PASS: go test -race -count=1 -run ^TestFirstFrameLengthBound$ ./internal/transport
+clean PASS: go test -count=1 -run ^TestRunRecordsActions$ ./internal/sim
+clean PASS: go test -race -count=1 -run ^TestInProcessCluster$ ./internal/runtime
