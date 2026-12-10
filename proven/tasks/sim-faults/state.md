@@ -35,6 +35,12 @@ Linked risks: RISK-01 open; RISK-20 open (reduce, new); RISK-10, RISK-14 open (t
 | `proven:integrator` slice B | Sonnet | same, after slice A | disk port and disk model files (paths from the accepted port design) | AC-09..AC-12 | slice A commit; contracts r15 |
 Sequential writer: one integrator at a time in the checkout; slice B starts after slice A reports.
 
+## Progress (delivery session 1)
+- Baseline: BASE `go test -race ./...` exit 0; BASE.check `make check` exit 0 (base code 6707574). No baseline failure.
+- Disk port Go form: `proven:architect` design; accepted (mandate) as contracts r15 §C11, RAT-26, Q-076; test API in `design.md` (commit 87d5392).
+- Slice A committed 32b180e: `internal/sim/{sim.go,faults.go,faults_test.go}`, `internal/sim/runner/runner_test.go`. AC-01..AC-08 tests pass (worker run A.test `go test -race -count=1 ./...` exit 0, A.check exit 0). `cmd/sim -seed 42` PASS with the base digest (C-04). Integrator choices (for review): loss record of a pre-crash send lost by the crash window is emitted at its delivery time; pre-GST arrival clamped at GST + Δ before partition and crash checks; loss reason order crash, partition, rate; extra refusals (post-GST values without GST, rates outside [0,1], delays < 1 ms, overlapping crash windows of one node).
+- Slice B (disk port, disk model, AC-09..AC-12): started after 6f6db4d.
+
 ## Current design and decisions
 - Assumptions A-01..A-08 (`goal.md`), accepted under the mandate: RAT-18..RAT-25 (pending ratification).
 - Disk port: operations and semantics fixed in `goal.md` §Interface contracts; the Go form goes into contracts r15 with its own `RAT-` row before `done` (C-06).

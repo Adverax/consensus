@@ -49,6 +49,30 @@
       "duration_ms": 449,
       "recorder": "proven-check",
       "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "B.test",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "6b34af19cc36ca0c94a19fb8a4098cd78a9a4e0a",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/B.test.log",
+      "at": "2026-12-10T19:25:36.105Z",
+      "duration_ms": 10818,
+      "recorder": "proven-check",
+      "log_sha256": "b15689e010902977be31ff3df4f4e8cd28aa239dfb33a197619fd33d94348c28"
+    },
+    {
+      "id": "B.check",
+      "kind": "check",
+      "command": "make check",
+      "commit": "6b34af19cc36ca0c94a19fb8a4098cd78a9a4e0a",
+      "exit": 0,
+      "log": "proven/tasks/sim-faults/evidence/B.check.log",
+      "at": "2026-12-10T19:25:49.150Z",
+      "duration_ms": 394,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
     }
   ],
   "base": {
