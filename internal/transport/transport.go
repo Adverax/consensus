@@ -187,7 +187,7 @@ func (t *Transport) serve(ctx context.Context, c net.Conn) {
 	defer stop()
 
 	c.SetReadDeadline(time.Now().Add(helloTimeout))
-	typ, body, err := types.ReadFrame(c)
+	typ, body, err := types.ReadFrameMax(c, types.MaxHelloFrame) // bound the length before the allocation
 	if err != nil || typ != types.FrameHello {
 		t.refuse(c, "no hello", err)
 		return

@@ -50,16 +50,26 @@ func checkLength(n uint32) error {
 	return nil
 }
 
+// MaxHelloFrame is the largest payload of a Hello frame: type byte, u16 chain
+// ID length, the longest chain ID, and the 32-byte genesis hash.
+const MaxHelloFrame = 1 + 2 + MaxChainIDLen + 32
+
 // ReadFrame reads one frame from r. The length is checked before the buffer is
 // allocated. A clean end of stream before the first byte gives io.EOF.
-func ReadFrame(r io.Reader) (FrameType, []byte, error) {
+func ReadFrame(r io.Reader) (FrameType, []byte, error) { return ReadFrameMax(r, MaxFrameSize) }
+
+// ReadFrameMax is ReadFrame with a payload limit of max bytes (at most
+// MaxFrameSize). The transport uses MaxHelloFrame for the first frame of an
+// inbound connection, so that a peer that did not say Hello cannot make the
+// node allocate a large buffer.
+func ReadFrameMax(r io.Reader, max uint32) (FrameType, []byte, error) {
 	var hdr [4]byte
 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
 		return 0, nil, err // io.EOF, or io.ErrUnexpectedEOF for a partial header
 	}
 	n := binary.BigEndian.Uint32(hdr[:])
-	if err := checkLength(n); err != nil {
-		return 0, nil, err
+	if err := checkLength(n); err != nil || n > max {
+		return 0, nil, ErrFrameSize
 	}
 	payload := make([]byte, n)
 	if _, err := io.ReadFull(r, payload); err != nil {

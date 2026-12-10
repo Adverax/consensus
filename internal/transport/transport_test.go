@@ -128,6 +128,25 @@ func TestFirstFrameMustBeHello(t *testing.T) {
 	}
 }
 
+// WS-R1-04: a first frame with a length above the Hello maximum is refused
+// from its header alone: the node does not wait for, or allocate, the payload.
+func TestFirstFrameLengthBound(t *testing.T) {
+	_, b := pair(t, side{"c", types.Hash{1}}, side{"c", types.Hash{1}})
+	conn, err := net.Dial("tcp", b.cfg.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.Write([]byte{0, 0x20, 0, 0, byte(types.FrameHello)}) // 2 MiB announced, 1 byte sent
+	waitFor(t, "b to refuse the oversized first frame", func() bool { return b.Refused() > 0 })
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, err := conn.Read(make([]byte, 1)); err == nil {
+		t.Error("connection still open")
+	} else if ne, ok := err.(net.Error); ok && ne.Timeout() {
+		t.Error("connection not closed after the oversized first frame")
+	}
+}
+
 // A full queue drops the frame and counts it; Send never blocks.
 func TestQueueDrop(t *testing.T) {
 	tr, err := New(Config{Self: 0, ChainID: "c", Peers: []Peer{{Index: 1, Addr: "127.0.0.1:1"}}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})

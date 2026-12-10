@@ -6,6 +6,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -190,5 +191,31 @@ func TestFrameRejects(t *testing.T) {
 	}
 	if _, _, err := ReadFrame(two); err != io.EOF {
 		t.Errorf("after the last frame: %v", err)
+	}
+}
+
+// WS-R1-04: a length above the limit is refused after the 4-byte header, with
+// no payload allocation and no payload read.
+func TestReadFrameMaxBoundsAllocation(t *testing.T) {
+	hdr := []byte{0, 0x10, 0, 0} // 1 MiB: valid for ReadFrame, above MaxHelloFrame
+	r := bytes.NewReader(append(hdr, make([]byte, 64)...))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, _, err := ReadFrameMax(r, MaxHelloFrame)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, ErrFrameSize) || r.Len() != 64 {
+		t.Fatalf("err %v, %d bytes left, want ErrFrameSize and 64", err, r.Len())
+	}
+	if d := after.TotalAlloc - before.TotalAlloc; d > 64<<10 {
+		t.Errorf("allocated %d bytes for a refused frame", d)
+	}
+	// The largest Hello passes the bound.
+	body, err := Hello{ChainID: string(bytes.Repeat([]byte{'a'}, MaxChainIDLen))}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame, _ := EncodeFrame(FrameHello, body)
+	if typ, _, err := ReadFrameMax(bytes.NewReader(frame), MaxHelloFrame); err != nil || typ != FrameHello {
+		t.Errorf("largest Hello: %v", err)
 	}
 }
