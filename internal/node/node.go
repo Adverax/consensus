@@ -239,7 +239,14 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 		}
 		v := m.Vote.Vote
 		in, key = consensus.VoteIn{Vote: m.Vote}, futureKey{v.Height, v.Round, v.Kind, v.Validator}
-	default: // Hello is the transport's; Tx and block sync are later tasks.
+	default:
+		// Step 1 for the types without a handler in this task: Hello is the
+		// transport's; the use of Tx, BlockRequest and BlockResponse is for the
+		// mempool and block-sync tasks. A valid frame gives no core input, no
+		// buffer entry and no state change.
+		if what, err := decodeUnhandled(typ, body); err != nil {
+			n.invalid(from, what, err)
+		}
 		return nil, false
 	}
 	switch cur := n.Height() + 1; {
@@ -253,6 +260,26 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 		return nil, false
 	}
 	return in, true // step 4
+}
+
+// decodeUnhandled decodes the body of a frame type that this task does not act
+// on. It returns the reason text of the log event with the error.
+func decodeUnhandled(typ types.FrameType, body []byte) (string, error) {
+	var err error
+	switch typ {
+	case types.FrameTx:
+		_, err = types.DecodeTx(body)
+		return "tx body", err
+	case types.FrameBlockRequest:
+		_, err = types.DecodeBlockRequest(body)
+		return "block request body", err
+	case types.FrameBlockResponse:
+		_, err = types.DecodeBlockResponse(body)
+		return "block response body", err
+	default:
+		_, err = types.DecodeHello(body)
+		return "hello body", err
+	}
 }
 
 // buffer is the h+1 buffer of C2 step 5.
