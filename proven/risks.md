@@ -67,3 +67,4 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-10 | RISK-01 | evidence | walking-skeleton: determinism pair and AC-08 pass; seed-42 digest stable across repairs that did not change the sim (e251557a…). Stays open until faults exist (sim-faults task). |
 | 2026-12-10 | RISK-12 | evidence | baseline: about 267 events per seed at 10 heights; quick mode 100 seeds with -race ≈ 2 s; full mode 1000 seeds ≈ 2–9 s. |
 | 2026-12-10 | RISK-11, RISK-17 | evidence | AC-11 demo-smoke, AC-13 compose-smoke, AC-17 (barrier non-vacuous) pass on candidate 533e4d1. |
+| 2026-12-10 | RISK-05 | response changed | profile r4 approved (Q-068): core review checkpoint after M2; wal-signguard and evidence at the end with explanation notes (Q-065). |

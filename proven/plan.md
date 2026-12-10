@@ -1,7 +1,7 @@
 # Factory plan
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
-Mandate: `proven/project.md` revision 4 (draft, OQ-39)
+Mandate: `proven/project.md` revision 4 (approved, Q-068)
 Last updated: 2026-12-10, factory readiness
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
@@ -34,4 +34,4 @@ Parked by: `OQ-` IDs, or `-`.
 `design-doc` (F-17) is outside the mandate scope: the owner writes it (Q-019); it stays in the profile task sequence, not in this plan.
 
 ## Change history
-- 2026-12-10 — first plan (draft), from the task sequence of the profile and `proven/architecture/skeleton.md` §Proposed task sequence; for approval with the mandate (OQ-39).
+- 2026-12-10 — first plan (draft), from the task sequence of the profile and `proven/architecture/skeleton.md` §Proposed task sequence; approved with the mandate (owner Q-068, OQ-39; sha256 cffbf3e4032398906a89d445d4754e814da02d2a8fd6febce7bb72b0698bad86).

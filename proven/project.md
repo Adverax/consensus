@@ -1,8 +1,8 @@
 # Project profile
 
-Status: draft
+Status: approved
 Revision: 4
-Approval/source: r4 draft (factory readiness, 2026-12-10), pending owner approval (OQ-39). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
+Approval/source: r4 approved by the owner, Q-068 (OQ-39, 2026-12-10; sha256 8983eed1e7c70b8e3af511f1a859f3e689777f06be899583dfb12d158066d44d before this status change). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
 
 ## Owner communication
 Language of the conversation: Russian. Language of the documents: English (documents in `proven/`). Public repository documents (README, design doc, code comments, logs): English (Q-007).
@@ -305,7 +305,7 @@ Stale after: 7 days
 
 ## Factory mandate
 Only for factory mode (input contract, section 5.2). The driver reads this section. Keys, milestone IDs, values and commands stay in English.
-Mandate status: draft (profile r4, pending owner approval OQ-39)
+Mandate status: approved (owner Q-068, profile r4)
 Scope and milestones:
 | Milestone | Features (`F-` IDs) | Checkpoint (`stop` / `continue`) |
 |---|---|---|
