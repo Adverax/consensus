@@ -1,7 +1,7 @@
 # Owner queue
 
 This queue is an index of the items that wait for the owner: questions, approvals, decisions and data. It is not a source of approval. The source item stays in its usual location: the profile, the requirements register, a task, a risk or a POC. The owner answers go into the answers log of the requirements register.
-Last updated: 2026-12-10, walking-skeleton done
+Last updated: 2026-12-10, factory readiness
 
 ## Queue
 Type: question | approval | decision | data | ratification
@@ -47,3 +47,5 @@ Due: a date (YYYY-MM-DD), or `-` if there is no date.
 | OQ-35 | ratification | Ratify the pending rows RAT-11 and RAT-12 of `proven/ratification.md`: eight encoding details of the shared contracts (revision 12), two clarifications (revision 13), and the demo pause between blocks with the container listen options. The walking skeleton is done; this is the ratification batch of its report. | - | - | `proven/ratification.md` (RAT-11, RAT-12), contracts r12, r13 | open | - |
 | OQ-36 | decision | Allow the rewrite of the local, unpushed history of branch `task/walking-skeleton` to remove a process script whose fake private-key markers fail the secret scan (WS-R1-01). | walking-skeleton (secrets step, done gate) | - | `proven/tasks/walking-skeleton/review.md` WS-R1-01 | answered | Q-064 |
 | OQ-37 | approval | Review and accept the core part of the walking skeleton (`internal/consensus`, Algorithm 1 lines 11–27, 36–43, 49–54), or give changes (AC-16, Q-019). | walking-skeleton `done` | - | `internal/consensus/consensus.go` at candidate 533e4d1; `proven/tasks/walking-skeleton/goal.md` AC-16 | answered | Q-066 |
+| OQ-38 | data | Give the factory mandate fields: budget per run and per session (USD), time limits, the release version for the end of the run, and how the factory runs safely without push credentials. | factory mandate, profile r4 | - | `proven/project.md` r4 §Factory mandate | answered | Q-067 |
+| OQ-39 | approval | Approve profile r4 (owner core review per Q-065, environment updates, permitted network, factory mandate) and the factory plan. | factory start | - | `proven/project.md` r4 (sha256 8983eed1…d44d), `proven/plan.md` (sha256 cffbf3e4…ad86) | open | - |

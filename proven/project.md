@@ -1,8 +1,8 @@
 # Project profile
 
-Status: approved
-Revision: 3
-Approval/source: r3 approved by the owner, Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before this status change). Last approved revision: r2 — copy `proven/history/project-r2.md` (sha256 c1794f3d46b1312b2744a0d2b6cd361d46c629d825ca30e5e24890486ec4daee; text ratified Q-035; later only architecture references were added). History: r1 approved by the owner, Q-032 (2026-12-09; r1 sha256 90cc28d7c9ab6afc04b93c766fbd6a5573aedeae9b3fa2fc513c9766617febb7; local copy `.proven-local/project-r1-approved.md`, not in Git). r2 = r1 plus the wording change that the owner gave in the same message (Q-032); the exact r2 text was ratified by the owner (RAT-01, Q-035).
+Status: draft
+Revision: 4
+Approval/source: r4 draft (factory readiness, 2026-12-10), pending owner approval (OQ-39). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
 
 ## Owner communication
 Language of the conversation: Russian. Language of the documents: English (documents in `proven/`). Public repository documents (README, design doc, code comments, logs): English (Q-007).
@@ -175,7 +175,7 @@ Brand and style: not applicable. Frontend performance: not applicable. SEO and c
 Data: test keys, synthetic transactions, key-value state. No personal data in the source. License of the public repository: Apache-2.0 (Q-016). The public repository contains `proven/` and `docs/source/` (Q-017). Legal check: not done; an agent analysis is not legal advice.
 
 ## Budget and schedule
-Schedule estimate (TZ §10): about 5–5.5 weeks; with F-20, F-21, F-22 and F-19, about 6–7 weeks at human pace (coordinator estimate). Deadline: none. Money limit for agents: none. Quality is more important than speed (Q-018). Owner time: review of each core task and the design doc (Q-019).
+Schedule estimate (TZ §10): about 5–5.5 weeks; with F-20, F-21, F-22 and F-19, about 6–7 weeks at human pace (coordinator estimate). Deadline: none. Money limit for agents: none. Quality is more important than speed (Q-018). Owner time (Q-019 as changed by Q-065): one review checkpoint for consensus-core and lock-properties after the core milestone; wal-signguard and evidence reviewed at the end, guided by the coordinator; each core task adds a short explanation note (Algorithm 1 lines, decisions, tests); the owner writes the design doc (F-17).
 
 ## Authoritative sources
 | Path and section (repository-relative) | Revision/status | Authority / purpose |
@@ -241,10 +241,10 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 Status: not applicable (no user interface; owner Q-023) — stage 3 skipped
 
 ## Technical and operational environment
-Greenfield. Go module path: `github.com/adverax/consensus` (PC-12). The current folder name `concensus` changes before the first code commit.
+Go 1.27.5, stdlib only (ADR-0001), module `github.com/adverax/consensus` (PC-12). The walking skeleton is done (2026-12-10): build, tools, sim, TCP runtime, `GET /status`, demo and compose exist. Folder and `origin` are `consensus` (Q-054).
 
 ## Verification
-No code exists yet. The walking skeleton makes the commands below; the coordinator verifies them then. Without CI (Q-038), the delivery policy rule "Without CI" applies: at the start of each delivery, run govulncheck and the full e2e if the last run is unknown or older than one day.
+The walking skeleton made and verified the commands below (`proven/tasks/walking-skeleton/evidence.json`). Without CI (Q-038), the delivery policy rule "Without CI" applies: at the start of each delivery, run govulncheck and the full e2e if the last run is unknown or older than one day.
 
 ### Test strategy
 | Layer | Scope | Framework and command | Environment / data | Status |
@@ -293,7 +293,7 @@ SLOs, alerts, runbooks: not applicable (no operated service). Backups and restor
 ## Working boundaries
 Protected paths and branches: `main`; agents do not push. Local scoped commits: permitted; merge of done tasks into local `main`: permitted (Q-024). Push: only the owner.
 Permitted resources and side effects: local processes, local ports, local Docker. No external services. No spend (Q-018 gives no limit, but no task needs spend).
-Before the first code commit: the owner renames the repository and the folder to `consensus` (Q-004).
+Permitted network for agents (read-only downloads): the Go module proxy and checksum database for the Go toolchain and the pinned tools (`go install`), Docker Hub for the pinned `golang` image, `https://go.dev/VERSION?m=text` for the Go release check (r4; used by the walking skeleton).
 Do not commit the verbatim TZ (`.gitignore`, PC-16). Before the first public push: the owner gives the redacted TZ (Q-021, OQ-23).
 POC delegation: the coordinator can give approval for POCs without spend, without external side effects and without real data, with a timebox of 1 day or less (Q-024).
 Standing delegation: the default classes of input contract section 2 — reversible ADRs that change no requirement, budget or accepted decision; interface contracts that change no approved requirement; versions, pins and thresholds in the limits of the approved NFRs and of the security baseline; weights and scenarios of a SAAM evaluation (Q-024).
@@ -303,11 +303,46 @@ Candidate identity exclusions: none
 Check baseline: none (new project)
 Stale after: 7 days
 
+## Factory mandate
+Only for factory mode (input contract, section 5.2). The driver reads this section. Keys, milestone IDs, values and commands stay in English.
+Mandate status: draft (profile r4, pending owner approval OQ-39)
+Scope and milestones:
+| Milestone | Features (`F-` IDs) | Checkpoint (`stop` / `continue`) |
+|---|---|---|
+| M1 | F-04, F-10 (message-validation, sim-faults) | stop |
+| M2 | F-01, F-02 (consensus-core, lock-properties) | stop |
+| M3 | F-03, F-06, F-07, F-08 (chain-commit, kv-app, mempool) | stop |
+| M4 | F-22, F-09 (retransmission, wal-signguard) | stop |
+| M5 | F-05, F-11, F-20 (evidence, tcp-transport, block-sync) | stop |
+| M6 | F-13, F-12, F-14, F-21, F-15 (invariants, byzantine-nodes, mass-runner, client-api, demo) | stop |
+| M7 | F-19, F-16 (spec-map, readme) | stop |
+Stop after named tasks: none (M2 ends with the owner core review checkpoint, Q-065)
+Issue rule: on
+Delegated technical authority: the default classes of input contract section 5.2 — ADRs that are easy to change back and change no requirement, budget or accepted decision; interface contracts that change no approved requirement; plus the standing delegation of the working boundaries (versions, pins and thresholds in the limits of the approved NFRs and the security baseline; SAAM weights and scenarios). Screens: not applicable (no user interface).
+Reserved for the owner: stack and hosting ADRs, risk acceptance, threshold deviations, waivers, spend, new requirements, changes of scope, personal data and legal obligations; new third-party dependencies (PC-13); a change of a frozen contract (C1, C2, C3, C4, C10) that changes behavior; F-17 design doc (the owner writes it, outside the factory); a push or any publication.
+Permitted actions:
+| Tool | Permitted | Source |
+|---|---|---|
+| Read, Glob, Grep | the checkout and the proven plugin (read-only) | default |
+| Edit, Write | the checkout, not `.git/` and not protected paths | default |
+| Bash | `go build`, `go vet`, `go test`, `go run`, `go list`, `go mod verify`, `go version`, `go install` (pinned tools only), `make check`, `make vuln`, `make secrets`, `make fuzz`, `make sim-full`, `make demo`, `make demo-smoke`, `make compose-smoke`, `make test-linux`, `make fscheck`, `make tools`, `docker compose`, `docker build`, `docker run`, `docker volume`, `gitleaks`, `staticcheck`, `govulncheck`, the `proven-check` commands; read-only Git; `git add`, `git commit`, `git switch -c`, `git worktree add`, `git merge` in the checkout | verification section |
+| Agent | `proven:*` agents | default |
+Permitted network: the downloads of the working boundaries (Go module proxy and checksum database, Docker Hub `golang` image, go.dev VERSION).
+Always denied as tool calls (a filter, not a sandbox; delivery policy section 13): `git push`, `git reset --hard`, `git clean`, deletion of branches and worktrees, production deployment, network access that the profile does not permit.
+Budget: run 400 USD, session 40 USD
+Time limits: run 72h, session 240m
+Release version: v1.0.0
+Stop conditions: the defaults of delivery policy section 13; also stop when a task needs a change of a frozen contract (C1, C2, C3, C4, C10).
+Local commits and merge into the local trunk: permitted. Push: not permitted.
+Run environment: a separate macOS user account or a container without GitHub SSH keys or other secrets, with Go, Docker and Claude Code (owner Q-067); the driver filter is not a sandbox.
+The driver reads the lines above that start with "Mandate status:", "Stop after named tasks:", "Issue rule:", "Budget:", "Time limits:", "Release version:" and "Local commits", the milestone rows, and the commands in backticks in the Bash row. Keep their form.
+
 ## Open material questions
-None. Stages 1 and 2 are complete; stage 3 is not applicable.
-Owner actions outside the profile: rename the local folder to `consensus` (Q-004, Q-034) before the first code commit; approve the redacted TZ before the first public push (OQ-23).
-Risk register: `proven/risks.md`. Open high-impact risks with agreed reduce responses: RISK-01, RISK-09, RISK-10, RISK-13, RISK-14, RISK-15. RISK-16 residual accepted by the owner (Q-053).
+None. Stages 1 and 2 are complete; stage 3 is not applicable; the walking skeleton is done.
+Owner actions outside the profile: approve the redacted TZ before the first public push (OQ-23).
+Risk register: `proven/risks.md`. Open high-impact risks with agreed reduce responses: RISK-01, RISK-09, RISK-10, RISK-13, RISK-14, RISK-15 (RISK-18 closed by the walking skeleton). RISK-16 residual accepted by the owner (Q-053).
 ## Change history
+- r4 — draft (factory readiness, 2026-12-10): owner core review per Q-065 (budget and schedule section); environment and verification text after the walking skeleton; stale folder-rename lines removed (Q-054); permitted network for agents; factory mandate section (budget, time limits, release version and run environment from owner Q-067). Not changed: requirements, NFRs, scope, constraints.
 - r1 — draft from the TZ (2026-12-09). Batch 1 answers added (Q-004..Q-007). Batch 2 answers added (Q-008..Q-011). Batch 3 answers added (Q-012..Q-015). Batch 4 answers and the method rule added (Q-016..Q-020). Batch 5 answers added (Q-021..Q-025). All baseline areas have a disposition. Pre-approval corrections: verbatim TZ excluded from Git; HTTP API wording "local host"; F-20 also covers a validator that is behind without a crash (beyond Q-005: without it, one lost decision plus one silent Byzantine validator leaves 2 live validators and NFR-02 fails); S-07, F-08, S-05, PC-11 wording. Sent for owner approval.
 - r3 — draft (stage 2): commit certificate wording with "same round" in the glossary, F-03, F-20 and NFR-01 (design review 1, DRV-01); NFR-04 and NFR-09 without CI (Q-038); security tooling baseline, test strategy, smoke set and regression steps (stage 2); CI: none.
 - r2 — owner-directed wording change with the approval of r1 (Q-032): the word "teaching" removed from the purpose; each reference to a previous project removed; PC-08 restated. No requirement, scope, constraint meaning or decision changed.
