@@ -3,9 +3,9 @@
   "plugin_version": "3.15.0",
   "session": "deliver",
   "task": "message-validation",
-  "status": "in-progress",
+  "status": "done",
   "candidate": "943ee54c70da96a15e14a51daab33ecf0f92577c",
-  "owner_queue": [],
+  "owner_queue": ["OQ-40"],
   "ratification": ["RAT-13", "RAT-14", "RAT-15", "RAT-16", "RAT-17"],
-  "reason": "The code and the quick checks are done; the long regression run is in progress and the independent review has not started yet."
+  "reason": "Strict decoding of all message types and the ingress checks pass all acceptance checks, the full regression run and an independent review with no defects; five agent decisions wait for owner ratification."
 }

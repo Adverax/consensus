@@ -1,6 +1,7 @@
 # Task state: message-validation
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery sessions 1 and 2, 2026-12-10)
 Previous status: ready (issue session, 2026-12-10)
 Last updated: 2026-12-10
 Plugin version: 3.15.0
@@ -79,5 +80,7 @@ No new ADR: the change is private to `internal/node` and the codecs that contrac
 ## Blockers
 none
 
+Done gate: `proven-check task message-validation --gate done` exit 0 at 8310928 (records commit after the review); completion conditions 1–8 hold.
+
 ## Next action
-Done gate, then the integrator merges `factory/message-validation` into `main` and runs the smoke set (delivery policy 13).
+The integrator merges `factory/message-validation` into `main` and runs the smoke set (delivery policy 13). A smoke failure makes the task `reopened`.
