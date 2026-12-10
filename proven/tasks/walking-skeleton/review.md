@@ -41,3 +41,19 @@ Round 1 status: WS-R1-01, -05, -06, -07, -08, -09, -12, -13 resolved; WS-R1-02, 
 | WS-R2-06 | note | Decide is recorded at `BlockStore.Append`; block sync will reuse the commit path. | recorded for the block-sync task (record Decide at the node action instead). |
 | WS-R2-07 | note | After Hello, a peer can fill the 4096-frame inbox with 4 MiB frames; no connection limit. | recorded for the tcp-transport task (with WS-R1-04 connection limit). |
 | WS-R2-08 | note | `recSendOther` and the non-consensus timer branch are unreachable in this task. | no change (small, defensive). |
+
+## Round 3 — scoped review of the round 2 repairs
+Reviewer: new `proven:reviewer` (Opus), read-only, 2026-12-10. Candidate 533e4d15059603ea1ce2651db8c19e586bd1bf53 (tree 129a6ade…62ab5); repair diff c1401fd..533e4d1 (8 paths). Coordinator verified `git diff --stat 533e4d1 6cd5e68 -- . ':!proven'` = empty, and that the seed-42 digest is unchanged by the repairs (e251557a…6a8a in the AC08-SIM logs of dac5033 and of this candidate).
+Verdict: PASS conditional on the long checks of this candidate (0 blocker, 0 major, 2 minor, 6 notes). WS-R2-01, -02, -04 resolved; WS-R2-03 code correct, run evidence missing (WS-R3-01); WS-R2-05 partly resolved (WS-R3-02).
+
+| ID | Severity | Finding (short) | Disposition |
+|---|---|---|---|
+| WS-R3-01 | minor | No run shows that `go run -buildvcs=true` stamps `vcs.revision` (tests cannot, under `go test`). | accepted: a recorded check that `go run -buildvcs=true -exec 'go version -m' ./cmd/sim` shows `vcs.revision` = HEAD and plain `go run` does not. |
+| WS-R3-02 | minor | `state.md`, `evidence-summary.md` and the `evidence.json` review block are stale for 533e4d1. | accepted: coordinator updates state and the review verdict; clerk updates the summary after the regression run. |
+| WS-R3-03 | note | `-buildvcs=true` needs Git (fails on a `git archive` copy or a dubious-ownership mount). | recorded; acceptable for a Git repository (C8 needs the commit). |
+| WS-R3-04 | note | The repeat line omits `vcs.modified`. | no change (not required by C8). |
+| WS-R3-05 | note | Test log handler details (shared handler in `WithAttrs`; raw-bytes form cannot match JSON; decimal/upper-hex not scanned). | no change. |
+| WS-R3-06 | note | The 1 s timing check runs in the parallel suite. | no change: large margin (ms vs 1 s vs 5 s old). |
+| WS-R3-07 | note | `CLAUDE.md` says "2 usage"; C8 says "2 usage or internal error". | deferred: a change of CLAUDE.md would change the candidate after the full run; the next task that edits CLAUDE.md corrects it (recorded in state). |
+| WS-R3-08 | note | Cached packages in the REG test-race step. | no change: TEST-RACE (`-count=1`) and REG.test-linux ran fresh. |
+Mutation evidence for the WS-R2 tests: recorded as R2-MUTATION (four mutations on a scratch copy) with WS-R3-01.
