@@ -10,7 +10,7 @@ Contract: `goal.md` revision 5, approval/source mandate r6, issue rule, contract
 Project profile revision / architecture baseline: r6 (Q-068, Q-069, Q-073) / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r14 (sha256 b591a3d8…9836; RAT-11..RAT-16 pending); threat model r9 (sha256 4d1aa15f…645b); skeleton.md §Test strategy row "Crash/restart"; ADR-0002 r4, ADR-0003 r2, ADR-0005 r10, ADR-0007 r4
 Base commit: 6707574356cb30e373993d677c6eb1cee517acaa (`main`; code outside `proven/` = 0aa0de2 = 943ee54, `git diff --stat 943ee54 6707574 -- . ':!proven'` empty). Contract issue base was 0aa0de2.
-Candidate: none (work started)
+Candidate: 777e48ccba56c083fedd72cef4562c0cfc821172 (code commit 6b34af1; commits above it change only `proven/`)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/`
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/sim-faults` (from `main` 6707574)
@@ -39,7 +39,8 @@ Sequential writer: one integrator at a time in the checkout; slice B starts afte
 - Baseline: BASE `go test -race ./...` exit 0; BASE.check `make check` exit 0 (base code 6707574). No baseline failure.
 - Disk port Go form: `proven:architect` design; accepted (mandate) as contracts r15 §C11, RAT-26, Q-076; test API in `design.md` (commit 87d5392).
 - Slice A committed 32b180e: `internal/sim/{sim.go,faults.go,faults_test.go}`, `internal/sim/runner/runner_test.go`. AC-01..AC-08 tests pass (worker run A.test `go test -race -count=1 ./...` exit 0, A.check exit 0). `cmd/sim -seed 42` PASS with the base digest (C-04). Integrator choices (for review): loss record of a pre-crash send lost by the crash window is emitted at its delivery time; pre-GST arrival clamped at GST + Δ before partition and crash checks; loss reason order crash, partition, rate; extra refusals (post-GST values without GST, rates outside [0,1], delays < 1 ms, overlapping crash windows of one node).
-- Slice B (disk port, disk model, AC-09..AC-12): started after 6f6db4d.
+- Slice B committed 6b34af1: `internal/wal/disk.go` (C11 port), `internal/sim/{disk.go,disk_test.go,disk_enum_test.go}`, `internal/archtest/arch_test.go` (cmd/node must not depend on `internal/sim`). AC-09..AC-12 tests pass; B.test exit 0, B.check exit 0; `cmd/sim -seed 42` digest unchanged. Integrator notes (for review): unsynced range kept as one interval (hull); `N > 0` fault selects by number only; `Delete` corruption marks the inode gone; test-API doc in the `disk.go` header; `CrashStates` returns `[]CrashState` and reuses slice A `CrashProcess`/`CrashPower`.
+- Candidate set 777e48c (2026-12-10T19:26Z). Next: full regression `proven-check regress` and AC-13 checks in the foreground, then review gate and last review.
 
 ## Current design and decisions
 - Assumptions A-01..A-08 (`goal.md`), accepted under the mandate: RAT-18..RAT-25 (pending ratification).
