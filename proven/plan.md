@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 6 (mandate approved Q-068; run environment Q-069; permitted actions Q-073)
-Last updated: 2026-12-10, factory readiness
+Last updated: 2026-12-10, sim-faults issue session
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -12,7 +12,7 @@ Parked by: `OQ-` IDs, or `-`.
 |---|---|---|---|---|---|
 | walking-skeleton | M0 | F-01, F-04, F-10, F-11, F-15, F-21 (parts); S-02, S-04 | - | done | - |
 | message-validation | M1 | F-04; S-F4 | walking-skeleton | done | - |
-| sim-faults | M1 | F-10; S-03, S-04, S-F5, S-F6 | walking-skeleton | planned | - |
+| sim-faults | M1 | F-10; S-03, S-04, S-06, S-F5, S-F6 | walking-skeleton | ready | - |
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | planned | - |
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | planned | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | planned | - |
@@ -42,6 +42,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
 
 ## Change history
+- 2026-12-10 — sim-faults `ready` (goal r5, issued under the mandate; RAT-18..RAT-25); S-06 added to its row as a reference (the contract cites S-06 through R-04); no scope, sequence or dependency change.
 - 2026-12-10 — message-validation `done` (candidate 943ee54, last review PASS, full regression pass; ratification OQ-40).
 - 2026-12-10 — message-validation `ready` (goal r4, issued under the mandate).
 - 2026-12-10 — §Carried checks added (message-validation contract, RAT-17, mandate decision); no sequence or dependency change.
