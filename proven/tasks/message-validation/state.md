@@ -21,8 +21,10 @@ Linked risks: RISK-01 open (AC-06, AC-08 compare action sequences)
 |---|---|---|---|
 | Coordinator (issue session d6d39b43) | Opus | claude-opus-5-5 | driver record `proven/factory/sessions/d6d39b43-2757-4726-9514-118a68f75f03.json` (coordinatorOk, modelsOk true) |
 | Contract reviewers (issue session, 3 rounds) | Opus | claude-opus-5-5 (3 agents) | same driver record |
-| Coordinator (this delivery session) | Opus | pending (driver) | driver, delivery policy 13 |
-| Integrator / clerk / reviewer (this session) | Sonnet / Sonnet / Opus | pending (driver) | driver, delivery policy 13 |
+| Coordinator (delivery session 1, 0edf1609) | Opus | confirmed (coordinatorOk true) | driver record `proven/factory/sessions/0edf1609-4818-44d1-9168-d68e7f3b951f.json` |
+| Integrator ×2 / clerk (delivery session 1) | Sonnet | claude-sonnet-5-5 (3 agents, modelsOk true) | same driver record |
+| Coordinator (delivery session 2, this session) | Opus | pending (driver) | driver, delivery policy 13 |
+| Reviewer / integrator (delivery session 2) | Opus / Sonnet | pending (driver) | driver, delivery policy 13 |
 
 ## Current design and decisions
 - Body layouts: contracts r14 §Body layouts (A-01..A-04, RAT-13..RAT-16, mandate decisions).
@@ -54,7 +56,9 @@ Environment: owner macOS laptop, factory clone; Linux through the pinned `golang
 | VECTORS | check | `git diff --numstat 7e2c3c5… HEAD -- internal/types/testdata/vectors.txt` | 943ee54 | 0 | `4 0`: 4 lines added, 0 removed (AC-11, C-01) |
 Full regression (`proven-check regress message-validation`, ID REG) on code 943ee54 (HEAD 458e883, `proven/` only above the candidate):
 - First start by the integrator (19:11): static, vuln, secrets, test-race, test-linux, sim-full recorded with exit 0; fuzz-long was terminated (`make: *** [fuzz] Terminated: 15`) when the integrator turn ended, because a subagent cannot wait for a background command (sleep and Monitor are denied in the factory) and 14 fuzz targets × 5 min is longer than one 60-min foreground call.
-- Routing deviation (recorded, not silent): the coordinator started the same recorded command `proven-check regress message-validation` as a background command of the main session (re-run of the steps that did not pass: fuzz-long, demo-smoke, compose-smoke). The coordinator only starts the recorder; it does not interpret or edit output. Results: pending.
+- Routing deviation (recorded, not silent): the coordinator started the same recorded command `proven-check regress message-validation` as a background command of the main session (re-run of the steps that did not pass: fuzz-long, demo-smoke, compose-smoke). The coordinator only starts the recorder; it does not interpret or edit output.
+- Result (read in delivery session 2 from `evidence.json`, commit 93cd729): all nine steps exit 0 on code 943ee54 — static, vuln, secrets, test-race, test-linux, sim-full, fuzz-long (`make fuzz FUZZTIME=5m`, 14 targets, no crash; AC-03 last-candidate run), demo-smoke, compose-smoke.
+Delivery session 2 (2026-12-10): the driver stopped run 1 because session 1 left the checkout on the task branch. Profile r6 (Q-073) changes only the permitted actions of the mandate; it changes no requirement, AC or constraint of this task, so no evidence is stale. `main` (a081044, a9994cb: `proven/` only) merged into the task branch at 5dc1004; code tree outside `proven/` = 943ee54. `proven-check project` exit 0; `--gate review` exit 0.
 Review package: `review-package/manifest.md`, `review-package/diff.patch` (clerk; 7 files, +1383/−3; no untracked file outside `proven/`; review gate exit 0).
 Candidate commits: a4e890f (types codecs, vectors, fuzz), 943ee54 (node ingress and tests). Changed paths: `internal/types/messages.go` (new), `internal/types/messages_test.go` (new), `internal/types/golden_test.go`, `internal/types/fuzz_test.go`, `internal/types/testdata/vectors.txt`, `internal/node/node.go`, `internal/node/ingress_test.go` (new).
 
@@ -62,4 +66,4 @@ Candidate commits: a4e890f (types codecs, vectors, fuzz), 943ee54 (node ingress 
 none
 
 ## Next action
-Full regression on 943ee54 (integrator, foreground), then review gate (clerk), then the independent review.
+Independent last review (`proven:reviewer`, Opus) of 943ee54 against base 7e2c3c5.
