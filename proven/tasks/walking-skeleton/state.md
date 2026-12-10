@@ -36,7 +36,7 @@ Sequential (skeleton.md: task 1 is sequential; owner review of the core). One in
 | Slice / acceptance IDs | Dependencies | Owned paths/resources | Expected base / goal rev | Actual checkout/ref | Status |
 |---|---|---|---|---|---|
 | S1 build, codecs, tools: AC-01..AC-05, AC-10 | — | all non-`proven/` paths | c59b3f9 / r1 | task/walking-skeleton @ 60be770 | done (worker checks green; contracts r12 from its ambiguity list, RAT-11) |
-| S2 core, node, sim: AC-06..AC-09, AC-15 (part) | S1 | same | S1 commit / r1 | task/walking-skeleton | pending |
+| S2 core, node, sim: AC-06..AC-09, AC-15 (part) | S1 | same | S1 commit / r1 | task/walking-skeleton @ 376eef8 (32f588b, e3eabc1, 376eef8) | done (worker checks green). Coordinator corrections: the first version buffered up to 16 future heights (outside frozen C2) → C2 steps 5/6 exactly (h+1 buffer, M = 4; h+2 discarded and counted); 0 of 21000 seeds fail, 0 h+2 discards. Algorithm 1 line IDs corrected against arXiv:1807.04938v3. Measured (worker, not yet recorded evidence): quick 100 seeds -race 2.3 s; full 1000 seeds 1.7 s; 267 events/seed at 10 heights |
 | S3 runtime, TCP, API, demo, Docker, fs check: AC-11..AC-14, AC-17 | S2 | same; local ports, Docker | S2 commit / r1 | task/walking-skeleton | pending |
 
 ## Evidence
