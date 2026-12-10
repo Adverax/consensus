@@ -91,6 +91,9 @@ type Config struct {
 	Self       types.ValidatorIndex
 	Validators types.ValidatorSet
 	Consensus  consensus.Config
+	// BufferRounds is M of C2 step 5: the number of lowest rounds per
+	// validator that the h+1 buffer keeps. The consensus-core task tunes it.
+	BufferRounds int
 }
 
 // Deps are the ports of a node.
@@ -116,20 +119,16 @@ type Node struct {
 	q    []consensus.Input
 	err  error // fail-stop error
 
-	future map[futureKey]consensus.Input // authenticated messages of heights above the current one
+	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
+	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
 }
 
-// The skeleton has no retransmission and no block sync, so a node that is a
-// little behind would lose the messages of the heights ahead of it. It keeps
-// the first message of each (height, round, kind, validator) for the next
-// futureHorizon heights, up to futureLimit messages. Ingress step 5 (one
-// message per validator and kind, M lowest rounds, SyncDelay) and step 6
-// (sync) replace this.
-const (
-	futureHorizon = 16
-	futureLimit   = 4096
-)
-
+// Ingress step 5 (C2): the buffer of authenticated messages of height h+1
+// keeps not more than one message per validator per (round, kind), and not more
+// than Config.BufferRounds lowest rounds per validator. The Evidence detector
+// and the SyncDelay timer of steps 5 and 6 are later tasks (evidence,
+// block-sync); the skeleton has only the buffer and its replay (commit path
+// step 6).
 type futureKey struct {
 	h         types.Height
 	round     types.Round
@@ -148,6 +147,11 @@ func New(cfg Config, d Deps) *Node {
 	n.core, _ = consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, nil)
 	return n
 }
+
+// SyncDiscards counts the messages of height h+2 or more that the node
+// discarded. C2 step 6 makes each of them sync trigger (a); the block-sync
+// task replaces the discard with the trigger.
+func (n *Node) SyncDiscards() uint64 { return n.syncSeen }
 
 // Err returns the fail-stop error, or nil.
 func (n *Node) Err() error { return n.err }
@@ -237,13 +241,43 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 	switch cur := n.Height() + 1; {
 	case key.h < cur: // step 3
 		return nil, false
-	case key.h > cur: // steps 5 and 6, see futureHorizon
-		if _, dup := n.future[key]; !dup && key.h <= cur+futureHorizon && len(n.future) < futureLimit {
-			n.future[key] = in
-		}
+	case key.h == cur+1: // step 5
+		n.buffer(key, in)
+		return nil, false
+	case key.h > cur+1: // step 6: sync trigger (a), see SyncDiscards
+		n.syncSeen++
 		return nil, false
 	}
 	return in, true // step 4
+}
+
+// buffer is the h+1 buffer of C2 step 5.
+func (n *Node) buffer(key futureKey, in consensus.Input) {
+	if _, dup := n.future[key]; dup {
+		return
+	}
+	// The rounds that this validator already has in the buffer.
+	rounds := map[types.Round]bool{}
+	for k := range n.future {
+		if k.validator == key.validator {
+			rounds[k.round] = true
+		}
+	}
+	if !rounds[key.round] && len(rounds) >= n.cfg.BufferRounds {
+		var highest types.Round = -1
+		for r := range rounds {
+			highest = max(highest, r)
+		}
+		if key.round > highest {
+			return // not among the M lowest rounds
+		}
+		for k := range n.future { // evict the highest round to make room
+			if k.validator == key.validator && k.round == highest {
+				delete(n.future, k)
+			}
+		}
+	}
+	n.future[key] = in
 }
 
 func (n *Node) fail(what string, err error) error {
@@ -369,15 +403,12 @@ func (n *Node) commit(d consensus.Decide) {
 		"block_hash", fmt.Sprintf("%x", d.Block.Hash()), "clock", n.d.Clock.Now())
 }
 
-// replay returns StartHeight{h} followed by the buffered messages of height h,
-// sorted by round, kind and validator index, and drops the buffered messages of
-// heights up to h.
+// replay returns StartHeight{h} followed by the buffered messages (all of
+// height h), sorted by round, kind and validator index, and clears the buffer.
 func (n *Node) replay(h types.Height) []consensus.Input {
 	var keys []futureKey
 	for k := range n.future {
-		if k.h == h {
-			keys = append(keys, k)
-		}
+		keys = append(keys, k)
 	}
 	slices.SortFunc(keys, func(a, b futureKey) int {
 		switch {
@@ -392,11 +423,7 @@ func (n *Node) replay(h types.Height) []consensus.Input {
 	for _, k := range keys {
 		out = append(out, n.future[k])
 	}
-	for k := range n.future {
-		if k.h <= h {
-			delete(n.future, k)
-		}
-	}
+	clear(n.future)
 	return out
 }
 

@@ -84,7 +84,7 @@ func newRig(t *testing.T, w WAL) *rig {
 	if w == nil {
 		w = wal.NewMem()
 	}
-	r.n = New(Config{ChainID: chainID, Self: 1, Validators: vs, Consensus: consensus.Config{ProposeBase: time.Second}},
+	r.n = New(Config{ChainID: chainID, Self: 1, BufferRounds: 2, Validators: vs, Consensus: consensus.Config{ProposeBase: time.Second}},
 		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: w, Store: r.store, App: app.Stub{}, Signer: signer{key(1)},
 			Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	r.n.core = r.core
@@ -327,7 +327,7 @@ func TestMinimalValid(t *testing.T) {
 }
 
 // Messages of the next height wait in the buffer and reach the core after
-// StartHeight(h+1), in round, kind, validator order.
+// StartHeight(h+1), in round, kind, validator order (C2 step 5 and commit path step 6).
 func TestFutureMessagesReplayAfterCommit(t *testing.T) {
 	r := newRig(t, nil)
 	v := func(from int, kind types.Kind) []byte {
@@ -336,7 +336,6 @@ func TestFutureMessagesReplayAfterCommit(t *testing.T) {
 	for _, f := range [][]byte{v(3, types.KindPrecommit), v(2, types.KindPrevote), v(2, types.KindPrevote), v(0, types.KindPrevote)} {
 		r.n.OnMessage(Unknown, 1, f)
 	}
-	r.n.OnMessage(Unknown, 1, voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: 2 + futureHorizon + 1, Validator: 2})) // too far ahead
 	if len(r.core.inputs) != 0 || len(r.n.future) != 3 {
 		t.Fatalf("inputs %d, buffered %d (a duplicate counts once)", len(r.core.inputs), len(r.n.future))
 	}
@@ -353,5 +352,56 @@ func TestFutureMessagesReplayAfterCommit(t *testing.T) {
 	}
 	if order[0] != 0 || order[1] != 2 || order[2] != 3 || len(r.n.future) != 0 {
 		t.Errorf("replay order %v, buffered %d", order, len(r.n.future))
+	}
+}
+
+// C2 step 5: one message per validator per (round, kind), and the M lowest
+// rounds per validator (the rig sets M = 2).
+func TestBufferLimits(t *testing.T) {
+	r := newRig(t, nil)
+	send := func(from int, kind types.Kind, round types.Round) {
+		r.n.OnMessage(Unknown, 1, voteFrame(t, from, types.Vote{Kind: kind, Height: 2, Round: round, Value: types.ValueOf(blk(2, 0).Hash()), Validator: types.ValidatorIndex(from)}))
+	}
+	has := func(from int, kind types.Kind, round types.Round) bool {
+		_, ok := r.n.future[futureKey{2, round, kind, types.ValidatorIndex(from)}]
+		return ok
+	}
+	send(2, types.KindPrevote, 5)
+	send(2, types.KindPrevote, 5) // duplicate
+	send(2, types.KindPrecommit, 5)
+	send(2, types.KindPrevote, 7)
+	if len(r.n.future) != 3 {
+		t.Fatalf("buffered %d, want 3", len(r.n.future))
+	}
+	send(2, types.KindPrevote, 9) // a third round, higher than the two kept: dropped
+	if has(2, types.KindPrevote, 9) || len(r.n.future) != 3 {
+		t.Error("a round above the M lowest was buffered")
+	}
+	send(2, types.KindPrevote, 3) // lower than the highest kept round: evicts round 7
+	if !has(2, types.KindPrevote, 3) || has(2, types.KindPrevote, 7) || !has(2, types.KindPrevote, 5) || !has(2, types.KindPrecommit, 5) {
+		t.Errorf("eviction wrong: %v", r.n.future)
+	}
+	send(1, types.KindPrevote, 8) // another validator has its own M rounds
+	send(1, types.KindPrevote, 9)
+	if !has(1, types.KindPrevote, 8) || !has(1, types.KindPrevote, 9) {
+		t.Error("validator 1 lost its rounds")
+	}
+	// A frame that fails ingress steps 1-2 never enters the buffer.
+	bad := voteFrame(t, 2, types.Vote{Kind: types.KindPrevote, Height: 2, Round: 0, Value: types.ValueOf(blk(2, 0).Hash()), Validator: 2})
+	bad[len(bad)-1] ^= 1
+	n := len(r.n.future)
+	r.n.OnMessage(Unknown, 1, bad)
+	if len(r.n.future) != n {
+		t.Error("an unauthenticated message was buffered")
+	}
+}
+
+// C2 step 6: height h+2 or more is sync trigger (a); the skeleton counts and discards.
+func TestHeightTwoAheadIsDiscardedAndCounted(t *testing.T) {
+	r := newRig(t, nil)
+	r.n.OnMessage(Unknown, 1, goodVote(t, 3))
+	r.n.OnMessage(Unknown, 1, goodVote(t, 9))
+	if r.n.SyncDiscards() != 2 || len(r.n.future) != 0 || len(r.core.inputs) != 0 {
+		t.Errorf("discards %d, buffered %d, inputs %d", r.n.SyncDiscards(), len(r.n.future), len(r.core.inputs))
 	}
 }

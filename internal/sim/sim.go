@@ -52,6 +52,7 @@ type Result struct {
 	Scenario string
 	Digest   [sha256.Size]byte
 	Events   int            // events processed
+	Discards uint64         // messages of height h+2 or more that the nodes discarded (sync trigger (a))
 	Heights  []types.Height // committed height of each node
 	Failure  string         // name of the violated invariant, or ""
 	Detail   string
@@ -116,7 +117,7 @@ func Run(cfg Config) Result {
 	for i := range s.nodes {
 		s.stores[i] = chain.NewMemStore(gen)
 		s.nodes[i] = node.New(
-			node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: vs, Consensus: consensus.Config{
+			node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: vs, BufferRounds: 4, Consensus: consensus.Config{
 				ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
 				PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
 				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
@@ -199,6 +200,9 @@ func (s *sim) finish(res Result) Result {
 		}
 	}
 	res.Events, res.Heights = s.events, s.heights()
+	for _, n := range s.nodes {
+		res.Discards += n.SyncDiscards()
+	}
 	s.digest.Sum(res.Digest[:0])
 	return res
 }
