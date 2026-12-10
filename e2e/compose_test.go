@@ -76,6 +76,21 @@ func TestComposeSmoke(t *testing.T) {
 	}
 	writeGenesis(t, gpath, g)
 
+	// Docker Desktop (macOS) can need a moment before a new file is visible to a
+	// bind mount ("bind source path does not exist"). Wait for each file that
+	// compose mounts, with the same kind of mount, before compose starts.
+	builder := strings.TrimSuffix(strings.TrimPrefix(froms[0], "FROM "), " AS build")
+	for _, f := range []string{"genesis.json", "node0.key", "node1.key", "node2.key", "node3.key"} {
+		src := filepath.Join(keyDir, f)
+		waitFor(t, 60*time.Second, "Docker to see "+f, func() string {
+			out, err := exec.Command("docker", "run", "--rm", "-v", src+":/f:ro", builder, "test", "-f", "/f").CombinedOutput()
+			if err != nil {
+				return strings.TrimSpace(string(out))
+			}
+			return ""
+		})
+	}
+
 	project := fmt.Sprintf("consensus-smoke-%d", time.Now().UnixNano()%1_000_000)
 	compose := func(args ...string) string {
 		return docker(t, r, append([]string{"compose", "-p", project, "-f", "docker-compose.yml"}, args...)...)
