@@ -1,7 +1,7 @@
 // Command sim runs the deterministic simulation (contract C8).
 //
-//	go run ./cmd/sim -seed <n> [-scenario <name>]
-//	go run ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>]
+//	go run -buildvcs=true ./cmd/sim -seed <n> [-scenario <name>]
+//	go run -buildvcs=true ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>]
 //
 // Exit codes: 0 pass, 1 invariant failure, 2 usage or internal error.
 package main
@@ -86,7 +86,7 @@ func report(stdout, stderr io.Writer, results []sim.Result, scenario string) int
 			return 2
 		default:
 			code = 1
-			fmt.Fprintf(stdout, "FAIL seed=%d scenario=%s invariant=%s\n  %s\n  repeat: go run ./cmd/sim -seed %d -scenario %s (%s, commit %s)\n",
+			fmt.Fprintf(stdout, "FAIL seed=%d scenario=%s invariant=%s\n  %s\n  repeat: go run -buildvcs=true ./cmd/sim -seed %d -scenario %s (%s, commit %s)\n",
 				r.Seed, r.Scenario, r.Failure, r.Detail, r.Seed, scenario, runtime.Version(), commit())
 		}
 	}
@@ -96,8 +96,12 @@ func report(stdout, stderr io.Writer, results []sim.Result, scenario string) int
 	return code
 }
 
-func commit() string {
-	if bi, ok := debug.ReadBuildInfo(); ok {
+// commit is the revision of the build. Plain `go run` does not stamp it, so
+// the repeat command and `make sim-full` use `go run -buildvcs=true`.
+func commit() string { return revision(debug.ReadBuildInfo()) }
+
+func revision(bi *debug.BuildInfo, ok bool) string {
+	if ok {
 		for _, s := range bi.Settings {
 			if s.Key == "vcs.revision" {
 				return s.Value

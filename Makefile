@@ -91,7 +91,7 @@ fuzz:
 
 # Full mode (NFR-04): 1000 seeds, each to height 10, without the race detector.
 sim-full:
-	$(GO) run ./cmd/sim -mode full
+	$(GO) run -buildvcs=true ./cmd/sim -mode full
 
 # `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
 # processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.

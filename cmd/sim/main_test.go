@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -48,13 +49,31 @@ func TestReportPaths(t *testing.T) {
 	code := report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: sim.InvAgreement, Detail: "height 3: differ"}}, "happy")
 	got := out.String()
 	if code != 1 || !strings.HasPrefix(got, "FAIL seed=9 scenario=happy invariant=agreement\n") ||
-		!strings.Contains(got, "repeat: go run ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
+		!strings.Contains(got, "repeat: go run -buildvcs=true ./cmd/sim -seed 9 -scenario happy (go") || !strings.Contains(got, "commit ") {
 		t.Errorf("invariant failure: exit %d, out %q", code, got)
+	}
+	// The commit in the line is the build revision when there is one.
+	if want := revision(debug.ReadBuildInfo()); !strings.Contains(got, "commit "+want+")") {
+		t.Errorf("repeat line has no commit %q: %q", want, got)
 	}
 	out.Reset()
 	errb.Reset()
 	code = report(&out, &errb, []sim.Result{{Seed: 9, Scenario: "happy", Failure: "internal", Detail: "boom"}}, "happy")
 	if code != 2 || strings.Contains(out.String(), "FAIL") || !strings.Contains(errb.String(), "boom") {
 		t.Errorf("internal error: exit %d, out %q, err %q", code, out.String(), errb.String())
+	}
+}
+
+// WS-R2-03: the revision comes from the build info; "unknown" only if it has none.
+func TestRevision(t *testing.T) {
+	bi := &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs", Value: "git"}, {Key: "vcs.revision", Value: "abc123"}}}
+	if got := revision(bi, true); got != "abc123" {
+		t.Errorf("revision %q, want abc123", got)
+	}
+	if got := revision(&debug.BuildInfo{}, true); got != "unknown" {
+		t.Errorf("no revision: %q", got)
+	}
+	if got := revision(nil, false); got != "unknown" {
+		t.Errorf("no build info: %q", got)
 	}
 }
