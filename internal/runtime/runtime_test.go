@@ -1,9 +1,11 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -30,22 +32,33 @@ const (
 type decisions struct {
 	mu  sync.Mutex
 	m   map[uint64]string
-	log strings.Builder // every record of the node: message and attributes (T-17)
+	log bytes.Buffer // every record of the node, as the production JSON handler writes it (T-17)
+	js  slog.Handler // the production handler over log
 }
 
 func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
-func (d *decisions) WithAttrs([]slog.Attr) slog.Handler       { return d }
-func (d *decisions) WithGroup(string) slog.Handler            { return d }
-func (d *decisions) Handle(_ context.Context, r slog.Record) error {
+func (d *decisions) WithAttrs(as []slog.Attr) slog.Handler {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.js = d.js.WithAttrs(as)
+	return d
+}
+func (d *decisions) WithGroup(g string) slog.Handler {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.js = d.js.WithGroup(g)
+	return d
+}
+func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
 	var h uint64
 	var hash string
 	d.mu.Lock()
-	d.log.WriteString(r.Message)
+	err := d.js.Handle(ctx, r)
 	d.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	r.Attrs(func(a slog.Attr) bool {
-		d.mu.Lock()
-		fmt.Fprintf(&d.log, " %s=%v", a.Key, a.Value)
-		d.mu.Unlock()
 		if r.Message != "decided" {
 			return true
 		}
@@ -64,6 +77,12 @@ func (d *decisions) Handle(_ context.Context, r slog.Record) error {
 	defer d.mu.Unlock()
 	d.m[h] = hash
 	return nil
+}
+
+func newDecisions() *decisions {
+	d := &decisions{m: map[uint64]string{}}
+	d.js = slog.NewJSONHandler(&d.log, &slog.HandlerOptions{Level: slog.LevelDebug})
+	return d
 }
 
 func (d *decisions) logText() string {
@@ -113,7 +132,7 @@ func newCluster(t *testing.T, addrs [nodes]string) *cluster {
 
 // start runs node i on the listener ln. onStart is the start-barrier hook.
 func (c *cluster) start(i int, ln net.Listener, onStart func(*Runtime)) {
-	dec := &decisions{m: map[uint64]string{}}
+	dec := newDecisions()
 	tn := &testNode{dec: dec, done: make(chan error, 1)}
 	rt, err := New(Config{
 		Genesis: c.g, Self: types.ValidatorIndex(i), Key: c.keys[i], Listener: ln, Log: slog.New(dec), BlockInterval: c.interval,
@@ -274,13 +293,27 @@ func TestInProcessCluster(t *testing.T) {
 			t.Errorf("node %d: height %d last_block_hash %s, decided %q", i, st.Height, st.LastBlockHash, c.nodes[i].dec.at(st.Height))
 		}
 	}
-	// WS-R1-10 (T-17): no log record contains the hex key seed.
+	// WS-R1-10, WS-R2-04 (T-17): no log record, as the production JSON handler
+	// writes it, contains the key seed or the private key in any usual form.
 	for i, n := range c.nodes {
-		if strings.Contains(n.dec.logText(), hex.EncodeToString(c.keys[i].Seed())) {
-			t.Errorf("node %d: the log contains the key seed", i)
+		text := n.dec.logText()
+		if text == "" {
+			t.Errorf("node %d: no log records, the key scan checks nothing", i)
 		}
-		if n.dec.logText() == "" {
-			t.Errorf("node %d: no log records, the seed scan checks nothing", i)
+		for what, secret := range map[string][]byte{"seed": c.keys[i].Seed(), "private key": c.keys[i]} {
+			forms := map[string]string{
+				"hex":           hex.EncodeToString(secret),
+				"base64":        base64.StdEncoding.EncodeToString(secret),
+				"base64-raw":    base64.RawStdEncoding.EncodeToString(secret),
+				"base64-url":    base64.URLEncoding.EncodeToString(secret),
+				"base64-rawurl": base64.RawURLEncoding.EncodeToString(secret),
+				"raw bytes":     string(secret),
+			}
+			for form, needle := range forms {
+				if strings.Contains(text, needle) {
+					t.Errorf("node %d: the log contains the %s in %s form", i, what, form)
+				}
+			}
 		}
 	}
 	if bad.Load() != 0 || calls.Load() == 0 {
