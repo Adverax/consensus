@@ -18,6 +18,8 @@ type spyPeer struct {
 	conn int
 	seen map[string]int // connection number + frame bytes -> count
 	dups int            // frames that arrived a second time on one connection
+
+	dupHeight types.Height // height of the first frame that arrived a second time
 }
 
 func newSpyPeer(t *testing.T) *spyPeer {
@@ -60,10 +62,31 @@ func (s *spyPeer) read(c net.Conn, id int) {
 		s.mu.Lock()
 		s.seen[key]++
 		if s.seen[key] == 2 {
+			if s.dups == 0 {
+				s.dupHeight = frameHeight(typ, body)
+			}
 			s.dups++
 		}
 		s.mu.Unlock()
 	}
+}
+
+// frameHeight returns the height of the vote or proposal in a frame body.
+func frameHeight(typ types.FrameType, body []byte) types.Height {
+	if typ == types.FrameVote {
+		if m, err := types.DecodeVote(body); err == nil {
+			return m.Vote.Vote.Height
+		}
+	} else if m, err := types.DecodeProposal(body); err == nil {
+		return m.Proposal.Proposal.Height
+	}
+	return 0
+}
+
+func (s *spyPeer) duplicatedHeight() types.Height {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dupHeight
 }
 
 func (s *spyPeer) duplicates() int {
@@ -96,7 +119,12 @@ func TestRT_AC08_RuntimeRetransmitsOverTCP(t *testing.T) {
 		if spy.duplicates() == 0 {
 			return false
 		}
-		heightAtDup = c.nodes[0].rt.Diag().Height
+		// The spy gets frames from each honest node, so take the highest height.
+		for i := 0; i < nodes-1; i++ {
+			if h := c.nodes[i].rt.Diag().Height; h > heightAtDup {
+				heightAtDup = h
+			}
+		}
 		return true
 	})
 	// The honest nodes go on: three of four validators are a quorum.
@@ -110,5 +138,12 @@ func TestRT_AC08_RuntimeRetransmitsOverTCP(t *testing.T) {
 	})
 	if d := spy.duplicates(); d == 0 {
 		t.Fatalf("no duplicate frame; height at the first duplicate %d", heightAtDup)
+	}
+	// RT-R1-04: the height did not change between the first and the duplicate
+	// frame: the sender is at the height of the duplicated frame when the
+	// duplicate arrives.
+	// Diag().Height is the committed height, so the open height is one more.
+	if fh := spy.duplicatedHeight(); fh == 0 || uint64(fh) != heightAtDup+1 {
+		t.Errorf("duplicated frame has height %d, the open height of the senders at the duplicate is %d", fh, heightAtDup+1)
 	}
 }

@@ -1,0 +1,5 @@
+--- FAIL: TestRT_AC04a_NoOwnProposalAfterCommit (0.01s)
+    retransmit_test.go:263: after the commit 3 ticks are scheduled and 1 delivered, want exactly one pending
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.611s
+FAIL

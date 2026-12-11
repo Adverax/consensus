@@ -11,7 +11,8 @@ Candidate: a254fe2 (code). Each mutant was applied alone on the candidate and re
 | M5 | the own proposals are not dropped at the height change (the line `n.own = nil` in `commit`) | `mutants/M5.diff` | `TestRT_AC04a_NoOwnProposalAfterCommit` | yes |
 | M6 | the sim test option does not turn retransmission off (the skip of the tick is disabled) | `mutants/M6.diff` | `TestRT_AC05_EventualDeliveryAfterGST` (b), `TestRT_AC06_ProgressAfterPartitionHeal` (b) | yes |
 | M7 | the tick also sends the votes of the h+1 buffer | `mutants/M7.diff` | `TestRT_AC03_NoRelayOfForeignProposalOrOutOfRangeVotes` (c) | yes |
+| M8 (extra, finding RT-R1-01, round 2) | `commit` also calls `n.scheduleTick()` (a second tick chain) | `mutants/M8.diff` | `TestRT_AC04a_NoOwnProposalAfterCommit` (3 ticks scheduled, 1 delivered, want one pending) | yes |
 
-All 7 mutants are killed. `git status --short internal` is clean after the last revert.
+All 8 mutants are killed. M8 was applied once, on top of the round 2 tests, with the command `go test -race -count=1 -run TestRT_ ./internal/node/` (output in `mutants/M8.log`, exit 1). It was reverted: `git diff -- internal/node/node.go` is empty. `git status --short internal` is clean after the last revert.
 
 Note on M2 and M5: the node has no filter by height in the tick. The drop at the commit is the only mechanism (A-04), so M5 changes behavior and `TestRT_AC04a` detects it.

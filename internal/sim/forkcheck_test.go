@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // TestRT_C05_TwoRestartForkCheck is the fork check of task retransmission C-05
 // (RISK-29). The sim checks Agreement only when all nodes reach the target, so a
@@ -19,8 +22,13 @@ func TestRT_C05_TwoRestartForkCheck(t *testing.T) {
 		if s == nil {
 			t.Fatalf("seed %d: no run: %s: %s", seed, res.Failure, res.Detail)
 		}
-		before := t.Failed()
-		agree(t, s)
-		t.Logf("C05 seed=%d failure=%q heights=%v events=%d fork=%v", seed, res.Failure, res.Heights, res.Events, t.Failed() && !before)
+		// A subtest gives a per-seed flag: its failure state is local to the seed,
+		// and it still fails the parent test (RT-R1-06).
+		forked := false
+		t.Run(fmt.Sprintf("seed%d", seed), func(st *testing.T) {
+			agree(st, s)
+			forked = st.Failed()
+		})
+		t.Logf("C05 seed=%d failure=%q heights=%v events=%d fork=%v", seed, res.Failure, res.Heights, res.Events, forked)
 	}
 }

@@ -195,6 +195,16 @@ func TestRT_AC03_NoRelayOfForeignProposalOrOutOfRangeVotes(t *testing.T) {
 	if len(r.n.future) != 1 {
 		t.Fatalf("fixture: %d buffered messages, want 1", len(r.n.future))
 	}
+	// RT-R1-08: the round-5 prevote reached the core (it is in the range M = 2).
+	reached := false
+	for _, c := range r.rec.calls {
+		if vi, ok := c.In.(consensus.VoteIn); ok && vi.Vote.Vote.Round == 5 && vi.Vote.Vote.Kind == types.KindPrevote {
+			reached = true
+		}
+	}
+	if !reached {
+		t.Fatal("fixture: the round-5 prevote did not reach the core")
+	}
 	want := r.rec.inner.KnownVotes()
 	for _, sv := range want {
 		if sv.Vote.Round > 0 || sv.Vote.Height != 1 {
@@ -239,6 +249,18 @@ func TestRT_AC04a_NoOwnProposalAfterCommit(t *testing.T) {
 	}
 	if r.n.Height() != 1 {
 		t.Fatalf("height %d, want 1", r.n.Height())
+	}
+	// RT-R1-01: the real commit schedules no tick. Start and the delivered tick
+	// scheduled two; one of them is delivered, so exactly one is pending.
+	scheduled := 0
+	for _, ev := range r.tm.evs {
+		if ev == (RetransmitTick{}) {
+			scheduled++
+		}
+	}
+	const delivered = 1
+	if scheduled-delivered != 1 {
+		t.Fatalf("after the commit %d ticks are scheduled and %d delivered, want exactly one pending", scheduled, delivered)
 	}
 	r.send(t, vote(t, 2, types.KindPrevote, 2, 0, types.Value{}))
 	want := r.rec.inner.KnownVotes()
