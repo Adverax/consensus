@@ -123,18 +123,6 @@
       "log_sha256": "7bd8d71ff536569b578ec22cb478811bc6c750488b250289b3340fce57bdec3e"
     },
     {
-      "id": "C.risk21",
-      "kind": "check",
-      "command": "go test -race -count=1 -v -run TestRisk21Seed1328081LivenessFromSyncDiscard ./internal/sim/",
-      "commit": "1228ebcfc8750d2958528cb6fd7083d0178369db",
-      "exit": 0,
-      "log": "proven/tasks/consensus-core/evidence/C.risk21.log",
-      "at": "2026-12-11T10:31:44.709Z",
-      "duration_ms": 296578,
-      "recorder": "proven-check",
-      "log_sha256": "52862ea1b5c24540e6ef69bb11e4ecec8ac771150d469223a95355706c50a950"
-    },
-    {
       "id": "REG.static",
       "kind": "full-regression",
       "step": "static",
@@ -260,8 +248,8 @@
     "approval": "mandate r7"
   },
   "candidate": {
-    "commit": "2a2ad219c87c2b255fb78c5d24e684d1eba0988f",
-    "tree": "f1b83f744c236ec73c86d2fb162455b7f1db639a"
+    "commit": "ddc37bd6d1d4ccce881245e767ba28312436dfc2",
+    "tree": "4f4ebc66ca3f5cf31c7ac800b4b673fe5834ca21"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",
