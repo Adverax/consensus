@@ -1,6 +1,7 @@
 # Task state: kv-app
 
-Status: parked (OQ-48)
+Status: planned
+Previous status: parked (OQ-48; answered by the owner Q-094: C2 revision with `App.Execute` and `App.Get`)
 Previous status: planned (plan, factory readiness)
 Last updated: 2026-12-11 (factory issue session, `/proven:elicit kv-app --factory`)
 Plugin version: 3.15.0
