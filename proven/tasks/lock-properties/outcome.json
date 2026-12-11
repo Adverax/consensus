@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "lock-properties",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": ["OQ-44"],
+  "ratification": ["RAT-37", "RAT-38", "RAT-39", "RAT-40", "RAT-41", "RAT-42", "RAT-43"],
+  "reason": "The lock-properties contract passed five rounds of independent contract review and is approved under the mandate; one new owner question (OQ-44, a liveness risk in the frozen core contract) does not block this task."
+}

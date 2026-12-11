@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 9 (mandate approved Q-068; run environment Q-069; permitted actions Q-073)
-Last updated: 2026-12-11, consensus-core delivery session 3
+Last updated: 2026-12-11, lock-properties issue session
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -14,7 +14,7 @@ Parked by: `OQ-` IDs, or `-`.
 | message-validation | M1 | F-04; S-F4 | walking-skeleton | done | - |
 | sim-faults | M1 | F-10; S-03, S-04, S-06, S-F5, S-F6 | walking-skeleton | done | - |
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | done | - |
-| lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | planned | - |
+| lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | ready | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | planned | - |
 | kv-app | M3 | F-07; S-05 | chain-commit | planned | - |
 | mempool | M3 | F-08; S-05 | kv-app | planned | - |
@@ -44,6 +44,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
 
 ## Change history
+- 2026-12-11 — lock-properties `ready` (goal r6, issued under the mandate; contract review round 5 PASS; RAT-37..RAT-43); RISK-24 found in the contract review (owner question OQ-44, before the retransmission contract; it does not park lock-properties); no sequence or dependency change.
 - 2026-12-11 — consensus-core `done` (candidate ddc37bd, last review round 3 PASS, full regression pass with profile r9 steps; RISK-22 closed; ratification OQ-43 for RAT-28..RAT-36); no sequence or dependency change.
 - 2026-12-11 — consensus-core `ready` (goal r4, issued under the mandate; contract review round 3 PASS; RAT-28..RAT-34); carried check consensus-core → wal-signguard (RAT-35); no sequence or dependency change.
 - 2026-12-11 — checkpoint M1 answered (Q-078); carried check for consensus-core (block-interval pause); no status change (M1 done, M2 planned).
