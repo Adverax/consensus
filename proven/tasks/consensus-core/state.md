@@ -3,17 +3,17 @@
 Status: in-progress
 Previous status: ready (issue session, 2026-12-11)
 Previous status: planned (plan, factory readiness)
-Last updated: 2026-12-11 (delivery session 2, `/proven:deliver consensus-core --factory`)
+Last updated: 2026-12-11 (delivery session 3, `/proven:deliver consensus-core --factory`)
 Plugin version: 3.15.0
-Mode: factory, mandate profile r8 (r8 = r7 with run budget 1000 USD, owner Q-081; mandate Q-068, Q-069, Q-073; recovery rule Q-082)
-Contract: `goal.md` revision 4, approval/source mandate r7, issue rule, contract review round 3 PASS (`review.md`; r4 = r3 plus the round 3 remedies only) (sha256 db3a9564b15fee25a6a47d0cd7fabc81aaa9e7e5220567f4846bd03fb5ef3526 at issue). Profile r8 changes only the run budget: no effect on the contract.
-Project profile revision / architecture baseline: r8 / accepted (Q-050..Q-053)
+Mode: factory, mandate profile r9 (r9 = r8 with fuzz 30 s per target in task regression runs, owner Q-083; r8 run budget 1000 USD, owner Q-081; mandate Q-068, Q-069, Q-073; recovery rule Q-082)
+Contract: `goal.md` revision 4, approval/source mandate r7, issue rule, contract review round 3 PASS (`review.md`; r4 = r3 plus the round 3 remedies only) (sha256 db3a9564b15fee25a6a47d0cd7fabc81aaa9e7e5220567f4846bd03fb5ef3526 at issue). Profiles r8 and r9 change only the run budget and the fuzz step: no effect on the contract.
+Project profile revision / architecture baseline: r9 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r15 (sha256 df05a9d3…b8e9; ratified Q-078); threat model r9 (sha256 4d1aa15f…645b); skeleton.md §Proposed task sequence row 4, §Test strategy; ADR-0002 r4, ADR-0003 r2; plan §Carried checks (RAT-12 row)
 Base commit: 906e990a199e2fe89fab032ffc78699471143998 (`main` at delivery start; code outside `proven/` = 4fdff55)
 Candidate: cc9cb27265fa1af52c7a4098347b8360c1005618 (commit cc9cb27, branch `factory/consensus-core`; code = base + 1253b92 + eb4a13a + cc9cb27; later commits 9f4c400, 257bdf4 and the records commits change only `proven/`)
 Machine record: `evidence.json` (candidate cc9cb27 set in session 2; items of candidate eb4a13a dropped: C.test, C.check, C.demo (covered by REG.test-race, REG.static and the demo-smoke step), C.seed1328081 (diagnostic, CR1-01), PRE.ac16-base-runtime (fail-before evidence, CR1-02); their logs stay)
 Candidate identity exclusions: only `proven/`
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/consensus-core` (from `main` 906e990; `main` 1b81d29 merged in 257bdf4, `proven/` only)
+Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/consensus-core` (from `main` 906e990; `main` 1b81d29 merged in 257bdf4 and `main` d89f1f8 merged in ae4160c, `proven/` only)
 Protected pre-existing changes: `docs/description.md` (owner file, ignored) — do not touch. Driver records in `proven/factory/` — the driver commits them; do not add.
 Linked risks: RISK-09 open; RISK-21 open; RISK-22 open (remedy RAT-36 applied); RISK-01 open
 
@@ -23,12 +23,13 @@ Linked risks: RISK-09 open; RISK-21 open; RISK-22 open (remedy RAT-36 applied); 
 | Coordinator (issue session) | Opus | claude-opus-5-5, confirmed (coordinatorOk true) | driver record `proven/factory/sessions/314be601-3be3-4cb4-bec9-bb7c6d1b1888.json` |
 | Contract reviewers (3 rounds) | Opus | claude-opus-5-5, confirmed (modelsOk true) | same driver record |
 | Coordinator, integrator, clerk, reviewer (delivery session 1) | Opus / Sonnet / Sonnet / Opus | confirmed (coordinatorOk true, modelsOk true, 6 subagents ok) | driver record `proven/factory/sessions/94480b45-a91b-4a4a-9468-7f4e92efea2b.json` |
-| Coordinator and subagents (delivery session 2) | Opus / Sonnet / Opus | pending (driver) | driver record of this session |
+| Coordinator and integrator (delivery session 2) | Opus / Sonnet | confirmed (coordinatorOk true, modelsOk true; integrator claude-sonnet-5-5) | driver record `proven/factory/sessions/51e56c22-24d1-4dab-b216-822760ec1449.json` |
+| Coordinator and subagents (delivery session 3) | Opus / Sonnet / Opus | pending (driver) | driver record of this session |
 
 ## Current design and decisions
 - Mandate decisions: A-01..A-07 (RAT-28..RAT-34), carried check to wal-signguard (RAT-35); pending ratification.
 - No architect: the contract fixes the rules (Algorithm 1 lines 11–67), the limits (A-01..A-07) and the permitted paths (C-04). No new boundary and no new ADR.
-- RAT-36 (answers log Q-083): the delegated runtime remedy of AC-16. The `-block-interval` pause also delays the timers. Fail-before: `evidence/PRE.ac16-base-runtime.log` (candidate core with the base `runtime.go`: (a) FAIL, heights 1..5 in round 1; (b) control PASS). Pass after: `C.ac16`.
+- RAT-36 (answers log Q-084; renumbered from Q-083 at the merge ae4160c, ID collision with the owner answer Q-083): the delegated runtime remedy of AC-16. The `-block-interval` pause also delays the timers. Fail-before: `evidence/PRE.ac16-base-runtime.log` (candidate core with the base `runtime.go`: (a) FAIL, heights 1..5 in round 1; (b) control PASS). Pass after: `C.ac16`.
 
 ## Interface contracts
 C1 and C2 unchanged (frozen); `C.diffstat` shows no change of `contracts.md`, `internal/types`, and only the M constant in `internal/node` (A-02, C-04). No new boundary: contract-first applies only as "the code agrees with C1 r15".
@@ -59,6 +60,6 @@ Contract review: rounds 1–3 (round 3 PASS). Code review round 1 on eb4a13a: CH
 Branch `factory/consensus-core` at 257bdf4 plus records. No worktree.
 
 ## Blockers and next action
-No blocker. Next action: integrator runs the remaining regression steps in the foreground; then the last review (round 2). Coordinator item outside the contract (CC-C-26): threat-model header vs profile §Security baseline wording.
+No blocker. Session 2 stopped while it waited for a background regression run (no outcome file). Session 3 plan: (1) the integrator adds one diagnostic test for CR1-01 (seed 1328081: when the run fails liveness, the node that stays behind has `SyncDiscards` > 0), commits it — a new candidate; (2) the coordinator sets the candidate; (3) the integrator runs the C.* checks and each regression step in the foreground (`--step`); (4) the last review (round 2). Coordinator item outside the contract (CC-C-26): threat-model header vs profile §Security baseline wording.
 
 Resume: `/proven:deliver consensus-core --factory` from a new Opus session in the specified checkout.
