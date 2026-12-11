@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"flag"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -29,6 +31,9 @@ import (
 // partition start and GST, the commits and the liveness ends, and fails if no run
 // reaches GST or if no run reaches one partition start. Non-vacuity: the votes with
 // a lock at round r at a height that no node commits in round r.
+//
+// Each seed is a subtest; a failure prints the seed and a repeat command. The flag
+// -lp.simseed=N runs only seed N and skips the set-level assertions.
 
 var lpSimSeeds = []uint64{
 	1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
@@ -40,6 +45,36 @@ var lpSimSeeds = []uint64{
 }
 
 const lpSimTarget = 6
+
+var lpSimSeed = flag.Uint64("lp.simseed", 0, "run only the AC-05 sim run with this seed; 0 runs all seeds")
+
+// lpSimRepeat is the command that repeats one seed of the AC-05 test.
+func lpSimRepeat(seed uint64) string {
+	return fmt.Sprintf("go test ./internal/sim -run 'TestLP_AC05_SimPartitionsKeepAgreement$' -lp.simseed=%d -v", seed)
+}
+
+// lpAgreeErrors lists each height that two nodes commit with different block hashes
+// (the check of agree in faults_test.go, with a result instead of a test failure).
+func lpAgreeErrors(s *sim) []string {
+	var out []string
+	for h := types.Height(1); ; h++ {
+		var first types.Hash
+		var have bool
+		for i := range s.stores {
+			if top, _ := s.stores[i].Height(); top < h {
+				continue
+			}
+			if !have {
+				first, have = s.blockHash(i, h), true
+			} else if s.blockHash(i, h) != first {
+				out = append(out, fmt.Sprintf("height %d: two nodes commit different blocks", h))
+			}
+		}
+		if !have {
+			return out
+		}
+	}
+}
 
 func lpSimFaults() Faults {
 	return Faults{
@@ -124,46 +159,63 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
 	faults := lpSimFaults()
 	reachPart := make([]int, len(faults.Partitions))
 	maxHeight := 0
-	for _, seed := range lpSimSeeds {
-		s, res, r := lpSimOne(seed)
-		if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
-			t.Fatalf("seed %d: result %q (%s); repeat: go test -run TestLP_AC05 ./internal/sim", seed, res.Failure, res.Detail)
-		}
-		if res.Failure == InvLiveness {
-			liveness++
-		}
-		// The last virtual time of the run (the time of the last event that the run processed).
-		for i, p := range faults.Partitions {
-			if s.now >= p.Start {
-				reachPart[i]++
+	seeds := lpSimSeeds
+	single := *lpSimSeed != 0
+	if single {
+		seeds = []uint64{*lpSimSeed}
+	}
+	for _, seed := range seeds {
+		t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
+			s, res, r := lpSimOne(seed)
+			if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
+				t.Fatalf("seed %d: result %q (%s); repeat: %s", seed, res.Failure, res.Detail, lpSimRepeat(seed))
 			}
-		}
-		if s.now >= faults.GST {
-			reachGST++
-		}
-		for _, h := range res.Heights {
-			if int(h) > maxHeight {
-				maxHeight = int(h)
+			if res.Failure == InvLiveness {
+				liveness++
 			}
-		}
-		agree(t, s) // each height that two nodes commit has the same block hash
-		for _, byHeight := range r.log.commits {
-			decided += len(byHeight)
-		}
-		seedOff := 0
-		distinct := map[lpLockVote]bool{}
-		for _, lv := range r.locks {
-			if r.noCommitIn(lv.h, lv.lr) {
-				offRound++
-				seedOff++
-				distinct[lv] = true
+			// The last virtual time of the run (the time of the last event that the run processed).
+			for i, p := range faults.Partitions {
+				if s.now >= p.Start {
+					reachPart[i]++
+				}
 			}
-		}
-		offRoundLocks += len(distinct)
-		if seedOff > 0 {
-			nonvacuousSeeds++
-		}
-		changes += r.changes
+			if s.now >= faults.GST {
+				reachGST++
+			}
+			for _, h := range res.Heights {
+				if int(h) > maxHeight {
+					maxHeight = int(h)
+				}
+			}
+			// each height that two nodes commit has the same block hash
+			for _, e := range lpAgreeErrors(s) {
+				t.Errorf("seed %d: Agreement: %s; repeat: %s", seed, e, lpSimRepeat(seed))
+			}
+			for _, byHeight := range r.log.commits {
+				decided += len(byHeight)
+			}
+			seedOff := 0
+			distinct := map[lpLockVote]bool{}
+			for _, lv := range r.locks {
+				if r.noCommitIn(lv.h, lv.lr) {
+					offRound++
+					seedOff++
+					distinct[lv] = true
+				}
+			}
+			offRoundLocks += len(distinct)
+			if seedOff > 0 {
+				nonvacuousSeeds++
+			}
+			changes += r.changes
+			if single {
+				t.Logf("seed %d: last virtual time %v, %d commits, result %q; repeat: %s", seed, s.now, decided, res.Failure, lpSimRepeat(seed))
+			}
+		})
+	}
+	if single {
+		t.Logf("-lp.simseed=%d: one seed; the set-level assertions (non-vacuity count, reach of GST and of the partition starts) need many seeds and are skipped", *lpSimSeed)
+		return
 	}
 	if offRound == 0 {
 		t.Error("vacuous: no vote has a lock at a round that no node commits at that height")

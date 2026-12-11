@@ -12,7 +12,8 @@ import (
 // AC-03 of lock-properties: random adversarial schedules. Three honest cores
 // and one Byzantine validator (A-01, A-02). The adversary chooses each step: it
 // delivers a held message (in order or not), drops one, fires a scheduled
-// timeout of an honest core, or gives a message of the Byzantine validator to a
+// timeout of an honest core (also a timeout of the current height and round, of any
+// kind, that the core did not schedule), or gives a message of the Byzantine validator to a
 // subset of the honest cores. The schedule oracles run after each step and at
 // the end (the net, lockprops_net_test.go) and LP-1..LP-7 run on each honest core.
 
@@ -54,9 +55,11 @@ func runSchedule(t *testing.T, seed uint64, counts *lpCounts) *lpNet {
 	return n
 }
 
-// early gives an honest core a timeout of its current height, round and step that
-// the core did not schedule for that time (any step; A-02: timing is not a safety
-// assumption). The core fires it as a timeout that comes early, or ignores it.
+// early gives an honest core a timeout of its current height and round, of any kind
+// (step), that the core did not schedule for that time. This is a legal input:
+// Algorithm 1 line 65 has no step guard, and A-02 says that timing is not a safety
+// assumption. The core fires it as a timeout that comes early, or ignores it; the
+// oracles check safety.
 func (a *lpAdv) early(n *lpNet) {
 	c := n.ids[a.rngEarly.IntN(len(n.ids))]
 	m := n.nodes[c].m
