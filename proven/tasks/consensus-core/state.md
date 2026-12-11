@@ -67,6 +67,6 @@ Contract review: rounds 1–3 (round 3 PASS). Code review round 1 on eb4a13a: CH
 Branch `factory/consensus-core`: code candidate ddc37bd; records after it change only `proven/`. No worktree.
 
 ## Blockers and next action
-No blocker. Next: done gate, merge of `factory/consensus-core` into `main` by the integrator and the smoke set on `main`. Coordinator item outside the contract (CC-C-26): threat-model header vs profile §Security baseline wording. Carried check to wal-signguard: RAT-35. M2 ends with the owner core review checkpoint after lock-properties (Q-065).
+No blocker. Done gate PASS. Merge (delivery policy 13): `proven:integrator` fast-forwarded `main` d89f1f8 → d844c85 (`git merge --ff-only factory/consensus-core`); code outside `proven/` = ddc37bd (empty diff). Smoke set on `main` (d844c85, records 3696f54): SMOKE.build, SMOKE.vet, SMOKE.sim42a, SMOKE.sim42b (digest e251557a… equal in the pair), SMOKE.demo (`make demo-smoke`) exit 0. Not available: sim S-F1..S-F6 scenario runs (the sim has only the `happy` scenario; the S-F scenarios come with later tasks; same as the sim-faults smoke record). Coordinator item outside the contract (CC-C-26): threat-model header vs profile §Security baseline wording. Carried check to wal-signguard: RAT-35. M2 ends with the owner core review checkpoint after lock-properties (Q-065).
 
 Resume: `/proven:deliver consensus-core --factory` from a new Opus session in the specified checkout.
