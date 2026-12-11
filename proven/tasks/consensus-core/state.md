@@ -1,6 +1,7 @@
 # Task state: consensus-core
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery sessions 1–3, 2026-12-11)
 Previous status: ready (issue session, 2026-12-11)
 Previous status: planned (plan, factory readiness)
 Last updated: 2026-12-11 (delivery session 3, `/proven:deliver consensus-core --factory`)
