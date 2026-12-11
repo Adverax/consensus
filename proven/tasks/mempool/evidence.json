@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "mempool",
+  "evidence": [],
+  "base": {
+    "commit": "233aef7b2c59f376dbb03e1cd8015b486f9d265e"
+  },
+  "contract": {
+    "revision": 4,
+    "approval": "mandate r10"
+  }
+}

@@ -17,7 +17,7 @@ Parked by: `OQ-` IDs, or `-`.
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | done | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | done | - |
 | kv-app | M3 | F-07; S-05 | chain-commit | done | - |
-| mempool | M3 | F-08; S-05 | kv-app | ready | - |
+| mempool | M3 | F-08; S-05 | kv-app | in-progress | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | planned | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | planned | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | planned | - |
