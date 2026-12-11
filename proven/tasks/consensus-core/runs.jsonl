@@ -23,3 +23,7 @@
 {"at":"2026-12-11T10:00:51.656Z","id":"REG.vuln","kind":"full-regression","step":"vuln","command":"make vuln","exit":0,"duration_ms":1850,"commit":"cc9cb27265fa1af52c7a4098347b8360c1005618"}
 {"at":"2026-12-11T10:00:51.656Z","id":"REG.secrets","kind":"full-regression","step":"secrets","command":"make secrets","exit":0,"duration_ms":492,"commit":"cc9cb27265fa1af52c7a4098347b8360c1005618"}
 {"at":"2026-12-11T10:00:53.553Z","id":"REG.test-race","kind":"full-regression","step":"test-race","command":"go test -race ./...","exit":0,"duration_ms":36195,"commit":"cc9cb27265fa1af52c7a4098347b8360c1005618"}
+{"at":"2026-12-11T10:17:24.779Z","id":"REG.static","kind":"full-regression","step":"static","command":"make check","exit":0,"duration_ms":0,"reused_from":"REG.static","commit":"2930a710d5eddc902c176160da8cdb0d9b64265f"}
+{"at":"2026-12-11T10:17:24.790Z","id":"REG.vuln","kind":"full-regression","step":"vuln","command":"make vuln","exit":0,"duration_ms":0,"reused_from":"REG.vuln","commit":"2930a710d5eddc902c176160da8cdb0d9b64265f"}
+{"at":"2026-12-11T10:17:24.800Z","id":"REG.secrets","kind":"full-regression","step":"secrets","command":"make secrets","exit":0,"duration_ms":0,"reused_from":"REG.secrets","commit":"2930a710d5eddc902c176160da8cdb0d9b64265f"}
+{"at":"2026-12-11T10:17:24.847Z","id":"REG.test-race","kind":"full-regression","step":"test-race","command":"go test -race ./...","exit":0,"duration_ms":0,"reused_from":"REG.test-race","commit":"2930a710d5eddc902c176160da8cdb0d9b64265f"}
