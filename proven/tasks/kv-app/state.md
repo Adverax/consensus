@@ -1,6 +1,7 @@
 # Task state: kv-app
 
-Status: in-progress
+Status: done
+Previous status: in-progress (factory delivery session)
 Previous status: ready (goal r4, factory issue session)
 Previous status: planned (OQ-48 answered by the owner, Q-094: C2 revision with `App.Execute` and `App.Get`)
 Previous status: parked (OQ-48)
