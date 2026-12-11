@@ -274,5 +274,14 @@
   "candidate": {
     "commit": "1991146d5fc0532fae1fa9e10fff2d3b3ebeded7",
     "tree": "656324be65527cd66dcfaec8c071577540f3b72c"
+  },
+  "review": {
+    "verdict": "CHANGES_REQUIRED",
+    "commit": "1991146d5fc0532fae1fa9e10fff2d3b3ebeded7",
+    "round": 1,
+    "open": {
+      "blocker": 0,
+      "major": 1
+    }
   }
 }
