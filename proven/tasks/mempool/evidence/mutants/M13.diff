@@ -1,0 +1,12 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 0b3613a..21122a4 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -572,6 +572,7 @@ func (p ports) GetValue(h types.Height) types.Block {
+ 		state, err := p.n.d.App.Execute(b)
+ 		if err == nil {
+ 			b.Header.StateHash = state
++			p.n.pool.Remove(txs)
+ 			return b
+ 		}
+ 		p.n.d.Log.Error("own block does not execute", "event", "execute_failed", "node", p.n.cfg.Self, "height", h, "err", err)

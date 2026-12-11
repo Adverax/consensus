@@ -49,3 +49,28 @@ Verdict: PASS (0 blocker, 0 major; 3 minor, 2 notes). MP-CR-10..MP-CR-20 verifie
 | MP-CR-25 | note | "Commits one time" holds only with honest proposers (`Valid` does not check the window). | Remedied: outcome and §Security residual. |
 
 Open risks named by the reviewer: RISK-21 (no base rate for the AC-10 schedules; more than 5 replacements fails AC-10 for a reason outside the task — the delivery records it as a blocker, not as a mempool defect, if the RISK-21 sign shows), RISK-23 (test time), A-02 residual.
+
+## Code review (delivery)
+
+### Round 1 — candidate 1641944 (tree daacd067d4), 2026-12-11
+Two new `proven:reviewer` agents (Opus), read-only tools, at the same time: a general code review and a security review (TB-1 `Tx` frames, TB-4 `SubmitTx`). Inputs: goal r4, contracts.md r16, ADR-0002/0003/0006, threat model r9, `review-diff.patch` (233aef7..1641944, sha256 cfa05010…33ec3), `review-evidence.md`, `evidence/`. No author rationale given. Full regression (REG.*) passed on 1641944 before the review (factory mode: long checks in the foreground).
+Verdicts: general review INSUFFICIENT_EVIDENCE (0 blocker, 1 major, 3 minor, 4 notes); security review PASS (0 blocker, 0 major, 3 minor, 4 notes). Recorded verdict of the round: INSUFFICIENT_EVIDENCE.
+
+| ID | Severity | Finding (short) | Disposition |
+|---|---|---|---|
+| MP-CODE-01 | major | AC-14: `C.mutants` recorded only a hand-written table (`cat results.txt`); no test output; diffs only in ignored `bin/`. | Repaired in f7f91f3 evidence: each mutant M1..M17 applied in worktree `bin/mp-cand` at f7f91f3; diffs, real `go test` outputs (each with `--- FAIL`) and `index.txt` in `evidence/mutants/` (committed); `C.mutants` re-recorded on f7f91f3. Round 2 verifies. |
+| MP-CODE-02 | minor | AC-10 checked block StateHash and final app state, not each validator state after each height. | Repaired: unexported sim hook `Config.onNew` (7 lines in `sim.go`); the test reads each validator app `StateHash()` at each decide and compares with the reference of the chain up to the previous height (≥ 56 readings per seed). |
+| MP-CODE-03 / MP-SEC-01 | minor | Window rebuild edge (block 21 vs 20) not tested at node level; mutant `> h+1` survived. | Repaired: AC-12 test adds t21 (refused, `ErrAlreadyCommitted`) and t20 (added); new mutant M17 killed by AC-12. |
+| MP-CODE-04 | minor | Generation of the two AC-11 (b) digest lists not tied to identities. | Repaired in part: generator file kept as `evidence/ac11b-generator.go.txt`; candidate list regenerated at f7f91f3; `C.ac11b` (diff, exit 0) and `C.ac11b.sha` re-recorded. The list runs themselves are not `proven-check` items (temporary test file in a detached worktree, AC-11 b method). Accepted as is: the base worktree `bin/mp-base` is at 233aef7 (reviewer read its HEAD). |
+| MP-CODE-05 | note | Unused `recCore` wrap in `newMP`. | Removed in f7f91f3. |
+| MP-CODE-06 | note | `SubmitTx` does not push to Q; behavior equals the C2 rule. | No change. |
+| MP-CODE-07 | note | Sim `submitDue` can call `SubmitTx` on a crashed node and labels its error "usage". | Not in scope (AC-10 has no crashes); recorded for mass-runner in RISK-27 text. |
+| MP-CODE-08 | note | `ErrStopped` comment does not name an App error. | Repaired in f7f91f3. |
+| MP-SEC-02 | minor | T-31 residuals (late copy after the window, Byzantine re-inclusion, unauthenticated injection) only in goal §Security, not in the threat model. | Recorded as RISK-27 (refers to T-31). A threat model text revision is a change of an approved document: proposed for the next threat model revision, not done in this task. |
+| MP-SEC-03 | note | Injected distinct-key transactions grow the KV state without a limit; `Execute` clones the full state. | Recorded in RISK-27 (NG-06 residual). No code change. |
+| MP-SEC-04 | note | `Tx` broadcasts share the per-peer send queue (4096) with consensus frames; a burst through client-api can drop votes. | Recorded as RISK-28, carried to client-api. |
+| MP-SEC-05 | minor | Same as MP-CODE-01 (mutant evidence not durable). | See MP-CODE-01. |
+| MP-SEC-06 | note | No byte-limit test at exactly `MaxBytes`. | Repaired: `TestByteLimitExactBoundary`. |
+| MP-SEC-07 | note | `Remove` hashes all pending transactions again at each commit. | Not changed: bounded cost (≤ 4 MiB SHA-256 per commit), no NFR target; optional later improvement. |
+
+Security areas judged not applicable by the security reviewer: injection, role/tenant authorization matrix, SSRF, LLM, path traversal and upload, cryptography and sessions, CSRF/CORS/headers (HTTP is client-api), ASVS (Q-022).

@@ -1,0 +1,32 @@
+package sim
+
+// TEMPORARY AC-11 (b) digest generator (never committed). With -c04out=<file> it
+// writes one line per run: seed 42 and the seeds 1..1000 of the full mode, each
+// without a workload. A line is the label, the digest and the failure.
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+)
+
+var c04out = flag.String("c04out", "", "file for the digest list")
+
+func TestC04Gen(t *testing.T) {
+	if *c04out == "" {
+		t.Skip("no -c04out")
+	}
+	var b strings.Builder
+	line := func(label string, r Result) {
+		fmt.Fprintf(&b, "%s %x %s\n", label, r.Digest, r.Failure)
+	}
+	line("seed42", Run(Config{Seed: 42, Scenario: ScenarioHappy, TargetHeight: 10}))
+	for s := uint64(1); s <= 1000; s++ {
+		line(fmt.Sprintf("full %d", s), Run(Config{Seed: s, Scenario: ScenarioHappy, TargetHeight: 10}))
+	}
+	if err := os.WriteFile(*c04out, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

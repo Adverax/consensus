@@ -10,7 +10,7 @@ Contract: `goal.md` revision 4, ready; approval: mandate r10, issue rule, contra
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r16 (C2 node methods row, ingress, commit path, restart; C4 `Tx` and body layouts; C8; C1, C3, C10 unchanged); threat model r9 (T-31, T-21); skeleton.md §Proposed task sequence row 8; ADR-0002, ADR-0003 r2, ADR-0006 r6; `proven/plan.md` §Carried checks (RAT-58 in; RAT-68 out); kv-app goal r4 (A-01, AC-05); message-validation goal r4 (R-02, AC-05)
 Base commit: 233aef7 (`main` at delivery start; code outside `proven/` = kv-app code fca660a, `git diff --stat fca660a 233aef7 -- . ':!proven'` is empty; recorded with `proven-check set --base`)
-Candidate: 1641944e78 (tree daacd067d4; one code commit on 2ce4617; recorded with `proven-check set --candidate 1641944`)
+Candidate: f7f91f38ea (round 1 repairs on 9a22b28; recorded with `proven-check set --candidate f7f91f3`). Previous candidate: 1641944e78 (tree daacd067d4), review round 1 INSUFFICIENT_EVIDENCE.
 Machine record: `evidence.json` (base 233aef7, contract 4, approval "mandate r10")
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/mempool` from `main` 233aef7
@@ -63,4 +63,6 @@ Environment: macOS (darwin), local Go toolchain; `test-linux` and `compose-smoke
 Not run: `C.fuzz` as a separate check (no fuzz target added and no fuzzed decoder changed; the regress step `fuzz` ran). Integrator note: the AC-10 test checks the `StateHash` of each stored block against the reference hash of the chain up to that height, and the final `StateHash()` of each application; it does not read the application after each single `Apply` (no sim hook). The review decides if this oracle is sufficient.
 
 ## Blockers and next action
-None. Next: review gate, evidence package, independent code review (round 1).
+Round 1 result (`review.md`): general INSUFFICIENT_EVIDENCE (MP-CODE-01 major: mutant evidence not durable), security PASS; minors repaired. `proven:integrator` (2) made candidate f7f91f3 (`git diff --stat 1641944 f7f91f3 -- . ':!proven'`: `internal/mempool/mempool_test.go`, `internal/node/mempool_test.go`, `internal/node/node.go` comment, `internal/sim/mempool_test.go`, `internal/sim/sim.go` unexported test hook `onNew`). All checks above recorded again on f7f91f3, exit 0: C.test-race, C.check, C.timing (AC-10 5.06 s, 0 replacements), C.sim42, C.ac11b + C.ac11b.sha (lists equal, sha256 6075ad80…6bc5), C.mutants (M1..M17, real outputs in `evidence/mutants/`), REG.* (9 steps, 660 s). New risks RISK-27, RISK-28.
+
+Earlier: review gate `proven-check task mempool --gate review` exit 0 (records commit 9a22b28). Evidence package: `review-diff.patch` (sha256 cfa05010cb22f94d0f3a796397c2c64d9b34aa31e987522eff0f568aa6233ec3, 1832 lines), `review-evidence.md`. Round 1 running: one general code review and one security review (TB-1, TB-4 inputs), two new `proven:reviewer` agents. Next: record verdicts in `review.md`.

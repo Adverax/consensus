@@ -1,0 +1,6 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.087s
+--- FAIL: TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode (0.00s)
+    mempool_test.go:672: Start = <nil>, Err = <nil>; want ErrStopped
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.248s
+FAIL

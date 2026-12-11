@@ -1,0 +1,8 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.093s
+--- FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies (0.00s)
+    mempool_test.go:709: SubmitTx of a committed transaction = 0f29bb6577338656aeb7b79624c574a2e468077aba18d982de58fc5498bbb714, <nil>; want its hash and ErrAlreadyCommitted
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:900: SubmitTx(t2) = 6bba8abdeab165811aabc3400fa55edda772582d8760ba0445246f4051f078fe, <nil>; want its hash and ErrAlreadyCommitted
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.247s
+FAIL

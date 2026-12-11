@@ -1,0 +1,11 @@
+--- FAIL: TestAddOrderDedupeAndCopy (0.00s)
+    mempool_test.go:34: a copy = 1, want Pending (the pool has its own copy of the bytes)
+--- FAIL: TestCountLimitHasNoEviction (0.00s)
+    mempool_test.go:58: a pending copy in a full pool = 4, want Pending
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.206s
+--- FAIL: TestMP_AC03_DedupeByHash (0.00s)
+    mempool_test.go:375: 2 Tx frames, 2 frames in all; want 1 and 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.243s
+FAIL

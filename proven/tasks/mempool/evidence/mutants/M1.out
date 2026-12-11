@@ -1,0 +1,12 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.204s
+--- FAIL: TestMP_AC04_RelayedTransactionsAreNotRelayed (0.00s)
+    mempool_test.go:426: valid relayed transactions: 3 frames, 1 core inputs, 0 buffered, 0 discards, err <nil>
+--- FAIL: TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode (0.00s)
+    mempool_test.go:675: 0 Persist, 0 Sign, 1 frames; want none
+--- FAIL: TestMP_AC09_FourNodesCommitTheSubmittedTransactions (0.01s)
+    mempool_test.go:853: Tx frames broadcast by node: [3 3 3 3], want [0 0 3 0]
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:915: 2 frames, want none
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.258s
+FAIL

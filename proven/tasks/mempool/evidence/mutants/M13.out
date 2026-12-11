@@ -1,0 +1,16 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.095s
+--- FAIL: TestMP_AC05a_CountLimit (0.00s)
+    mempool_test.go:485: after the commit the pool has 3990 transactions, want the 4990 that were not in the block
+--- FAIL: TestMP_AC05b_ByteLimit (0.02s)
+    mempool_test.go:485: after the commit the pool has 2820 transactions, want the 3820 that were not in the block
+--- FAIL: TestMP_AC06b_PendingTransactionsInArrivalOrder (0.00s)
+    mempool_test.go:557: the proposal removed transactions from the pool
+--- FAIL: TestMP_AC06c_NotMoreThan1000 (0.00s)
+    mempool_test.go:579: the proposal changed the pool: 500 transactions
+--- FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies (0.00s)
+    mempool_test.go:697: after the commit the pool is [], want [c]
+--- FAIL: TestMP_AC08_FailedRoundKeepsThePool (0.00s)
+    mempool_test.go:740: after the commit at round 1 the pool is [], want [x y]
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.246s
+FAIL

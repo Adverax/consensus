@@ -1,0 +1,6 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.089s
+--- FAIL: TestMP_AC06d_ExecuteErrorProposesTheEmptyList (0.00s)
+    mempool_test.go:617: 2 transactions in the pool, want none (p and q are dropped)
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.293s
+FAIL

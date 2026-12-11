@@ -1,0 +1,16 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 0b3613a..fbc6a2f 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -240,6 +240,11 @@ func (n *Node) SubmitTx(tx []byte) (types.Hash, error) {
+ 	h, res, err := n.admit(tx)
+ 	switch {
+ 	case err != nil:
++		if body, e := (types.TxMsg{Tx: tx}).Encode(); e == nil {
++			if f, e := types.EncodeFrame(types.FrameTx, body); e == nil {
++				n.d.Net.Broadcast(f)
++			}
++		}
+ 		return types.Hash{}, err
+ 	case res == mempool.Full:
+ 		return types.Hash{}, ErrMempoolFull

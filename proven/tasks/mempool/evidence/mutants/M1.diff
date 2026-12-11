@@ -1,0 +1,15 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 0b3613a..47ea9ff 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -322,7 +322,9 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
+ 			n.invalid(from, "tx body", err)
+ 			return nil, false
+ 		}
+-		n.admit(m.Tx)
++		if _, res, err := n.admit(m.Tx); err == nil && res == mempool.Added {
++			n.broadcast(types.FrameTx, types.TxMsg{Tx: m.Tx})
++		}
+ 		return nil, false
+ 	default:
+ 		// Step 1 for the types without a handler in this task: Hello is the

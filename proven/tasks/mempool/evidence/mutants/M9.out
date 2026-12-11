@@ -1,0 +1,6 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.090s
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:893: t2 (block 115, in the window) was added
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.240s
+FAIL

@@ -1,0 +1,13 @@
+diff --git a/internal/mempool/mempool.go b/internal/mempool/mempool.go
+index 42eb657..a042c1c 100644
+--- a/internal/mempool/mempool.go
++++ b/internal/mempool/mempool.go
+@@ -58,7 +58,7 @@ func New() *Pool {
+ func (p *Pool) Add(tx []byte) (types.Hash, Result) {
+ 	h := Hash(tx)
+ 	switch {
+-	case p.set[h]:
++	case false && p.set[h]:
+ 		return h, Pending
+ 	case p.committed[h] > 0:
+ 		return h, Committed

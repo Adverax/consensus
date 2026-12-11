@@ -1,0 +1,13 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 0b3613a..31fee51 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -244,7 +244,7 @@ func (n *Node) SubmitTx(tx []byte) (types.Hash, error) {
+ 	case res == mempool.Full:
+ 		return types.Hash{}, ErrMempoolFull
+ 	case res == mempool.Committed:
+-		return h, ErrAlreadyCommitted
++		return h, nil
+ 	case res == mempool.Added:
+ 		n.broadcast(types.FrameTx, types.TxMsg{Tx: tx})
+ 	}

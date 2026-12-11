@@ -2,19 +2,19 @@ docker volume create consensus-gocache >/dev/null
 docker volume create consensus-fscheck >/dev/null
 docker run --rm -v "/Users/romanmiakotin/factory/consensus":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
 		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -race -count=1 ./...
-ok  	github.com/adverax/consensus/cmd/consensusctl	1.025s
-ok  	github.com/adverax/consensus/cmd/node	1.013s
-ok  	github.com/adverax/consensus/cmd/sim	1.643s
-ok  	github.com/adverax/consensus/internal/api	1.027s
-ok  	github.com/adverax/consensus/internal/app	6.115s
-ok  	github.com/adverax/consensus/internal/archtest	1.486s
-ok  	github.com/adverax/consensus/internal/chain	51.147s
-ok  	github.com/adverax/consensus/internal/consensus	32.454s
-ok  	github.com/adverax/consensus/internal/mempool	1.094s
-ok  	github.com/adverax/consensus/internal/node	7.227s
-ok  	github.com/adverax/consensus/internal/runtime	7.327s
-ok  	github.com/adverax/consensus/internal/sim	81.615s
-ok  	github.com/adverax/consensus/internal/sim/runner	3.530s
-ok  	github.com/adverax/consensus/internal/transport	1.462s
-ok  	github.com/adverax/consensus/internal/types	2.548s
-ok  	github.com/adverax/consensus/internal/wal	1.039s
+ok  	github.com/adverax/consensus/cmd/consensusctl	1.032s
+ok  	github.com/adverax/consensus/cmd/node	1.015s
+ok  	github.com/adverax/consensus/cmd/sim	1.687s
+ok  	github.com/adverax/consensus/internal/api	1.029s
+ok  	github.com/adverax/consensus/internal/app	6.751s
+ok  	github.com/adverax/consensus/internal/archtest	1.677s
+ok  	github.com/adverax/consensus/internal/chain	55.387s
+ok  	github.com/adverax/consensus/internal/consensus	34.682s
+ok  	github.com/adverax/consensus/internal/mempool	1.127s
+ok  	github.com/adverax/consensus/internal/node	7.708s
+ok  	github.com/adverax/consensus/internal/runtime	7.362s
+ok  	github.com/adverax/consensus/internal/sim	86.606s
+ok  	github.com/adverax/consensus/internal/sim/runner	4.064s
+ok  	github.com/adverax/consensus/internal/transport	1.456s
+ok  	github.com/adverax/consensus/internal/types	2.572s
+ok  	github.com/adverax/consensus/internal/wal	1.030s
