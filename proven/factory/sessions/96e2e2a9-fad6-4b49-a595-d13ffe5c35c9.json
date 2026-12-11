@@ -1,0 +1,128 @@
+{
+  "prompt": "/proven:deliver consensus-core --factory",
+  "startedAt": 1796984556657,
+  "endedAt": 1796987592552,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "aed176cfa1e172dcb",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a1fd8628ed857c765",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a8355115117393810",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad5b0f4e222a97f78",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a056f4fc9f011d1a4",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "afcbdf4293d62f69f",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a7d4c47b933f9f3b8",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ab0f5b25b0e5f0712",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 8.664738200000004,
+  "denials": [
+    {
+      "at": "2026-12-11T10:36:41.854Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"docker version --format '{{.Server.Version}}' 2>&1 | head -3\"}",
+      "reason": "command not in the mandate: docker version --format"
+    },
+    {
+      "at": "2026-12-11T10:36:43.620Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"docker version\"}",
+      "reason": "command not in the mandate: docker version"
+    },
+    {
+      "at": "2026-12-11T10:48:52.049Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -E \\\"^--- PASS\\\" proven/tasks/consensus-core/evidence/C.ac-verbose.log | wc -l; grep -E \\\"^--- PASS\\\" proven/tasks/consensus-core/evidence/C.ac-verbose.log | awk '{print $3}' | grep -E \\\"AC|Risk|Alg|Line|L[0-9]|Prop|Timeout|Round|Lock\\\" | head -150; tail -5 proven/tasks/consensus-co",
+      "reason": "command not in the mandate: awk {print $3} (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-11T11:07:47.585Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git status --short && git diff --stat ddc37bd HEAD -- . ':(exclude)proven' && grep -o '\\\"id\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"exit\\\": *[0-9-]*\\\\|\\\"step\\\": *\\\"[^\\\"]*\\\"' proven/tasks/consensus-core/evidence.json | paste - - - 2>/dev/null | head -30; grep -c '(cached)' proven/tasks/consensus-core/evidence",
+      "reason": "command not in the mandate: paste - -"
+    },
+    {
+      "at": "2026-12-11T11:10:16.725Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '1,12p;45,54p' proven/owner-queue.md | cut -c1-400; sed -n '36,40p' proven/risks.md | cut -c1-300; tail -n 3 proven/risks.md | cut -c1-300\",\"description\":\"Show queue header and risks history format\"}",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-11T11:12:10.160Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run consensus-core --id SMOKE.build --kind check -- go build ./... 2>&1 | tail -3; $P run consensus-core --id SMOKE.vet --kind check -- go vet ./... 2>&1 | tail -3; $P run consensus-core --id SMOKE.sim42a",
+      "reason": "command not readable (variable in a command position)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "96e2e2a9-fad6-4b49-a595-d13ffe5c35c9"
+}

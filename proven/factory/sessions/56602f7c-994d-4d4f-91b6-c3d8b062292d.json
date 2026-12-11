@@ -1,0 +1,41 @@
+{
+  "prompt": "/proven:release M2 --factory --checkpoint",
+  "startedAt": 1796995217051,
+  "endedAt": 1796995275569,
+  "coordinatorOk": true,
+  "subagents": [],
+  "modelsOk": true,
+  "costUsd": 0.48197180000000006,
+  "denials": [
+    {
+      "at": "2026-12-11T13:20:29.307Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; awk -F'|' '/^\\\\| RAT-/{print $2, \\\"=>\\\", $(NF-1)}' proven/ratification.md | sed 's/  */ /g' | cut -c1-120; echo ----; grep -n \\\"M2\\\\|checkpoint\\\" proven/plan.md | cut -c1-250; echo ----; grep -n -i \\\"staging\\\\|NG-07\\\\|standing\\\" proven/project.m",
+      "reason": "command not in the mandate: awk -F| /^\\| RAT-/{print $2, \"=>\", $(NF-1)} (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-11T13:20:31.302Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; grep -o '^| RAT-[0-9]* .*| \\\\(pending\\\\|ratified\\\\|rejected\\\\)[^|]*|' proven/ratification.md | grep -o '^| RAT-[0-9]*\\\\|| \\\\(pending\\\\|ratified\\\\|rejected\\\\)[^|]*|$' | paste - - \",\"description\":\"List ratification row IDs with status\"}",
+      "reason": "command not in the mandate: paste - -"
+    },
+    {
+      "at": "2026-12-11T13:20:36.780Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; for s in pending ratified rejected; do echo \\\"$s:\\\"; grep \\\"^| RAT-\\\" proven/ratification.md | grep \\\"| $s\\\" | grep -o '^| RAT-[0-9]*' | tr '\\\\n' ' '; echo; done; sed -n 10,14p proven/ratification.md | cut -c1-300\",\"description\":\"Group ratificat",
+      "reason": "command not in the mandate: for s in"
+    },
+    {
+      "at": "2026-12-11T13:20:51.191Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; grep -o \\\"^| OQ-\\\\(35\\\\|40\\\\|41\\\\|43\\\\|45\\\\) .*\\\" proven/owner-queue.md | grep -o \\\"| [a-z]* | [^|]* |$\\\"\",\"description\":\"Show status of the earlier ratification rows\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "56602f7c-994d-4d4f-91b6-c3d8b062292d"
+}

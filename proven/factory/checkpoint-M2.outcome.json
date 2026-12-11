@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "release",
+  "task": "M2",
+  "status": "done",
+  "candidate": "a081b4c69e8c41780edf8f44f5c986bdd6880fab",
+  "owner_queue": ["OQ-46"],
+  "ratification": ["RAT-28", "RAT-29", "RAT-30", "RAT-31", "RAT-32", "RAT-33", "RAT-34", "RAT-35", "RAT-36", "RAT-37", "RAT-38", "RAT-39", "RAT-40", "RAT-41", "RAT-42", "RAT-43", "RAT-44"],
+  "reason": "M2 checkpoint: no staging exists (NG-07), so nothing was deployed; the local stack starts with `make demo`; the trunk code equals the merge 1dbef56, where the smoke set passed (build, vet, sim seed 42 twice, demo-smoke); the 17 pending ratification rows are batched in OQ-46, and the RISK-24 decision OQ-44 stays open."
+}
