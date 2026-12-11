@@ -1,6 +1,7 @@
 # Task state: chain-commit
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session)
 Previous status: ready (issue session, `/proven:elicit chain-commit --factory`)
 Previous status: planned (plan, factory readiness)
 Last updated: 2026-12-11 (delivery session, `/proven:deliver chain-commit --factory`)
