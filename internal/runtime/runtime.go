@@ -3,10 +3,14 @@
 // Every input reaches the node through the loop: received frames, timer
 // events. The API reads a snapshot that the loop publishes.
 //
-// Start barrier (RAT-10, task constraint C-02): the walking skeleton has no
-// retransmission and no block sync, so a frame sent before a peer is connected
-// is lost for good. The loop therefore calls node.Start only after the
-// outbound connection to every peer has been up once. Frames that arrive
+// Retransmission (F-22): the node schedules its own RetransmitTick through the
+// timers port (period 500 ms, node.Config.RetransmitPeriod unset), and the loop
+// delivers it like any timer event. There is no switch to turn it off.
+//
+// Start barrier (RAT-10, task constraint C-02): there is no block sync, so a
+// frame sent before a peer is connected is lost until a tick sends it again.
+// The loop therefore calls node.Start only after the outbound connection to
+// every peer has been up once. Frames that arrive
 // earlier wait in the transport inbox, which the loop does not read before
 // the start. The tcp-transport task removes the barrier or keeps it as an option.
 package runtime

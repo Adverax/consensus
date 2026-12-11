@@ -12,7 +12,11 @@
 // round, kind and validator) and replays after the commit of h. Step 6: a
 // message of height h+2 or more is sync trigger (a); the skeleton has no sync,
 // so it discards the message and counts it (SyncDiscards). The Evidence
-// detector and SyncDelay, Query, retransmission and restart are later tasks.
+// detector and SyncDelay, Query and restart are later tasks.
+//
+// Retransmission (task retransmission): Start schedules a RetransmitTick, and
+// each tick schedules the next one after P and broadcasts the own signed
+// proposals of the current height and the votes of the core's KnownVotes.
 //
 // Mempool (task mempool): SubmitTx and the Tx frame add transactions to a
 // bounded pool (package mempool); the proposer puts them in its block; a commit
@@ -59,6 +63,17 @@ type TimerEvent interface{ isTimerEvent() }
 type ConsensusTimeout struct{ In consensus.TimeoutIn }
 
 func (ConsensusTimeout) isTimerEvent() {}
+
+// RetransmitTick is the timer event of the retransmission period (C2
+// Retransmission). The node schedules the first tick in Start and the next one
+// on each tick.
+type RetransmitTick struct{}
+
+func (RetransmitTick) isTimerEvent() {}
+
+// defaultRetransmit is P when Config.RetransmitPeriod is zero or negative
+// (retransmission task A-01, A-02): half of the 1 s timeout base.
+const defaultRetransmit = 500 * time.Millisecond
 
 // Timers calls OnTimer(ev) on the node goroutine after d.
 type Timers interface {
@@ -109,6 +124,10 @@ type Config struct {
 	// BufferRounds is M of C2 step 5: the number of lowest rounds per
 	// validator that the h+1 buffer keeps. The consensus-core task tunes it.
 	BufferRounds int
+	// RetransmitPeriod is P of C2 Retransmission. A value of zero or less gives
+	// the default of 500 ms, so a configuration without P never turns
+	// retransmission off.
+	RetransmitPeriod time.Duration
 }
 
 // Deps are the ports of a node.
@@ -149,6 +168,15 @@ type Node struct {
 
 	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
+
+	own []ownProposal // the own proposals of the current height, first broadcast frames, ascending round
+}
+
+// ownProposal is the frame of an own signed proposal, as first broadcast.
+type ownProposal struct {
+	h     types.Height
+	round types.Round
+	frame []byte
 }
 
 // Ingress step 5 (C2): the buffer of authenticated messages of height h+1
@@ -167,6 +195,7 @@ type futureKey struct {
 // core is the part of consensus.Machine that the node uses; tests replace it.
 type core interface {
 	Handle(consensus.Input) []consensus.Action
+	KnownVotes() []types.SignedVote
 }
 
 // New makes a node. Call Start to begin.
@@ -212,7 +241,20 @@ func (n *Node) Start() error {
 		}
 	}
 	n.q = append(n.q, consensus.StartHeight{H: h + 1})
-	return n.drain()
+	if err := n.drain(); err != nil {
+		return err
+	}
+	n.scheduleTick()
+	return nil
+}
+
+// scheduleTick schedules the next RetransmitTick after P.
+func (n *Node) scheduleTick() {
+	p := n.cfg.RetransmitPeriod
+	if p <= 0 {
+		p = defaultRetransmit
+	}
+	n.d.Timers.After(p, RetransmitTick{})
 }
 
 // OnTimer delivers a timer event.
@@ -220,10 +262,30 @@ func (n *Node) OnTimer(ev TimerEvent) error {
 	if n.err != nil {
 		return n.err
 	}
-	if t, ok := ev.(ConsensusTimeout); ok {
+	switch t := ev.(type) {
+	case ConsensusTimeout:
 		n.q = append(n.q, t.In)
+	case RetransmitTick:
+		n.scheduleTick()
+		n.retransmit()
 	}
 	return n.drain()
+}
+
+// retransmit is the tick of C2 Retransmission: it broadcasts the own signed
+// proposals of the current height in ascending round order, then each vote of
+// KnownVotes() in its order (retransmission A-08). It does not relay the
+// proposals of other validators, and it writes no log line (A-05).
+func (n *Node) retransmit() {
+	cur := n.Height() + 1
+	for _, p := range n.own {
+		if p.h == cur {
+			n.d.Net.Broadcast(p.frame)
+		}
+	}
+	for _, sv := range n.core.KnownVotes() {
+		n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: sv})
+	}
 }
 
 // SubmitTx adds a transaction that a client sent (task mempool) and broadcasts
@@ -462,7 +524,20 @@ func (n *Node) sendProposal(a consensus.SendProposal) {
 	}
 	sp := types.SignedProposal{Proposal: a.Proposal, Sig: sig}
 	n.q = append(n.q, consensus.ProposalIn{Proposal: sp, Block: a.Block}) // step 4: back of Q
-	n.broadcast(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: a.Block})
+	if frame := n.broadcast(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: a.Block}); frame != nil {
+		n.keepOwn(ownProposal{h: a.Proposal.Height, round: a.Proposal.Round, frame: frame})
+	}
+}
+
+// keepOwn keeps an own proposal for retransmission, ordered by round. A second
+// proposal of the same round replaces the first.
+func (n *Node) keepOwn(p ownProposal) {
+	i, found := slices.BinarySearchFunc(n.own, p, func(a, b ownProposal) int { return int(a.round) - int(b.round) })
+	if found {
+		n.own[i] = p
+		return
+	}
+	n.own = slices.Insert(n.own, i, p)
 }
 
 func (n *Node) sendVote(a consensus.SendVote) {
@@ -485,16 +560,18 @@ func (n *Node) sendVote(a consensus.SendVote) {
 
 type bodyEncoder interface{ Encode() ([]byte, error) }
 
-func (n *Node) broadcast(t types.FrameType, m bodyEncoder) {
+// broadcast sends one frame and returns it, or returns nil if it cannot encode.
+func (n *Node) broadcast(t types.FrameType, m bodyEncoder) []byte {
 	body, err := m.Encode()
 	if err == nil {
 		var frame []byte
 		if frame, err = types.EncodeFrame(t, body); err == nil {
 			n.d.Net.Broadcast(frame)
-			return
+			return frame
 		}
 	}
 	n.d.Log.Error("cannot encode own message", "event", "encode_failed", "node", n.cfg.Self, "err", err)
+	return nil
 }
 
 // commit is the commit path (C2): append, apply, drop the WAL, start H+1.
@@ -510,6 +587,7 @@ func (n *Node) commit(d consensus.Decide) {
 		n.fail("app apply", err)
 		return
 	}
+	n.own = nil                           // retransmission A-04: the own proposals of the height end with it
 	n.pool.Commit(d.Block.Txs)            // mempool A-08: after step 3, before step 6
 	n.d.WAL.DropBelow(d.H + 1)            // step 4
 	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages

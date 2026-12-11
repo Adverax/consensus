@@ -129,6 +129,9 @@ func (r *recCore) Handle(in consensus.Input) []consensus.Action {
 	return out
 }
 
+// KnownVotes passes through to the real core (retransmission task, C-04 (b)).
+func (r *recCore) KnownVotes() []types.SignedVote { return r.inner.KnownVotes() }
+
 // rrig is a node with the real core (and the recording wrapper), the in-memory
 // block store and WAL.
 type rrig struct {

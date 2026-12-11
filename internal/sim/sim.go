@@ -106,6 +106,11 @@ type Config struct {
 	// onNew is a hook for in-package tests: it gets the sim before the first
 	// event, so an Observer or a record callback can read the applications.
 	onNew func(*sim)
+
+	// noRetransmit is a test option (retransmission A-03): the sim does not
+	// deliver a node.RetransmitTick to the node, so retransmission is off. It is
+	// not part of the product: the node, the runtime and cmd/* have no such switch.
+	noRetransmit bool
 }
 
 // ClientTx is one client transaction of a workload: the sim calls SubmitTx of
@@ -215,6 +220,8 @@ type sim struct {
 	// It is nil by default and only an in-package test sets it (runSimHook). It changes
 	// no event, no digest and no output.
 	onIntent func(node int, in wal.Intent)
+	// noRetransmit: see Config.noRetransmit.
+	noRetransmit bool
 }
 
 // hookWAL gives each persisted intent to the test hook, then persists it.
@@ -284,7 +291,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 	}
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
-		work: slices.Clone(cfg.Workload)}
+		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit}
 	if cfg.onNew != nil {
 		cfg.onNew(s)
 	}
@@ -349,6 +356,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		case evTimer:
 			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
 				continue
+			}
+			if _, tick := e.timer.(node.RetransmitTick); tick && s.noRetransmit {
+				continue // test option: retransmission off
 			}
 			s.observe(Observation{Kind: ObsFire, At: s.now, Node: e.node, Timer: e.timer})
 			s.recordTimerFire(e.node, e.timer)
