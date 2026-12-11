@@ -1,6 +1,7 @@
 # Task state: vote-conflicts
 
-Status: in-progress
+Status: done
+Previous status: in-progress (factory delivery session)
 Previous status: ready (factory issue session, goal r3)
 Previous status: planned (plan; new task after checkpoint M2, owner Q-089)
 Last updated: 2026-12-11 (factory delivery session, `/proven:deliver vote-conflicts --factory`)

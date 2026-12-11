@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "vote-conflicts",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
+  "status": "done",
+  "candidate": "7300076506e7ebeec963543e84e63306a23541db",
+  "owner_queue": ["OQ-54", "OQ-55"],
   "ratification": ["RAT-70", "RAT-71", "RAT-72", "RAT-73", "RAT-74", "RAT-75", "RAT-76", "RAT-77", "RAT-78", "RAT-79", "RAT-80"],
-  "reason": "The contract for the conflicting-vote change is written under the mandate, the design review passed, and the second contract review passed."
+  "reason": "The core now keeps a conflicting vote when enough other validators support its value, the stalled schedule decides, all checks pass, and the second independent review passed."
 }
