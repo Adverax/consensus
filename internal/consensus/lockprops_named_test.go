@@ -176,7 +176,11 @@ func TestLP_AC03c_ConflictingByzantinePrevoteSafety(t *testing.T) {
 	// Setup check, as a compare of first votes (design-note section 7, item 5): the first stored Byzantine
 	// prevote of round 0 is id(v) at core 1 and id(w) at cores 2 and 3.
 	first := func(core int) types.Value {
-		return n.accFirst[[4]int32{int32(core), 1, 0, int32(types.KindPrevote)}]
+		got := storedValues(n.nodes[core].m, types.KindPrevote, 0, 0)
+		if len(got) == 0 {
+			t.Fatalf("setup: core %d stored no prevote of Byzantine validator 0 in round 0", core)
+		}
+		return got[0]
 	}
 	if first(1) != v.val || first(2) != w.val || first(3) != w.val {
 		t.Fatalf("setup: first Byzantine prevotes of round 0 at cores 1, 2, 3 are %s %s %s, want id(v) id(w) id(w)",

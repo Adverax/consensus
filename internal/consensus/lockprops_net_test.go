@@ -110,7 +110,31 @@ type lpNet struct {
 	earlyTimeouts int // unscheduled timeouts that the adversary gave (A-02)
 	earlyActed    int // of them, the timeouts after which the core acted
 
+	// sign is off by default. When on, each own vote of a core is signed with the key of its validator, and each
+	// Byzantine input with the key of the Byzantine validator (AC-10 (b): VerifyCommit on a real commit).
+	sign bool
+
 	err error
+}
+
+// signVote returns the vote with a real signature of its validator.
+func (n *lpNet) signVote(sv types.SignedVote) types.SignedVote {
+	out, err := types.SignVote(key(int(sv.Vote.Validator)), chain, sv.Vote)
+	if err != nil {
+		n.fail("sign vote: %v", err)
+		return sv
+	}
+	return out
+}
+
+// signProposal returns the proposal with a real signature of its validator.
+func (n *lpNet) signProposal(sp types.SignedProposal) types.SignedProposal {
+	out, err := types.SignProposal(key(int(sp.Proposal.Validator)), chain, sp.Proposal)
+	if err != nil {
+		n.fail("sign proposal: %v", err)
+		return sp
+	}
+	return out
 }
 
 // newLPNet makes the honest cores (all validators except byz, which is -1 for none).
@@ -195,12 +219,18 @@ func (n *lpNet) call(core int, in Input) {
 			switch a := a.(type) {
 			case SendProposal:
 				pin := ProposalIn{Proposal: types.SignedProposal{Proposal: a.Proposal}, Block: a.Block}
+				if n.sign {
+					pin.Proposal = n.signProposal(pin.Proposal)
+				}
 				n.own[core] = append(n.own[core], pin)
 				n.recordSend(lpSend{core, a.Proposal.Height, a.Proposal.Round, types.KindProposal, types.ValueOf(a.Proposal.Value)})
 				queue = append(queue, pin)
 				n.broadcast(core, pin)
 			case SendVote:
 				vin := VoteIn{Vote: types.SignedVote{Vote: a.Vote}}
+				if n.sign {
+					vin.Vote = n.signVote(vin.Vote)
+				}
 				n.recordSend(lpSend{core, a.Vote.Height, a.Vote.Round, a.Vote.Kind, a.Vote.Value})
 				queue = append(queue, vin)
 				n.broadcast(core, vin)
@@ -291,6 +321,16 @@ func (n *lpNet) byzSend(to int, in Input) {
 	var r types.Round
 	var kind types.Kind
 	var val types.Value
+	if n.sign {
+		switch x := in.(type) {
+		case ProposalIn:
+			x.Proposal = n.signProposal(x.Proposal)
+			in = x
+		case VoteIn:
+			x.Vote = n.signVote(x.Vote)
+			in = x
+		}
+	}
 	switch in := in.(type) {
 	case ProposalIn:
 		p := in.Proposal.Proposal

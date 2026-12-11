@@ -450,6 +450,9 @@ func TestVC_AC03c_BoundProperty(t *testing.T) {
 		fuzzMost = max(fuzzMost, run(fmt.Sprintf("seed %d", s), randChooser{rand.New(rand.NewPCG(s, 43))}))
 	}
 	t.Logf("FuzzCoreSequence generator: largest number of stored votes of one validator in one key: %d", fuzzMost)
+	if fuzzMost < 2 {
+		t.Errorf("non-vacuity: no FuzzCoreSequence input stored a conflicting vote (%d)", fuzzMost)
+	}
 }
 
 // AC-04 (a): a stored first vote and a stored conflicting vote, each given again with the same signature and
@@ -578,9 +581,11 @@ func TestVC_AC08_CountsOnlyForOwnValue(t *testing.T) {
 }
 
 // vcRisk24 is the AC-06 schedule (the RISK-24 schedule of LP-C-22) without the checks of the AC-06 test.
+// The votes and proposals are really signed (the net option sign).
 func vcRisk24(t *testing.T) *lpNet {
 	var counts lpCounts
 	n := newLPNet(t, 0, 1, &counts)
+	n.sign = true
 	v, w := n.blocks.get(1, 1), n.blocks.get(1, 2)
 	n.start()
 	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, v), 1)
@@ -643,8 +648,9 @@ func TestVC_AC09a_TwinCoresWithConflictingVotes(t *testing.T) {
 }
 
 // AC-10 (b): the commit of each decision of the AC-06 schedule has one entry for each validator, in ascending
-// order, and VerifyCommit (C10) accepts it. The votes of this schedule carry no signatures (the node checks them
-// before the core), so each entry gets the real signature of its validator over the precommit for the block.
+// order, and VerifyCommit (C10) accepts the Decide.Commit that the core made, unchanged. The votes of this
+// schedule are really signed (the net option sign): each own vote with the key of its core, each Byzantine
+// input with the key of validator 0.
 func TestVC_AC10b_VerifyCommitOfRisk24(t *testing.T) {
 	n := vcRisk24(t)
 	seen := 0
@@ -656,16 +662,20 @@ func TestVC_AC10b_VerifyCommitOfRisk24(t *testing.T) {
 			}
 			seen++
 			c := d.Commit
-			c.Sigs = slices.Clone(c.Sigs)
-			for i := range c.Sigs {
-				sb, err := types.Vote{Kind: types.KindPrecommit, Height: d.H, Round: d.R, Value: types.ValueOf(d.Block.Hash()), Validator: c.Sigs[i].Validator}.SignBytes(chain)
-				if err != nil {
-					t.Fatal(err)
-				}
-				c.Sigs[i].Sig = types.Sign(key(int(c.Sigs[i].Validator)), sb)
-			}
 			if !chn.VerifyCommit(validators(4), chain, d.H, d.Block.Hash(), c) || d.R != 2 {
-				t.Errorf("core %d: VerifyCommit refuses the commit of round %d: %+v", s.core, d.R, d.Commit)
+				t.Errorf("core %d: VerifyCommit refuses the commit of round %d: %+v", s.core, d.R, c)
+			}
+			if len(c.Sigs) < validators(4).Quorum() {
+				t.Errorf("core %d: %d entries in the commit", s.core, len(c.Sigs))
+			}
+			for i, e := range c.Sigs {
+				if i > 0 && e.Validator <= c.Sigs[i-1].Validator {
+					t.Errorf("core %d: entries are not in ascending order of the validator index: %+v", s.core, c.Sigs)
+				}
+				sv := types.SignedVote{Vote: types.Vote{Kind: types.KindPrecommit, Height: d.H, Round: c.Round, Value: types.ValueOf(d.Block.Hash()), Validator: e.Validator}, Sig: e.Sig}
+				if !sv.Verify(chain, validators(4)) {
+					t.Errorf("core %d: entry %d (validator %d) is not a signature of the precommit for hash(block)", s.core, i, e.Validator)
+				}
 			}
 		}
 	}
