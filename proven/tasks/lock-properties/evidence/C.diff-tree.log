@@ -1,13 +1,13 @@
- internal/consensus/lockprops_named_test.go         | 393 +++++++++++++++++++
- internal/consensus/lockprops_net_test.go           | 426 +++++++++++++++++++++
- internal/consensus/lockprops_oracle_test.go        | 289 ++++++++++++++
- internal/consensus/lockprops_sched_test.go         | 211 ++++++++++
- internal/consensus/lockprops_seq_test.go           | 365 ++++++++++++++++++
+ internal/consensus/lockprops_named_test.go         | 452 ++++++++++++++++++++
+ internal/consensus/lockprops_net_test.go           | 456 +++++++++++++++++++++
+ internal/consensus/lockprops_oracle_test.go        | 302 ++++++++++++++
+ internal/consensus/lockprops_sched_test.go         | 245 +++++++++++
+ internal/consensus/lockprops_seq_test.go           | 365 +++++++++++++++++
  .../testdata/fuzz/FuzzCoreSequence/line29-101      |   2 +
  .../testdata/fuzz/FuzzCoreSequence/lockmoved-26    |   2 +
  .../testdata/fuzz/FuzzCoreSequence/lockset-1       |   2 +
  .../testdata/fuzz/FuzzCoreSequence/newheight-1     |   2 +
  .../testdata/fuzz/FuzzCoreSequence/nillock-3       |   2 +
- internal/sim/lockprops_sim_test.go                 | 160 ++++++++
+ internal/sim/lockprops_sim_test.go                 | 199 +++++++++
  internal/sim/sim.go                                |  33 +-
- 12 files changed, 1885 insertions(+), 2 deletions(-)
+ 12 files changed, 2060 insertions(+), 2 deletions(-)
