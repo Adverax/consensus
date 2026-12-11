@@ -1,0 +1,91 @@
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:487: height 2: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 2: commit rounds [1 1 1 1]
+    runtime_test.go:487: height 3: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 3: commit rounds [1 1 1 1]
+    runtime_test.go:487: height 4: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 4: commit rounds [1 1 1 1]
+    runtime_test.go:487: height 5: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 5: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 5: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 5: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 5: commit rounds [1 1 1 1]
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 2: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 3: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 4: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 5: commit rounds [0 0 0 0]
+--- FAIL: TestAC16_BlockIntervalKeepsRoundZero (11.12s)
+    --- FAIL: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (11.08s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.04s)
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:487: height 2: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 2: commit rounds [1 1 1 1]
+    runtime_test.go:487: height 3: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 3: commit rounds [1 1 1 1]
+    runtime_test.go:487: height 4: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 4: commit rounds [1 1 1 1]
+    runtime_test.go:490: height 5: commit rounds [0 0 0 0]
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 2: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 3: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 4: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 5: commit rounds [0 0 0 0]
+--- FAIL: TestAC16_BlockIntervalKeepsRoundZero (9.07s)
+    --- FAIL: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (9.05s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.02s)
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:487: height 2: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 2: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 2: commit rounds [1 1 1 1]
+    runtime_test.go:487: height 3: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 3: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 3: commit rounds [1 1 1 1]
+    runtime_test.go:487: height 4: node 0 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 1 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 2 decided in round 1, want 0
+    runtime_test.go:487: height 4: node 3 decided in round 1, want 0
+    runtime_test.go:490: height 4: commit rounds [1 1 1 1]
+    runtime_test.go:490: height 5: commit rounds [0 0 0 0]
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 2: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 3: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 4: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 5: commit rounds [0 0 0 0]
+--- FAIL: TestAC16_BlockIntervalKeepsRoundZero (10.09s)
+    --- FAIL: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (10.06s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.03s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	30.636s
+FAIL

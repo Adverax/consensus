@@ -87,6 +87,8 @@
 === RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/f_only_2f_prevotes
 === RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/g_prevotes_after_the_proposal
 === RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/h_proposal_at_step_prevote
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/i_2f1_prevotes_in_vr_not_all_for_v
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/j_2f1_prevotes_in_vr_all_for_w
 --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound (0.00s)
     --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/a_no_lock (0.00s)
     --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/b_locked_on_v_at_a_round_above_vr (0.00s)
@@ -96,6 +98,8 @@
     --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/f_only_2f_prevotes (0.00s)
     --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/g_prevotes_after_the_proposal (0.00s)
     --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/h_proposal_at_step_prevote (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/i_2f1_prevotes_in_vr_not_all_for_v (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/j_2f1_prevotes_in_vr_all_for_w (0.00s)
 === RUN   TestL34to35_AC05_PrevoteTimeout
 === RUN   TestL34to35_AC05_PrevoteTimeout/a_at_step_prevote
 === RUN   TestL34to35_AC05_PrevoteTimeout/b_at_step_propose
@@ -109,7 +113,7 @@
 === RUN   TestInv1_AC12a_Property
     property_test.go:80: testing/quick seed 20261211, 1000 sequences
     property_test.go:145: decisions 450, highest round 7
---- PASS: TestInv1_AC12a_Property (1.18s)
+--- PASS: TestInv1_AC12a_Property (1.14s)
 === RUN   TestInv4_AC12b_FirstVoteCountsOnly
 --- PASS: TestInv4_AC12b_FirstVoteCountsOnly (0.00s)
 === RUN   TestInv4_AC12c_InvalidInputs
@@ -199,7 +203,7 @@
     --- PASS: TestL55to56_AC10_RoundSkip/e_proposal_from_a_non_proposer (0.00s)
     --- PASS: TestL55to56_AC10_RoundSkip/f_MaxRound (0.00s)
 PASS
-ok  	github.com/adverax/consensus/internal/consensus	1.338s
+ok  	github.com/adverax/consensus/internal/consensus	1.270s
 === RUN   TestWriteAtomicBoundaries
 --- PASS: TestWriteAtomicBoundaries (0.00s)
 === RUN   TestWriteAtomicMutantsAreFound
@@ -269,9 +273,9 @@ ok  	github.com/adverax/consensus/internal/consensus	1.338s
 === RUN   TestAC06_FaultRunDeterminism
 --- PASS: TestAC06_FaultRunDeterminism (0.03s)
 === RUN   TestAC07_CrashRestart
---- PASS: TestAC07_CrashRestart (0.42s)
+--- PASS: TestAC07_CrashRestart (0.41s)
 === RUN   TestAC08_CrashDigest
---- PASS: TestAC08_CrashDigest (1.03s)
+--- PASS: TestAC08_CrashDigest (1.04s)
 === RUN   TestAC07_CrashDoesNotChangeEarlierLossReasons
 --- PASS: TestAC07_CrashDoesNotChangeEarlierLossReasons (0.00s)
 === RUN   TestAC07_CrashKeepsRecordsOfPartitionedRun
@@ -293,9 +297,9 @@ ok  	github.com/adverax/consensus/internal/consensus	1.338s
     safety_test.go:126: seed 42: commit rounds at the heights of proposer 3: [1 1]
     safety_test.go:126: seed 1000: commit rounds at the heights of proposer 3: [1 1]
     safety_test.go:126: seed 1099511627776: commit rounds at the heights of proposer 3: [1 1]
---- PASS: TestAC13_OneSilentValidatorKeepsProgress (0.11s)
+--- PASS: TestAC13_OneSilentValidatorKeepsProgress (0.10s)
 === RUN   TestAC15a_AgreementWithDelaysCrashAndRestart
-    safety_test.go:209: over 10 seeds: 20 heights committed in round >= 1, 73 nil precommit sends (one per receiver), 0 locks on the committed block set in a round that did not commit (RISK-09 diagnostic)
+    safety_test.go:209: over 10 seeds: 20 heights committed in round >= 1; 73 distinct nil-precommit frames (one per validator, height and round, rounds 0..15; each frame is counted once, not once per receiver); at least 0 locks on the committed block set in a round other than the commit round (lower bound: counts distinct precommit frames for the committed block only; a lock on a block that never commits is not seen) (RISK-09 diagnostic)
 --- PASS: TestAC15a_AgreementWithDelaysCrashAndRestart (0.41s)
 === RUN   TestAC15b_PartitionGivesNoCommitAndNilPrevotes
 --- PASS: TestAC15b_PartitionGivesNoCommitAndNilPrevotes (0.00s)
@@ -312,7 +316,7 @@ ok  	github.com/adverax/consensus/internal/consensus	1.338s
     sim_test.go:134: records: propose 11 vote 81 other 0 schedule 33 fire 0 decide 40
 --- PASS: TestRunRecordsActions (0.01s)
 PASS
-ok  	github.com/adverax/consensus/internal/sim	2.323s
+ok  	github.com/adverax/consensus/internal/sim	2.339s
 === RUN   TestGenesisValidation
 --- PASS: TestGenesisValidation (0.00s)
 === RUN   TestLoadKey
@@ -350,4 +354,4 @@ ok  	github.com/adverax/consensus/internal/sim	2.323s
 --- PASS: FuzzParseKey (0.00s)
     --- PASS: FuzzParseKey/seed#0 (0.00s)
 PASS
-ok  	github.com/adverax/consensus/internal/runtime	5.242s
+ok  	github.com/adverax/consensus/internal/runtime	5.200s
