@@ -1,0 +1,11 @@
+$ git rev-parse 6ca5207 6ca5207^{tree} HEAD
+6ca52074bffdf8a397763c8e38a262831d2d8d90
+d8d0735a472ee04ac97387ddf3b8f25795ad9689
+37e5e4a0fc2c99170b9faa8b81373736cea444c4
+
+$ git diff --stat 6ca5207 HEAD -- . ':(exclude)proven'
+(empty)
+
+$ /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task lock-properties --gate review
+proven-check task lock-properties --gate review: PASS (0 fail, 0 warn)
+exit=0
