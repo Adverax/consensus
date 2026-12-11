@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "chain-commit",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-45", "RAT-46", "RAT-47", "RAT-48", "RAT-49"],
+  "reason": "The chain-commit contract passed three rounds of independent contract review and is approved under the mandate; no item needs the owner."
+}
