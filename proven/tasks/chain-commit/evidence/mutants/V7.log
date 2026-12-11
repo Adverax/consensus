@@ -1,0 +1,91 @@
+=== RUN   TestCheckBlockHeightAbove1
+--- PASS: TestCheckBlockHeightAbove1 (0.00s)
+=== RUN   TestCheckBlockHeight1
+--- PASS: TestCheckBlockHeight1 (0.00s)
+=== RUN   TestCC_AC04_ValidRulesPerField
+    valid_test.go:97: n=4 H=2: the valid block is refused: chain: invalid block: last commit certificate
+--- FAIL: TestCC_AC04_ValidRulesPerField (0.00s)
+=== RUN   TestCC_AC04_LastCommitCountIsTheCertificateRule
+--- PASS: TestCC_AC04_LastCommitCountIsTheCertificateRule (0.00s)
+=== RUN   TestCC_AC01_ValidCommitsAreAccepted
+    verifycommit_test.go:279: n=4 entries [0 1 2] height 9 round 4: refused
+    verifycommit_test.go:279: n=4 entries [0 1 2] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=4 entries [0 1 3] height 9 round 4: refused
+    verifycommit_test.go:279: n=4 entries [0 1 3] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=4 entries [0 2 3] height 9 round 4: refused
+    verifycommit_test.go:279: n=4 entries [0 2 3] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=4 entries [1 2 3] height 9 round 4: refused
+    verifycommit_test.go:279: n=4 entries [1 2 3] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=4 entries [0 1 2 3] height 9 round 4: refused
+    verifycommit_test.go:279: n=4 entries [0 1 2 3] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 4] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 4] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 5] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 5] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 4 5] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 4 5] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 4 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 4 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 3 4 5] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 3 4 5] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 3 4 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 3 4 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 3 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 3 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 4 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 4 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 2 3 4 5] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 2 3 4 5] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 2 3 4 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 2 3 4 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 2 3 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 2 3 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 2 4 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 2 4 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 3 4 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 3 4 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [1 2 3 4 5] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [1 2 3 4 5] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [1 2 3 4 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [1 2 3 4 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [1 2 3 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [1 2 3 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [1 2 4 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [1 2 4 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [1 3 4 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [1 3 4 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [2 3 4 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [2 3 4 5 6] height 1099511627776 round 2147483647: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 4 5 6] height 9 round 4: refused
+    verifycommit_test.go:279: n=7 entries [0 1 2 3 4 5 6] height 1099511627776 round 2147483647: refused
+--- FAIL: TestCC_AC01_ValidCommitsAreAccepted (0.02s)
+=== RUN   TestCC_AC02_ForgedCommitsAreRefused
+    verifycommit_test.go:292: n=4: the base commit of the forged forms is refused
+--- FAIL: TestCC_AC02_ForgedCommitsAreRefused (0.00s)
+=== RUN   TestCC_AC02n_OnlyTheRoundRangeRefuses
+--- PASS: TestCC_AC02n_OnlyTheRoundRangeRefuses (0.00s)
+=== RUN   TestCC_AC02_DegenerateInputsDoNotPanic
+--- PASS: TestCC_AC02_DegenerateInputsDoNotPanic (0.00s)
+=== RUN   TestCC_AC03a_RandomValidCommitsAreAccepted
+    verifycommit_test.go:379: testing/quick seed=1797002121729309000 (repeat with QUICK_SEED=1797002121729309000); a failing input is a generator seed
+    verifycommit_test.go:462: #1: failed on input 0x38e517858245475d
+--- FAIL: TestCC_AC03a_RandomValidCommitsAreAccepted (0.00s)
+=== RUN   TestCC_AC03b_EverySingleBitFlipIsRefused
+    verifycommit_test.go:379: testing/quick seed=1797002121729677000 (repeat with QUICK_SEED=1797002121729677000); a failing input is a generator seed
+    verifycommit_test.go:478: n=4: the unchanged commit is refused
+    verifycommit_test.go:475: #1: failed on input 0x7079d08f9e030abf
+--- FAIL: TestCC_AC03b_EverySingleBitFlipIsRefused (0.00s)
+=== RUN   TestCC_AC03c_MixedGeneratorMatchesTheOracle
+    verifycommit_test.go:379: testing/quick seed=1797002121729991000 (repeat with QUICK_SEED=1797002121729991000); a failing input is a generator seed
+    verifycommit_test.go:635: n=4: VerifyCommit false, oracle true (height 18446744073709551615 round 495687044 entries 3)
+    verifycommit_test.go:616: #2: failed on input 0x9c5c1395ac971354
+--- FAIL: TestCC_AC03c_MixedGeneratorMatchesTheOracle (0.00s)
+=== RUN   TestCC_AC03_OracleRefusesTheForgeries
+--- PASS: TestCC_AC03_OracleRefusesTheForgeries (0.01s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/chain	0.393s
+FAIL

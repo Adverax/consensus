@@ -1,0 +1,60 @@
+=== RUN   TestCheckBlockHeightAbove1
+--- PASS: TestCheckBlockHeightAbove1 (0.00s)
+=== RUN   TestCheckBlockHeight1
+--- PASS: TestCheckBlockHeight1 (0.00s)
+=== RUN   TestCC_AC04_ValidRulesPerField
+    valid_test.go:162: H=2 n=4 d index 4 with 3 valid entries: err <nil>, want ErrInvalidBlock
+    valid_test.go:162: H=2 n=4 d index 65535 with 3 valid entries: err <nil>, want ErrInvalidBlock
+    valid_test.go:162: H=4 n=4 d index 4 with 3 valid entries: err <nil>, want ErrInvalidBlock
+    valid_test.go:162: H=4 n=4 d index 65535 with 3 valid entries: err <nil>, want ErrInvalidBlock
+    valid_test.go:162: H=2 n=7 d index 7 with 5 valid entries: err <nil>, want ErrInvalidBlock
+    valid_test.go:162: H=2 n=7 d index 65535 with 5 valid entries: err <nil>, want ErrInvalidBlock
+    valid_test.go:162: H=4 n=7 d index 7 with 5 valid entries: err <nil>, want ErrInvalidBlock
+    valid_test.go:162: H=4 n=7 d index 65535 with 5 valid entries: err <nil>, want ErrInvalidBlock
+--- FAIL: TestCC_AC04_ValidRulesPerField (0.02s)
+=== RUN   TestCC_AC04_LastCommitCountIsTheCertificateRule
+--- PASS: TestCC_AC04_LastCommitCountIsTheCertificateRule (0.00s)
+=== RUN   TestCC_AC01_ValidCommitsAreAccepted
+--- PASS: TestCC_AC01_ValidCommitsAreAccepted (0.02s)
+=== RUN   TestCC_AC02_ForgedCommitsAreRefused
+    verifycommit_test.go:300: n=4, d index 4 with 3 valid entries: accepted
+    verifycommit_test.go:300: n=4, d index 65535 with 3 valid entries: accepted
+    verifycommit_test.go:300: n=7, d index 7 with 5 valid entries: accepted
+    verifycommit_test.go:300: n=7, d index 65535 with 5 valid entries: accepted
+--- FAIL: TestCC_AC02_ForgedCommitsAreRefused (0.01s)
+=== RUN   TestCC_AC02n_OnlyTheRoundRangeRefuses
+--- PASS: TestCC_AC02n_OnlyTheRoundRangeRefuses (0.00s)
+=== RUN   TestCC_AC02_DegenerateInputsDoNotPanic
+--- PASS: TestCC_AC02_DegenerateInputsDoNotPanic (0.00s)
+=== RUN   TestCC_AC03a_RandomValidCommitsAreAccepted
+    verifycommit_test.go:379: testing/quick seed=1797002086061513000 (repeat with QUICK_SEED=1797002086061513000); a failing input is a generator seed
+    verifycommit_test.go:379: testing/quick seed=1797002086189414000 (repeat with QUICK_SEED=1797002086189414000); a failing input is a generator seed
+--- PASS: TestCC_AC03a_RandomValidCommitsAreAccepted (0.34s)
+=== RUN   TestCC_AC03b_EverySingleBitFlipIsRefused
+    verifycommit_test.go:379: testing/quick seed=1797002086398580000 (repeat with QUICK_SEED=1797002086398580000); a failing input is a generator seed
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 2
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 3
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 4
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 5
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 6
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 7
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 8
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 9
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 10
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 11
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 12
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 13
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 14
+    verifycommit_test.go:485: n=4: accepted after a flip of entry 3 index bit 15
+    verifycommit_test.go:475: #2: failed on input 0x4ffd572a3fa2c795
+--- FAIL: TestCC_AC03b_EverySingleBitFlipIsRefused (0.19s)
+=== RUN   TestCC_AC03c_MixedGeneratorMatchesTheOracle
+    verifycommit_test.go:379: testing/quick seed=1797002086592892000 (repeat with QUICK_SEED=1797002086592892000); a failing input is a generator seed
+    verifycommit_test.go:635: n=4: VerifyCommit true, oracle false (height 5623541459280529850 round 2147483647 entries 5)
+    verifycommit_test.go:616: #85: failed on input 0x5542c55dc4caf624
+--- FAIL: TestCC_AC03c_MixedGeneratorMatchesTheOracle (0.01s)
+=== RUN   TestCC_AC03_OracleRefusesTheForgeries
+--- PASS: TestCC_AC03_OracleRefusesTheForgeries (0.01s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/chain	0.826s
+FAIL

@@ -1,0 +1,91 @@
+testing: warning: no tests to run
+PASS
+ok  	github.com/adverax/consensus/internal/api	1.277s [no tests to run]
+?   	github.com/adverax/consensus/internal/app	[no test files]
+testing: warning: no tests to run
+PASS
+ok  	github.com/adverax/consensus/internal/archtest	1.244s [no tests to run]
+=== RUN   TestCC_AC04_ValidRulesPerField
+--- PASS: TestCC_AC04_ValidRulesPerField (0.21s)
+=== RUN   TestCC_AC04_LastCommitCountIsTheCertificateRule
+--- PASS: TestCC_AC04_LastCommitCountIsTheCertificateRule (0.00s)
+=== RUN   TestCC_AC01_ValidCommitsAreAccepted
+--- PASS: TestCC_AC01_ValidCommitsAreAccepted (0.21s)
+=== RUN   TestCC_AC02_ForgedCommitsAreRefused
+--- PASS: TestCC_AC02_ForgedCommitsAreRefused (0.10s)
+=== RUN   TestCC_AC02n_OnlyTheRoundRangeRefuses
+--- PASS: TestCC_AC02n_OnlyTheRoundRangeRefuses (0.01s)
+=== RUN   TestCC_AC02_DegenerateInputsDoNotPanic
+--- PASS: TestCC_AC02_DegenerateInputsDoNotPanic (0.00s)
+=== RUN   TestCC_AC03a_RandomValidCommitsAreAccepted
+    verifycommit_test.go:379: testing/quick seed=1797002148935243000 (repeat with QUICK_SEED=1797002148935243000); a failing input is a generator seed
+    verifycommit_test.go:379: testing/quick seed=1797002150925390000 (repeat with QUICK_SEED=1797002150925390000); a failing input is a generator seed
+--- PASS: TestCC_AC03a_RandomValidCommitsAreAccepted (5.39s)
+=== RUN   TestCC_AC03b_EverySingleBitFlipIsRefused
+    verifycommit_test.go:379: testing/quick seed=1797002154329373000 (repeat with QUICK_SEED=1797002154329373000); a failing input is a generator seed
+    verifycommit_test.go:520: n=4: 15648 single-bit flips refused
+    verifycommit_test.go:379: testing/quick seed=1797002164286676000 (repeat with QUICK_SEED=1797002164286676000); a failing input is a generator seed
+    verifycommit_test.go:520: n=7: 24096 single-bit flips refused
+--- PASS: TestCC_AC03b_EverySingleBitFlipIsRefused (36.98s)
+=== RUN   TestCC_AC03c_MixedGeneratorMatchesTheOracle
+    verifycommit_test.go:379: testing/quick seed=1797002191307819000 (repeat with QUICK_SEED=1797002191307819000); a failing input is a generator seed
+    verifycommit_test.go:639: n=4: 244 true, 756 false
+    verifycommit_test.go:379: testing/quick seed=1797002193075788000 (repeat with QUICK_SEED=1797002193075788000); a failing input is a generator seed
+    verifycommit_test.go:639: n=7: 255 true, 745 false
+--- PASS: TestCC_AC03c_MixedGeneratorMatchesTheOracle (4.66s)
+=== RUN   TestCC_AC03_OracleRefusesTheForgeries
+--- PASS: TestCC_AC03_OracleRefusesTheForgeries (0.11s)
+PASS
+ok  	github.com/adverax/consensus/internal/chain	48.910s
+=== RUN   TestCC_AC06_DecideCommitPassesVerifyCommit
+=== RUN   TestCC_AC06_DecideCommitPassesVerifyCommit/a_lower_round
+=== RUN   TestCC_AC06_DecideCommitPassesVerifyCommit/a_current_round
+=== RUN   TestCC_AC06_DecideCommitPassesVerifyCommit/a_higher_round
+=== RUN   TestCC_AC06_DecideCommitPassesVerifyCommit/b_precommits_before_the_proposal
+=== RUN   TestCC_AC06_DecideCommitPassesVerifyCommit/b_fourth_precommit_before_the_proposal
+=== RUN   TestCC_AC06_DecideCommitPassesVerifyCommit/b_higher_round_proposal_last
+--- PASS: TestCC_AC06_DecideCommitPassesVerifyCommit (0.05s)
+    --- PASS: TestCC_AC06_DecideCommitPassesVerifyCommit/a_lower_round (0.01s)
+    --- PASS: TestCC_AC06_DecideCommitPassesVerifyCommit/a_current_round (0.01s)
+    --- PASS: TestCC_AC06_DecideCommitPassesVerifyCommit/a_higher_round (0.01s)
+    --- PASS: TestCC_AC06_DecideCommitPassesVerifyCommit/b_precommits_before_the_proposal (0.01s)
+    --- PASS: TestCC_AC06_DecideCommitPassesVerifyCommit/b_fourth_precommit_before_the_proposal (0.01s)
+    --- PASS: TestCC_AC06_DecideCommitPassesVerifyCommit/b_higher_round_proposal_last (0.01s)
+PASS
+ok  	github.com/adverax/consensus/internal/consensus	1.285s
+=== RUN   TestCC_AC05_NodePrevotesNilForAForgedLastCommit
+=== RUN   TestCC_AC05_NodePrevotesNilForAForgedLastCommit/a_2f_valid_entries
+=== RUN   TestCC_AC05_NodePrevotesNilForAForgedLastCommit/b_mixed_rounds
+=== RUN   TestCC_AC05_NodePrevotesNilForAForgedLastCommit/c_2f+1_entries_and_an_index_outside_the_set
+=== RUN   TestCC_AC05_NodePrevotesNilForAForgedLastCommit/d_control:_valid_last_commit
+--- PASS: TestCC_AC05_NodePrevotesNilForAForgedLastCommit (0.02s)
+    --- PASS: TestCC_AC05_NodePrevotesNilForAForgedLastCommit/a_2f_valid_entries (0.00s)
+    --- PASS: TestCC_AC05_NodePrevotesNilForAForgedLastCommit/b_mixed_rounds (0.00s)
+    --- PASS: TestCC_AC05_NodePrevotesNilForAForgedLastCommit/c_2f+1_entries_and_an_index_outside_the_set (0.00s)
+    --- PASS: TestCC_AC05_NodePrevotesNilForAForgedLastCommit/d_control:_valid_last_commit (0.01s)
+PASS
+ok  	github.com/adverax/consensus/internal/node	1.600s
+=== RUN   TestCC_AC08_ClusterStoresVerifiableChains
+--- PASS: TestCC_AC08_ClusterStoresVerifiableChains (0.06s)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	1.310s
+=== RUN   TestCC_AC07_FaultFreeRunStoresVerifiableChains
+    chaincommit_test.go:118: seed 42: 40 commits checked at Append, 40 stored heights checked
+--- PASS: TestCC_AC07_FaultFreeRunStoresVerifiableChains (0.31s)
+=== RUN   TestCC_AC07_FaultRunsStoreVerifiableChains
+    chaincommit_test.go:141: 50 seeds: 1293 commits checked at Append, 1293 stored heights checked, 278 stored commits of round 1 or more, 35 liveness ends
+--- PASS: TestCC_AC07_FaultRunsStoreVerifiableChains (11.34s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	12.888s
+testing: warning: no tests to run
+PASS
+ok  	github.com/adverax/consensus/internal/sim/runner	1.225s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/adverax/consensus/internal/transport	1.227s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/adverax/consensus/internal/types	1.227s [no tests to run]
+testing: warning: no tests to run
+PASS
+ok  	github.com/adverax/consensus/internal/wal	1.214s [no tests to run]
