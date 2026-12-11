@@ -1,0 +1,4 @@
+FAIL seed=1328081 scenario=happy invariant=liveness
+  heights [3 4 4 4] after 117 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 1328081 -scenario happy (go1.27.5, commit 32ce2eefc1fa38f74aba1716f3c4a566d7de3a7c)
+exit status 1
