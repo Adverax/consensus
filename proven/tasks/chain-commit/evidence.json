@@ -706,6 +706,66 @@
       "duration_ms": 8186,
       "recorder": "proven-check",
       "log_sha256": "78563d88ed5ae93a98fbe539550b9bcf9981f036759bd51826585d685d239a0e"
+    },
+    {
+      "id": "SMOKE.build",
+      "kind": "check",
+      "command": "go build ./...",
+      "commit": "8fe31a8f031dc76d7afec878a023f5dd5f9c3852",
+      "exit": 0,
+      "log": "proven/tasks/chain-commit/evidence/SMOKE.build.log",
+      "at": "2026-12-11T15:35:23.802Z",
+      "duration_ms": 518,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "SMOKE.vet",
+      "kind": "check",
+      "command": "go vet ./...",
+      "commit": "8fe31a8f031dc76d7afec878a023f5dd5f9c3852",
+      "exit": 0,
+      "log": "proven/tasks/chain-commit/evidence/SMOKE.vet.log",
+      "at": "2026-12-11T15:35:24.503Z",
+      "duration_ms": 173,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "SMOKE.sim42a",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "8fe31a8f031dc76d7afec878a023f5dd5f9c3852",
+      "exit": 0,
+      "log": "proven/tasks/chain-commit/evidence/SMOKE.sim42a.log",
+      "at": "2026-12-11T15:35:26.597Z",
+      "duration_ms": 493,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
+    },
+    {
+      "id": "SMOKE.sim42b",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "8fe31a8f031dc76d7afec878a023f5dd5f9c3852",
+      "exit": 0,
+      "log": "proven/tasks/chain-commit/evidence/SMOKE.sim42b.log",
+      "at": "2026-12-11T15:35:29.032Z",
+      "duration_ms": 235,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
+    },
+    {
+      "id": "SMOKE.demo",
+      "kind": "check",
+      "command": "make demo-smoke",
+      "commit": "8fe31a8f031dc76d7afec878a023f5dd5f9c3852",
+      "exit": 0,
+      "log": "proven/tasks/chain-commit/evidence/SMOKE.demo.log",
+      "at": "2026-12-11T15:35:31.102Z",
+      "duration_ms": 6377,
+      "recorder": "proven-check",
+      "log_sha256": "1f6d96b08dc38360f8f3c3d76dc769a7f18069654c13988325453055bc71dbb5"
     }
   ],
   "base": {

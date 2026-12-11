@@ -57,3 +57,8 @@
 {"at":"2026-12-11T15:18:55.771Z","id":"REG.fuzz","kind":"full-regression","step":"fuzz","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":428897,"commit":"a4fd09bbcdfea4c38339df74d4653d3ed0aecc2f"}
 {"at":"2026-12-11T15:26:04.712Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":6886,"commit":"a4fd09bbcdfea4c38339df74d4653d3ed0aecc2f"}
 {"at":"2026-12-11T15:26:11.642Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":8186,"commit":"a4fd09bbcdfea4c38339df74d4653d3ed0aecc2f"}
+{"at":"2026-12-11T15:35:23.802Z","id":"SMOKE.build","kind":"check","command":"go build ./...","exit":0,"duration_ms":518,"commit":"8fe31a8f031dc76d7afec878a023f5dd5f9c3852"}
+{"at":"2026-12-11T15:35:24.503Z","id":"SMOKE.vet","kind":"check","command":"go vet ./...","exit":0,"duration_ms":173,"commit":"8fe31a8f031dc76d7afec878a023f5dd5f9c3852"}
+{"at":"2026-12-11T15:35:26.597Z","id":"SMOKE.sim42a","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":493,"commit":"8fe31a8f031dc76d7afec878a023f5dd5f9c3852"}
+{"at":"2026-12-11T15:35:29.032Z","id":"SMOKE.sim42b","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":235,"commit":"8fe31a8f031dc76d7afec878a023f5dd5f9c3852"}
+{"at":"2026-12-11T15:35:31.102Z","id":"SMOKE.demo","kind":"check","command":"make demo-smoke","exit":0,"duration_ms":6377,"commit":"8fe31a8f031dc76d7afec878a023f5dd5f9c3852"}
