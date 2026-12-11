@@ -1,7 +1,7 @@
 # Risk register
 
 This register contains uncertainties that can possibly make a requirement, decision, plan or release unsuccessful. It is not a source of approval. Security threats are in the threat model, and this register refers to them by `T-` ID. Missing items in requirements are in the requirements register.
-Last reviewed: 2026-12-11, factory issue session vote-conflicts (RISK-24 response in the contract; RISK-29 new; RISK-12 reviewed)
+Last reviewed: 2026-12-11, factory delivery session vote-conflicts (RISK-24 applied at the core level, node-level check carried; RISK-29, RISK-12, RISK-23 reviewed)
 
 ## Register
 Likelihood and impact: high | medium | low, each with one line that tells why. Do not invent probabilities or scores.
@@ -116,3 +116,6 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-11 | RISK-24 | response applied in the contract: C1 r17 (contracts.md; RAT-70), vote-conflicts goal r3 ready (R-07, AC-06, AC-07) | vote-conflicts issue session (factory): architect design, design review PASS, contract review round 2 PASS. |
 | 2026-12-11 | RISK-29 | identified; response monitor and avoid agreed by the coordinator (changes no requirement, scope or accepted decision) | vote-conflicts design (DR-1, DR-2) and contract review round 2 (VC-C2-01). |
 | 2026-12-11 | RISK-12 | reviewed; stays open. C1 r17 `KnownVotes` returns stored conflicting votes: at most 1 + ⌊(n−1)/(f+1)⌋ votes per (validator, round, kind), only after an equivocation; no change in honest runs | vote-conflicts design-note §2, A-03 (RAT-74). |
+| 2026-12-11 | RISK-24 | response applied at the core level; stays open until the node-level check | vote-conflicts candidate 7300076 (done): `TestLP_AC03c_ConflictingByzantinePrevoteSafety` (AC-06) now decides block w in round 2 at all three honest cores; AC-07 shows the transfer through `KnownVotes` (mutant M7 fails it); Agreement and the lock lemma hold (AC-11). The real node relays `KnownVotes` only after the retransmission task; the node-level check is carried to retransmission (RAT-80). |
+| 2026-12-11 | RISK-29 | reviewed; stays open (monitor) | vote-conflicts candidate 7300076: all crash-restart sim tests pass (`go test -race ./...`, `make test-linux`); the C-05 trigger did not occur. Closed by wal-signguard. |
+| 2026-12-11 | RISK-12, RISK-23 | reviewed; stay open | vote-conflicts: stored conflicting votes per (validator, round, kind) bounded by AC-03 (2 for n = 4); `internal/consensus` under `-race` 28.8 s at base, 38.0 s at the candidate (A-07 limit +30 s). |

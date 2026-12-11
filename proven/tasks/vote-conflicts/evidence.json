@@ -288,12 +288,12 @@
     "tree": "a6bccbffb532a0719d6bcc433382802c414cba72"
   },
   "review": {
-    "verdict": "CHANGES_REQUIRED",
-    "commit": "1991146d5fc0532fae1fa9e10fff2d3b3ebeded7",
-    "round": 1,
+    "verdict": "PASS",
+    "commit": "7300076506e7ebeec963543e84e63306a23541db",
+    "round": 2,
     "open": {
       "blocker": 0,
-      "major": 1
+      "major": 0
     }
   }
 }

@@ -63,6 +63,19 @@ Verdict: CHANGES_REQUIRED (0 blocker, 1 major). No defect in the product code. M
 
 Checked and holding (reviewer): inv. 4 (a)–(f), inv. 6, `KnownVotes` order independent of map order; bound proof; refused vote leaves no state (`noteSender` after store); C-02 changes only design-note §7 items 1–5, `accEquivocated`/`decAfterAccEqui` not easier; `settleSafety` had no caller; the oracle model is not permissive (M1 fails LP tests); T-04, T-09, T-05, T-10; AC-12 digests equal.
 
+### Round 2 (2026-12-11, factory delivery session)
+Reviewer: new `proven:reviewer` (Opus), independent. Candidate 7300076506e7ebeec963543e84e63306a23541db (tree a6bccbff…); repair diff 1991146→7300076 changes three test files only (`consensus.go`, `rules.go` unchanged; reviewer confirmed by blob IDs). Full regression (9 steps) exit 0 on 6b96667 (same code) before the review. Package commit 3ea98be.
+Verdict: PASS (0 blocker, 0 major). Minimality: the repair is about 60 lines in three test files; the opt-in signer is the smallest change that runs `VerifyCommit` on the real core output.
+
+Round 1 findings: VC-R1-01 resolved (`voteconflicts_test.go:664-665` calls `VerifyCommit` on the unchanged `d.Commit`; own votes, proposals and Byzantine inputs signed; signer off by default, other tests unchanged; non-vacuity: a flipped signature bit gives false); VC-R1-02 resolved (`:453-455`); VC-R1-03 resolved (12 real mutant diffs, logs end in FAIL); VC-R1-04 resolved (helper copy byte-identical; BASE.time 28.8 s uncached; +9.1 s); VC-R1-06 resolved and stronger. VC-R1-05, VC-R1-07: notes, no action.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| VC-R2-01 | note | AC-10 (b) | The test signer signs own sends with `key(vote.Validator)`, not `key(core)`; a core that sends a wrong `Validator` would still get a valid signature in this test | recorded, no change: the own-vote validator index is a consensus-core behavior covered by its own tests; not in this task's scope |
+| VC-R2-02 | note | — | `lockprops_net_test.go:14-15` comment says messages carry no signatures; not true with `sign` on | recorded, no change (comment only; a change would void the regression run of the last candidate) |
+| VC-R2-03 | note | minimality | Count, order and signature checks in `TestVC_AC10b` repeat `VerifyCommit` | recorded; kept for exact error messages |
+| VC-R2-04 | note | AC-06, AC-10 (b) | `vcRisk24` copies the AC-06 schedule; the copies can drift | recorded; the copies are identical at 7300076 |
+
 ## Contract review notes
 
 Round 1 — checked and holding: numbers of AC-02, AC-03 (a), (b), AC-06 round 2, AC-08 counts; mutants M1, M2, M3, M4, M6, M7, M9, M10, M11 killed as written; the carried check lock-properties → vote-conflicts covered by AC-06, AC-11 and the design review; C-04/AC-12 and C-05/AC-14 consistent; no assumption touches money, personal data, legal items or a feature boundary.
