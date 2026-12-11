@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "mempool",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-59", "RAT-60", "RAT-61", "RAT-62", "RAT-63", "RAT-64", "RAT-65", "RAT-66", "RAT-67", "RAT-68"],
+  "reason": "The mempool contract is written under the mandate, and the third independent contract review passed."
+}

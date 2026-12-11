@@ -222,7 +222,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 5 | lock-properties | Lock properties and adversarial schedules | done |
 | 6 | chain-commit | Chain and commit certificates | done |
 | 7 | kv-app | Key-value application | done |
-| 8 | mempool | Mempool | planned |
+| 8 | mempool | Mempool | ready |
 | 9a | vote-conflicts | Conflicting votes count for the quorum of their value (C1 revision, RISK-24, owner Q-089) | planned |
 | 9 | retransmission | Retransmission | planned |
 | 10 | wal-signguard | WAL and sign guard | planned |
