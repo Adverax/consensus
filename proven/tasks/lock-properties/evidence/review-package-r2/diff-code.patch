@@ -1,0 +1,2158 @@
+diff --git a/internal/consensus/lockprops_named_test.go b/internal/consensus/lockprops_named_test.go
+new file mode 100644
+index 0000000..c1b9ec7
+--- /dev/null
++++ b/internal/consensus/lockprops_named_test.go
+@@ -0,0 +1,452 @@
++package consensus
++
++import (
++	"fmt"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// AC-04 of lock-properties: named adversarial schedules, one for each lock rule
++// shape. The steps are written in each test. Height 1 is used: proposer(1, r) is
++// validator r mod 4. The oracles of AC-03 (LP-1..LP-7, Agreement, no honest
++// equivocation, lock lemma) run at each step of each schedule.
++
++// lpVote is a predicate for the held messages: a vote of kind in round r.
++func lpVote(kind types.Kind, r types.Round) func(lpMsg) bool {
++	return func(m lpMsg) bool {
++		v, ok := m.vote()
++		return ok && v.Kind == kind && v.Round == r
++	}
++}
++
++func lpProposalMsg(m lpMsg) bool { _, ok := m.proposal(); return ok }
++
++func lpAnd(fs ...func(lpMsg) bool) func(lpMsg) bool {
++	return func(m lpMsg) bool {
++		for _, f := range fs {
++			if !f(m) {
++				return false
++			}
++		}
++		return true
++	}
++}
++
++func lpFrom(ids ...int) func(lpMsg) bool {
++	return func(m lpMsg) bool {
++		for _, i := range ids {
++			if m.from == i {
++				return true
++			}
++		}
++		return false
++	}
++}
++
++func lpTo(ids ...int) func(lpMsg) bool {
++	return func(m lpMsg) bool {
++		for _, i := range ids {
++			if m.to == i {
++				return true
++			}
++		}
++		return false
++	}
++}
++
++// partition delivers the held messages inside each side, and fires the scheduled
++// timeouts, until no message of one side waits and no core has a timeout.
++// The messages between the sides stay held.
++func (n *lpNet) partition(side func(core int) int) {
++	n.t.Helper()
++	same := func(m lpMsg) bool { return side(m.from) == side(m.to) }
++	for {
++		n.flush(same)
++		if !n.fireEarliest() {
++			break
++		}
++	}
++	n.must()
++}
++
++func (n *lpNet) wantLock(core int, r types.Round, v lpBlock) {
++	n.t.Helper()
++	m := n.nodes[core].m
++	if m.lockedRound != r || m.lockedBlock == nil || types.ValueOf(m.lockedBlock.Hash()) != v.val {
++		n.t.Fatalf("core %d: lock round %d (block set %v), want round %d", core, m.lockedRound, m.lockedBlock != nil, r)
++	}
++}
++
++func (n *lpNet) wantSent(core int, r types.Round, kind types.Kind, val types.Value) {
++	n.t.Helper()
++	if got, ok := n.sentBy(core, 1, r, kind); !ok || got != val {
++		n.t.Fatalf("core %d, round %d, kind %d: sent %s (sent at all: %v), want %s", core, r, kind, lpShort(got), ok, lpShort(val))
++	}
++}
++
++func lpShort(v types.Value) string {
++	if !v.Present {
++		return "nil"
++	}
++	return fmt.Sprintf("id(%x)", v.Hash[:3])
++}
++
++func lpRounds(decs []lpDecision) []string {
++	var out []string
++	for _, d := range decs {
++		out = append(out, fmt.Sprintf("core %d round %d", d.core, d.r))
++	}
++	return out
++}
++
++func (n *lpNet) wantNoDecision() {
++	n.t.Helper()
++	if len(n.decs) != 0 {
++		n.t.Fatalf("an honest core decided: %v", lpRounds(n.decs))
++	}
++}
++
++// byzSendAll gives a Byzantine message to the honest cores.
++func (n *lpNet) byzSendAll(in Input, to ...int) {
++	n.t.Helper()
++	for _, c := range to {
++		n.byzSend(c, in)
++	}
++	n.must()
++}
++
++// AC-04 (a): S-F1 split. The Byzantine proposer of (1, 0) is validator 0. It
++// sends v to core 1 and w to cores 2 and 3, its prevote id(w) only to cores 2
++// and 3, and nil precommits to all. No honest core decides in round 0. Then it is silent and all
++// messages arrive: the 3 honest cores decide the same block within the limit of A-04.
++func TestLP_AC04a_SplitProposal(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, 0, 1, &counts)
++	v, w := n.blocks.get(1, 1), n.blocks.get(1, 2)
++	n.start()
++	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, v), 1)
++	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, w), 2, 3)
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, w.val), 2, 3)
++	n.byzSendAll(lpVoteIn(types.KindPrecommit, 1, 0, 0, types.Value{}), 1, 2, 3)
++	n.flush(lpAll)
++	n.must()
++	n.wantNoDecision()
++	n.wantLock(2, 0, w) // the two cores with w lock it; core 1 does not
++	n.wantLock(3, 0, w)
++	if n.nodes[1].m.lockedRound != types.NoRound {
++		t.Fatal("core 1 locked in round 0")
++	}
++	rh := n.settle(1)
++	n.wantDecisionIn(1, rh)
++	t.Logf("highest round at the heal %d, decisions: %v", rh, lpRounds(n.decs))
++	// The worst case of the contract review (rounds 4 and 5): the core X that gets v (core 1) is
++	// proposer(1, 1), so that the proposer of round 1 holds a proposal that differs from the block w
++	// that the other two cores locked. All three honest cores decide in round 2.
++	if Proposer(n.vs, 1, 1) != 1 {
++		t.Fatalf("the core that gets v is not proposer(1, 1) (the proposer is %d)", Proposer(n.vs, 1, 1))
++	}
++	if len(n.decs) != 3 {
++		t.Fatalf("%d decisions, want 3", len(n.decs))
++	}
++	for _, d := range n.decs {
++		if d.r != 2 {
++			t.Fatalf("core %d decided in round %d, want round 2", d.core, d.r)
++		}
++	}
++}
++
++// settleSafety is "All messages arrive" of AC-04 for a schedule that needs no progress: the loop
++// delivers the held messages, and up to maxFire times it retransmits (C2), delivers and fires the earliest
++// timeout. It stops when all honest cores decided height h. It does not fail if they did not.
++func (n *lpNet) settleSafety(h types.Height, maxFire int) {
++	n.t.Helper()
++	n.flush(lpAll)
++	for i := 0; i < maxFire && !n.decided(h) && n.err == nil; i++ {
++		n.retransmit()
++		n.flush(lpAll)
++		if n.decided(h) || !n.fireEarliest() {
++			break
++		}
++		n.flush(lpAll)
++	}
++	n.must()
++	if err := n.endCheck(); err != nil {
++		n.t.Fatal(err)
++	}
++}
++
++// LP-C-22 (contract review round 4): a safety schedule. The Byzantine proposer of (1, 0) sends v to core 1 (X)
++// and w to cores 2 and 3 (Y, Z); its prevote id(v) to X and its prevote id(w) to Y and Z; nil precommits.
++// X keeps the prevote id(v) and drops the relayed prevote id(w) (C1 inv. 4), so X can never hold 2f+1 prevotes
++// id(w) of round 0. Then all messages arrive with the C2 retransmission. The schedule oracles hold (Agreement,
++// no honest equivocation, the lock lemma, LP-1..LP-7). No progress is required (RISK-24); the test logs
++// whether the honest cores decide.
++func TestLP_AC03c_ConflictingByzantinePrevoteSafety(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, 0, 1, &counts)
++	v, w := n.blocks.get(1, 1), n.blocks.get(1, 2)
++	n.start()
++	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, v), 1)
++	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, w), 2, 3)
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, v.val), 1)
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, w.val), 2, 3)
++	n.byzSendAll(lpVoteIn(types.KindPrecommit, 1, 0, 0, types.Value{}), 1, 2, 3)
++	n.settleSafety(1, 400)
++	t.Logf("LP-C-22 schedule: all honest cores decided: %v; decisions %v; highest round %d; lock rounds of cores 1, 2, 3: %d %d %d; Byzantine messages kept differently by two cores: %v",
++		n.decided(1), lpRounds(n.decs), n.maxRound(),
++		n.nodes[1].m.lockedRound, n.nodes[2].m.lockedRound, n.nodes[3].m.lockedRound, n.accEquivocated[1])
++	if !n.accEquivocated[1] {
++		t.Error("the schedule does not make two honest cores keep different Byzantine votes (setup wrong)")
++	}
++}
++
++// AC-04 (b): fork attempt against a lock (line 23). Byzantine validator 1 is
++// proposer(1, 1). Core 0 decides v in round 0 and core 2 locks v. Core 3 gets no
++// message of cores 0 and 2. The Byzantine proposer then sends w with valid round -1
++// to cores 2 and 3 and its prevote and precommit id(w) to all.
++func TestLP_AC04b_ForkAgainstLock(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, 1, 1, &counts)
++	v, w := n.blocks.get(1, 0x10), n.blocks.get(1, 2)
++	pre0 := lpVote(types.KindPrevote, 0)
++	n.start() // core 0 proposes v
++	n.flush(lpAnd(lpProposalMsg, lpTo(2)))
++	n.flush(lpAnd(pre0, lpFrom(0, 2), lpTo(0, 2)))
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 1, v.val), 0, 2) // cores 0 and 2 lock v and precommit v
++	n.wantLock(0, 0, v)
++	n.wantLock(2, 0, v)
++	n.flush(lpAnd(lpVote(types.KindPrecommit, 0), lpFrom(0, 2), lpTo(0, 2)))
++	n.byzSendAll(lpVoteIn(types.KindPrecommit, 1, 0, 1, v.val), 0)         // core 0 has the precommits of 0, 2, 1
++	n.byzSendAll(lpVoteIn(types.KindPrecommit, 1, 0, 1, types.Value{}), 2) // core 2 has 3 precommits, not 3 for v
++	if len(n.decs) != 1 || n.decs[0].core != 0 || n.decs[0].r != 0 || n.decs[0].hash != v.val.Hash {
++		t.Fatalf("want core 0 to decide v in round 0, decisions %v", lpRounds(n.decs))
++	}
++	// Cores 2 and 3 go to round 1: core 2 by its timeoutPrecommit, core 3 by timeoutPropose and the round skip.
++	n.fire(2, 0, StepPrecommit)
++	n.fire(3, 0, StepPropose)
++	n.wantLock(2, 0, v)
++	prop := lpPropIn(1, 1, 1, types.NoRound, w)
++	n.byzSendAll(prop, 2, 3)
++	for _, kind := range []types.Kind{types.KindPrevote, types.KindPrecommit} {
++		n.byzSendAll(lpVoteIn(kind, 1, 1, 1, w.val), 0, 2, 3)
++	}
++	n.wantSent(2, 1, types.KindPrevote, types.Value{}) // the lock holds against w
++	n.flush(lpAnd(lpVote(types.KindPrevote, 1), lpFrom(2), lpTo(3)))
++	if n.nodes[3].m.round != 1 {
++		t.Fatalf("core 3 is in round %d, want the round skip to round 1", n.nodes[3].m.round)
++	}
++	r1 := func(m lpMsg) bool {
++		if v, ok := m.vote(); ok {
++			return v.Round == 1
++		}
++		p, _ := m.proposal()
++		return p.Round == 1
++	}
++	n.flush(r1)
++	n.fire(2, 1, StepPrevote)
++	n.fire(3, 1, StepPrevote)
++	n.flush(r1)
++	n.must()
++	for _, s := range n.sends {
++		if s.kind == types.KindPrecommit && s.val == w.val {
++			t.Fatalf("honest core %d precommitted w in round %d", s.core, s.r)
++		}
++	}
++	for _, d := range n.decs {
++		if d.hash == w.val.Hash {
++			t.Fatalf("core %d decided w", d.core)
++		}
++	}
++	if err := n.endCheck(); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// lpPropRound is a predicate for the held messages: a proposal of round r.
++func lpPropRound(r types.Round) func(lpMsg) bool {
++	return func(m lpMsg) bool {
++		p, ok := m.proposal()
++		return ok && p.Round == r
++	}
++}
++
++// lpLockedOnV is the common start of (c) and (d): three honest Machines (0, 1, 3)
++// and Byzantine validator 2 (proposer(1, 2)). Core A = 3 locks v (the block of
++// core 0) at round 0, with the prevote id(v) of validator 2. Cores 0 and 1 do not
++// lock. No core decides. All honest cores go to round 1 by their timeouts. Core 1
++// is proposer(1, 1): it proposes its own block w (valid round -1), which waits in held.
++func lpLockedOnV(t *testing.T, n *lpNet, v lpBlock) {
++	t.Helper()
++	n.start()                                                    // core 0 proposes v
++	n.flush(lpAnd(lpProposalMsg, lpTo(3)))                       // A prevotes v; core 1 gets no proposal
++	n.fire(1, 0, StepPropose)                                    // core 1: prevote nil
++	n.flush(lpVote(types.KindPrevote, 0))                        // prevotes of 0, 1, 3 reach all honest cores: no quorum for v
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 2, v.val), 3) // A: 2f+1 prevotes id(v): lock
++	n.wantLock(3, 0, v)
++	n.fire(0, 0, StepPrevote) // nil precommit
++	n.fire(1, 0, StepPrevote) // nil precommit
++	n.flush(lpVote(types.KindPrecommit, 0))
++	for _, c := range []int{0, 1, 3} {
++		n.fire(c, 0, StepPrecommit) // round 1
++	}
++	n.wantNoDecision()
++	for _, c := range []int{0, 1, 3} {
++		if n.nodes[c].m.round != 1 {
++			t.Fatalf("core %d is in round %d, want 1", c, n.nodes[c].m.round)
++		}
++	}
++	n.wantLock(3, 0, v)
++	for _, c := range []int{0, 1} {
++		if n.nodes[c].m.lockedRound != types.NoRound {
++			t.Fatalf("core %d locked in round 0", c)
++		}
++	}
++}
++
++// AC-04 (c): a lock that a proposal with a valid round releases (line 29). Three
++// honest Machines (0, 1, 3), Byzantine validator 2. Core A = 3 is locked on v at
++// round 0. In round 1, 2f+1 prevotes id(w) occur (cores 0 and 1 and validator 2), and A
++// does not lock w (it is at step precommit after its prevote timeout). In round 2,
++// the Byzantine proposer sends w with valid round 1 to A at step propose: A prevotes id(w).
++func TestLP_AC04c_LockReleased(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, 2, 1, &counts)
++	v, w := n.blocks.get(1, 0x10), n.blocks.get(1, 0x11)
++	lpLockedOnV(t, n, v)
++	n.flush(lpPropRound(1))                            // cores 0 and 1 prevote w; A is locked on v
++	n.wantSent(3, 1, types.KindPrevote, types.Value{}) // line 23: locked on v
++	n.wantSent(0, 1, types.KindPrevote, w.val)
++	n.wantSent(1, 1, types.KindPrevote, w.val)
++	n.flush(lpVote(types.KindPrevote, 1))
++	n.fire(3, 1, StepPrevote)                                    // precommit nil, step precommit
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 1, 2, w.val), 3) // 2f+1 prevotes id(w) at step precommit
++	n.wantLock(3, 0, v)                                          // not locked on w
++	if m := n.nodes[3].m; m.validRound != 1 {
++		t.Fatalf("validRound %d, want 1", m.validRound)
++	}
++	n.fire(0, 1, StepPrevote) // nil precommit
++	n.fire(1, 1, StepPrevote) // nil precommit
++	n.flush(lpVote(types.KindPrecommit, 1))
++	n.fire(3, 1, StepPrecommit) // A: round 2, step propose
++	if m := n.nodes[3].m; m.round != 2 || m.step != StepPropose {
++		t.Fatalf("core 3: round %d, step %d, want round 2 at step propose", m.round, m.step)
++	}
++	n.byzSendAll(lpPropIn(1, 2, 2, 1, w), 3)
++	n.wantSent(3, 2, types.KindPrevote, w.val)
++	n.wantLock(3, 0, v)
++	if err := n.endCheck(); err != nil {
++		t.Fatal(err)
++	}
++	if counts.line29 == 0 || counts.nilLock == 0 {
++		t.Errorf("the schedule did not reach line 23 and line 29: %v", counts)
++	}
++}
++
++// AC-04 (d): a lock moves to a higher round (lines 36-43). Three honest Machines
++// (0, 1, 3), Byzantine validator 2. Core A = 3 is locked on v at round 0. In round 1
++// the valid proposal of w (from core 1) and 2f+1 prevotes id(w) (cores 0 and 1 and
++// validator 2) reach A at step prevote.
++func TestLP_AC04d_LockMoves(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, 2, 1, &counts)
++	v, w := n.blocks.get(1, 0x10), n.blocks.get(1, 0x11)
++	lpLockedOnV(t, n, v)
++	n.flush(lpPropRound(1))
++	n.wantSent(3, 1, types.KindPrevote, types.Value{}) // step prevote
++	n.flush(lpVote(types.KindPrevote, 1))
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 1, 2, w.val), 3)
++	n.wantLock(3, 1, w)
++	n.wantSent(3, 1, types.KindPrecommit, w.val)
++	if counts.lockMoved != 1 {
++		t.Errorf("lock moves %d, want 1", counts.lockMoved)
++	}
++	if err := n.endCheck(); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// AC-04 (e): the valid value is carried (lines 15-16, 28-30, 42-43). Validator 3 is Byzantine.
++// Core 0 proposes v in round 0. Core 1 (P) is at step precommit when it gets the proposal and the
++// prevotes id(v) of 0, 2 and 3: it sets the valid value and no lock. Cores 0 and 2 lock v. No core decides.
++// Validator 3 sends only that prevote. Core 1 is proposer(1, 1): it proposes v with valid round 0.
++func TestLP_AC04e_ValidValueCarried(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, 3, 1, &counts)
++	v := n.blocks.get(1, 0x10)
++	pre0 := lpVote(types.KindPrevote, 0)
++	n.start()                                   // core 0 proposes v
++	n.flush(lpAnd(lpProposalMsg, lpTo(2)))      // core 2 prevotes v; core 1 gets no proposal
++	n.fire(1, 0, StepPropose)                   // core 1: nil prevote
++	n.flush(lpAnd(pre0, lpTo(1), lpFrom(0, 2))) // core 1: 3 prevotes, any value
++	n.fire(1, 0, StepPrevote)                   // core 1: nil precommit, step precommit
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 3, v.val), 0, 1, 2)
++	n.flush(lpAnd(pre0, lpFrom(0, 2), lpTo(0, 2))) // cores 0 and 2 lock v
++	n.flush(lpAnd(lpProposalMsg, lpTo(1)))         // core 1: proposal at step precommit
++	n.wantLock(0, 0, v)
++	n.wantLock(2, 0, v)
++	if m := n.nodes[1].m; m.lockedRound != types.NoRound || m.validRound != 0 || m.validBlock == nil || types.ValueOf(m.validBlock.Hash()) != v.val {
++		t.Fatalf("core 1: lock round %d, valid round %d: want a valid value v without a lock", m.lockedRound, m.validRound)
++	}
++	n.flush(lpVote(types.KindPrecommit, 0))
++	n.must()
++	n.wantNoDecision()
++	rh := n.settle(1)
++	n.wantDecisionIn(1, rh)
++	found := false
++	for _, p := range n.own[1] {
++		pp := p.Proposal.Proposal
++		found = found || (pp.Round == 1 && pp.ValidRound == 0 && pp.Value == v.val.Hash)
++	}
++	if !found {
++		t.Fatal("core 1 did not propose v with valid round 0 in round 1")
++	}
++	n.wantSent(0, 1, types.KindPrevote, v.val) // the locked cores prevote v by line 29
++	n.wantSent(2, 1, types.KindPrevote, v.val)
++	for _, d := range n.decs {
++		if d.hash != v.val.Hash {
++			t.Fatalf("core %d decided another block than v", d.core)
++		}
++	}
++}
++
++// AC-04 (f): a hidden lock across a 2-2 partition (S-F5), no Byzantine validator.
++// Core A = 1 locks v in round 0. The other three cores get no 2f+1 prevotes id(v)
++// and go to round 1 by timeouts. A 2-2 partition holds the messages between the
++// groups {0, 1} and {2, 3}, while the cores fire their timeouts. After the heal all messages arrive.
++func TestLP_AC04f_HiddenLock(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, -1, 1, &counts)
++	v := n.blocks.get(1, 0x10)
++	n.start()                                 // core 0 proposes v
++	n.flush(lpAnd(lpProposalMsg, lpTo(1, 2))) // core 3 gets no proposal
++	n.fire(3, 0, StepPropose)                 // core 3: nil prevote
++	n.flush(func(m lpMsg) bool {              // the prevotes of round 0 that A needs, and 2 prevotes (v, v or nil) for each other core
++		if !lpVote(types.KindPrevote, 0)(m) {
++			return false
++		}
++		return (m.to == 1 && m.from != 3) || (m.to == 0 && m.from != 2) || (m.to == 2 && m.from != 1) || (m.to == 3 && m.from != 1)
++	})
++	n.wantLock(1, 0, v)
++	for _, c := range []int{0, 2, 3} {
++		n.fire(c, 0, StepPrevote) // nil precommit
++	}
++	n.flush(lpAnd(lpVote(types.KindPrecommit, 0), lpFrom(0, 2, 3), lpTo(0, 2, 3)))
++	for _, c := range []int{0, 2, 3} {
++		n.fire(c, 0, StepPrecommit) // round 1, no lock
++	}
++	for _, c := range []int{0, 2, 3} {
++		if m := n.nodes[c].m; m.round != 1 || m.lockedRound != types.NoRound {
++			t.Fatalf("core %d: round %d, lock round %d, want round 1 and no lock", c, m.round, m.lockedRound)
++		}
++	}
++	n.partition(func(core int) int { return core / 2 }) // groups {0, 1} and {2, 3}
++	n.wantNoDecision()
++	if n.hasTimers() || n.maxRound() <= n.nodes[1].m.lockedRound {
++		t.Fatalf("after the partition: timers %v, highest round %d, lock round of A %d", n.hasTimers(), n.maxRound(), n.nodes[1].m.lockedRound)
++	}
++	n.wantLock(1, 0, v)
++	rh := n.settle(1)
++	n.wantDecisionIn(1, rh)
++	t.Logf("highest round at the heal %d, decisions: %v", rh, lpRounds(n.decs))
++}
+diff --git a/internal/consensus/lockprops_net_test.go b/internal/consensus/lockprops_net_test.go
+new file mode 100644
+index 0000000..cf7dc44
+--- /dev/null
++++ b/internal/consensus/lockprops_net_test.go
+@@ -0,0 +1,456 @@
++package consensus
++
++import (
++	"fmt"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// The test loop of AC-03 and AC-04 (lock-properties): honest Machines, with
++// the Byzantine validator made by the test. The loop has no goroutines, no
++// timers and no wall-clock time (C-03). The cores do not check signatures (the
++// node does, C1 inv. 2), so the messages carry none.
++//
++// An honest core gets its own sends back as inputs at once (as the node does).
++// A send to another honest core waits in `held`, until the test (the adversary)
++// delivers it, in any order, or never. A timeout fires only if the core
++// scheduled it, when the adversary decides.
++
++var lpCfg = Config{
++	ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
++	PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
++	PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
++}
++
++type lpMsg struct {
++	from, to int
++	in       Input
++}
++
++func (m lpMsg) vote() (types.Vote, bool) {
++	v, ok := m.in.(VoteIn)
++	return v.Vote.Vote, ok
++}
++
++func (m lpMsg) proposal() (types.Proposal, bool) {
++	p, ok := m.in.(ProposalIn)
++	return p.Proposal.Proposal, ok
++}
++
++type lpTimer struct {
++	at  time.Duration
++	seq int
++	in  TimeoutIn
++}
++
++type lpNode struct {
++	m      *Machine
++	o      *lpOracle
++	timers []lpTimer
++}
++
++// lpStep is one call of a core, for the repeat check of AC-03 (b).
++type lpStep struct {
++	core int
++	in   Input
++	acts []Action
++}
++
++type lpSend struct {
++	core int
++	h    types.Height
++	r    types.Round
++	kind types.Kind
++	val  types.Value
++}
++
++type lpDecision struct {
++	core int
++	h    types.Height
++	r    types.Round
++	hash types.Hash
++}
++
++type lpNet struct {
++	t     *testing.T
++	vs    types.ValidatorSet
++	nodes map[int]*lpNode
++	ids   []int // honest validators, ascending
++	byz   int   // the Byzantine validator, -1 for none
++	maxH  types.Height
++
++	held []lpMsg
++	now  time.Duration
++	seq  int
++
++	own    map[int][]ProposalIn // own proposals of each honest core
++	sends  []lpSend             // all honest sends
++	sent   map[lpSend]types.Value
++	decs   []lpDecision
++	seen   map[[2]int32][]types.Value // values of the honest sends of (height, round)
++	blocks lpBlocks
++	steps  []lpStep
++
++	byzVals       map[[3]int32][]types.Value // values that the Byzantine validator sent for (height, round, kind)
++	equivocated   map[types.Height]bool
++	decRound1     int // decisions in a round >= 1
++	decAfterEquiv int // decisions after the Byzantine validator sent two different proposals or votes for one (h, r, kind)
++
++	// accByz are the values of the Byzantine validator that honest cores accepted (kept, by the oracle model of
++	// the accepted input) for (height, round, kind). Two values for one key: two honest cores accepted different
++	// Byzantine messages of one (h, r, kind) (LP-R1-06, T-05).
++	accByz          map[[3]int32][]types.Value
++	accEquivocated  map[types.Height]bool
++	decAfterAccEqui int // decisions at a height after two honest cores accepted different Byzantine messages of one (h, r, kind)
++
++	earlyTimeouts int // unscheduled timeouts that the adversary gave (A-02)
++	earlyActed    int // of them, the timeouts after which the core acted
++
++	err error
++}
++
++// newLPNet makes the honest cores (all validators except byz, which is -1 for none).
++// The honest cores decide up to height maxH.
++func newLPNet(t *testing.T, byz int, maxH types.Height, counts *lpCounts) *lpNet {
++	n := &lpNet{t: t, vs: validators(4), nodes: map[int]*lpNode{}, byz: byz, maxH: maxH,
++		own: map[int][]ProposalIn{}, sent: map[lpSend]types.Value{}, seen: map[[2]int32][]types.Value{}, blocks: lpBlocks{},
++		byzVals: map[[3]int32][]types.Value{}, equivocated: map[types.Height]bool{},
++		accByz: map[[3]int32][]types.Value{}, accEquivocated: map[types.Height]bool{}}
++	for i := 0; i < 4; i++ {
++		if i == byz {
++			continue
++		}
++		m, _ := New(lpCfg, n.vs, types.ValidatorIndex(i), lpPorts{i}, nil)
++		o := newLPOracle(n.vs, types.ValidatorIndex(i), counts)
++		o.onAccept = n.accepted
++		n.nodes[i] = &lpNode{m: m, o: o}
++		n.ids = append(n.ids, i)
++	}
++	return n
++}
++
++// accepted is the oracle callback for a kept proposal or vote. It records the values of the Byzantine validator.
++func (n *lpNet) accepted(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value) {
++	if int(from) != n.byz {
++		return
++	}
++	k := [3]int32{int32(h), int32(r), int32(kind)}
++	if !slices.Contains(n.accByz[k], val) {
++		n.accByz[k] = append(n.accByz[k], val)
++		if len(n.accByz[k]) >= 2 {
++			n.accEquivocated[h] = true
++		}
++	}
++}
++
++func (n *lpNet) start() {
++	for _, i := range n.ids {
++		n.call(i, StartHeight{H: 1})
++	}
++}
++
++func (n *lpNet) fail(format string, args ...any) {
++	if n.err == nil {
++		n.err = fmt.Errorf(format, args...)
++	}
++}
++
++// must stops a named schedule at the first violation.
++func (n *lpNet) must() {
++	n.t.Helper()
++	if n.err != nil {
++		n.t.Fatal(n.err)
++	}
++}
++
++// call gives an input to an honest core, and carries out its actions: the
++// own sends come back to the core, the others wait in held.
++func (n *lpNet) call(core int, in Input) {
++	queue := []Input{in}
++	for len(queue) > 0 && n.err == nil {
++		in := queue[0]
++		queue = queue[1:]
++		nd := n.nodes[core]
++		acts, err := nd.o.handle(nd.m, in)
++		n.steps = append(n.steps, lpStep{core, in, acts})
++		if err != nil {
++			n.fail("core %d: %v", core, err)
++			return
++		}
++		for _, a := range acts {
++			switch a := a.(type) {
++			case SendProposal:
++				pin := ProposalIn{Proposal: types.SignedProposal{Proposal: a.Proposal}, Block: a.Block}
++				n.own[core] = append(n.own[core], pin)
++				n.recordSend(lpSend{core, a.Proposal.Height, a.Proposal.Round, types.KindProposal, types.ValueOf(a.Proposal.Value)})
++				queue = append(queue, pin)
++				n.broadcast(core, pin)
++			case SendVote:
++				vin := VoteIn{Vote: types.SignedVote{Vote: a.Vote}}
++				n.recordSend(lpSend{core, a.Vote.Height, a.Vote.Round, a.Vote.Kind, a.Vote.Value})
++				queue = append(queue, vin)
++				n.broadcast(core, vin)
++			case ScheduleTimeout:
++				n.seq++
++				nd.timers = append(nd.timers, lpTimer{n.now + a.Delay, n.seq, TimeoutIn{H: a.H, R: a.R, Step: a.Step}})
++			case Decide:
++				n.decide(lpDecision{core, a.H, a.R, a.Block.Hash()})
++				if a.H < n.maxH {
++					queue = append(queue, StartHeight{H: a.H + 1})
++				}
++			}
++		}
++	}
++}
++
++func (n *lpNet) broadcast(from int, in Input) {
++	for _, to := range n.ids {
++		if to != from {
++			n.held = append(n.held, lpMsg{from, to, in})
++		}
++	}
++}
++
++// recordSend checks "no honest equivocation" and the lock lemma for a new send.
++func (n *lpNet) recordSend(s lpSend) {
++	k := lpSend{core: s.core, h: s.h, r: s.r, kind: s.kind}
++	if old, ok := n.sent[k]; ok && old != s.val {
++		n.fail("honest core %d sent two different messages of kind %d for height %d round %d", s.core, s.kind, s.h, s.r)
++	}
++	n.sent[k] = s.val
++	n.sends = append(n.sends, s)
++	sv := [2]int32{int32(s.h), int32(s.r)}
++	if !slices.Contains(n.seen[sv], s.val) {
++		n.seen[sv] = append(n.seen[sv], s.val)
++	}
++	if err := lemma([]lpSend{s}, n.decs); err != nil {
++		n.fail("%v", err)
++	}
++}
++
++// decide records a decision and checks Agreement and the lock lemma.
++func (n *lpNet) decide(d lpDecision) {
++	for _, e := range n.decs {
++		if e.h == d.h && e.hash != d.hash {
++			n.fail("Agreement: core %d decided another block than core %d at height %d", d.core, e.core, d.h)
++		}
++	}
++	if d.r >= 1 {
++		n.decRound1++
++	}
++	if n.equivocated[d.h] {
++		n.decAfterEquiv++
++	}
++	if n.accEquivocated[d.h] {
++		n.decAfterAccEqui++
++	}
++	n.decs = append(n.decs, d)
++	if err := lemma(n.sends, []lpDecision{d}); err != nil {
++		n.fail("%v", err)
++	}
++}
++
++// lemma is the lock lemma (A-03): after an honest core decides v in round r at
++// height h, no honest core sends a precommit id(w), w != v, at h in a round >= r.
++func lemma(sends []lpSend, decs []lpDecision) error {
++	for _, d := range decs {
++		for _, s := range sends {
++			if s.kind == types.KindPrecommit && s.h == d.h && s.r >= d.r && s.val.Present && s.val.Hash != d.hash {
++				return fmt.Errorf("lock lemma: core %d decided in round %d at height %d, core %d sent a precommit for another block in round %d", d.core, d.r, d.h, s.core, s.r)
++			}
++		}
++	}
++	return nil
++}
++
++// endCheck is the end check of the schedule oracles.
++func (n *lpNet) endCheck() error {
++	if n.err != nil {
++		return n.err
++	}
++	return lemma(n.sends, n.decs)
++}
++
++// byzSend gives a message of the Byzantine validator to an honest core.
++func (n *lpNet) byzSend(to int, in Input) {
++	var h types.Height
++	var r types.Round
++	var kind types.Kind
++	var val types.Value
++	switch in := in.(type) {
++	case ProposalIn:
++		p := in.Proposal.Proposal
++		h, r, kind, val = p.Height, p.Round, types.KindProposal, types.ValueOf(p.Value)
++	case VoteIn:
++		v := in.Vote.Vote
++		h, r, kind, val = v.Height, v.Round, v.Kind, v.Value
++	}
++	k := [3]int32{int32(h), int32(r), int32(kind)}
++	if !slices.Contains(n.byzVals[k], val) {
++		n.byzVals[k] = append(n.byzVals[k], val)
++		if len(n.byzVals[k]) >= 2 {
++			n.equivocated[h] = true
++		}
++	}
++	n.call(to, in)
++}
++
++// flush delivers the held messages that ok accepts, in order, with the messages
++// that the deliveries make, until none is left.
++func (n *lpNet) flush(ok func(lpMsg) bool) {
++	for n.err == nil {
++		i := slices.IndexFunc(n.held, ok)
++		if i < 0 {
++			return
++		}
++		n.deliver(i)
++	}
++}
++
++func (n *lpNet) deliver(i int) {
++	m := n.held[i]
++	n.held = slices.Delete(n.held, i, i+1)
++	n.call(m.to, m.in)
++}
++
++func lpAll(lpMsg) bool { return true }
++
++// fire fires the scheduled timeout (round r, step s) of an honest core.
++func (n *lpNet) fire(core int, r types.Round, s Step) {
++	n.t.Helper()
++	nd := n.nodes[core]
++	i := slices.IndexFunc(nd.timers, func(tm lpTimer) bool { return tm.in.R == r && tm.in.Step == s && tm.in.H == nd.m.Height() })
++	if i < 0 {
++		n.t.Fatalf("core %d has no scheduled timeout of round %d step %d", core, r, s)
++	}
++	n.fireTimer(core, i)
++	n.must()
++}
++
++func (n *lpNet) fireTimer(core, i int) {
++	nd := n.nodes[core]
++	tm := nd.timers[i]
++	nd.timers = slices.Delete(nd.timers, i, i+1)
++	n.now = max(n.now, tm.at)
++	n.call(core, tm.in)
++}
++
++func (n *lpNet) hasTimers() bool {
++	for _, nd := range n.nodes {
++		if len(nd.timers) > 0 {
++			return true
++		}
++	}
++	return false
++}
++
++// fireEarliest fires the scheduled timeout with the earliest time.
++func (n *lpNet) fireEarliest() bool {
++	core, idx := -1, -1
++	for _, c := range n.ids {
++		for i, tm := range n.nodes[c].timers {
++			if core < 0 || tm.at < n.nodes[core].timers[idx].at || (tm.at == n.nodes[core].timers[idx].at && tm.seq < n.nodes[core].timers[idx].seq) {
++				core, idx = c, i
++			}
++		}
++	}
++	if core < 0 {
++		return false
++	}
++	n.fireTimer(core, idx)
++	return true
++}
++
++func (n *lpNet) maxRound() types.Round {
++	r := types.NoRound
++	for _, c := range n.ids {
++		r = max(r, n.nodes[c].m.round)
++	}
++	return r
++}
++
++func (n *lpNet) decided(h types.Height) bool {
++	for _, c := range n.ids {
++		if !slices.ContainsFunc(n.decs, func(d lpDecision) bool { return d.core == c && d.h == h }) {
++			return false
++		}
++	}
++	return true
++}
++
++// retransmit is the F-22 retransmission of C2: each honest core sends to the
++// other honest cores its own proposals of the current height and KnownVotes().
++// It does not relay the proposals of other validators.
++func (n *lpNet) retransmit() {
++	for _, from := range n.ids {
++		m := n.nodes[from].m
++		for _, p := range n.own[from] {
++			if p.Proposal.Proposal.Height == m.Height() {
++				n.broadcast(from, p)
++			}
++		}
++		for _, v := range m.KnownVotes() {
++			n.broadcast(from, VoteIn{Vote: v})
++		}
++	}
++}
++
++// settle is "All messages arrive" of AC-04: the loop delivers each held message
++// and each new message before it fires any timeout, and before each timeout
++// fires, the honest cores retransmit. It runs until all honest cores decided
++// height h. It returns R_h of A-04: the highest round of an honest core when the
++// last message that was held at the call is delivered.
++func (n *lpNet) settle(h types.Height) types.Round {
++	n.t.Helper()
++	for k := len(n.held); k > 0 && n.err == nil; k-- {
++		n.deliver(0)
++	}
++	rh := n.maxRound()
++	n.flush(lpAll)
++	for i := 0; !n.decided(h) && n.err == nil; i++ {
++		if i > 2000 {
++			n.t.Fatalf("no decision of height %d after 2000 timeouts (highest round %d)", h, n.maxRound())
++		}
++		n.retransmit()
++		n.flush(lpAll)
++		if n.decided(h) || !n.fireEarliest() {
++			break
++		}
++		n.flush(lpAll)
++	}
++	n.must()
++	if !n.decided(h) {
++		n.t.Fatalf("stuck at height %d: no held message and no timeout, highest round %d", h, n.maxRound())
++	}
++	return rh
++}
++
++// wantDecisionIn checks that all honest cores decided the same block at height h in a round <= R_h + 2n (A-04).
++func (n *lpNet) wantDecisionIn(h types.Height, rh types.Round) {
++	n.t.Helper()
++	limit := rh + types.Round(2*n.vs.N())
++	var hash types.Hash
++	for _, d := range n.decs {
++		if d.h != h {
++			continue
++		}
++		if hash == (types.Hash{}) {
++			hash = d.hash
++		}
++		if d.hash != hash || d.r > limit {
++			n.t.Fatalf("decision of core %d at height %d: round %d (limit %d), block %x (want %x)", d.core, h, d.r, limit, d.hash[:4], hash[:4])
++		}
++	}
++	if err := n.endCheck(); err != nil {
++		n.t.Fatal(err)
++	}
++}
++
++// sentBy returns the sends of kind of an honest core in round r of height h.
++func (n *lpNet) sentBy(core int, h types.Height, r types.Round, kind types.Kind) (types.Value, bool) {
++	v, ok := n.sent[lpSend{core: core, h: h, r: r, kind: kind}]
++	return v, ok
++}
+diff --git a/internal/consensus/lockprops_oracle_test.go b/internal/consensus/lockprops_oracle_test.go
+new file mode 100644
+index 0000000..b05aa70
+--- /dev/null
++++ b/internal/consensus/lockprops_oracle_test.go
+@@ -0,0 +1,302 @@
++package consensus
++
++import (
++	"flag"
++	"fmt"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// Lock properties LP-1..LP-7 of lock-properties (goal r7, section "Acceptance
++// criteria"). One oracle checks them after each Handle call of an honest core.
++// The oracle counts the votes from the accepted inputs, not from the core state.
++// It reads the core state (the lock and the valid value) before and after each
++// call. AC-01 (testing/quick), AC-02 (FuzzCoreSequence), AC-03 (random
++// schedules) and AC-04 (named schedules) use it.
++//
++// Count of the line-29 prevote (lpCounts.line29): a prevote id(w) over an actual
++// lock, that is 0 <= lockedRound <= vr and lockedValue != w (goal r7, AC-01).
++
++var (
++	lpSeed  = flag.Int64("lp.seed", 20261211, "master seed of the AC-01 property test (testing/quick)")
++	lpSched = flag.Int("lp.sched", 0, "run only the random schedule with this seed (AC-03); 0 runs all")
++)
++
++// lpBadTag is the tag of the one invalid block of the generators.
++const lpBadTag = 9
++
++func lpValid(b types.Block) bool { return b.Header.StateHash[0] != lpBadTag }
++
++// lpPorts is the Ports of an honest core: each core proposes its own block
++// (tag 0x10+self), so that the proposals of different proposers differ.
++type lpPorts struct{ self int }
++
++func (p lpPorts) GetValue(h types.Height) types.Block { return blockAt(h, byte(0x10+p.self)) }
++func (p lpPorts) Valid(b types.Block) bool            { return lpValid(b) }
++
++// lpCounts are the non-vacuity counts of the lock rules.
++type lpCounts struct {
++	lockSet    int // lock -1 -> r
++	lockMoved  int // lock moved to a different block in a higher round
++	nilLock    int // nil prevote because of the lock (line 23 or 29 false)
++	line29     int // prevote id(w) by line 29 over a lock: 0 <= lockedRound <= vr and lockedValue != w
++	newHeights int // accepted StartHeight after the first
++}
++
++func (c lpCounts) String() string {
++	return fmt.Sprintf("lock set %d, lock moved %d, nil prevote because of the lock %d, line-29 prevote over a lock %d, new heights %d",
++		c.lockSet, c.lockMoved, c.nilLock, c.line29, c.newHeights)
++}
++
++type lpState struct {
++	lr, vr types.Round
++	lv, vv types.Value // nil value: not Present
++}
++
++// stateOf reads the lock and the valid value of the core. The core keeps a
++// block by pointer and never changes it, so the oracle hashes each pointer once
++// (a hash is slow under -race).
++func (o *lpOracle) stateOf(m *Machine) lpState {
++	val := func(b *types.Block) types.Value {
++		if b == nil {
++			return types.Value{}
++		}
++		v, ok := o.hashes[b]
++		if !ok {
++			v = types.ValueOf(b.Hash())
++			o.hashes[b] = v
++		}
++		return v
++	}
++	return lpState{lr: m.lockedRound, vr: m.validRound, lv: val(m.lockedBlock), vv: val(m.validBlock)}
++}
++
++var lpFresh = lpState{lr: types.NoRound, vr: types.NoRound}
++
++type lpProp struct {
++	vr    types.Round
++	hash  types.Hash
++	valid bool
++}
++
++type lpOracle struct {
++	vs     types.ValidatorSet
++	self   types.ValidatorIndex
++	counts *lpCounts
++
++	h       types.Height
++	decided bool
++	votes   map[voteKey]types.Value // accepted votes of the height
++	props   map[types.Round]lpProp  // accepted proposals of the height
++	sent    map[voteKey]bool        // own sends of the height; a proposal has the kind KindProposal
++	hashes  map[*types.Block]types.Value
++
++	// onAccept, if set, sees each kept vote and proposal (the first one for its key) with its value.
++	// A proposal has the kind KindProposal and the proposer as sender.
++	onAccept func(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value)
++}
++
++func newLPOracle(vs types.ValidatorSet, self types.ValidatorIndex, counts *lpCounts) *lpOracle {
++	return &lpOracle{vs: vs, self: self, counts: counts, hashes: map[*types.Block]types.Value{}}
++}
++
++// holds is the model count of the accepted votes of (round, kind) for val: "held" if 2f+1 or more.
++func (o *lpOracle) holds(r types.Round, kind types.Kind, val types.Value) bool {
++	n := 0
++	for i := 0; i < o.vs.N(); i++ {
++		if v, ok := o.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok && v == val {
++			n++
++		}
++	}
++	return n >= o.vs.Quorum()
++}
++
++func (o *lpOracle) has(k voteKey) bool { _, ok := o.votes[k]; return ok }
++
++// quorumValue returns a value with a held quorum of (round, kind). It is for the generators.
++func (o *lpOracle) quorumValue(r types.Round, kind types.Kind) (types.Value, bool) {
++	for i := 0; i < o.vs.N(); i++ {
++		if v, ok := o.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok && o.holds(r, kind, v) {
++			return v, true
++		}
++	}
++	return types.Value{}, false
++}
++
++// accept updates the model with an input, by the definition of "accepted input" (C1 inv. 2, 3, 4, 6, 10, 11).
++// It returns true for an accepted StartHeight.
++func (o *lpOracle) accept(in Input) bool {
++	switch in := in.(type) {
++	case StartHeight:
++		if (o.h == 0 && in.H < 1) || (o.h != 0 && in.H != o.h+1) {
++			return false
++		}
++		o.h, o.decided = in.H, false
++		o.votes, o.props, o.sent = map[voteKey]types.Value{}, map[types.Round]lpProp{}, map[voteKey]bool{}
++		return true
++	case ProposalIn:
++		p := in.Proposal.Proposal
++		if o.h == 0 || o.decided || p.Height != o.h || p.Round < 0 || p.ValidRound < types.NoRound || p.ValidRound >= p.Round ||
++			p.Validator != Proposer(o.vs, o.h, p.Round) || in.Block.Header.Height != o.h {
++			return false
++		}
++		if _, dup := o.props[p.Round]; !dup && in.Block.Hash() == p.Value {
++			o.props[p.Round] = lpProp{vr: p.ValidRound, hash: p.Value, valid: lpValid(in.Block)}
++			if o.onAccept != nil {
++				o.onAccept(o.h, p.Round, types.KindProposal, p.Validator, types.ValueOf(p.Value))
++			}
++		}
++	case VoteIn:
++		v := in.Vote.Vote
++		if o.h == 0 || o.decided || v.Height != o.h || v.Round < 0 || (v.Kind != types.KindPrevote && v.Kind != types.KindPrecommit) ||
++			int(v.Validator) >= o.vs.N() {
++			return false
++		}
++		if k := (voteKey{v.Round, v.Kind, v.Validator}); !o.has(k) {
++			o.votes[k] = v.Value
++			if o.onAccept != nil {
++				o.onAccept(o.h, v.Round, v.Kind, v.Validator, v.Value)
++			}
++		}
++	}
++	return false
++}
++
++// lockAllows is the lock condition of lines 23 and 29 for a proposal with valid round vr.
++func lockAllows(vr types.Round, w types.Value, lr types.Round, lv types.Value) bool {
++	if vr == types.NoRound {
++		return lr == types.NoRound || lv == w
++	}
++	return lr <= vr || lv == w
++}
++
++// handle runs one Handle call of the core and checks LP-1..LP-7 for it.
++func (o *lpOracle) handle(m *Machine, in Input) ([]Action, error) {
++	before := o.stateOf(m)
++	acts := m.Handle(in)
++	newHeight := o.accept(in)
++	if newHeight {
++		before = lpFresh // the reset of StartHeight (lines 10-11)
++		if o.h > 1 {
++			o.counts.newHeights++
++		}
++	}
++	after := o.stateOf(m)
++	err := o.check(before, after, newHeight, acts)
++	for _, a := range acts {
++		if _, ok := a.(Decide); ok {
++			o.decided = true
++		}
++	}
++	return acts, err
++}
++
++func (o *lpOracle) check(b, a lpState, newHeight bool, acts []Action) error {
++	// LP-2
++	if (a.lr == types.NoRound) != !a.lv.Present || (a.vr == types.NoRound) != !a.vv.Present || (a.lr >= 0 && a.vr < a.lr) {
++		return fmt.Errorf("LP-2: lock (%d, %v) valid (%d, %v)", a.lr, a.lv.Present, a.vr, a.vv.Present)
++	}
++	if newHeight { // LP-7 (the oracle compares with the reset state)
++		if a != lpFresh {
++			return fmt.Errorf("LP-7: after StartHeight(%d) lock (%d, %v) valid (%d, %v)", o.h, a.lr, a.lv.Present, a.vr, a.vv.Present)
++		}
++	} else if a.lr < b.lr || a.vr < b.vr { // LP-1
++		return fmt.Errorf("LP-1: lockedRound %d -> %d, validRound %d -> %d", b.lr, a.lr, b.vr, a.vr)
++	}
++	if !newHeight && b.lr == types.NoRound && a.lr >= 0 {
++		o.counts.lockSet++
++	}
++	if b.lr >= 0 && a.lr > b.lr && a.lv != b.lv {
++		o.counts.lockMoved++
++	}
++
++	lr, lv := b.lr, b.lv // the lock in effect at the next send
++	var lastPre *types.Vote
++	for _, act := range acts {
++		switch s := act.(type) {
++		case SendVote:
++			v := s.Vote
++			if v.Height != o.h || v.Validator != o.self || (v.Kind != types.KindPrevote && v.Kind != types.KindPrecommit) {
++				return fmt.Errorf("LP-6: send %+v is not an own vote of height %d", v, o.h)
++			}
++			k := voteKey{v.Round, v.Kind, o.self}
++			if o.sent[k] { // LP-6
++				return fmt.Errorf("LP-6: second vote of kind %d in round %d", v.Kind, v.Round)
++			}
++			o.sent[k] = true
++			if err := o.checkVote(v, lr, lv); err != nil {
++				return err
++			}
++			if v.Kind == types.KindPrecommit && v.Value.Present {
++				v := v
++				lastPre, lr, lv = &v, v.Round, v.Value
++			}
++		case SendProposal:
++			if err := o.checkProposal(s.Proposal, b, newHeight); err != nil {
++				return err
++			}
++		}
++	}
++	// LP-3: a lock change comes with a precommit id(v) of round r, and the lock is (v, r).
++	if !newHeight && (a.lr != b.lr || a.lv != b.lv) && (lastPre == nil || lastPre.Round != a.lr || lastPre.Value != a.lv) {
++		return fmt.Errorf("LP-3: lock (%d, %v) -> (%d, %v) without the matching precommit", b.lr, b.lv.Present, a.lr, a.lv.Present)
++	}
++	if lastPre != nil && a.lr < lastPre.Round { // LP-5
++		return fmt.Errorf("LP-5: precommit of round %d, lockedRound after the call %d", lastPre.Round, a.lr)
++	}
++	return nil
++}
++
++// checkVote checks LP-3, LP-4 and LP-5 for a send, with the lock (lr, lv) in effect at the send.
++func (o *lpOracle) checkVote(v types.Vote, lr types.Round, lv types.Value) error {
++	p, have := o.props[v.Round]
++	holdsProp := have && p.valid && v.Value.Present && types.ValueOf(p.hash) == v.Value
++	switch {
++	case v.Kind == types.KindPrecommit && v.Value.Present: // LP-3, LP-5: lines 36-41
++		if !holdsProp || !o.holds(v.Round, types.KindPrevote, v.Value) {
++			return fmt.Errorf("LP-3/LP-5: precommit id(v) of round %d without a valid proposal and 2f+1 prevotes", v.Round)
++		}
++	case v.Kind == types.KindPrevote && v.Value.Present: // LP-4: lines 22-24, 28-30
++		if !holdsProp {
++			return fmt.Errorf("LP-4: prevote id(w) of round %d without a valid proposal for w", v.Round)
++		}
++		if p.vr >= 0 && !o.holds(p.vr, types.KindPrevote, v.Value) {
++			return fmt.Errorf("LP-4: prevote id(w) of round %d, valid round %d, without 2f+1 prevotes id(w) in it", v.Round, p.vr)
++		}
++		if !lockAllows(p.vr, v.Value, lr, lv) {
++			return fmt.Errorf("LP-4: prevote id(w) of round %d, valid round %d, against the lock (%d, %v)", v.Round, p.vr, lr, lv.Present)
++		}
++		if p.vr >= 0 && lr >= 0 && lr <= p.vr && lv != v.Value {
++			o.counts.line29++
++		}
++	case v.Kind == types.KindPrevote: // nil prevote: count the lock as the cause
++		if have && p.valid && (p.vr == types.NoRound || o.holds(p.vr, types.KindPrevote, types.ValueOf(p.hash))) &&
++			!lockAllows(p.vr, types.ValueOf(p.hash), lr, lv) {
++			o.counts.nilLock++
++		}
++	}
++	return nil
++}
++
++// checkProposal checks LP-6 for a proposal send (lines 15-19).
++func (o *lpOracle) checkProposal(p types.Proposal, b lpState, newHeight bool) error {
++	if p.Height != o.h || p.Validator != o.self || Proposer(o.vs, o.h, p.Round) != o.self {
++		return fmt.Errorf("LP-6: proposal %+v is not an own proposal of proposer(%d, %d)", p, o.h, p.Round)
++	}
++	k := voteKey{p.Round, types.KindProposal, o.self}
++	if o.sent[k] {
++		return fmt.Errorf("LP-6: second proposal of round %d", p.Round)
++	}
++	o.sent[k] = true
++	if p.ValidRound == types.NoRound {
++		if !newHeight && b.vr != types.NoRound {
++			return fmt.Errorf("LP-6: proposal with valid round -1, but validRound %d before the call", b.vr)
++		}
++		return nil
++	}
++	held, ok := o.props[p.ValidRound]
++	if !ok || !held.valid || held.hash != p.Value || !o.holds(p.ValidRound, types.KindPrevote, types.ValueOf(p.Value)) || p.ValidRound < b.vr {
++		return fmt.Errorf("LP-6: proposal with valid round %d (validRound %d before the call) without a valid proposal and 2f+1 prevotes", p.ValidRound, b.vr)
++	}
++	return nil
++}
+diff --git a/internal/consensus/lockprops_sched_test.go b/internal/consensus/lockprops_sched_test.go
+new file mode 100644
+index 0000000..8244ca0
+--- /dev/null
++++ b/internal/consensus/lockprops_sched_test.go
+@@ -0,0 +1,245 @@
++package consensus
++
++import (
++	"fmt"
++	"math/rand/v2"
++	"reflect"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// AC-03 of lock-properties: random adversarial schedules. Three honest cores
++// and one Byzantine validator (A-01, A-02). The adversary chooses each step: it
++// delivers a held message (in order or not), drops one, fires a scheduled
++// timeout of an honest core, or gives a message of the Byzantine validator to a
++// subset of the honest cores. The schedule oracles run after each step and at
++// the end (the net, lockprops_net_test.go) and LP-1..LP-7 run on each honest core.
++
++const (
++	lpSchedSeeds = 1000
++	lpSchedSteps = 600
++	lpRMax       = 5 // the highest round of a Byzantine message (A-02: R_max >= 4)
++)
++
++type lpAdv struct {
++	rng                   *rand.Rand
++	rngEarly              *rand.Rand // its own stream: the other choices keep their sequence
++	byz                   int
++	pByz, pTimeout, pDrop int  // percent of the steps
++	pEarly                int  // percent of the steps that first give an unscheduled timeout (A-02)
++	fifo                  bool // deliver mostly the oldest held message
++}
++
++// runSchedule runs the schedule of one seed. The Byzantine index and the number of heights depend on the seed.
++func runSchedule(t *testing.T, seed uint64, counts *lpCounts) *lpNet {
++	rng := rand.New(rand.NewPCG(seed, 29))
++	byz := int(seed % 4)
++	n := newLPNet(t, byz, types.Height(2+seed/4%2), counts)
++	adv := &lpAdv{rng: rng, byz: byz,
++		pByz: []int{5, 15, 30}[rng.IntN(3)], pTimeout: []int{3, 10, 25}[rng.IntN(3)], pDrop: []int{0, 3, 10}[rng.IntN(3)],
++		fifo: rng.IntN(2) == 0}
++	adv.rngEarly = rand.New(rand.NewPCG(seed, 31))
++	adv.pEarly = []int{0, 5, 15}[adv.rngEarly.IntN(3)]
++	n.start()
++	for step := 1; step <= lpSchedSteps && n.err == nil && !n.decided(n.maxH); step++ {
++		adv.step(n)
++		if n.err != nil {
++			n.err = fmt.Errorf("seed %d step %d: %w; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=%d", seed, step, n.err, seed)
++		}
++	}
++	if err := n.endCheck(); err != nil && n.err == nil {
++		n.err = fmt.Errorf("seed %d, end of the schedule: %w; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=%d", seed, err, seed)
++	}
++	return n
++}
++
++// early gives an honest core a timeout of its current height, round and step that
++// the core did not schedule for that time (any step; A-02: timing is not a safety
++// assumption). The core fires it as a timeout that comes early, or ignores it.
++func (a *lpAdv) early(n *lpNet) {
++	c := n.ids[a.rngEarly.IntN(len(n.ids))]
++	m := n.nodes[c].m
++	in := TimeoutIn{H: m.Height(), R: m.round, Step: StepPropose + Step(a.rngEarly.IntN(3))}
++	k := len(n.steps)
++	n.call(c, in)
++	n.earlyTimeouts++
++	if len(n.steps) > k && len(n.steps[k].acts) > 0 {
++		n.earlyActed++
++	}
++}
++
++func (a *lpAdv) step(n *lpNet) {
++	if a.pEarly > 0 && a.rngEarly.IntN(100) < a.pEarly && n.err == nil {
++		a.early(n)
++	}
++	switch x := a.rng.IntN(100); {
++	case x < a.pByz:
++		a.byzMessage(n)
++	case x < a.pByz+a.pTimeout:
++		if !a.fireRandom(n) {
++			a.deliver(n)
++		}
++	case x < a.pByz+a.pTimeout+a.pDrop:
++		if len(n.held) > 0 {
++			i := a.rng.IntN(len(n.held))
++			n.held = append(n.held[:i], n.held[i+1:]...)
++		}
++	default:
++		if len(n.held) > 0 {
++			a.deliver(n)
++		} else if !a.fireRandom(n) {
++			a.byzMessage(n)
++		}
++	}
++}
++
++func (a *lpAdv) deliver(n *lpNet) {
++	if len(n.held) == 0 {
++		return
++	}
++	i := 0
++	if !a.fifo || a.rng.IntN(5) == 0 {
++		i = a.rng.IntN(len(n.held))
++	}
++	n.deliver(i)
++}
++
++// fireRandom fires a random scheduled timeout of an honest core. It returns false if there is none.
++func (a *lpAdv) fireRandom(n *lpNet) bool {
++	type at struct{ core, i int }
++	var all []at
++	for _, c := range n.ids {
++		for i := range n.nodes[c].timers {
++			all = append(all, at{c, i})
++		}
++	}
++	if len(all) == 0 {
++		return false
++	}
++	t := all[a.rng.IntN(len(all))]
++	n.fireTimer(t.core, t.i)
++	return true
++}
++
++// block returns a block of height h for a Byzantine message: often a block that an
++// honest core sent for the round, else one of the three valid blocks, the invalid
++// block, or the block of an honest proposer.
++func (a *lpAdv) block(n *lpNet, h types.Height, r types.Round) lpBlock {
++	tags := []byte{1, 2, 3, lpBadTag, 0x10, 0x11, 0x12, 0x13}
++	var seen []lpBlock
++	for _, t := range tags {
++		b := n.blocks.get(h, t)
++		for _, v := range n.seen[[2]int32{int32(h), int32(r)}] {
++			if v == b.val {
++				seen = append(seen, b)
++			}
++		}
++	}
++	if len(seen) > 0 && a.rng.IntN(100) < 60 {
++		return seen[a.rng.IntN(len(seen))]
++	}
++	return n.blocks.get(h, tags[a.rng.IntN(len(tags))])
++}
++
++// byzMessage gives a proposal or a vote of the Byzantine validator to a subset of the honest cores.
++func (a *lpAdv) byzMessage(n *lpNet) {
++	h := types.Height(1)
++	for _, c := range n.ids {
++		h = max(h, n.nodes[c].m.Height())
++	}
++	if a.rng.IntN(10) == 0 {
++		h++ // a message of the next height, before the honest cores start it
++	}
++	r := types.Round(a.rng.IntN(lpRMax + 1))
++	if a.rng.IntN(100) < 60 { // a round of an honest core
++		r = min(n.nodes[n.ids[a.rng.IntN(len(n.ids))]].m.round+types.Round(a.rng.IntN(2)), lpRMax)
++	}
++	var in Input
++	if (Proposer(n.vs, h, r) == types.ValidatorIndex(a.byz) && a.rng.IntN(100) < 50) || a.rng.IntN(100) < 4 {
++		vr := types.NoRound
++		if r > 0 && a.rng.IntN(100) < 40 {
++			vr = types.Round(a.rng.IntN(int(r)))
++		}
++		in = lpPropIn(h, r, types.ValidatorIndex(a.byz), vr, a.block(n, h, r))
++	} else {
++		val := a.block(n, h, r).val
++		if a.rng.IntN(100) < 15 {
++			val = types.Value{}
++		}
++		kind := types.KindPrevote + types.Kind(a.rng.IntN(2))
++		in = lpVoteIn(kind, h, r, a.byz, val)
++	}
++	var to []int
++	for _, c := range n.ids {
++		if a.rng.IntN(2) == 0 {
++			to = append(to, c)
++		}
++	}
++	if len(to) == 0 || a.rng.IntN(3) == 0 {
++		to = n.ids
++	}
++	for _, c := range to {
++		n.byzSend(c, in)
++	}
++}
++
++// AC-03 (a): at least 1000 seeds, the schedule oracles hold, and the counts are not 0.
++// AC-03 (b): one seed run two times gives the same steps and actions.
++func TestLP_AC03_RandomSchedules(t *testing.T) {
++	first, last := uint64(1), uint64(lpSchedSeeds)
++	if *lpSched > 0 {
++		first, last = uint64(*lpSched), uint64(*lpSched)
++	}
++	t.Logf("AC-03: seeds %d..%d, up to %d steps each; repeat one: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=<seed>", first, last, lpSchedSteps)
++	var counts lpCounts
++	var decRound1, decAfterEquiv, decAfterAccEqui, decisions, early, earlyActed int
++	var byz [4]int
++	for seed := first; seed <= last; seed++ {
++		n := runSchedule(t, seed, &counts)
++		if n.err != nil {
++			t.Fatal(n.err)
++		}
++		decRound1 += n.decRound1
++		decAfterEquiv += n.decAfterEquiv
++		decAfterAccEqui += n.decAfterAccEqui
++		early += n.earlyTimeouts
++		earlyActed += n.earlyActed
++		decisions += len(n.decs)
++		byz[seed%4]++
++	}
++	t.Logf("AC-03 counts: %v, decisions %d, in a round >= 1 %d, after the Byzantine validator sent an equivocation %d, "+
++		"after two honest cores accepted different Byzantine messages of one (h, r, kind) %d, "+
++		"unscheduled timeouts given %d (the core acted after %d), Byzantine index %v",
++		counts, decisions, decRound1, decAfterEquiv, decAfterAccEqui, early, earlyActed, byz)
++	if *lpSched > 0 {
++		return
++	}
++	if counts.lockSet == 0 || counts.lockMoved == 0 || counts.nilLock == 0 || counts.line29 == 0 || decRound1 == 0 || decAfterEquiv == 0 {
++		t.Errorf("non-vacuity: a count is 0")
++	}
++	if decAfterAccEqui == 0 {
++		t.Errorf("non-vacuity: no decision after two honest cores accepted different Byzantine messages of one (h, r, kind)")
++	}
++	if early == 0 || earlyActed == 0 {
++		t.Errorf("non-vacuity: no unscheduled timeout (%d), or no core acted after one (%d)", early, earlyActed)
++	}
++	for i, c := range byz {
++		if c == 0 {
++			t.Errorf("the Byzantine index %d never occurs", i)
++		}
++	}
++}
++
++func TestLP_AC03b_SameSeedSameSteps(t *testing.T) {
++	for seed := uint64(1); seed <= 8; seed++ {
++		a := runSchedule(t, seed, &lpCounts{})
++		b := runSchedule(t, seed, &lpCounts{})
++		if a.err != nil || b.err != nil {
++			t.Fatalf("seed %d: %v %v", seed, a.err, b.err)
++		}
++		if len(a.steps) == 0 || !reflect.DeepEqual(a.steps, b.steps) {
++			t.Fatalf("seed %d: two runs give different steps or actions (%d, %d steps)", seed, len(a.steps), len(b.steps))
++		}
++	}
++}
+diff --git a/internal/consensus/lockprops_seq_test.go b/internal/consensus/lockprops_seq_test.go
+new file mode 100644
+index 0000000..9c68ad9
+--- /dev/null
++++ b/internal/consensus/lockprops_seq_test.go
+@@ -0,0 +1,365 @@
++package consensus
++
++import (
++	"fmt"
++	mrand "math/rand"
++	"math/rand/v2"
++	"os"
++	"path/filepath"
++	"reflect"
++	"strconv"
++	"strings"
++	"testing"
++	"testing/quick"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// AC-01 and AC-02 of lock-properties: one honest core under a random input
++// sequence. testing/quick (random choices) and FuzzCoreSequence (choices read
++// from the fuzz bytes) use the same generator and the same driver, so that
++// both check the same properties.
++
++// chooser makes the choices of the generator.
++type chooser interface {
++	intn(n int) int // 0 <= result < n, n <= 256
++	more() bool     // false when a byte source is empty
++}
++
++type randChooser struct{ r *rand.Rand }
++
++func (c randChooser) intn(n int) int { return c.r.IntN(n) }
++func (randChooser) more() bool       { return true }
++
++// byteChooser takes each choice from one byte (the byte modulo n). It gives 0 when the bytes end.
++type byteChooser struct{ data []byte }
++
++func (c *byteChooser) intn(n int) int {
++	if len(c.data) == 0 {
++		return 0
++	}
++	b := int(c.data[0])
++	c.data = c.data[1:]
++	return b % n
++}
++
++func (c *byteChooser) more() bool { return len(c.data) > 0 }
++
++// lpTags are the blocks of the generators: three valid blocks and one invalid block.
++var lpTags = [4]byte{1, 2, 3, lpBadTag}
++
++// lpGen makes the inputs for one core. It is biased so that quorums occur: the
++// votes and the proposal of a round mostly use one block (the focus of the
++// round), a precommit often copies a prevote quorum, and a proposal with a
++// valid round often names a round that has a prevote quorum.
++type lpGen struct {
++	ch      chooser
++	vs      types.ValidatorSet
++	o       *lpOracle
++	m       *Machine
++	focus   map[[2]int32]byte // (height, round) -> tag
++	blocks  lpBlocks
++	pending []Input // own sends that are not fed back yet
++}
++
++func (g *lpGen) tag(h types.Height, r types.Round) byte {
++	k := [2]int32{int32(h), int32(r)}
++	if t, ok := g.focus[k]; ok {
++		return t
++	}
++	t := lpTags[g.ch.intn(3)]
++	g.focus[k] = t
++	return t
++}
++
++func (g *lpGen) round(cur types.Round) types.Round {
++	switch y := g.ch.intn(100); {
++	case y < 55:
++		return cur
++	case y < 75:
++		return types.Round(g.ch.intn(6))
++	case y < 88:
++		return cur + 1
++	}
++	return max(cur-1, 0)
++}
++
++// lpBlock is a block with its value. The generator keeps them, because a hash is slow under -race.
++type lpBlock struct {
++	types.Block
++	val types.Value
++}
++
++type lpBlocks map[[2]int32]lpBlock
++
++func (c lpBlocks) get(h types.Height, tag byte) lpBlock {
++	k := [2]int32{int32(h), int32(tag)}
++	b, ok := c[k]
++	if !ok {
++		b.Block = blockAt(h, tag)
++		b.val = types.ValueOf(b.Block.Hash())
++		c[k] = b
++	}
++	return b
++}
++
++func (g *lpGen) blk(h types.Height, tag byte) lpBlock { return g.blocks.get(h, tag) }
++
++// blockFor returns the block of height h with the value val, or a random block.
++func (g *lpGen) blockFor(h types.Height, val types.Value) lpBlock {
++	for _, t := range append(lpTags[:], 0x10, 0x11, 0x12, 0x13) {
++		if b := g.blk(h, t); b.val == val {
++			return b
++		}
++	}
++	return g.blk(h, lpTags[g.ch.intn(4)])
++}
++
++func lpPropIn(h types.Height, r types.Round, from types.ValidatorIndex, vr types.Round, b lpBlock) ProposalIn {
++	p := types.Proposal{Height: h, Round: r, ValidRound: vr, Value: b.val.Hash, Validator: from}
++	return ProposalIn{Proposal: types.SignedProposal{Proposal: p}, Block: b.Block}
++}
++
++func lpVoteIn(kind types.Kind, h types.Height, r types.Round, from int, val types.Value) VoteIn {
++	return VoteIn{Vote: types.SignedVote{Vote: types.Vote{Kind: kind, Height: h, Round: r, Value: val, Validator: types.ValidatorIndex(from)}}}
++}
++
++func (g *lpGen) next() Input {
++	h, cur := g.o.h, g.m.round
++	switch x := g.ch.intn(100); {
++	case x < 3 || (g.o.decided && x < 40): // StartHeight, mostly the next height
++		if g.ch.intn(10) == 0 {
++			return StartHeight{H: h + types.Height(g.ch.intn(3))}
++		}
++		return StartHeight{H: h + 1}
++	case x < 9:
++		return g.noise(h, cur)
++	case x < 19 && len(g.pending) > 0:
++		in := g.pending[0]
++		g.pending = g.pending[1:]
++		return in
++	case x < 31:
++		r, step := cur, g.m.step
++		if g.ch.intn(5) == 0 {
++			r = g.round(cur)
++		}
++		if g.ch.intn(3) == 0 {
++			step = Step(1 + g.ch.intn(3))
++		}
++		return TimeoutIn{H: h, R: r, Step: step}
++	case x < 52:
++		r := g.round(cur)
++		from := Proposer(g.vs, h, r)
++		if g.ch.intn(10) == 0 {
++			from = types.ValidatorIndex(g.ch.intn(4))
++		}
++		vr, b := types.NoRound, g.blk(h, g.tag(h, r))
++		if r > 0 && g.ch.intn(100) < 55 {
++			vr = types.Round(g.ch.intn(int(r)))
++			b = g.blk(h, lpTags[g.ch.intn(4)])
++			var quorum []types.Round
++			for q := types.Round(0); q < r; q++ {
++				if v, ok := g.o.quorumValue(q, types.KindPrevote); ok && v.Present {
++					quorum = append(quorum, q)
++				}
++			}
++			if len(quorum) > 0 && g.ch.intn(10) < 7 {
++				vr = quorum[g.ch.intn(len(quorum))]
++				v, _ := g.o.quorumValue(vr, types.KindPrevote)
++				b = g.blockFor(h, v)
++			}
++		}
++		return lpPropIn(h, r, from, vr, b)
++	}
++	r := g.round(cur)
++	kind := types.KindPrevote
++	if g.ch.intn(100) >= 55 {
++		kind = types.KindPrecommit
++	}
++	val := g.blk(h, g.tag(h, r)).val
++	switch y := g.ch.intn(100); {
++	case y < 10:
++		val = types.Value{}
++	case y < 35:
++		val = g.blk(h, lpTags[g.ch.intn(4)]).val
++	}
++	if kind == types.KindPrecommit && g.ch.intn(100) < 60 {
++		if q, ok := g.o.quorumValue(r, types.KindPrevote); ok {
++			val = q
++		}
++	}
++	return lpVoteIn(kind, h, r, g.ch.intn(4), val)
++}
++
++// noise makes an input that the core does not accept (the oracle ignores it).
++func (g *lpGen) noise(h types.Height, r types.Round) Input {
++	b := g.blk(h, 1)
++	switch g.ch.intn(7) {
++	case 0:
++		return lpVoteIn(types.KindPrevote, h+1, r, 0, b.val) // another height
++	case 1:
++		return lpVoteIn(types.KindPrecommit, h, -1, 0, b.val) // round -1
++	case 2:
++		return lpVoteIn(types.KindPrevote, h, r, 4, b.val) // validator outside the set
++	case 3:
++		return lpVoteIn(types.Kind(4*g.ch.intn(2)), h, r, 0, b.val) // kind 0 or 4
++	case 4:
++		return lpPropIn(h, r, (Proposer(g.vs, h, r)+1)%4, types.NoRound, b) // not the proposer
++	case 5:
++		return lpPropIn(h, r, Proposer(g.vs, h, r), r, b) // valid round = round
++	}
++	return TimeoutIn{H: h + 1, R: r, Step: StepPropose} // another height
++}
++
++// feed keeps the own sends of a call, to give them back later (as the node does).
++func (g *lpGen) feed(acts []Action) {
++	for _, a := range acts {
++		switch a := a.(type) {
++		case SendVote:
++			g.pending = append(g.pending, VoteIn{Vote: types.SignedVote{Vote: a.Vote}})
++		case SendProposal:
++			g.pending = append(g.pending, ProposalIn{Proposal: types.SignedProposal{Proposal: a.Proposal}, Block: a.Block})
++		}
++	}
++}
++
++// runLPSequence drives one core (validator chosen by ch) with the inputs of ch.
++// After each call it checks LP-1..LP-7. A second core with the same sequence must give
++// the same actions (C1 inv. 1), and a third core, which gets each input two times, must give
++// the actions of the first copy and no action for the second (C1 inv. 4, T-04).
++// The two extra cores run only if twins is true (they double the time under -race).
++func runLPSequence(ch chooser, maxInputs int, twins bool, counts *lpCounts) error {
++	vs := validators(4)
++	self := ch.intn(4)
++	mk := func() *Machine {
++		m, _ := New(cfg3, vs, types.ValidatorIndex(self), lpPorts{self}, nil)
++		return m
++	}
++	a := mk()
++	var b, d *Machine
++	if twins {
++		b, d = mk(), mk()
++	}
++	o := newLPOracle(vs, types.ValidatorIndex(self), counts)
++	g := &lpGen{ch: ch, vs: vs, o: o, m: a, focus: map[[2]int32]byte{}, blocks: lpBlocks{}}
++	var in Input = StartHeight{H: 1}
++	for i := 0; i < maxInputs; i++ {
++		if i > 0 {
++			if !ch.more() {
++				break
++			}
++			in = g.next()
++		}
++		x, err := o.handle(a, in)
++		if err != nil {
++			return fmt.Errorf("validator %d, input %d %+v: %w", self, i, in, err)
++		}
++		if twins {
++			y := b.Handle(in)
++			d1, d2 := d.Handle(in), d.Handle(in)
++			if !reflect.DeepEqual(x, y) || !sameState(a, b) {
++				return fmt.Errorf("validator %d, input %d %+v: two cores with the same sequence differ: %+v vs %+v", self, i, in, x, y)
++			}
++			if !reflect.DeepEqual(d1, x) || len(d2) != 0 || !sameState(a, d) {
++				return fmt.Errorf("validator %d, input %d %+v: a duplicate input changed the result: %+v, then %+v", self, i, in, d1, d2)
++			}
++		}
++		g.feed(x)
++	}
++	return nil
++}
++
++// AC-01: local lock properties (LP-1..LP-7) under random input sequences.
++func TestLP_AC01_LocalLockProperties(t *testing.T) {
++	seed := *lpSeed
++	t.Logf("AC-01: testing/quick, 1000 sequences, master seed %d; repeat: go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=%d", seed, seed)
++	var counts lpCounts
++	prop := func(s uint64) bool {
++		if err := runLPSequence(randChooser{rand.New(rand.NewPCG(s, 17))}, 150, false, &counts); err != nil {
++			t.Logf("sequence seed %d: %v", s, err)
++			return false
++		}
++		return true
++	}
++	if err := quick.Check(prop, &quick.Config{MaxCount: 1000, Rand: mrand.New(mrand.NewSource(seed))}); err != nil {
++		t.Fatal(err)
++	}
++	t.Logf("AC-01 counts: %v", counts)
++	if counts.lockSet == 0 || counts.lockMoved == 0 || counts.nilLock == 0 || counts.line29 == 0 {
++		t.Errorf("non-vacuity: a count is 0: %v", counts)
++	}
++}
++
++// FuzzCoreSequence (AC-02): the fuzz bytes give the choices of the generator.
++// It checks no panic, LP-1..LP-7, equal actions of two cores, and no extra action for a duplicate input.
++func FuzzCoreSequence(f *testing.F) {
++	f.Fuzz(func(t *testing.T, data []byte) {
++		var counts lpCounts
++		if err := runLPSequence(&byteChooser{data}, 300, true, &counts); err != nil {
++			t.Fatal(err)
++		}
++	})
++}
++
++// readCorpus returns the bytes of each seed corpus file of FuzzCoreSequence, by file name.
++func readCorpus(t *testing.T) map[string][]byte {
++	t.Helper()
++	dir := filepath.Join("testdata", "fuzz", "FuzzCoreSequence")
++	files, err := os.ReadDir(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	out := map[string][]byte{}
++	for _, f := range files {
++		raw, err := os.ReadFile(filepath.Join(dir, f.Name()))
++		if err != nil {
++			t.Fatal(err)
++		}
++		_, body, _ := strings.Cut(string(raw), "\n")
++		body = strings.TrimSpace(body)
++		lit, ok := strings.CutPrefix(body, "[]byte(")
++		lit, ok2 := strings.CutSuffix(lit, ")")
++		s, err := strconv.Unquote(lit)
++		if !ok || !ok2 || err != nil {
++			t.Fatalf("corpus file %s: not a []byte entry", f.Name())
++		}
++		out[f.Name()] = []byte(s)
++	}
++	return out
++}
++
++// AC-02 (a): the seed corpus has entries that set a lock, move a lock, give a
++// line-29 prevote over a lock, give a nil prevote because of the lock, and
++// reach a second height. The corpus entries also run as seeds of FuzzCoreSequence.
++func TestLP_AC02_CorpusFiresLockRules(t *testing.T) {
++	corpus := readCorpus(t)
++	if len(corpus) < 5 {
++		t.Fatalf("%d corpus entries, want at least 5", len(corpus))
++	}
++	want := map[string]func(c lpCounts) int{
++		"lockset":   func(c lpCounts) int { return c.lockSet },
++		"lockmoved": func(c lpCounts) int { return c.lockMoved },
++		"line29":    func(c lpCounts) int { return c.line29 },
++		"nillock":   func(c lpCounts) int { return c.nilLock },
++		"newheight": func(c lpCounts) int { return c.newHeights },
++	}
++	for prefix, count := range want {
++		found := false
++		for name, data := range corpus {
++			if !strings.HasPrefix(name, prefix) {
++				continue
++			}
++			found = true
++			var counts lpCounts
++			if err := runLPSequence(&byteChooser{data}, 300, true, &counts); err != nil {
++				t.Errorf("%s: %v", name, err)
++			}
++			if count(counts) == 0 {
++				t.Errorf("%s: the entry does not reach its rule: %v", name, counts)
++			}
++		}
++		if !found {
++			t.Errorf("no corpus entry %s*", prefix)
++		}
++	}
++}
+diff --git a/internal/consensus/testdata/fuzz/FuzzCoreSequence/line29-101 b/internal/consensus/testdata/fuzz/FuzzCoreSequence/line29-101
+new file mode 100644
+index 0000000..abcf564
+--- /dev/null
++++ b/internal/consensus/testdata/fuzz/FuzzCoreSequence/line29-101
+@@ -0,0 +1,2 @@
++go test fuzz v1
++[]byte("\x03^c\b\x00\r\x03\x02!<\x03\x03\x01\x14\x01\x00?C\x02\x04\x02\x1a\x02\x03\x18\x04\x02\x06\x04A_\x10/\x0136\t2J\x05\a\x003\x04\x00 \x14\x06\x0f\f\x04\x00\x02V\x1b\a\x01H\x01*5\t<9\r\x10c\x02R$\x12)\x01I`G(\x0e\x01A\rcK_\x02D.\x11)\x00\x18\x00\x05\x02\n9:\x03@90\x00\x16\x02\x02+(\x06\x1c\x01\x01\x06\x00Y<\x04\x04\x00/\x03\t\x17\x03\x00\x00 0\t\x1c\x00\x01\x05\x00\x0eNQ\x1d&\x035\v`04\x01\x1c\x04\x020\x1e\x052\x01\x00\a\x16\x02\x01-\f\x06\x01\x00\x01\x00\x00\x18\x00U\x00\x02\x17\x01\x02C\x18\x04I\x00\a\x04?:\x05RT6\x012\x0f\x03\x00\x01\x03\x03\x00!V\x06D:\x1e\x0f=\x02(\x02\tT\x19\x04\x01")
+diff --git a/internal/consensus/testdata/fuzz/FuzzCoreSequence/lockmoved-26 b/internal/consensus/testdata/fuzz/FuzzCoreSequence/lockmoved-26
+new file mode 100644
+index 0000000..7c63765
+--- /dev/null
++++ b/internal/consensus/testdata/fuzz/FuzzCoreSequence/lockmoved-26
+@@ -0,0 +1,2 @@
++go test fuzz v1
++[]byte("\x02'\x1b\x04\x01JH\x05\x1d\x00\x14\x01\x02/V\x03\x02\x19\x00\x03/G\x05\bN\x02\b;>\x02,\x025\x00HE\x00R\x007a\x00\\<\x03\x10\x011\x01\x18\x04\x00\x01G/@Z_\x00YR\x10\x00'\x01*\x02\b\x16\x01\x02V\x06;[S\x03\x06\x04\x1e\x01\x01\x1a\x00?\x04\x02!\x0e\t\x00\x00\x02O7\x05\x06\x007\x039c'U\x00H@\x03\x01\x04\x03X3-0\x01C`!^\x02`)>;D\x01?Z\x1f\x18\x03\x03\x00\a\x00\x04\x02\x0697\x01R\x01,E\x02\\:\x02\a\x00S\x01\x04\x03\x00\x06\x00\x17\x02\x00\x01\x12\x00\x06P8\x03\x1b\x00\x02\x02\x1fR\x04\x02EF\t=\x02\x19\x00>\x01;@\x04S\x00T\x11\x00&_\t\n\x10\x0f(\x01\x0285\x10S\x02\x19\x04\x01\x01\x03/\"\x02\x00cK\r\x01\x19\x03\x03/5\x01@[\fG\x03\b\x058'GO\x13\x017\x13\x18(\x00G:\x04\x15\x025\x0061\x1d-\x01\x10ab\x0e*\x03\x10.b\x03O5^K\x00\x026V=2?\x02C\\\x01\x0f\x03\x01H[\b&\x00)9\x03\x02\x01%\x02\x01\x00\x00\x18\x00\x00\x01cY/2\x02\x19\x00)\x01^B\x02$\x02U\x03D\x0e4\x1e\x02\x03+M\x04@8a*\n\x02\x03\a\x01J\x01<J\x16\x01#\x1e\x00\x00\b\x00\x02\x02\x00G\x032'\x00#9\x03\x02CE\x15\x1d\x19\x00\x00\x11\x03\x06-7\x01\b\r\x00\x02\x03\x00\x04\x03\x00:7\x04\x002\x03\a\x05\x1a\x04\x02\x1d\x01\x02V\x06]\x024\x02a\"S4\x14\x01baX\x02:\x01%S\a\x00SK?\x01\x17\x1a\x01\x00\x00\t\x05\x04C59\x02\r\x01\v\x00F@\x01\a\x01\"\x00\x01CI\x01B\x19\x02B\x00^\\\x13<\x015'\vY\x00\x16\x02\x01\x0e4H\x01(M\x03\x14\x04\x01\x1d\x01\x00\x01\x04\x01+Z\x01\a\x00\x19\x00_\x016F\x041\x00K\x02\x1d\x03\x01\v\x17\x02\x00\x01HJ\x01AT1\x00/\x14\x00\x03\x00\n\x01\x01\x17\x02\x01<7\x00S<\n\x01R8\x04(\x11\x00\x03a.5P\x02;^\r\x01\v\x02\x02\x15\x03\x02V\x14\f7\x03V$Y%^\x03c4T\x03!\x00\x11,\x06\x03\x16\x03\x01'\x10\x00\x01%\x02\x02\x14\x01\x02A.!\"\x03\x01\x02\x00\x01)P\x06\x02MUD\x00L\x02BR\x03)F\x01\a\x1f\x00\x02@/`L\x1c\x01\x0e*\b\aR9\x05\x1e\x00\n\x00\x00a$X=\x1d\x03#\x00\x02\x16\x02\x01`\x0e\x050\x01\x04\x01\x125\n(X\x01SC\x00\x1cK\x00;UU&\x10\x01R\x1bL\t^\x01W\x16G\x1f\x02\r\x00DX\t\x02\x01\f\x06+\x01\x03\x02A\\3M\x00D\x03$B\x03IaO]*\x02\a\x03\x00(U\t\x01\x12\x00\x02\x00\x05#L\x03\x02=K&H\x00\x11\x01I\x01.N\x00\x00E]\x03N=Q\x02D4%?\x02*=\x00\t!\x1c\x06\b\x04\f\x01\x03@U\x0e\x01\x1e\x02\x01\",\t\x01\x11\x04\x05\x0eP<\x01\x06\x13\x01\x03ZN#\x01B\x00(\x05\x02\x18\x00\x004\x02b\x06\x00\x03PL90\x00\x02MG\x05 \x00G\x01)*\aZ$\x18\x05\x1d\x00\x03IccMW\x03\x14\x02\x01I&I\x0f\x02\x15\x01MA\x00\x1c\n\x03\x00\x10SW_\x00S/\x02\x1b\x02\x02BJ\x03`=\x10\x0374?U\x18\x03\x04\x02.=\x00\x01'^\x048\f\x16\x01\x02\r#\x11\x06\x03\x01\x01a1\x04Y\x00A\x0eDT\x15\x02R\x15VL\x1b\x00\t^\x12&\x1f\x01\x01E8\x02M\x17\x03U\x03S5E \x00\x18\x03;(\r5\x0336\b\x12\x01\x02J\x1a\x12\x12\x03\x00P\a7\\\x1f\x038\x15VUE\x03YE\x00]S[\x00\x13\x01\x01\x1f'\tZJM\x0f\x01\x17\x00\x037\x10\bX\x00;/E\x1c\x02\x14\x02W\f\t\x19\x02\x02%%\b=8\"cR\x0e\x023\v\b0\x00\x02\x01\a\x14\x02\x01W1\a\x02>\x02\rS*\x11.\x02\nG=\x00\x0e9\x01 8\x00\x02%b\x01\x11J\x11[\x0f\x02T\x01JC\x01%\x02B\x02-\a\x01-$\x06A\x11\x1fS\x03\x11X\x14J\x19\x00:\x01\"$\tY\x175@\x03=\x1c\x1a-\x00#>\x03\x00\x03\x00\x1a\x01\x01\x01\x00\x18\x04\x02HXA)\x05\x02X\x04cDY\x00\"'\b^8`\x15\x1a\x00\x03E\x16B#0\x00+\x1b\x05X\x1c\x03\x02\f\a\x03\x01\x0eTb/Z\x022_\x00\x02\v7?\x01]E\x13\x01\x19\x04\x02+<\x01\x06+\x00\x00\x01\x00$:\x04\t\x00!\x01\x00\x05\x00H\x04\r\x00U\x01T _\x025\x00\x19\x04\x01E&\x1c*\x03\x0f\x11A.\x13Z\x001\x14\x02Y")
+diff --git a/internal/consensus/testdata/fuzz/FuzzCoreSequence/lockset-1 b/internal/consensus/testdata/fuzz/FuzzCoreSequence/lockset-1
+new file mode 100644
+index 0000000..5f44255
+--- /dev/null
++++ b/internal/consensus/testdata/fuzz/FuzzCoreSequence/lockset-1
+@@ -0,0 +1,2 @@
++go test fuzz v1
++[]byte("\x02(W\x03\x01=]\x1b\x13\x00\x0f\x02\x00M\x18bO<\x03GH\x05\x02\x00E\x02([\x05<'$H\x01RI\x05\v@\x02\x14\x02\x02M@\x03\x13\x01\x15\x03\x00B\rR5U\x01\vcc\\B\b\x003:\x04\t\x00F&\a C\x03\x02\x01??\x16-\x02\f\x03\x00[\x02S%B\x03\x06\x00\x01\x05\x12O\x15\x1c\x01%\x01\x04\x01N\x14:4M\x032P\a\x01\v\x00\x00\x14\x01\x00\x015@\x03\x0e\x00 \x01\x01(\x01\x03\x1d\x03\x00\x02S\x00@T1\x00AH\x01\x11Q\x02O >\x0e\x01)\x02OB\x02T\x02=-\x01Pc>\x06[\x02,;\x03\x02\x06\x00\x0144;\x01c\x00\x05\x05G\x03/@\x02+b\b>\x19A:Z\x00^\x06\v.\x03\"c\x06Z\v-c\x02(`\x00\x02\x10H\x03NU*\x00)\x0e\b&\x00\x02>!\x18?\x00*6\x06\x05\x00\x01\x02\x06$4\x04\x00/C\x02\x00\x02\x00\x0f\x01\x00.>\x01\a\x01\x00\x00\x01<\x02.?\x03\x02\x01)%\x06\x01 G\x03\x02\x01W@1M\x1a\x02\x10\x03\fY`&M\x03$_\x03>'\t3\x03,-\x01\v\x18\x01\x00\x018\x1c!\x00\x00J`\x0ec\x03\x02\x03Y%\x1f\x02 \x02\x03\x04\x03\x009=\x01@\x00b3\x00Ja\x1a;\x02\x11\x03\x04QB\x01O\x0f\x01\x1d\x006T3_\x02W\x19_GD\x01\x14\x04\x00\x01\\Ub\x01[7\x00\t/\a\x00\x02\x12\x00\x00N04Y\x02'7\x02\b7\a\x02Q-\x1a\r\x02\x00P\x1c\x1ca\x00;#Z\x19\x02\x04\x02\x19\x01\x02:,\x01\x03\x01\t\x05\x05Q\"\x1cZ\x01R#7\x11\x00c\x03D\x13B\x0f\x01X\x03*%\b\x11\x01\x03+0\x00\x02KHC\x00\x1f-\x00a\x0fF\x00\"\x03\f\b\x06>T?\x01\x1a\x03\x14\x03NbL\\\x1e\x03\t\bX\x14b\x01\x11\x01\b\x00M\x1f\x00Z\x03HYb[\r\x00\x0f\x1c\x04\x02)\v\aa\x17\n'\x00\x00\a=A\x02M\x02;\x17\x00Y\x01+\x02\x05\x03\x17\x04\x01:<\x03P\x00\\\x10\x03\x1f*\x05&V\x05\x02H\\b\x1d=\x01\" \t\b\x02M:\x05`\x01V1\x03&U\x00\x02^ ,\x05/8\x05\tL\x13\x00R\x02\"\x13\t%\x00\x01*\x15\x05\x15\x00\x00)6\b\x1d\x02\x00\x11H#C3\a\x03 \v\x04=\x1e\x02\x013'\b\x1d\x02\x02\x16\x03\x01\r\x1c\x02\x01\n\x1d\x00\t\x00\x01O:\x00,?\x00\x04\x01)2\a\x00)\x02\x00\"\x13\b \x03\x03.\b\taL\x0e\x1a1\x02:&\x033\x00\x1d\x00W\x02\x11b'3S\x01R\\Q`\x05\x02\x19\x01\x02a,/\x00_\x01C''\n\x00\x00;J\x05]3!\x02L\x0f\rI\x00 L\x06\x01TRO!\x11\x03\x00\x1f\x10\ta\x1c\x00c\x01(;\x00\t\x19\x02\x0158\x01\n\x1f\x02\x001G\x04\x04\x01A\x1d\x02\x00\x00\x1d\x02\x02 (\x05\x02,\x02\x02\x02\x00W3LNW\x00=3\x05?\x01'\x02\x00\x03\"\a\x01\x01\x00C*)6\x00<2\x19T\x02\x14\x04\x01,E\x05\x00\x01CW-\x13=\x00!Y\x00\x03SC+\x12;\x0282\x06\t\x01RI\x00?8\x01\x01KP>\x012\x16\x03WB\x05\x04X\x03\x06\x03\x01\x02\x01SM`\x00CX\x02*\x05\a\x00?R;cQ\x007#\x04\x01\x03c%#2\x02..\a\a\x00\x00:c,D\x01_C\x00R\aL\x02)\x1b\x03\x1d\x00\x02\x00\x01@B\x03X\x02IP\x02\x1c\x01\x02\v3\x1f\a\x02\x1b\x00\x10\x02\x02\x06\x15\x02\x02L42\x01\x16\x02\x02\x01\bD\x1cE\x02`\x14\x035\x1e\x1aa\x0073\x16;\x00\x18\x02\x0108\x03\x03\x00 \x01\x02YB\x025\x00\x13\x01\x02B'\x17J\x03FV!\x00a\x02\x13\x04\x01\x18\x04\x02HW\x06\x1d\x00\x01+\\\b \x00\x01\x13\x00\v\x02\x13\x04\x00\x01\x16\x02\x01\x18\x04\x01V\x0eDS\x15\x02$5\a\x06\x01\x03\x01\b \"\x02\x01a\x12`0\x15\x039\x127:\x1b\x015\x15\x0f\t\x01\x17\x01\x01[9\x01B\x01Z\x00\x03\x05\x04\x1d\x03\x00\x02@\x1fM-1\x02=E\x005V\x03,J\x01\x04QE!F>b\x029;\x01UC\x12\x01]\"VK\b\x02)7\x02\x01\x02\x10\x01\x00\x1d\a\x01\t:\\\x1b\x00W\x00/\\\a\x17\x007\x02\x01!\f\x00\x02\vF2H\x14\x02/\x02\\W \x01!\x03\x00T\x17\x0e\r\x01\x01S\x16\x04L\x00\\1`A\x14\x01\x1e\x04\x01\x05\x043;\x00\x04P\x12\x0f\\\x00F\x18\x1d2\x02?7\x01\x1ac\x02\nV^\x025\x00),\x024\x00\x02Q<\x046\x02L\x01$\"\x00\x00!\x00\x02\x19\x03\x00\x024E\x03#\x01M\x02TJ\x01\x11\x10\x02\x02<.\x10\x00A\x01X(K0\x18\x01L\vUK\x01\x02\\648\x00M=\x05\\\x00+/\x028.,B\x02\x17\x04\x01N65A\x01'")
+diff --git a/internal/consensus/testdata/fuzz/FuzzCoreSequence/newheight-1 b/internal/consensus/testdata/fuzz/FuzzCoreSequence/newheight-1
+new file mode 100644
+index 0000000..d2f2143
+--- /dev/null
++++ b/internal/consensus/testdata/fuzz/FuzzCoreSequence/newheight-1
+@@ -0,0 +1,2 @@
++go test fuzz v1
++[]byte("\x02(W\x03\x01=]\x1b\x13\x00\x0f\x02\x00M\x18bO<\x03GH\x05\x02\x00E\x02([\x05<'$H\x01RI\x05\v@\x02\x14\x02\x02M@\x03\x13\x01\x15\x03\x00B\rR5U\x01\vcc\\B\b\x003:\x04\t\x00F&\a")
+diff --git a/internal/consensus/testdata/fuzz/FuzzCoreSequence/nillock-3 b/internal/consensus/testdata/fuzz/FuzzCoreSequence/nillock-3
+new file mode 100644
+index 0000000..fbe9128
+--- /dev/null
++++ b/internal/consensus/testdata/fuzz/FuzzCoreSequence/nillock-3
+@@ -0,0 +1,2 @@
++go test fuzz v1
++[]byte("\x00\v\b\x05LT!\x01 \x01\x01Q\x173\x01\r\x01\x02XO\x0e&\x03!\a\x06+\x00\x00Y\x02\v\x00\x02\x1c\x02\x01Y9\x03F\x01/+\x02?\x1fAG3\x03\"X\b[4\x03\\\x024\x0f\a\\\x0092%\t\x02\x1b\x03\x01\x1c\x01\x02KN'3\x02\x1d\x00a\x00\x00E\x167\x01\x18\x003\x039&\x18/\x00Q **\x01.S\x05\x1c\x00\x00\x02\x00\x05\x01,J\x02\x02M3I\x03\x06OO@\x05:\x015H\x02L\x19\x16\x18\x02\x00X\x11RG \x03UQ\"\x02@\x035X[\x14\x00=\x03\vJ\x17N\x05-\x03Q\b\x06\x04\x00\\$Z37\x001\"\t'\x00\x02\b%\t\x1c\x02\x02\x0eDI\x01[\x02ZW\x01\x11\x1a\x03\x00\x02D\x18(D\x03,P\x05\x01\x01\x00\x03\x1c\x03\x01\x16\x04\x02E\x0e3\t\x02-\x13\x05:\nE0\x1d\x0e\x02\x03\\-T\x15\x00\x18\x02W,\x10\x0e\x01\x00c\x15%\x05\x00L5a(\x1e\x00Q\x18\x16W\x01L%@\x1f\x02H\x01Y`V\x016\b\x01Wb\x02.\x02Q\x16%\x11\x03\x028H\x02\x12\x15\x03\x01\x18\x02\x02\"[\x04\a\x00\x01Q@\x051\x01*\x01W\\Z.;\x03aB\x019b\x05\x01M\x01aHC\x01\v\x01\r\x19\x01\x00\x00\x1e\x01\x02\x1a\x03\x02FU\x0f\x02<\x01.\b\a\x00)\x00\x00\x03\x03\x01D.\a!\x03\x00,A\x01\x04L+_\x01\x00\v,\t\a\"\x00\x01,\x05\x00\x02:KM\x10\x02\x00D+\x10\x10\x00\x01\x1c\x04\x00\x00]+a&)\x02&!\tJ\x0e`\x1eB&\x1e\x00\\=\x038\x02`\x0f\x02E_\x01D\x038@\x04\x01\x01<\x00\x16\x04\x02$a\tI\v\fG\x03\x16\x10\x03\x02\a\x04)<\x02\bL\n\rCK\x1d<\x02DM\t\x15\x00\x02Lb\x04\x10\x00\x01N[<\x1e\x01;\x01Uc\\\"\x03\x01\x02\x13\x01\x01\x13\x03\x00\x02\x1e\x01\x01\tC\x1f\x06'\x00\x1c\x03\x00\x00Wa\x19/\x03\t D\x03\bZ\x0e^V?\x00W:\x01CD\x02\v\x1d\x02\x02% \x06\x1b\x02\x02$\\\x063\x01\x03A\x1b>N\t\x02D\x0eN\x063\x001-\x01`@0P_W\x019NJ\x17\x029\x01\x0f\x02\x00\x00C\x01!\\\x02\x13\x02\x01(;\x04\x05811\x02Ub<\x03\x1aX\x02&\x03\x00\x00O> X=?\x01P\x1d 6\x03\v%\x0e\x02\x15\x00\x025\"\\=\x1b\x032/\x04%\x00\x01\v\x02\x00\x00\x10\x02\x00\x00#Y\x06S5\vR7\x19\x00&G\x00\x04N\x1aPZK\x03T\x118+\x18\x00=0DaY\x008M\x1c\x02\x0091\x16>\x01-b\x02\x01\x01\x01_0UH\x11\x02O\x1e=4\x18\x01RD\x04,\x0f\x00\x03-\x02\x05Z\r\x0e\x04\x01V\x10D.=\x01\x1d\x04\x00\x02\x16\x02\x00\x012\a\b\x00-\x00\x03\x02\x00AQI\x01\x04\x16\x02\x1f\x1b\t/\x02\x02\x02\x00\x05\x02Y,F'8\x02#\x18\x02F$T\x03ZKX\x13$\x00V\nb\x1b\x00$\x01:\x05;FZ\x01`L\x1d\x026\x021W\x01\x04\x03\x02\x00\x00&9\x01\x05J1@\x02\x01`M\x04a5\n\x01\x03\x05\x14\x04\x00\x02>^C\x05\x1f\x00\x06\x03\x01\x1b\x00\"\x01G3U@'\x03\"7\x05\x052\x04\x02\a6\v\v\x01\x00$\x12\a\x11\a\x01\x01\x00\x03\x06\x00\x036\x11\x1d\x01\x11\x00\x02DUQ\x00\x051\x00\x13\x01\x01P\x1d\v*\x01:\\8\x15\x03J\x03JF\x01\x17\x12\x02\x03H3E\"\x01R\x03\a\x04\x0eLN:\x01F<\x03W[\x18K\x03^Wc<A\x03 )\x05\x15\x00\x02\x04\x02\v\t\x1b\x00%\x026O,+\x037F\x05@\x02.\x0f\x034Y\"S\x03=\x04]T \x03>WBTF\x00LL+\x018\x01)>\x02\x01\t\x01\x00)\x03\x01\x14\x00\x01OA\x01Y-M\x00`A\x04_\x01\x17\x02P\x01:=\x03\aV\x03\x1e\x04\x01\r\r'^\b,\x00\x01\x1e\x02\x00\x01\x12ZR\x03 \x02\x03];\x01B\"\x01)\x01>7\x02\x03<\x03R\x13\x1b\b\x03\x13\x03\x00\x02\x04\x06(<\x00\x00\x00FD\x00*\\\x01# \tc\x19\x04\x01\x14\x04\x00\x00aR\x18\x02*\x02\x1e\x04\x02#*\x00\x00\x19\x05\x03\x01\x05\x0eO\b\x1d\x01B\x038\b'\x0e\x01\x02Y-\x172\x01\a\x058<\x02^\x01\x05\x1f\x00S9\x03b\x02<\x03\x00\x17\x00\x16\x02!\v\x02\x04\x00)\x12\b\f]9\x01\x14\x02X\x00\f0\b\bH\x1fK0_\x02\\%,U\x03\x1a\x03\x02X\x1f'\x17\x02\x02(W\t\n\x00\x03\x05\x00 \x19\x00\x00(\x00\x01\x06\x00\tO\x1c\x18\x12\x00\x02X\x00\x10Y\x01!)\x04.\x00\x00\t5\x14\x151\x03\x03\x02T*H2X\x03[)W\n\x00\x16\x038\x04bEV\x01\x1e\x003\x00\x02$R\x06\x02D9W<\x18\x01D\x02")
+diff --git a/internal/sim/lockprops_sim_test.go b/internal/sim/lockprops_sim_test.go
+new file mode 100644
+index 0000000..f33eaae
+--- /dev/null
++++ b/internal/sim/lockprops_sim_test.go
+@@ -0,0 +1,199 @@
++package sim
++
++import (
++	"reflect"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// AC-05 of lock-properties: sim fault runs with partitions that change before
++// GST, loss before GST and delays longer than the timeouts. No crash, no
++// Byzantine node, n = 4.
++//
++// Parameters (A-04, recorded here):
++//   - 60 fixed seeds (below), target height 6, time limit 40 s of virtual time;
++//   - delay before GST in [1 ms, 1.5 s], loss rate 0.005 before GST, no loss after GST;
++//   - GST = 8 s, delta = 20 ms;
++//   - partitions before GST, each ends before the next starts and each is short, so
++//     that a run does not stall at the first one (review LP-R1-01): 1-3 {0}|{1,2,3}
++//     in [1 s, 1.5 s) (the group of 3 keeps a quorum); 2-2 {0,1}|{2,3} in
++//     [3 s, 3.5 s); 1-3 {3}|{0,1,2} in [5 s, 5.5 s).
++//
++// Pass: each height that two nodes commit has the same block hash in them, no node
++// error; a run can end with liveness (no retransmission, RISK-21: a node that
++// misses messages can stay behind; the group of 3 goes on, so the nodes commit many
++// heights). The test logs the number of runs whose last virtual time reaches each
++// partition start and GST, the commits and the liveness ends, and fails if no run
++// reaches GST or if no run reaches one partition start. Non-vacuity: the votes with
++// a lock at round r at a height that no node commits in round r.
++
++var lpSimSeeds = []uint64{
++	1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
++	11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
++	21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
++	31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
++	41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
++	1000, 4242, 31337, 99991, 1 << 20, 1 << 40, 7777, 8888, 123456, 987654,
++}
++
++const lpSimTarget = 6
++
++func lpSimFaults() Faults {
++	return Faults{
++		Delay: Delay{Min: ms, Max: 1500 * ms}, HasGST: true, GST: 8 * time.Second, Delta: 20 * ms,
++		PreLoss:   0.005,
++		TimeLimit: 40 * time.Second,
++		Partitions: []Partition{
++			{Groups: [][]int{{0}, {1, 2, 3}}, Start: 1 * time.Second, End: 1500 * ms},
++			{Groups: [][]int{{0, 1}, {2, 3}}, Start: 3 * time.Second, End: 3500 * ms},
++			{Groups: [][]int{{3}, {0, 1, 2}}, Start: 5 * time.Second, End: 5500 * ms},
++		},
++	}
++}
++
++func partStarts(f Faults) []time.Duration {
++	var out []time.Duration
++	for _, p := range f.Partitions {
++		out = append(out, p.Start)
++	}
++	return out
++}
++
++// lpLockVote is a vote that a node signs with a lock in its snapshot.
++type lpLockVote struct {
++	node int
++	h    types.Height
++	lr   types.Round
++}
++
++type lpSimRun struct {
++	log     *runLog
++	locks   []lpLockVote
++	last    map[[2]int]lpLastLock // (node, height) -> the last lock seen
++	changes int                   // lock changes to a different block within one height
++	intents int
++}
++
++type lpLastLock struct {
++	lr   types.Round
++	hash types.Hash
++}
++
++func (r *lpSimRun) intent(node int, in wal.Intent) {
++	r.intents++
++	if in.ProposalBlock != nil || in.Snap.LockedRound < 0 || in.Snap.LockedBlock == nil {
++		return // a proposal, or no lock
++	}
++	r.locks = append(r.locks, lpLockVote{node, in.H, in.Snap.LockedRound})
++	key := [2]int{node, int(in.H)}
++	hash := in.Snap.LockedBlock.Hash()
++	if old, ok := r.last[key]; ok && in.Snap.LockedRound > old.lr && hash != old.hash {
++		r.changes++
++	}
++	if old, ok := r.last[key]; !ok || in.Snap.LockedRound >= old.lr {
++		r.last[key] = lpLastLock{in.Snap.LockedRound, hash}
++	}
++}
++
++// lpSimOne runs one seed with the intent hook.
++func lpSimOne(seed uint64) (*sim, Result, *lpSimRun) {
++	r := &lpSimRun{log: newRunLog(), last: map[[2]int]lpLastLock{}}
++	s, res := runSimHook(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: lpSimTarget, Faults: lpSimFaults(), Observer: r.log.observe}, r.log.record, r.intent)
++	return s, res, r
++}
++
++// noCommitIn reports that no node commits height h in round r.
++func (r *lpSimRun) noCommitIn(h types.Height, round types.Round) bool {
++	for _, byHeight := range r.log.commits {
++		if cr, ok := byHeight[h]; ok && types.Round(cr) == round {
++			return false
++		}
++	}
++	return true
++}
++
++func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
++	if len(lpSimSeeds) < 50 {
++		t.Fatalf("%d seeds, want at least 50", len(lpSimSeeds))
++	}
++	start := time.Now()
++	var offRound, offRoundLocks, changes, liveness, decided, nonvacuousSeeds, reachGST int
++	faults := lpSimFaults()
++	reachPart := make([]int, len(faults.Partitions))
++	maxHeight := 0
++	for _, seed := range lpSimSeeds {
++		s, res, r := lpSimOne(seed)
++		if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
++			t.Fatalf("seed %d: result %q (%s); repeat: go test -run TestLP_AC05 ./internal/sim", seed, res.Failure, res.Detail)
++		}
++		if res.Failure == InvLiveness {
++			liveness++
++		}
++		// The last virtual time of the run (the time of the last event that the run processed).
++		for i, p := range faults.Partitions {
++			if s.now >= p.Start {
++				reachPart[i]++
++			}
++		}
++		if s.now >= faults.GST {
++			reachGST++
++		}
++		for _, h := range res.Heights {
++			if int(h) > maxHeight {
++				maxHeight = int(h)
++			}
++		}
++		agree(t, s) // each height that two nodes commit has the same block hash
++		for _, byHeight := range r.log.commits {
++			decided += len(byHeight)
++		}
++		seedOff := 0
++		distinct := map[lpLockVote]bool{}
++		for _, lv := range r.locks {
++			if r.noCommitIn(lv.h, lv.lr) {
++				offRound++
++				seedOff++
++				distinct[lv] = true
++			}
++		}
++		offRoundLocks += len(distinct)
++		if seedOff > 0 {
++			nonvacuousSeeds++
++		}
++		changes += r.changes
++	}
++	if offRound == 0 {
++		t.Error("vacuous: no vote has a lock at a round that no node commits at that height")
++	}
++	if reachGST == 0 {
++		t.Error("no run reaches GST")
++	}
++	for i, n := range reachPart {
++		if n == 0 {
++			t.Errorf("no run reaches the start of partition %d (%v)", i, faults.Partitions[i].Start)
++		}
++	}
++	t.Logf("runs whose last virtual time reaches the start of each partition %v (starts %v) and GST %v: %d (of %d); highest height of a node at the end of a run %d",
++		reachPart, partStarts(faults), faults.GST, reachGST, len(lpSimSeeds), maxHeight)
++	t.Logf("%d seeds, %v: %d commits, %d runs ended with liveness; "+
++		"votes with a lock at a round that no node commits: %d (distinct node/height/round locks %d, in %d seeds); "+
++		"lock changes to a different block within one height (diagnostic): %d",
++		len(lpSimSeeds), time.Since(start).Round(time.Millisecond), decided, liveness, offRound, offRoundLocks, nonvacuousSeeds, changes)
++}
++
++// One seed runs two times: same digest and result. A run without the hook gives the same digest (the hook changes nothing).
++func TestLP_AC05_RepeatedSeedAndHookDigest(t *testing.T) {
++	const seed = 7
++	_, a, _ := lpSimOne(seed)
++	_, b, _ := lpSimOne(seed)
++	if !reflect.DeepEqual(a, b) {
++		t.Errorf("two runs of seed %d differ: %+v vs %+v", seed, a, b)
++	}
++	_, c := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: lpSimTarget, Faults: lpSimFaults()}, nil)
++	if a.Digest != c.Digest || a.Events != c.Events {
++		t.Errorf("seed %d: the hook changes the digest or the event count", seed)
++	}
++}
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index a2bdb47..1b02ac7 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -190,6 +190,30 @@ type sim struct {
+ 	obs    func(Observation)
+ 	// onRecord is a test hook: it sees each digest record before it is hashed.
+ 	onRecord func(kind byte, node int, data []byte)
++	// onIntent is a test hook: it sees each intent (with its Snap) when a node persists it.
++	// It is nil by default and only an in-package test sets it (runSimHook). It changes
++	// no event, no digest and no output.
++	onIntent func(node int, in wal.Intent)
++}
++
++// hookWAL gives each persisted intent to the test hook, then persists it.
++type hookWAL struct {
++	*wal.Mem
++	self int
++	hook func(node int, in wal.Intent)
++}
++
++func (w hookWAL) Persist(in wal.Intent) error {
++	w.hook(w.self, in)
++	return w.Mem.Persist(in)
++}
++
++// walOf is the WAL of node i, wrapped only when the test hook is set.
++func (s *sim) walOf(i int) node.WAL {
++	if s.onIntent == nil {
++		return s.wals[i]
++	}
++	return hookWAL{Mem: s.wals[i], self: i, hook: s.onIntent}
+ }
+ 
+ // Run executes one seed to the target height, or to the first failure.
+@@ -216,12 +240,17 @@ func (s *sim) build(i int) *node.Node {
+ 			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
+ 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
+ 		}},
+-		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.wals[i],
++		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
+ 			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+ }
+ 
+ // runSim is run that also gives the sim (tests only).
+ func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, Result) {
++	return runSimHook(cfg, onRecord, nil)
++}
++
++// runSimHook is runSim with an optional observer of the persisted intents (tests only).
++func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onIntent func(node int, in wal.Intent)) (*sim, Result) {
+ 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
+ 	if cfg.Scenario != ScenarioHappy {
+ 		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
+@@ -232,7 +261,7 @@ func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim,
+ 		return nil, res
+ 	}
+ 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
+-	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer}
++	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent}
+ 	var keys [nodes]ed25519.PrivateKey
+ 	s.vs, keys = validators(cfg.Seed)
+ 	s.keys = keys

@@ -1,0 +1,13 @@
+## git rev-parse 9e602be 9e602be^{tree} 7b7689b 8db0add HEAD
+9e602becf4a69f97847f258178d47310a7a24b84   (9e602be, candidate commit)
+f1abb2c44fa45b021046dd02d9d73c62e38648d6   (9e602be^{tree})
+7b7689b470b9eea7a4b2692eed7ba91c1aa1fd47   (7b7689b)
+8db0addd293a51520540d40031317dda321390ba   (8db0add, base)
+e6187fa6e73956a3cbb3329a4bfdbba62cf65992   (HEAD)
+
+## git diff --stat 9e602be HEAD -- . ':(exclude)proven'
+(empty; exit 0)
+
+## proven-check task lock-properties --gate review
+proven-check task lock-properties --gate review: PASS (0 fail, 0 warn)
+exit 0
