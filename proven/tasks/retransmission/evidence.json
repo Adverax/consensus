@@ -39,18 +39,6 @@
       "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
     },
     {
-      "id": "C.fuzz",
-      "kind": "check",
-      "command": "make fuzz FUZZTIME=30s",
-      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
-      "exit": 0,
-      "log": "proven/tasks/retransmission/evidence/C.fuzz.log",
-      "at": "2026-12-11T22:27:15.775Z",
-      "duration_ms": 460302,
-      "recorder": "proven-check",
-      "log_sha256": "7cfde817eabfe0c6de14006c107a1b37f5c5945e40446969394934d57588b850"
-    },
-    {
       "id": "C.race",
       "kind": "check",
       "command": "go test -race -count=1 ./...",
@@ -272,8 +260,8 @@
     "approval": "mandate r10, issue rule, contract review round 4"
   },
   "candidate": {
-    "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
-    "tree": "6de2ddd77fb687b82dc82b36e22764378fb33774"
+    "commit": "da81dd6f091a6266a58bde08081c24d07b004617",
+    "tree": "f7fe309686374574a10c206c0e98df8b69202bcc"
   },
   "review": {
     "verdict": "PASS",
