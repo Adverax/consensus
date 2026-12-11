@@ -1,0 +1,48 @@
+{
+  "prompt": "/proven:elicit consensus-core --factory",
+  "startedAt": 1796978501956,
+  "endedAt": 1796980928457,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a75160612d8f123c2",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a27a47a051d9e7d5c",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a82af4e1256673f31",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 12.775518599999996,
+  "denials": [
+    {
+      "at": "2026-12-11T08:58:56.821Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -i '' 's/^Contract revision: 1$/Contract revision: 2/' proven/tasks/consensus-core/goal.md && head -5 proven/tasks/consensus-core/goal.md && sed -n 1,12p proven/risks.md && sed -n '/^## /p' proven/risks.md && tail -4 proven/risks.md | cut -c1-200\",\"description\":\"Set revision 2 and in",
+      "reason": "sed of the project root"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "314be601-3be3-4cb4-bec9-bb7c6d1b1888"
+}

@@ -1,0 +1,131 @@
+{
+  "prompt": "/proven:deliver consensus-core --factory",
+  "startedAt": 1796980928496,
+  "endedAt": 1796983852567,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a8e538aac5e8cd05d",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a7fb4c2f2448d50c0",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a4f714ee5f1e2e1e8",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a77c3e0ca16e97145",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a635542032b076cc0",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a91f06f4518ee0abd",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 10.713623699999994,
+  "denials": [
+    {
+      "at": "2026-12-11T09:22:20.505Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P project 2>&1 | tail -30; echo \\\"exit=$?\\\"; grep -n \\\"^#\\\\|Regression steps\\\\|Check baseline\\\\|Candidate identity exclusions\\\\|Standing\\\\|Stale after\\\\|Smoke set\\\\|smoke set\\\" proven/project.md | head -80\"",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-11T09:22:34.713Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"head -c 1500 proven/tasks/sim-faults/evidence.json; echo; grep -o '\\\"id\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"kind\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"at\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"duration_ms\\\": *[0-9]*' proven/tasks/sim-faults/evidence.json | paste - - - - | tail -20; git diff --stat 4fdff55 73ed226 -- . ':!proven' | tail -2\",\"d",
+      "reason": "command not in the mandate: paste - -"
+    },
+    {
+      "at": "2026-12-11T09:22:40.886Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n '\\\"base\\\"\\\\|\\\"contract\\\"\\\\|\\\"approval\\\"\\\\|\\\"exclude' proven/tasks/sim-faults/evidence.json; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Check approval field format and proven-check usage\"}",
+      "reason": "proven-check: unknown command --help"
+    },
+    {
+      "at": "2026-12-11T09:23:45.521Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run consensus-core --id BASE.check --kind baseline -- make check 2>&1 | tail -8; $P run consensus-core --id BASE.sim42 --kind baseline -- go run -buildvcs=true ./cmd/sim -seed 42 2>&1 | tail -8; $P run co",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-11T09:37:29.314Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time make sim-full 2>&1 | tail -15\",\"timeout\":1500000}",
+      "reason": "command not in the mandate: time make sim-full"
+    },
+    {
+      "at": "2026-12-11T09:38:38.900Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"Obs[A-Z][a-z]* \\\\|type Observation\\\\|func runSim\\\\|func run(\\\\|func Run\\\\|rec[A-Z][A-Za-z]* *=\\\\|rec[A-Z][A-Za-z]*$\\\\|type Config\\\\|func (s \\\\*sim) blockHash\\\\|stores \\\" internal/sim/sim.go internal/sim/faults.go | head -60\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-11T09:43:34.563Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"gofmt -l internal/ ; go vet ./internal/runtime/ && go test -race -count=3 -v -run TestAC16 ./internal/runtime/ 2>&1 | grep -v \\\"^\\\\s*$\\\" | tail -60\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-11T09:46:17.500Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run consensus-core --id C.check --kind check -- make check 2>&1 | tail -4; echo \\\"exit ${PIPESTATUS[0]}\\\"\",\"timeout\":900000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-11T10:00:56.469Z",
+      "agent": "proven:integrator",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/94480b45-a91b-4a4a-9468-7f4e92efea2b/tasks/bt2q6ghmj.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/94480b45-a91b-4a4a-9468-7f4e92efea2b/tasks/bt2q6ghmj.output"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "94480b45-a91b-4a4a-9468-7f4e92efea2b"
+}
