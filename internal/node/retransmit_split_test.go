@@ -266,7 +266,7 @@ func TestRT_AC07_Risk24SplitDecidesAtNodeLevel(t *testing.T) {
 		}
 		return true
 	}
-	c.run(10*time.Minute, decided)
+	c.run(3*time.Minute, decided) // round 8 ends before 90 s of virtual time
 	if !decided() {
 		t.Fatalf("no decision at all three honest nodes in %v of virtual time", c.now)
 	}

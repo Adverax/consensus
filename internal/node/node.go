@@ -174,7 +174,6 @@ type Node struct {
 
 // ownProposal is the frame of an own signed proposal, as first broadcast.
 type ownProposal struct {
-	h     types.Height
 	round types.Round
 	frame []byte
 }
@@ -277,11 +276,8 @@ func (n *Node) OnTimer(ev TimerEvent) error {
 // KnownVotes() in its order (retransmission A-08). It does not relay the
 // proposals of other validators, and it writes no log line (A-05).
 func (n *Node) retransmit() {
-	cur := n.Height() + 1
 	for _, p := range n.own {
-		if p.h == cur {
-			n.d.Net.Broadcast(p.frame)
-		}
+		n.d.Net.Broadcast(p.frame)
 	}
 	for _, sv := range n.core.KnownVotes() {
 		n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: sv})
@@ -525,7 +521,7 @@ func (n *Node) sendProposal(a consensus.SendProposal) {
 	sp := types.SignedProposal{Proposal: a.Proposal, Sig: sig}
 	n.q = append(n.q, consensus.ProposalIn{Proposal: sp, Block: a.Block}) // step 4: back of Q
 	if frame := n.broadcast(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: a.Block}); frame != nil {
-		n.keepOwn(ownProposal{h: a.Proposal.Height, round: a.Proposal.Round, frame: frame})
+		n.keepOwn(ownProposal{round: a.Proposal.Round, frame: frame})
 	}
 }
 
