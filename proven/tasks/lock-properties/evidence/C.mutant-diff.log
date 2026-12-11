@@ -1,0 +1,3 @@
+ internal/consensus/lockprops_sched_test.go |  11 ++-
+ internal/sim/lockprops_sim_test.go         | 126 ++++++++++++++++++++---------
+ 2 files changed, 96 insertions(+), 41 deletions(-)

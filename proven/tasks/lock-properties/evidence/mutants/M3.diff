@@ -1,0 +1,13 @@
+diff --git a/internal/consensus/rules.go b/internal/consensus/rules.go
+index 5ca82a0..607f74d 100644
+--- a/internal/consensus/rules.go
++++ b/internal/consensus/rules.go
+@@ -90,7 +90,7 @@ func (m *Machine) prevoteRule(acts []Action) ([]Action, bool) {
+ 	if vr == types.NoRound {
+ 		lockOK = m.lockedRound == types.NoRound || m.lockedBlock.Hash() == e.hash // line 23
+ 	} else {
+-		if m.count(vr, types.KindPrevote, types.ValueOf(e.hash)) < m.vs.Quorum() { // line 28
++		if false && m.count(vr, types.KindPrevote, types.ValueOf(e.hash)) < m.vs.Quorum() { // line 28
+ 			return acts, false
+ 		}
+ 		lockOK = m.lockedRound <= vr || m.lockedBlock.Hash() == e.hash // line 29

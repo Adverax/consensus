@@ -1,0 +1,22 @@
+diff --git a/proven/tasks/lock-properties/explanation.md b/proven/tasks/lock-properties/explanation.md
+index fd7296c..e5c67c0 100644
+--- a/proven/tasks/lock-properties/explanation.md
++++ b/proven/tasks/lock-properties/explanation.md
+@@ -44,9 +44,9 @@ In (a), the core that gets block v (core 1) is proposer(1, 1). This is the worst
+ - Lock lemma (A-03): after a decision of v in round r, no honest core sends a precommit id(w), w ≠ v, in a round ≥ r (lines 23, 29, 36–41).
+ - LP-1..LP-7 on each honest core.
+ 
+-The adversary can also give an honest core a timeout of its current height, round and step that the core did not schedule (A-02, any step). The core fires it early or ignores it. The oracles hold in these cases.
++The adversary can also give an honest core an unscheduled timeout: a timeout of the current height and round, of any kind (step), that the core did not schedule. This is a legal input (Algorithm 1 line 65 has no step guard; A-02). The core fires it early or ignores it. The oracles check safety in these cases.
+ 
+-A failure prints the seed, the step and a repeat command, for example `go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=168`. AC-01 prints `go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=N`. Each printed command was run as printed and repeats the given seed.
++A failure prints the seed, the step and a repeat command, for example `go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=168`. AC-01 prints `go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=N`. AC-05 runs one subtest for each seed and prints `go test ./internal/sim -run 'TestLP_AC05_SimPartitionsKeepAgreement$' -lp.simseed=N -v` with each Agreement failure and each node error. With `-lp.simseed=N` the test runs only seed N and skips the set-level assertions (non-vacuity count, reach of GST and of the partition starts), which need many seeds; it logs a line to say so. Each printed command was run as printed and repeats the given seed.
+ 
+ ## 4. Counts from real runs
+ 
+@@ -90,4 +90,5 @@ Evidence: `proven/tasks/lock-properties/evidence/mutants/README.md`. The mutants
+ - RISK-24: two honest cores that keep different Byzantine votes of one (h, r, kind) can stop for all time (C1 inv. 4). The random schedules check only safety for such cases. The change is reserved (OQ-44).
+ - A core that misses a decision needs block sync (F-20). The named schedules do not test this.
+ - The named schedules (a)–(f) do not find M2 and M6. Only the random tests find them. M3 is found by the LP-C-22 schedule and by the random tests.
++- In `make fuzz FUZZTIME=30s` the `FuzzCoreSequence` counter grows only part of the 30 s, because the Go engine minimizes new inputs (default minimize cap 60 s). The Makefile is outside this task (RISK-25).
+ - The sim runs of AC-05 find only M4. Their value is Agreement with locks in rounds that do not commit.

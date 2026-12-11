@@ -1,0 +1,6 @@
+=== RUN   TestLP_AC01_LocalLockProperties
+    lockprops_seq_test.go:275: AC-01: testing/quick, 1000 sequences, master seed 12345; repeat: go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=12345
+    lockprops_seq_test.go:287: AC-01 counts: lock set 471, lock moved 17, nil prevote because of the lock 158, line-29 prevote over a lock 5, new heights 4832
+--- PASS: TestLP_AC01_LocalLockProperties (0.13s)
+PASS
+ok  	github.com/adverax/consensus/internal/consensus	0.255s

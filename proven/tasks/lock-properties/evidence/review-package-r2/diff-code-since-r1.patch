@@ -1,0 +1,453 @@
+diff --git a/internal/consensus/lockprops_named_test.go b/internal/consensus/lockprops_named_test.go
+index 07faec0..c1b9ec7 100644
+--- a/internal/consensus/lockprops_named_test.go
++++ b/internal/consensus/lockprops_named_test.go
+@@ -140,6 +140,65 @@ func TestLP_AC04a_SplitProposal(t *testing.T) {
+ 	rh := n.settle(1)
+ 	n.wantDecisionIn(1, rh)
+ 	t.Logf("highest round at the heal %d, decisions: %v", rh, lpRounds(n.decs))
++	// The worst case of the contract review (rounds 4 and 5): the core X that gets v (core 1) is
++	// proposer(1, 1), so that the proposer of round 1 holds a proposal that differs from the block w
++	// that the other two cores locked. All three honest cores decide in round 2.
++	if Proposer(n.vs, 1, 1) != 1 {
++		t.Fatalf("the core that gets v is not proposer(1, 1) (the proposer is %d)", Proposer(n.vs, 1, 1))
++	}
++	if len(n.decs) != 3 {
++		t.Fatalf("%d decisions, want 3", len(n.decs))
++	}
++	for _, d := range n.decs {
++		if d.r != 2 {
++			t.Fatalf("core %d decided in round %d, want round 2", d.core, d.r)
++		}
++	}
++}
++
++// settleSafety is "All messages arrive" of AC-04 for a schedule that needs no progress: the loop
++// delivers the held messages, and up to maxFire times it retransmits (C2), delivers and fires the earliest
++// timeout. It stops when all honest cores decided height h. It does not fail if they did not.
++func (n *lpNet) settleSafety(h types.Height, maxFire int) {
++	n.t.Helper()
++	n.flush(lpAll)
++	for i := 0; i < maxFire && !n.decided(h) && n.err == nil; i++ {
++		n.retransmit()
++		n.flush(lpAll)
++		if n.decided(h) || !n.fireEarliest() {
++			break
++		}
++		n.flush(lpAll)
++	}
++	n.must()
++	if err := n.endCheck(); err != nil {
++		n.t.Fatal(err)
++	}
++}
++
++// LP-C-22 (contract review round 4): a safety schedule. The Byzantine proposer of (1, 0) sends v to core 1 (X)
++// and w to cores 2 and 3 (Y, Z); its prevote id(v) to X and its prevote id(w) to Y and Z; nil precommits.
++// X keeps the prevote id(v) and drops the relayed prevote id(w) (C1 inv. 4), so X can never hold 2f+1 prevotes
++// id(w) of round 0. Then all messages arrive with the C2 retransmission. The schedule oracles hold (Agreement,
++// no honest equivocation, the lock lemma, LP-1..LP-7). No progress is required (RISK-24); the test logs
++// whether the honest cores decide.
++func TestLP_AC03c_ConflictingByzantinePrevoteSafety(t *testing.T) {
++	var counts lpCounts
++	n := newLPNet(t, 0, 1, &counts)
++	v, w := n.blocks.get(1, 1), n.blocks.get(1, 2)
++	n.start()
++	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, v), 1)
++	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, w), 2, 3)
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, v.val), 1)
++	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, w.val), 2, 3)
++	n.byzSendAll(lpVoteIn(types.KindPrecommit, 1, 0, 0, types.Value{}), 1, 2, 3)
++	n.settleSafety(1, 400)
++	t.Logf("LP-C-22 schedule: all honest cores decided: %v; decisions %v; highest round %d; lock rounds of cores 1, 2, 3: %d %d %d; Byzantine messages kept differently by two cores: %v",
++		n.decided(1), lpRounds(n.decs), n.maxRound(),
++		n.nodes[1].m.lockedRound, n.nodes[2].m.lockedRound, n.nodes[3].m.lockedRound, n.accEquivocated[1])
++	if !n.accEquivocated[1] {
++		t.Error("the schedule does not make two honest cores keep different Byzantine votes (setup wrong)")
++	}
+ }
+ 
+ // AC-04 (b): fork attempt against a lock (line 23). Byzantine validator 1 is
+diff --git a/internal/consensus/lockprops_net_test.go b/internal/consensus/lockprops_net_test.go
+index 502ee51..cf7dc44 100644
+--- a/internal/consensus/lockprops_net_test.go
++++ b/internal/consensus/lockprops_net_test.go
+@@ -99,6 +99,16 @@ type lpNet struct {
+ 	decRound1     int // decisions in a round >= 1
+ 	decAfterEquiv int // decisions after the Byzantine validator sent two different proposals or votes for one (h, r, kind)
+ 
++	// accByz are the values of the Byzantine validator that honest cores accepted (kept, by the oracle model of
++	// the accepted input) for (height, round, kind). Two values for one key: two honest cores accepted different
++	// Byzantine messages of one (h, r, kind) (LP-R1-06, T-05).
++	accByz          map[[3]int32][]types.Value
++	accEquivocated  map[types.Height]bool
++	decAfterAccEqui int // decisions at a height after two honest cores accepted different Byzantine messages of one (h, r, kind)
++
++	earlyTimeouts int // unscheduled timeouts that the adversary gave (A-02)
++	earlyActed    int // of them, the timeouts after which the core acted
++
+ 	err error
+ }
+ 
+@@ -107,18 +117,35 @@ type lpNet struct {
+ func newLPNet(t *testing.T, byz int, maxH types.Height, counts *lpCounts) *lpNet {
+ 	n := &lpNet{t: t, vs: validators(4), nodes: map[int]*lpNode{}, byz: byz, maxH: maxH,
+ 		own: map[int][]ProposalIn{}, sent: map[lpSend]types.Value{}, seen: map[[2]int32][]types.Value{}, blocks: lpBlocks{},
+-		byzVals: map[[3]int32][]types.Value{}, equivocated: map[types.Height]bool{}}
++		byzVals: map[[3]int32][]types.Value{}, equivocated: map[types.Height]bool{},
++		accByz: map[[3]int32][]types.Value{}, accEquivocated: map[types.Height]bool{}}
+ 	for i := 0; i < 4; i++ {
+ 		if i == byz {
+ 			continue
+ 		}
+ 		m, _ := New(lpCfg, n.vs, types.ValidatorIndex(i), lpPorts{i}, nil)
+-		n.nodes[i] = &lpNode{m: m, o: newLPOracle(n.vs, types.ValidatorIndex(i), counts)}
++		o := newLPOracle(n.vs, types.ValidatorIndex(i), counts)
++		o.onAccept = n.accepted
++		n.nodes[i] = &lpNode{m: m, o: o}
+ 		n.ids = append(n.ids, i)
+ 	}
+ 	return n
+ }
+ 
++// accepted is the oracle callback for a kept proposal or vote. It records the values of the Byzantine validator.
++func (n *lpNet) accepted(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value) {
++	if int(from) != n.byz {
++		return
++	}
++	k := [3]int32{int32(h), int32(r), int32(kind)}
++	if !slices.Contains(n.accByz[k], val) {
++		n.accByz[k] = append(n.accByz[k], val)
++		if len(n.accByz[k]) >= 2 {
++			n.accEquivocated[h] = true
++		}
++	}
++}
++
+ func (n *lpNet) start() {
+ 	for _, i := range n.ids {
+ 		n.call(i, StartHeight{H: 1})
+@@ -217,6 +244,9 @@ func (n *lpNet) decide(d lpDecision) {
+ 	if n.equivocated[d.h] {
+ 		n.decAfterEquiv++
+ 	}
++	if n.accEquivocated[d.h] {
++		n.decAfterAccEqui++
++	}
+ 	n.decs = append(n.decs, d)
+ 	if err := lemma(n.sends, []lpDecision{d}); err != nil {
+ 		n.fail("%v", err)
+diff --git a/internal/consensus/lockprops_oracle_test.go b/internal/consensus/lockprops_oracle_test.go
+index 188f543..b05aa70 100644
+--- a/internal/consensus/lockprops_oracle_test.go
++++ b/internal/consensus/lockprops_oracle_test.go
+@@ -7,12 +7,15 @@ import (
+ 	"github.com/adverax/consensus/internal/types"
+ )
+ 
+-// Lock properties LP-1..LP-7 of lock-properties (goal r6, section "Acceptance
++// Lock properties LP-1..LP-7 of lock-properties (goal r7, section "Acceptance
+ // criteria"). One oracle checks them after each Handle call of an honest core.
+ // The oracle counts the votes from the accepted inputs, not from the core state.
+ // It reads the core state (the lock and the valid value) before and after each
+ // call. AC-01 (testing/quick), AC-02 (FuzzCoreSequence), AC-03 (random
+ // schedules) and AC-04 (named schedules) use it.
++//
++// Count of the line-29 prevote (lpCounts.line29): a prevote id(w) over an actual
++// lock, that is 0 <= lockedRound <= vr and lockedValue != w (goal r7, AC-01).
+ 
+ var (
+ 	lpSeed  = flag.Int64("lp.seed", 20261211, "master seed of the AC-01 property test (testing/quick)")
+@@ -36,7 +39,7 @@ type lpCounts struct {
+ 	lockSet    int // lock -1 -> r
+ 	lockMoved  int // lock moved to a different block in a higher round
+ 	nilLock    int // nil prevote because of the lock (line 23 or 29 false)
+-	line29     int // prevote id(w) by line 29 with -1 <= lockedRound <= vr and lockedValue != w; lockedRound >= 0
++	line29     int // prevote id(w) by line 29 over a lock: 0 <= lockedRound <= vr and lockedValue != w
+ 	newHeights int // accepted StartHeight after the first
+ }
+ 
+@@ -87,6 +90,10 @@ type lpOracle struct {
+ 	props   map[types.Round]lpProp  // accepted proposals of the height
+ 	sent    map[voteKey]bool        // own sends of the height; a proposal has the kind KindProposal
+ 	hashes  map[*types.Block]types.Value
++
++	// onAccept, if set, sees each kept vote and proposal (the first one for its key) with its value.
++	// A proposal has the kind KindProposal and the proposer as sender.
++	onAccept func(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value)
+ }
+ 
+ func newLPOracle(vs types.ValidatorSet, self types.ValidatorIndex, counts *lpCounts) *lpOracle {
+@@ -135,6 +142,9 @@ func (o *lpOracle) accept(in Input) bool {
+ 		}
+ 		if _, dup := o.props[p.Round]; !dup && in.Block.Hash() == p.Value {
+ 			o.props[p.Round] = lpProp{vr: p.ValidRound, hash: p.Value, valid: lpValid(in.Block)}
++			if o.onAccept != nil {
++				o.onAccept(o.h, p.Round, types.KindProposal, p.Validator, types.ValueOf(p.Value))
++			}
+ 		}
+ 	case VoteIn:
+ 		v := in.Vote.Vote
+@@ -144,6 +154,9 @@ func (o *lpOracle) accept(in Input) bool {
+ 		}
+ 		if k := (voteKey{v.Round, v.Kind, v.Validator}); !o.has(k) {
+ 			o.votes[k] = v.Value
++			if o.onAccept != nil {
++				o.onAccept(o.h, v.Round, v.Kind, v.Validator, v.Value)
++			}
+ 		}
+ 	}
+ 	return false
+diff --git a/internal/consensus/lockprops_sched_test.go b/internal/consensus/lockprops_sched_test.go
+index fd69118..8244ca0 100644
+--- a/internal/consensus/lockprops_sched_test.go
++++ b/internal/consensus/lockprops_sched_test.go
+@@ -24,8 +24,10 @@ const (
+ 
+ type lpAdv struct {
+ 	rng                   *rand.Rand
++	rngEarly              *rand.Rand // its own stream: the other choices keep their sequence
+ 	byz                   int
+ 	pByz, pTimeout, pDrop int  // percent of the steps
++	pEarly                int  // percent of the steps that first give an unscheduled timeout (A-02)
+ 	fifo                  bool // deliver mostly the oldest held message
+ }
+ 
+@@ -37,20 +39,40 @@ func runSchedule(t *testing.T, seed uint64, counts *lpCounts) *lpNet {
+ 	adv := &lpAdv{rng: rng, byz: byz,
+ 		pByz: []int{5, 15, 30}[rng.IntN(3)], pTimeout: []int{3, 10, 25}[rng.IntN(3)], pDrop: []int{0, 3, 10}[rng.IntN(3)],
+ 		fifo: rng.IntN(2) == 0}
++	adv.rngEarly = rand.New(rand.NewPCG(seed, 31))
++	adv.pEarly = []int{0, 5, 15}[adv.rngEarly.IntN(3)]
+ 	n.start()
+ 	for step := 1; step <= lpSchedSteps && n.err == nil && !n.decided(n.maxH); step++ {
+ 		adv.step(n)
+ 		if n.err != nil {
+-			n.err = fmt.Errorf("seed %d step %d: %w; repeat: go test -run TestLP_AC03 -lp.sched=%d ./internal/consensus", seed, step, n.err, seed)
++			n.err = fmt.Errorf("seed %d step %d: %w; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=%d", seed, step, n.err, seed)
+ 		}
+ 	}
+ 	if err := n.endCheck(); err != nil && n.err == nil {
+-		n.err = fmt.Errorf("seed %d, end of the schedule: %w; repeat: go test -run TestLP_AC03 -lp.sched=%d ./internal/consensus", seed, err, seed)
++		n.err = fmt.Errorf("seed %d, end of the schedule: %w; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=%d", seed, err, seed)
+ 	}
+ 	return n
+ }
+ 
++// early gives an honest core a timeout of its current height, round and step that
++// the core did not schedule for that time (any step; A-02: timing is not a safety
++// assumption). The core fires it as a timeout that comes early, or ignores it.
++func (a *lpAdv) early(n *lpNet) {
++	c := n.ids[a.rngEarly.IntN(len(n.ids))]
++	m := n.nodes[c].m
++	in := TimeoutIn{H: m.Height(), R: m.round, Step: StepPropose + Step(a.rngEarly.IntN(3))}
++	k := len(n.steps)
++	n.call(c, in)
++	n.earlyTimeouts++
++	if len(n.steps) > k && len(n.steps[k].acts) > 0 {
++		n.earlyActed++
++	}
++}
++
+ func (a *lpAdv) step(n *lpNet) {
++	if a.pEarly > 0 && a.rngEarly.IntN(100) < a.pEarly && n.err == nil {
++		a.early(n)
++	}
+ 	switch x := a.rng.IntN(100); {
+ 	case x < a.pByz:
+ 		a.byzMessage(n)
+@@ -169,9 +191,9 @@ func TestLP_AC03_RandomSchedules(t *testing.T) {
+ 	if *lpSched > 0 {
+ 		first, last = uint64(*lpSched), uint64(*lpSched)
+ 	}
+-	t.Logf("AC-03: seeds %d..%d, up to %d steps each; repeat one: go test -run TestLP_AC03 -lp.sched=<seed> ./internal/consensus", first, last, lpSchedSteps)
++	t.Logf("AC-03: seeds %d..%d, up to %d steps each; repeat one: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=<seed>", first, last, lpSchedSteps)
+ 	var counts lpCounts
+-	var decRound1, decAfterEquiv, decisions int
++	var decRound1, decAfterEquiv, decAfterAccEqui, decisions, early, earlyActed int
+ 	var byz [4]int
+ 	for seed := first; seed <= last; seed++ {
+ 		n := runSchedule(t, seed, &counts)
+@@ -180,16 +202,28 @@ func TestLP_AC03_RandomSchedules(t *testing.T) {
+ 		}
+ 		decRound1 += n.decRound1
+ 		decAfterEquiv += n.decAfterEquiv
++		decAfterAccEqui += n.decAfterAccEqui
++		early += n.earlyTimeouts
++		earlyActed += n.earlyActed
+ 		decisions += len(n.decs)
+ 		byz[seed%4]++
+ 	}
+-	t.Logf("AC-03 counts: %v, decisions %d, in a round >= 1 %d, after a Byzantine equivocation %d, Byzantine index %v", counts, decisions, decRound1, decAfterEquiv, byz)
++	t.Logf("AC-03 counts: %v, decisions %d, in a round >= 1 %d, after the Byzantine validator sent an equivocation %d, "+
++		"after two honest cores accepted different Byzantine messages of one (h, r, kind) %d, "+
++		"unscheduled timeouts given %d (the core acted after %d), Byzantine index %v",
++		counts, decisions, decRound1, decAfterEquiv, decAfterAccEqui, early, earlyActed, byz)
+ 	if *lpSched > 0 {
+ 		return
+ 	}
+ 	if counts.lockSet == 0 || counts.lockMoved == 0 || counts.nilLock == 0 || counts.line29 == 0 || decRound1 == 0 || decAfterEquiv == 0 {
+ 		t.Errorf("non-vacuity: a count is 0")
+ 	}
++	if decAfterAccEqui == 0 {
++		t.Errorf("non-vacuity: no decision after two honest cores accepted different Byzantine messages of one (h, r, kind)")
++	}
++	if early == 0 || earlyActed == 0 {
++		t.Errorf("non-vacuity: no unscheduled timeout (%d), or no core acted after one (%d)", early, earlyActed)
++	}
+ 	for i, c := range byz {
+ 		if c == 0 {
+ 			t.Errorf("the Byzantine index %d never occurs", i)
+diff --git a/internal/consensus/lockprops_seq_test.go b/internal/consensus/lockprops_seq_test.go
+index 525ae80..9c68ad9 100644
+--- a/internal/consensus/lockprops_seq_test.go
++++ b/internal/consensus/lockprops_seq_test.go
+@@ -272,7 +272,7 @@ func runLPSequence(ch chooser, maxInputs int, twins bool, counts *lpCounts) erro
+ // AC-01: local lock properties (LP-1..LP-7) under random input sequences.
+ func TestLP_AC01_LocalLockProperties(t *testing.T) {
+ 	seed := *lpSeed
+-	t.Logf("AC-01: testing/quick, 1000 sequences, master seed %d; repeat: go test -run TestLP_AC01 -lp.seed %d ./internal/consensus", seed, seed)
++	t.Logf("AC-01: testing/quick, 1000 sequences, master seed %d; repeat: go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=%d", seed, seed)
+ 	var counts lpCounts
+ 	prop := func(s uint64) bool {
+ 		if err := runLPSequence(randChooser{rand.New(rand.NewPCG(s, 17))}, 150, false, &counts); err != nil {
+diff --git a/internal/sim/lockprops_sim_test.go b/internal/sim/lockprops_sim_test.go
+index 78c02b5..f33eaae 100644
+--- a/internal/sim/lockprops_sim_test.go
++++ b/internal/sim/lockprops_sim_test.go
+@@ -14,18 +14,21 @@ import (
+ // Byzantine node, n = 4.
+ //
+ // Parameters (A-04, recorded here):
+-//   - 60 fixed seeds (below), target height 3, time limit 40 s of virtual time;
+-//   - delay before GST in [1 ms, 1.5 s], loss rate 0.03 before GST, no loss after GST;
+-//   - GST = 12 s, delta = 20 ms;
+-//   - partitions before GST, each ends before the next starts: 2-2 {0,1}|{2,3} in
+-//     [1 s, 3 s); 1-3 {0}|{1,2,3} in [4 s, 6 s); 2-2 {0,2}|{1,3} in [7 s, 9 s); 1-3
+-//     {3}|{0,1,2} in [10 s, 11.5 s).
++//   - 60 fixed seeds (below), target height 6, time limit 40 s of virtual time;
++//   - delay before GST in [1 ms, 1.5 s], loss rate 0.005 before GST, no loss after GST;
++//   - GST = 8 s, delta = 20 ms;
++//   - partitions before GST, each ends before the next starts and each is short, so
++//     that a run does not stall at the first one (review LP-R1-01): 1-3 {0}|{1,2,3}
++//     in [1 s, 1.5 s) (the group of 3 keeps a quorum); 2-2 {0,1}|{2,3} in
++//     [3 s, 3.5 s); 1-3 {3}|{0,1,2} in [5 s, 5.5 s).
+ //
+ // Pass: each height that two nodes commit has the same block hash in them, no node
+-// error; a run can end with liveness (no retransmission, RISK-21: a cut partition
+-// leaves a node at a step with no timer, so most runs stop at the first partition
+-// and few heights commit; the Agreement check then covers few heights). Non-vacuity:
+-// the votes with a lock at round r at a height that no node commits in round r.
++// error; a run can end with liveness (no retransmission, RISK-21: a node that
++// misses messages can stay behind; the group of 3 goes on, so the nodes commit many
++// heights). The test logs the number of runs whose last virtual time reaches each
++// partition start and GST, the commits and the liveness ends, and fails if no run
++// reaches GST or if no run reaches one partition start. Non-vacuity: the votes with
++// a lock at round r at a height that no node commits in round r.
+ 
+ var lpSimSeeds = []uint64{
+ 	1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+@@ -36,20 +39,29 @@ var lpSimSeeds = []uint64{
+ 	1000, 4242, 31337, 99991, 1 << 20, 1 << 40, 7777, 8888, 123456, 987654,
+ }
+ 
++const lpSimTarget = 6
++
+ func lpSimFaults() Faults {
+ 	return Faults{
+-		Delay: Delay{Min: ms, Max: 1500 * ms}, HasGST: true, GST: 12 * time.Second, Delta: 20 * ms,
+-		PreLoss:   0.03,
++		Delay: Delay{Min: ms, Max: 1500 * ms}, HasGST: true, GST: 8 * time.Second, Delta: 20 * ms,
++		PreLoss:   0.005,
+ 		TimeLimit: 40 * time.Second,
+ 		Partitions: []Partition{
+-			{Groups: [][]int{{0, 1}, {2, 3}}, Start: 1 * time.Second, End: 3 * time.Second},
+-			{Groups: [][]int{{0}, {1, 2, 3}}, Start: 4 * time.Second, End: 6 * time.Second},
+-			{Groups: [][]int{{0, 2}, {1, 3}}, Start: 7 * time.Second, End: 9 * time.Second},
+-			{Groups: [][]int{{3}, {0, 1, 2}}, Start: 10 * time.Second, End: 11*time.Second + 500*ms},
++			{Groups: [][]int{{0}, {1, 2, 3}}, Start: 1 * time.Second, End: 1500 * ms},
++			{Groups: [][]int{{0, 1}, {2, 3}}, Start: 3 * time.Second, End: 3500 * ms},
++			{Groups: [][]int{{3}, {0, 1, 2}}, Start: 5 * time.Second, End: 5500 * ms},
+ 		},
+ 	}
+ }
+ 
++func partStarts(f Faults) []time.Duration {
++	var out []time.Duration
++	for _, p := range f.Partitions {
++		out = append(out, p.Start)
++	}
++	return out
++}
++
+ // lpLockVote is a vote that a node signs with a lock in its snapshot.
+ type lpLockVote struct {
+ 	node int
+@@ -89,7 +101,7 @@ func (r *lpSimRun) intent(node int, in wal.Intent) {
+ // lpSimOne runs one seed with the intent hook.
+ func lpSimOne(seed uint64) (*sim, Result, *lpSimRun) {
+ 	r := &lpSimRun{log: newRunLog(), last: map[[2]int]lpLastLock{}}
+-	s, res := runSimHook(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: lpSimFaults(), Observer: r.log.observe}, r.log.record, r.intent)
++	s, res := runSimHook(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: lpSimTarget, Faults: lpSimFaults(), Observer: r.log.observe}, r.log.record, r.intent)
+ 	return s, res, r
+ }
+ 
+@@ -108,7 +120,10 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
+ 		t.Fatalf("%d seeds, want at least 50", len(lpSimSeeds))
+ 	}
+ 	start := time.Now()
+-	var offRound, offRoundLocks, changes, liveness, decided, nonvacuousSeeds int
++	var offRound, offRoundLocks, changes, liveness, decided, nonvacuousSeeds, reachGST int
++	faults := lpSimFaults()
++	reachPart := make([]int, len(faults.Partitions))
++	maxHeight := 0
+ 	for _, seed := range lpSimSeeds {
+ 		s, res, r := lpSimOne(seed)
+ 		if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
+@@ -117,6 +132,20 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
+ 		if res.Failure == InvLiveness {
+ 			liveness++
+ 		}
++		// The last virtual time of the run (the time of the last event that the run processed).
++		for i, p := range faults.Partitions {
++			if s.now >= p.Start {
++				reachPart[i]++
++			}
++		}
++		if s.now >= faults.GST {
++			reachGST++
++		}
++		for _, h := range res.Heights {
++			if int(h) > maxHeight {
++				maxHeight = int(h)
++			}
++		}
+ 		agree(t, s) // each height that two nodes commit has the same block hash
+ 		for _, byHeight := range r.log.commits {
+ 			decided += len(byHeight)
+@@ -139,6 +168,16 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
+ 	if offRound == 0 {
+ 		t.Error("vacuous: no vote has a lock at a round that no node commits at that height")
+ 	}
++	if reachGST == 0 {
++		t.Error("no run reaches GST")
++	}
++	for i, n := range reachPart {
++		if n == 0 {
++			t.Errorf("no run reaches the start of partition %d (%v)", i, faults.Partitions[i].Start)
++		}
++	}
++	t.Logf("runs whose last virtual time reaches the start of each partition %v (starts %v) and GST %v: %d (of %d); highest height of a node at the end of a run %d",
++		reachPart, partStarts(faults), faults.GST, reachGST, len(lpSimSeeds), maxHeight)
+ 	t.Logf("%d seeds, %v: %d commits, %d runs ended with liveness; "+
+ 		"votes with a lock at a round that no node commits: %d (distinct node/height/round locks %d, in %d seeds); "+
+ 		"lock changes to a different block within one height (diagnostic): %d",
+@@ -153,7 +192,7 @@ func TestLP_AC05_RepeatedSeedAndHookDigest(t *testing.T) {
+ 	if !reflect.DeepEqual(a, b) {
+ 		t.Errorf("two runs of seed %d differ: %+v vs %+v", seed, a, b)
+ 	}
+-	_, c := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: lpSimFaults()}, nil)
++	_, c := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: lpSimTarget, Faults: lpSimFaults()}, nil)
+ 	if a.Digest != c.Digest || a.Events != c.Events {
+ 		t.Errorf("seed %d: the hook changes the digest or the event count", seed)
+ 	}

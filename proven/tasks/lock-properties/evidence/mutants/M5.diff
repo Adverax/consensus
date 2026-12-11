@@ -1,0 +1,13 @@
+diff --git a/internal/consensus/rules.go b/internal/consensus/rules.go
+index 5ca82a0..65bd66d 100644
+--- a/internal/consensus/rules.go
++++ b/internal/consensus/rules.go
+@@ -63,7 +63,7 @@ func (m *Machine) startRound(r types.Round, acts []Action) []Action {
+ 	m.lockRuleRun, m.prevoteTimeoutSet, m.precommitTimeoutSet = false, false, false
+ 	if Proposer(m.vs, m.h, r) == m.self { // line 14
+ 		var block types.Block
+-		if m.validBlock != nil { // lines 15-16
++		if false && m.validBlock != nil { // lines 15-16
+ 			block = *m.validBlock
+ 		} else {
+ 			block = m.ports.GetValue(m.h) // line 18

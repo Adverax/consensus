@@ -1,0 +1,14 @@
+diff --git a/internal/consensus/rules.go b/internal/consensus/rules.go
+index 5ca82a0..551ee98 100644
+--- a/internal/consensus/rules.go
++++ b/internal/consensus/rules.go
+@@ -115,8 +115,7 @@ func (m *Machine) lockRule(acts []Action) ([]Action, bool) {
+ 	m.lockRuleRun = true
+ 	block := e.block
+ 	if m.step == StepPrevote { // line 37
+-		m.lockedBlock, m.lockedRound = &block, m.round                          // lines 38-39
+-		m.step = StepPrecommit                                                  // line 41
++		m.step = StepPrecommit                                                 // line 41
+ 		acts = append(acts, m.vote(types.KindPrecommit, types.ValueOf(e.hash))) // line 40
+ 	}
+ 	m.validBlock, m.validRound = &block, m.round // lines 42-43
