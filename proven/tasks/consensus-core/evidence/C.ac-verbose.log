@@ -29,7 +29,7 @@
 === RUN   TestInv7and11_StartHeight
 --- PASS: TestInv7and11_StartHeight (0.00s)
 === RUN   TestProperty_SameInputsSameActions
---- PASS: TestProperty_SameInputsSameActions (0.02s)
+--- PASS: TestProperty_SameInputsSameActions (0.03s)
 === RUN   TestL36to43_AC06_LockRule
 === RUN   TestL36to43_AC06_LockRule/a_at_step_prevote
 === RUN   TestL36to43_AC06_LockRule/b_at_step_precommit
@@ -113,7 +113,7 @@
 === RUN   TestInv1_AC12a_Property
     property_test.go:80: testing/quick seed 20261211, 1000 sequences
     property_test.go:145: decisions 450, highest round 7
---- PASS: TestInv1_AC12a_Property (1.14s)
+--- PASS: TestInv1_AC12a_Property (2.34s)
 === RUN   TestInv4_AC12b_FirstVoteCountsOnly
 --- PASS: TestInv4_AC12b_FirstVoteCountsOnly (0.00s)
 === RUN   TestInv4_AC12c_InvalidInputs
@@ -203,7 +203,7 @@
     --- PASS: TestL55to56_AC10_RoundSkip/e_proposal_from_a_non_proposer (0.00s)
     --- PASS: TestL55to56_AC10_RoundSkip/f_MaxRound (0.00s)
 PASS
-ok  	github.com/adverax/consensus/internal/consensus	1.270s
+ok  	github.com/adverax/consensus/internal/consensus	2.601s
 === RUN   TestWriteAtomicBoundaries
 --- PASS: TestWriteAtomicBoundaries (0.00s)
 === RUN   TestWriteAtomicMutantsAreFound
@@ -269,13 +269,13 @@ ok  	github.com/adverax/consensus/internal/consensus	1.270s
 === RUN   TestAC04c_InvalidConfigRefused
 --- PASS: TestAC04c_InvalidConfigRefused (0.00s)
 === RUN   TestAC05_TimeLimit
---- PASS: TestAC05_TimeLimit (0.03s)
+--- PASS: TestAC05_TimeLimit (0.04s)
 === RUN   TestAC06_FaultRunDeterminism
---- PASS: TestAC06_FaultRunDeterminism (0.03s)
+--- PASS: TestAC06_FaultRunDeterminism (0.06s)
 === RUN   TestAC07_CrashRestart
---- PASS: TestAC07_CrashRestart (0.41s)
+--- PASS: TestAC07_CrashRestart (1.08s)
 === RUN   TestAC08_CrashDigest
---- PASS: TestAC08_CrashDigest (1.04s)
+--- PASS: TestAC08_CrashDigest (2.04s)
 === RUN   TestAC07_CrashDoesNotChangeEarlierLossReasons
 --- PASS: TestAC07_CrashDoesNotChangeEarlierLossReasons (0.00s)
 === RUN   TestAC07_CrashKeepsRecordsOfPartitionedRun
@@ -286,6 +286,13 @@ ok  	github.com/adverax/consensus/internal/consensus	1.270s
 --- PASS: TestAC07_CrashBeforeSameTimeEvents (0.00s)
 === RUN   TestAC04c_NaNOverflowAndTouchingRefused
 --- PASS: TestAC04c_NaNOverflowAndTouchingRefused (0.00s)
+=== RUN   TestRisk21Seed1328081LivenessFromSyncDiscard
+    risk21_test.go:20: node 0: height 3, SyncDiscards 58572
+    risk21_test.go:20: node 1: height 6896, SyncDiscards 0
+    risk21_test.go:20: node 2: height 6896, SyncDiscards 0
+    risk21_test.go:20: node 3: height 6896, SyncDiscards 0
+    risk21_test.go:22: failure "liveness", 200000 events
+--- PASS: TestRisk21Seed1328081LivenessFromSyncDiscard (11.61s)
 === RUN   TestAC13_OneSilentValidatorKeepsProgress
     safety_test.go:126: seed 1: commit rounds at the heights of proposer 3: [1 1]
     safety_test.go:126: seed 2: commit rounds at the heights of proposer 3: [1 1]
@@ -297,17 +304,17 @@ ok  	github.com/adverax/consensus/internal/consensus	1.270s
     safety_test.go:126: seed 42: commit rounds at the heights of proposer 3: [1 1]
     safety_test.go:126: seed 1000: commit rounds at the heights of proposer 3: [1 1]
     safety_test.go:126: seed 1099511627776: commit rounds at the heights of proposer 3: [1 1]
---- PASS: TestAC13_OneSilentValidatorKeepsProgress (0.10s)
+--- PASS: TestAC13_OneSilentValidatorKeepsProgress (0.25s)
 === RUN   TestAC15a_AgreementWithDelaysCrashAndRestart
     safety_test.go:209: over 10 seeds: 20 heights committed in round >= 1; 73 distinct nil-precommit frames (one per validator, height and round, rounds 0..15; each frame is counted once, not once per receiver); at least 0 locks on the committed block set in a round other than the commit round (lower bound: counts distinct precommit frames for the committed block only; a lock on a block that never commits is not seen) (RISK-09 diagnostic)
---- PASS: TestAC15a_AgreementWithDelaysCrashAndRestart (0.41s)
+--- PASS: TestAC15a_AgreementWithDelaysCrashAndRestart (0.81s)
 === RUN   TestAC15b_PartitionGivesNoCommitAndNilPrevotes
 --- PASS: TestAC15b_PartitionGivesNoCommitAndNilPrevotes (0.00s)
 === RUN   TestSmokeSeed42
     sim_test.go:26: seed 42: 267 events, digest e251557a1284266bef11137f4a94a4a639ce275e522968de83a80f8319756a8a
 --- PASS: TestSmokeSeed42 (0.01s)
 === RUN   TestDeterminismPair
---- PASS: TestDeterminismPair (0.06s)
+--- PASS: TestDeterminismPair (0.12s)
 === RUN   TestUnknownScenario
 --- PASS: TestUnknownScenario (0.00s)
 === RUN   TestDigestRecordsActions
@@ -316,15 +323,15 @@ ok  	github.com/adverax/consensus/internal/consensus	1.270s
     sim_test.go:134: records: propose 11 vote 81 other 0 schedule 33 fire 0 decide 40
 --- PASS: TestRunRecordsActions (0.01s)
 PASS
-ok  	github.com/adverax/consensus/internal/sim	2.339s
+ok  	github.com/adverax/consensus/internal/sim	16.283s
 === RUN   TestGenesisValidation
 --- PASS: TestGenesisValidation (0.00s)
 === RUN   TestLoadKey
 --- PASS: TestLoadKey (0.00s)
 === RUN   TestInProcessCluster
---- PASS: TestInProcessCluster (0.01s)
+--- PASS: TestInProcessCluster (0.03s)
 === RUN   TestStartBarrier
---- PASS: TestStartBarrier (0.63s)
+--- PASS: TestStartBarrier (0.64s)
 === RUN   TestBlockInterval
 --- PASS: TestBlockInterval (0.31s)
 === RUN   TestAC16_BlockIntervalKeepsRoundZero
@@ -340,8 +347,8 @@ ok  	github.com/adverax/consensus/internal/sim	2.339s
     runtime_test.go:490: height 3: commit rounds [0 0 0 0]
     runtime_test.go:490: height 4: commit rounds [0 0 0 0]
     runtime_test.go:490: height 5: commit rounds [0 0 0 0]
---- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.02s)
-    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.01s)
+--- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.03s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.02s)
     --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.01s)
 === RUN   FuzzParseGenesis
 === RUN   FuzzParseGenesis/seed#0
@@ -354,4 +361,4 @@ ok  	github.com/adverax/consensus/internal/sim	2.339s
 --- PASS: FuzzParseKey (0.00s)
     --- PASS: FuzzParseKey/seed#0 (0.00s)
 PASS
-ok  	github.com/adverax/consensus/internal/runtime	5.200s
+ok  	github.com/adverax/consensus/internal/runtime	5.285s

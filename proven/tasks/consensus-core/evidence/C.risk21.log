@@ -1,0 +1,9 @@
+=== RUN   TestRisk21Seed1328081LivenessFromSyncDiscard
+    risk21_test.go:20: node 0: height 3, SyncDiscards 58572
+    risk21_test.go:20: node 1: height 6896, SyncDiscards 0
+    risk21_test.go:20: node 2: height 6896, SyncDiscards 0
+    risk21_test.go:20: node 3: height 6896, SyncDiscards 0
+    risk21_test.go:22: failure "liveness", 200000 events
+--- PASS: TestRisk21Seed1328081LivenessFromSyncDiscard (293.30s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	294.531s

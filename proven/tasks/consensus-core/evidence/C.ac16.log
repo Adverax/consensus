@@ -11,8 +11,8 @@
     runtime_test.go:490: height 3: commit rounds [0 0 0 0]
     runtime_test.go:490: height 4: commit rounds [0 0 0 0]
     runtime_test.go:490: height 5: commit rounds [0 0 0 0]
---- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.08s)
-    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.04s)
+--- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.09s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.05s)
     --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.04s)
 === RUN   TestAC16_BlockIntervalKeepsRoundZero
 === RUN   TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s
@@ -27,9 +27,9 @@
     runtime_test.go:490: height 3: commit rounds [0 0 0 0]
     runtime_test.go:490: height 4: commit rounds [0 0 0 0]
     runtime_test.go:490: height 5: commit rounds [0 0 0 0]
---- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.08s)
-    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.04s)
-    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.04s)
+--- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.10s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.05s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.05s)
 === RUN   TestAC16_BlockIntervalKeepsRoundZero
 === RUN   TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s
     runtime_test.go:490: height 1: commit rounds [0 0 0 0]
@@ -43,8 +43,8 @@
     runtime_test.go:490: height 3: commit rounds [0 0 0 0]
     runtime_test.go:490: height 4: commit rounds [0 0 0 0]
     runtime_test.go:490: height 5: commit rounds [0 0 0 0]
---- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.06s)
-    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.04s)
-    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.02s)
+--- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.10s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.07s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.04s)
 PASS
-ok  	github.com/adverax/consensus/internal/runtime	13.387s
+ok  	github.com/adverax/consensus/internal/runtime	13.546s
