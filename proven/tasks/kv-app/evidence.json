@@ -27,114 +27,6 @@
       "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
     },
     {
-      "id": "C.race",
-      "kind": "check",
-      "command": "go test -race -count=1 ./...",
-      "commit": "ad77bca664140d02230c8d8878e78fa7810dbafd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.race.log",
-      "at": "2026-12-11T17:12:45.819Z",
-      "duration_ms": 73011,
-      "recorder": "proven-check",
-      "log_sha256": "bca032f7d553755c58e83e3ded742cd6b42b1a75b7e1bd0c81a8d6619516743a"
-    },
-    {
-      "id": "C.check",
-      "kind": "check",
-      "command": "make check",
-      "commit": "ad77bca664140d02230c8d8878e78fa7810dbafd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.check.log",
-      "at": "2026-12-11T17:14:02.313Z",
-      "duration_ms": 727,
-      "recorder": "proven-check",
-      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
-    },
-    {
-      "id": "C.fuzz-tx",
-      "kind": "security",
-      "command": "go test -run '^$' -fuzz '^FuzzDecodeTx$' -fuzztime 30s ./internal/app/",
-      "commit": "ad77bca664140d02230c8d8878e78fa7810dbafd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.fuzz-tx.log",
-      "at": "2026-12-11T17:14:22.032Z",
-      "duration_ms": 30563,
-      "recorder": "proven-check",
-      "log_sha256": "b87fd43e9771550578d663f2f820f04257b25d4e198e39963128f8ff6c5f7926"
-    },
-    {
-      "id": "C.demo",
-      "kind": "check",
-      "command": "make demo-smoke",
-      "commit": "ad77bca664140d02230c8d8878e78fa7810dbafd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.demo.log",
-      "at": "2026-12-11T17:14:56.765Z",
-      "duration_ms": 8033,
-      "recorder": "proven-check",
-      "log_sha256": "34b1a93cd5fae3383ffa44e9b44ac54091e131509373420600750a04bf18e115"
-    },
-    {
-      "id": "C.simfull",
-      "kind": "check",
-      "command": "make sim-full",
-      "commit": "ad77bca664140d02230c8d8878e78fa7810dbafd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.simfull.log",
-      "at": "2026-12-11T17:15:04.980Z",
-      "duration_ms": 1655,
-      "recorder": "proven-check",
-      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
-    },
-    {
-      "id": "C.vuln",
-      "kind": "security",
-      "command": "make vuln",
-      "commit": "ad77bca664140d02230c8d8878e78fa7810dbafd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.vuln.log",
-      "at": "2026-12-11T17:15:06.815Z",
-      "duration_ms": 1695,
-      "recorder": "proven-check",
-      "log_sha256": "8ab522a426c2484da7a6e5d139353b2b5e1d0945647a8ce0615f77d17d3d1614"
-    },
-    {
-      "id": "C.secrets",
-      "kind": "security",
-      "command": "make secrets",
-      "commit": "ad77bca664140d02230c8d8878e78fa7810dbafd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.secrets.log",
-      "at": "2026-12-11T17:15:08.699Z",
-      "duration_ms": 505,
-      "recorder": "proven-check",
-      "log_sha256": "ef4aec79c6d155418cfe0e86c003ec429b3e8bcb8626edfc23aecb6c81f1c8d2"
-    },
-    {
-      "id": "C.c04-base",
-      "kind": "check",
-      "command": "go test -count=1 -run '^TestC04Gen$' ./internal/sim -args -c04out=/Users/romanmiakotin/factory/consensus/bin/kvapp-c04/base2.txt",
-      "manifest": "sha256:2c34e11c3ea3b9cf4e7c370924376a4cfa76e38bfd025bcd4133795ca5f644bd",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.c04-base.log",
-      "at": "2026-12-11T17:35:41.213Z",
-      "duration_ms": 11010,
-      "recorder": "proven-check",
-      "log_sha256": "624eda677b9928120d2d08a06c7ef4308e52dcc81a6f7edc3580b20edc09bc59"
-    },
-    {
-      "id": "C.c04-cand",
-      "kind": "check",
-      "command": "go test -count=1 -run '^TestC04Gen$' ./internal/sim -args -c04out=/Users/romanmiakotin/factory/consensus/bin/kvapp-c04/cand2.txt",
-      "manifest": "sha256:6e87f910dab666cf116b8bb0c46dfe5643461aec7a27ba0c110cd988bcd36f62",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/C.c04-cand.log",
-      "at": "2026-12-11T17:35:52.461Z",
-      "duration_ms": 10909,
-      "recorder": "proven-check",
-      "log_sha256": "af4263a5c63b1ee114aff111f7c7a83e94cfda89e99cbaa7bf25551f470c7507"
-    },
-    {
       "id": "C.c04-base-patch",
       "kind": "check",
       "command": "git -C bin/c04-base diff",
@@ -356,8 +248,8 @@
     "approval": "mandate r10"
   },
   "candidate": {
-    "commit": "cd066c76cd2e19c94f2c91a81283e940230621b9",
-    "tree": "cc1750121cf40865792cedd6aaecf90802d6208f"
+    "commit": "d5f34fb9d62f3b96532573d4966f79da537654b4",
+    "tree": "264de924142c9ba682b04b44b6e975ecf2b97b02"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",
