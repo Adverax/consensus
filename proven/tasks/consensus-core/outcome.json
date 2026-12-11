@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "consensus-core",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-28", "RAT-29", "RAT-30", "RAT-31", "RAT-32", "RAT-33", "RAT-34", "RAT-35"],
+  "reason": "The consensus core contract (revision 4) passed the third independent contract review and is approved under the mandate; its agent decisions wait for owner ratification."
+}

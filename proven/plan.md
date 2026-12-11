@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 6 (mandate approved Q-068; run environment Q-069; permitted actions Q-073)
-Last updated: 2026-12-11, sim-faults delivery session 2
+Last updated: 2026-12-11, consensus-core issue session
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -13,7 +13,7 @@ Parked by: `OQ-` IDs, or `-`.
 | walking-skeleton | M0 | F-01, F-04, F-10, F-11, F-15, F-21 (parts); S-02, S-04 | - | done | - |
 | message-validation | M1 | F-04; S-F4 | walking-skeleton | done | - |
 | sim-faults | M1 | F-10; S-03, S-04, S-06, S-F5, S-F6 | walking-skeleton | done | - |
-| consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | planned | - |
+| consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | ready | - |
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | planned | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | planned | - |
 | kv-app | M3 | F-07; S-05 | chain-commit | planned | - |
@@ -40,9 +40,11 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | T-09 simulation check: a vote at height h+10^9 from a Byzantine sender gives no core input and no buffer entry, and the honest nodes keep their progress | message-validation (goal r3, non-goals) | byzantine-nodes | threat model T-09; RAT-17 |
 | T-01 / S-F4 simulation check: a Byzantine validator sends messages with bad signatures; the honest core gets no input from them and the honest state does not change | message-validation (goal r4, non-goals) | byzantine-nodes | threat model T-01; profile S-F4; RAT-17 |
 | T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
-| The runtime `-block-interval` pause (the node does not read frames for the interval after a commit) does not break rounds once timeout handlers change state | walking skeleton (RAT-12, owner note at ratification Q-078) | consensus-core | RAT-12, C1 inv. 9 |
+| The runtime `-block-interval` pause (the node does not read frames for the interval after a commit) does not break rounds once timeout handlers change state | walking skeleton (RAT-12, owner note at ratification Q-078) | consensus-core | RAT-12, C1 inv. 9 (taken: consensus-core goal r4 R-12, AC-16, A-07, RAT-34) |
+| Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
 
 ## Change history
+- 2026-12-11 — consensus-core `ready` (goal r4, issued under the mandate; contract review round 3 PASS; RAT-28..RAT-34); carried check consensus-core → wal-signguard (RAT-35); no sequence or dependency change.
 - 2026-12-11 — checkpoint M1 answered (Q-078); carried check for consensus-core (block-interval pause); no status change (M1 done, M2 planned).
 - 2026-12-11 — sim-faults `done` (candidate 4fdff55, last review round 2 PASS, full regression pass; contracts r15 §C11 RAT-27; ratification row in the owner queue).
 - 2026-12-10 — sim-faults `ready` (goal r5, issued under the mandate; RAT-18..RAT-25); S-06 added to its row as a reference (the contract cites S-06 through R-04); no scope, sequence or dependency change.
