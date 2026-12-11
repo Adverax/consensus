@@ -11,7 +11,8 @@ Contract: `goal.md` revision 3, ready; approval: mandate r10, issue rule, contra
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r17 (C1 inv. 4, inv. 6 sentence, `KnownVotes` comment; RAT-70; C2, C3, C4, C10 unchanged); threat model r10 (T-04, T-05, T-09; RAT-71); `design-note.md` (architect design, design review PASS); `proven/plan.md` §Carried checks (lock-properties → vote-conflicts in; RAT-80 out); consensus-core goal r4 and lock-properties goal r7 (texts superseded by C1 r17, history only)
 Base commit for delivery: 55463b6 (`main` at the issue session; code outside `proven/` = mempool merge 7014f67)
-Candidate: 1991146d5fc0532fae1fa9e10fff2d3b3ebeded7 (`factory/vote-conflicts`; checks committed in 7493761, no code change after 1991146)
+Candidate: 7300076506e7ebeec963543e84e63306a23541db (`factory/vote-conflicts`; review round 1 repairs, test files only; checks committed in 1e8c8a9)
+Previous candidate: 1991146d5fc0532fae1fa9e10fff2d3b3ebeded7 (code review round 1 CHANGES_REQUIRED)
 Linked risks: RISK-24 (response agreed by the owner, Q-089; applied by this task), RISK-29 (new; monitor; C-05), RISK-12 (reviewed), RISK-23 (test time, A-07)
 Open questions: none. Parked by: none.
 
@@ -47,6 +48,7 @@ Driver result of the previous session (issue session 005e72ae): coordinator clau
 | C.fuzz | `make fuzz FUZZTIME=30s` | 1991146 | 0 | pass (AC-09 b) |
 | C.scope | `git diff --exit-code --stat 55463b6 HEAD -- . ':!proven' ':!internal/consensus'` | 1991146 | 0 | empty (C-05, AC-14) |
 | C.mutants | M1..M11 one at a time, reverted (`evidence/mutants.md`); clean-tree check | 1991146 | 0 | all killed (AC-15) |
+The C.* rows above ran first on 1991146 and again with the same IDs on 7300076 (all exit 0; `internal/consensus` 37.97 s under `-race`). Added: BASE.time — `go test -race -count=1 ./internal/consensus` on worktree `bin/vc-base` at 55463b6, exit 0, 28.8 s (A-07: +9 s, limit 30 s). Mutants on 7300076: M1..M11 (M6a, M6b) all killed, diffs and logs in `evidence/mutants/` (VC-R1-03). Digest helper source: `evidence/simdigest-main.go.txt`, SHA-256 1f4bc6ee…c938 (VC-R1-04).
 Environment: macOS (darwin), local Go toolchain, Docker Desktop for the Linux steps. Changed tests with old and new assertions: `evidence/test-changes.md` (AC-13).
 
 ## History
