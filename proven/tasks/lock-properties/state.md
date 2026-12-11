@@ -10,7 +10,7 @@ Contract: `goal.md` revision 6, approval/source mandate r9, issue rule, contract
 Project profile revision / architecture baseline: r9 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r15 (C1 frozen; C2 retransmission rule); threat model r9 (T-04, T-05, T-10); skeleton.md §Proposed task sequence row 5, §Test strategy rows Property and Fuzz; ADR-0002 r4, ADR-0003 r2; consensus-core goal r4 (non-goals name this task)
 Base commit: 8db0addd293a51520540d40031317dda321390ba (`main` at delivery start; code outside `proven/` is equal to consensus-core candidate ddc37bd: `git diff --stat ddc37bd 8db0add -- . ':(exclude)proven'` is empty)
-Candidate: 9e602becf4a69f97847f258178d47310a7a24b84 (tree f1abb2c44fa45b021046dd02d9d73c62e38648d6; code = commit 7b7689b; earlier candidate a77bc6c)
+Candidate: 6ca52074bffdf8a397763c8e38a262831d2d8d90 (tree d8d0735a472ee04ac97387ddf3b8f25795ad9689; earlier candidates a77bc6c, 9e602be)
 Contract in effect: goal r7 (r6 plus a revision without material change, Q-087, RAT-44 pending)
 Machine record: `evidence.json` (base, contract 7, approval "mandate r9"; written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: none
@@ -50,8 +50,11 @@ Sequential, one writer (`proven:integrator`, Sonnet) in the integration checkout
 - Candidate a77bc6c: recorded checks C.* and full regression REG.* all exit 0 (commit 66a8b4c); review package 4df656e; code review round 1 CHANGES_REQUIRED (0 blocker, 1 major LP-R1-01, 4 minor; `review.md`).
 - Repair round 1 (integrator): commit 7b7689b (LP-R1-01 AC-05 parameters: 1–3, 2–2, 1–3 partitions, GST 8 s, target 6; 1329 commits, 23/60 runs reach GST; LP-R1-03 repeat commands; LP-R1-04 unscheduled timeouts; LP-R1-06 stricter count 1564; LP-R1-05 texts; LP-C-22 safety schedule `TestLP_AC03c_ConflictingByzantinePrevoteSafety`; AC-04 (a) X = proposer(1, 1), decisions in round 2) and 9e602be (mutant evidence M1–M6 on 7b7689b, all killed; note update).
 
+- Candidate 9e602be: C.* (also C.repeat-ac01/ac03) and REG.* all exit 0 (commit e6187fa); fuzz stall investigated read-only: Go engine minimization, not a hang or core defect (RISK-25); review package r2 9e677b3; code review round 2 CHANGES_REQUIRED (1 major LP-R2-01 seed not printed in AC-05; `review.md`).
+- Repair round 2 (integrator): commit 6ca5207 (AC-05 per-seed subtests, `-lp.simseed=N` repeat flag; timeout texts; note limit RISK-25). Mutant evidence stays on 7b7689b: the code changes after it are the AC-05 output form and comments only (to be confirmed by the round 3 reviewer).
+
 ## Evidence
-Candidate 9e602be: checks pending (re-run of C.* and REG.* with the same IDs).
+Candidate 6ca5207: checks pending (re-run of C.* and REG.* with the same IDs).
 
 ## Review and minimality
 Contract review rounds 1–5 in `review.md` §Contract review (round 5 PASS on r5).
