@@ -1,8 +1,8 @@
 # Project profile
 
 Status: approved
-Revision: 8
-Approval/source: r8 = r7 with the run budget 1000 USD, approved by the owner (Q-081, 2026-12-11). r7 = r6 plus a more exact wording of the factory session practice line (no material change; ratification RAT-26, pending). r6 = r5 plus `gofmt` in the Bash row and the factory session practice line of the mandate, approved by the owner (Q-073, 2026-12-10). r5 = r4 with one change, the run environment line of the factory mandate, as the owner selected it in Q-069 (2026-12-10); owner decision Q-069. r4 approved by the owner, Q-068 (OQ-39, 2026-12-10; sha256 8983eed1e7c70b8e3af511f1a859f3e689777f06be899583dfb12d158066d44d before this status change). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
+Revision: 9
+Approval/source: r9 = r8 with the fuzz times of the security baseline and the regression step `fuzz` (30 s per target in tasks; 5 min per target at checkpoints), approved by the owner (Q-083, 2026-12-11). r8 = r7 with the run budget 1000 USD, approved by the owner (Q-081, 2026-12-11). r7 = r6 plus a more exact wording of the factory session practice line (no material change; ratification RAT-26, pending). r6 = r5 plus `gofmt` in the Bash row and the factory session practice line of the mandate, approved by the owner (Q-073, 2026-12-10). r5 = r4 with one change, the run environment line of the factory mandate, as the owner selected it in Q-069 (2026-12-10); owner decision Q-069. r4 approved by the owner, Q-068 (OQ-39, 2026-12-10; sha256 8983eed1e7c70b8e3af511f1a859f3e689777f06be899583dfb12d158066d44d before this status change). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
 
 ## Owner communication
 Language of the conversation: Russian. Language of the documents: English (documents in `proven/`). Public repository documents (README, design doc, code comments, logs): English (Q-007).
@@ -143,7 +143,7 @@ Threat model: `proven/architecture/threat-model.md` (not made; stage 2)
 | Dependency vulnerabilities | `govulncheck ./...` | reachable known vulnerability, also in the stdlib | proposed (r3) |
 | Secret scanning | gitleaks on Git history and working tree (subcommand per pinned version) | one or more findings | proposed (r3) |
 | Stdlib guard (PC-13) | `go list -deps` filter for non-standard packages; no `go.sum` | any output, or a `go.sum` file | proposed (r3) |
-| Fuzzing of decoders | `go test -run='^$' -fuzz=<Target> -fuzztime=<T>`; 30 s per target between candidates, 5 min on the last candidate | one or more crashes | proposed (r3) |
+| Fuzzing of decoders | `go test -run='^$' -fuzz=<Target> -fuzztime=<T>`; 30 s per target in each task (between candidates and on the last candidate); 5 min per target at each factory checkpoint, run by the coordinator outside the factory sessions, before the owner answers (a crash reopens the task that owns the target) (Q-083) | one or more crashes | proposed (r3) |
 Tools are installed with `go install <pkg>@<pinned version>` outside `go.mod`; pins in Makefile variables (`proven/architecture/skeleton.md`).
 
 Exceptions (owner only): none
@@ -279,7 +279,7 @@ The steps of the full regression run (`proven-check regress`). Proposed in r3.
 | test-race | `go test -race ./...` | alone |
 | test-linux | `make test-linux` | alone |
 | sim-full | `make sim-full` | alone |
-| fuzz-long | `make fuzz FUZZTIME=5m` | alone |
+| fuzz | `make fuzz FUZZTIME=30s` | alone |
 | demo-smoke | `make demo-smoke` | alone |
 | compose-smoke | `make compose-smoke` | alone |
 
@@ -300,7 +300,7 @@ Standing delegation: the default classes of input contract section 2 — reversi
 Reserved for the owner (added items): new third-party dependencies (PC-13).
 Standing permissions: agents can install govulncheck, staticcheck and gitleaks. No environment variables with secrets (Q-024).
 Candidate identity exclusions: none
-Check baseline: none (new project)
+Check baseline: c2cf62e69f (r9: the done tasks before it — walking-skeleton, message-validation, sim-faults — passed the older, stricter step `fuzz-long` with 5 min per target; `proven-check` does not re-examine them against the new step table)
 Stale after: 7 days
 
 ## Factory mandate
@@ -327,7 +327,7 @@ Permitted actions:
 | Edit, Write | the checkout, not `.git/` and not protected paths | default |
 | Bash | `go build`, `go vet`, `gofmt`, `go test`, `go run`, `go list`, `go mod verify`, `go version`, `go install` (pinned tools only), `make check`, `make vuln`, `make secrets`, `make fuzz`, `make sim-full`, `make demo`, `make demo-smoke`, `make compose-smoke`, `make test-linux`, `make fscheck`, `make tools`, `docker compose`, `docker build`, `docker run`, `docker volume`, `gitleaks`, `staticcheck`, `govulncheck`, the `proven-check` commands; read-only Git; `git add`, `git commit`, `git switch -c`, `git worktree add`, `git merge` in the checkout | verification section |
 | Agent | `proven:*` agents | default |
-Factory session practice (driver rules, r6): the driver already permits read-only programs (`cat`, `head`, `tail`, `grep`, `wc`, `sort`, `date`, `sleep` and others) as plain commands. It denies shell variables, `~`, `for`/`until` loops, heredocs without a delimiter, `python3`, `sed -i` and reads outside the project. Wait for a long check (for example the regression run of about 50 minutes) with a plain `sleep 540` and read its output with the TaskOutput or BashOutput tool, never with a Read of the temporary output file. Edit files with the Edit tool. `SendMessage` is not available in factory sessions: start a new agent with the full brief. Keep the long checks to the end of the session: do not end the session while a check runs. Wait only with the plain command `sleep 540` (no path, no `timeout`, no `until`, no `ps` or `pgrep`), then read the output with TaskOutput or BashOutput; repeat until the check ends. Before the session ends: commit the task records on the task branch, write `proven/tasks/<task-id>/outcome.json`, and switch the checkout back to `main` (r7).
+Factory session practice (driver rules, r6): the driver already permits read-only programs (`cat`, `head`, `tail`, `grep`, `wc`, `sort`, `date`, `sleep` and others) as plain commands. It denies shell variables, `~`, `for`/`until` loops, heredocs without a delimiter, `python3`, `sed -i` and reads outside the project. Wait for a long check (for example the regression run of about 50 minutes) with a plain `sleep 540` and read its output with the TaskOutput or BashOutput tool, never with a Read of the temporary output file. Edit files with the Edit tool. `SendMessage` is not available in factory sessions: start a new agent with the full brief. Keep the long checks to the end of the session: do not end the session while a check runs. Run each check in the foreground with the Bash timeout 600000: `proven-check regress <task-id>` with the r9 step table ends within 10 minutes (if one step is longer, run the steps one at a time with `--step <name>`). Do not run a check in the background and do not try to wait for it: Claude Code blocks a foreground `sleep`, and the driver denies `Monitor` (r9). Before the session ends: commit the task records on the task branch, write `proven/tasks/<task-id>/outcome.json`, and switch the checkout back to `main` (r7).
 Permitted network: the downloads of the working boundaries (Go module proxy and checksum database, Docker Hub `golang` image, go.dev VERSION).
 Always denied as tool calls (a filter, not a sandbox; delivery policy section 13): `git push`, `git reset --hard`, `git clean`, deletion of branches and worktrees, production deployment, network access that the profile does not permit.
 Budget: run 1000 USD, session 40 USD
@@ -343,6 +343,7 @@ None. Stages 1 and 2 are complete; stage 3 is not applicable; the walking skelet
 Owner actions outside the profile: approve the redacted TZ before the first public push (OQ-23).
 Risk register: `proven/risks.md`. Open high-impact risks with agreed reduce responses: RISK-01, RISK-09, RISK-10, RISK-13, RISK-14, RISK-15 (RISK-18 closed by the walking skeleton). RISK-16 residual accepted by the owner (Q-053).
 ## Change history
+- r9 — fuzzing: 30 s per target in task regression runs (step `fuzz` replaces `fuzz-long`); 5 min per target at each factory checkpoint outside the factory (owner Q-083). Reason: a factory session cannot wait for a run of more than 10 minutes (Claude Code blocks foreground `sleep`; the driver denies `Monitor`); 13 targets × 5 min = 65 min. Practice line: run checks in the foreground (no background waits). Check baseline set to the last commit before r9 (c2cf62e69f). r8 sha256 before this change: b7f3ee8e88e5834100ce35ff4b21001ee9e37453e42902bd84666a4bab6278e1.
 - r8 — factory mandate budget: run 1000 USD (was 400), session 40 USD unchanged (owner Q-081). r7 sha256 before this change: 5abf4895be23f7556f8fab329544daa2d8f5cd3388b449879a2893ee791f2ee5.
 - r7 — factory session practice line: the exact wait command, and the end-of-session steps (outcome file, back to `main`), after the stop of run 2 (no material change; RAT-26). r6 sha256 before this change: a01a583785e3d6f63930ea0b2fb0d0bd2cb6b2d03bcd19577ec0b786833c8b18.
 - r6 — factory mandate: `gofmt` permitted; factory session practice line (how to wait for long checks within the driver rules) after the stop of run 1 (owner Q-073). r5 sha256 before this change: 5581606ba68c10068d79521cfe1937d67c6b42b3fe56725d6c7428925609f80d.
