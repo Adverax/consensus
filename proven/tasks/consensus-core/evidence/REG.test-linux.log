@@ -2,18 +2,18 @@ docker volume create consensus-gocache >/dev/null
 docker volume create consensus-fscheck >/dev/null
 docker run --rm -v "/Users/romanmiakotin/factory/consensus":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
 		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -race -count=1 ./...
-ok  	github.com/adverax/consensus/cmd/consensusctl	1.115s
-ok  	github.com/adverax/consensus/cmd/node	1.046s
-ok  	github.com/adverax/consensus/cmd/sim	2.910s
-ok  	github.com/adverax/consensus/internal/api	1.077s
+ok  	github.com/adverax/consensus/cmd/consensusctl	1.022s
+ok  	github.com/adverax/consensus/cmd/node	1.017s
+ok  	github.com/adverax/consensus/cmd/sim	1.536s
+ok  	github.com/adverax/consensus/internal/api	1.017s
 ?   	github.com/adverax/consensus/internal/app	[no test files]
-ok  	github.com/adverax/consensus/internal/archtest	10.667s
-ok  	github.com/adverax/consensus/internal/chain	1.063s
-ok  	github.com/adverax/consensus/internal/consensus	56.525s
-ok  	github.com/adverax/consensus/internal/node	14.489s
-ok  	github.com/adverax/consensus/internal/runtime	7.308s
-ok  	github.com/adverax/consensus/internal/sim	209.744s
-ok  	github.com/adverax/consensus/internal/sim/runner	9.273s
-ok  	github.com/adverax/consensus/internal/transport	1.724s
-ok  	github.com/adverax/consensus/internal/types	5.328s
-ok  	github.com/adverax/consensus/internal/wal	1.324s
+ok  	github.com/adverax/consensus/internal/archtest	2.283s
+ok  	github.com/adverax/consensus/internal/chain	1.012s
+ok  	github.com/adverax/consensus/internal/consensus	25.164s
+ok  	github.com/adverax/consensus/internal/node	6.496s
+ok  	github.com/adverax/consensus/internal/runtime	6.167s
+ok  	github.com/adverax/consensus/internal/sim	38.943s
+ok  	github.com/adverax/consensus/internal/sim/runner	3.000s
+ok  	github.com/adverax/consensus/internal/transport	1.442s
+ok  	github.com/adverax/consensus/internal/types	2.627s
+ok  	github.com/adverax/consensus/internal/wal	1.029s
