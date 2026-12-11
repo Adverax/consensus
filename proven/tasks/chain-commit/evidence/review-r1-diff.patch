@@ -1,0 +1,1496 @@
+diff --git a/internal/chain/chain.go b/internal/chain/chain.go
+index 7c61ee6..5d1aa2d 100644
+--- a/internal/chain/chain.go
++++ b/internal/chain/chain.go
+@@ -1,6 +1,5 @@
+-// Package chain holds the block store and the block checks. The walking
+-// skeleton has an in-memory store and a minimal check; the chain-commit task
+-// adds VerifyCommit and the full Valid rules, the storage task adds files.
++// Package chain holds the block store and the block checks: VerifyCommit and
++// the Valid rules of C10 (CheckBlock). The storage task adds block files.
+ package chain
+ 
+ import (
+@@ -13,17 +12,47 @@ import (
+ // ErrInvalidBlock is wrapped by the errors of CheckBlock.
+ var ErrInvalidBlock = errors.New("chain: invalid block")
+ 
++// VerifyCommit is the C10 VerifyCommit. It is true only if c.Height = h,
++// c.BlockHash = blockHash, c.Round is in 0..MaxRound, the entry indexes are
++// strictly ascending and each is in the set, the count is at least 2f+1, and
++// each signature is valid with the key of its index over the C3 precommit sign
++// bytes (chainID, kind 3, h, c.Round, Value = blockHash, index). It is pure
++// and does not panic.
++func VerifyCommit(vs types.ValidatorSet, chainID string, h types.Height, blockHash types.Hash, c types.Commit) bool {
++	if c.Height != h || c.BlockHash != blockHash || c.Round < 0 || c.Round > types.MaxRound ||
++		len(c.Sigs) < vs.Quorum() {
++		return false
++	}
++	for i, s := range c.Sigs { // the cheap checks come before the signatures
++		if int(s.Validator) >= vs.N() || (i > 0 && s.Validator <= c.Sigs[i-1].Validator) {
++			return false
++		}
++	}
++	for _, s := range c.Sigs {
++		key, _ := vs.Key(s.Validator)
++		sb, err := types.Vote{Kind: types.KindPrecommit, Height: h, Round: c.Round,
++			Value: types.ValueOf(blockHash), Validator: s.Validator}.SignBytes(chainID)
++		if err != nil || !types.VerifySig(key, sb, s.Sig) {
++			return false
++		}
++	}
++	return true
++}
++
+ // Expect holds what a block at the next height must match.
+ type Expect struct {
+-	ChainID   string
+-	Height    types.Height
+-	PrevHash  types.Hash // hash of block Height-1, or the genesis hash at height 1
+-	StateHash types.Hash // application state hash after the transactions
++	ChainID    string
++	Height     types.Height
++	PrevHash   types.Hash // hash of block Height-1, or the genesis hash at height 1
++	StateHash  types.Hash // application state hash after the transactions
++	Validators types.ValidatorSet
+ }
+ 
+-// CheckBlock is the minimal Valid of the skeleton: the header fields, and the
+-// body bound to the header (TxsHash, LastCommitHash). It does not verify the
+-// signatures of LastCommit (chain-commit task).
++// CheckBlock is the Valid of C10 for the next height: the header fields, the
++// body bound to the header (TxsHash, LastCommitHash), and at height 2 and
++// above VerifyCommit of LastCommit for the previous block. The StateHash is
++// compared with the application state hash (kv-app executes the transactions
++// first).
+ func CheckBlock(b types.Block, e Expect) error {
+ 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalidBlock, what) }
+ 	h := b.Header
+@@ -52,6 +81,9 @@ func CheckBlock(b types.Block, e Expect) error {
+ 	if b.LastCommit.Height != e.Height-1 || b.LastCommit.BlockHash != e.PrevHash {
+ 		return bad("last commit does not match the previous block")
+ 	}
++	if !VerifyCommit(e.Validators, e.ChainID, e.Height-1, e.PrevHash, b.LastCommit) {
++		return bad("last commit certificate")
++	}
+ 	return nil
+ }
+ 
+diff --git a/internal/chain/chain_test.go b/internal/chain/chain_test.go
+index 657e8f5..6453e27 100644
+--- a/internal/chain/chain_test.go
++++ b/internal/chain/chain_test.go
+@@ -11,7 +11,9 @@ import (
+ func valid2(t *testing.T) (types.Block, Expect) {
+ 	t.Helper()
+ 	prev := types.Hash{0xAA}
+-	c := types.Commit{Height: 1, Round: 0, BlockHash: prev}
++	// C-02: the commit holds real signatures now, because CheckBlock verifies them.
++	s := newVSet(4)
++	c := s.commit("c", 1, 0, prev, 0, 1, 2)
+ 	lch, err := c.Hash()
+ 	if err != nil {
+ 		t.Fatal(err)
+@@ -22,7 +24,7 @@ func valid2(t *testing.T) (types.Block, Expect) {
+ 		Txs:        txs,
+ 		LastCommit: c,
+ 	}
+-	return b, Expect{ChainID: "c", Height: 2, PrevHash: prev, StateHash: types.Hash{9}}
++	return b, Expect{ChainID: "c", Height: 2, PrevHash: prev, StateHash: types.Hash{9}, Validators: s.vs}
+ }
+ 
+ // relink recomputes LastCommitHash after a change of the commit, so that only
+diff --git a/internal/chain/valid_test.go b/internal/chain/valid_test.go
+new file mode 100644
+index 0000000..62ef1ee
+--- /dev/null
++++ b/internal/chain/valid_test.go
+@@ -0,0 +1,182 @@
++package chain
++
++// Tests of the Valid rules (CheckBlock) of task chain-commit: AC-04, T-11
++// "unit tests per field". Each case changes one field of a valid block.
++
++import (
++	"errors"
++	"fmt"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++var testState = types.Hash{9}
++
++// fixture is a stored chain of valid blocks with valid commits, and the Expect
++// of the next block. The commit of block h is made by the validators 0..2f
++// (at n = 7: 0..4) at the round h mod 3.
++type fixture struct {
++	s     *vset
++	store *MemStore
++	gen   types.Hash
++}
++
++func newFixture(t *testing.T, s *vset, stored int) *fixture {
++	t.Helper()
++	f := &fixture{s: s, gen: hashOf("genesis")}
++	f.store = NewMemStore(f.gen)
++	for h := types.Height(1); h <= types.Height(stored); h++ {
++		b := f.block(t, h, [][]byte{{byte(h)}})
++		c := s.commit(cid, h, types.Round(h%3), b.Hash(), seq(0, s.quorum())...)
++		if err := f.store.Append(b, c); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return f
++}
++
++// block is the valid block of height h on the stored chain (h = stored+1 for
++// the block under test).
++func (f *fixture) block(t *testing.T, h types.Height, txs [][]byte) types.Block {
++	t.Helper()
++	b := types.Block{
++		Header: types.Header{ChainID: cid, Height: h, PrevHash: f.store.LastHash(), TxsHash: types.TxsHash(txs), StateHash: testState},
++		Txs:    txs,
++	}
++	if h > 1 {
++		_, c, ok := f.store.Load(h - 1)
++		if !ok {
++			t.Fatalf("no stored commit of height %d", h-1)
++		}
++		b.LastCommit = c
++		bindLC(t, &b)
++	}
++	return b
++}
++
++func bindLC(t *testing.T, b *types.Block) {
++	t.Helper()
++	h, err := b.LastCommit.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
++	b.Header.LastCommitHash = h
++}
++
++func (f *fixture) expect() Expect {
++	h, _ := f.store.Height()
++	return Expect{ChainID: cid, Height: h + 1, PrevHash: f.store.LastHash(), StateHash: testState, Validators: f.s.vs}
++}
++
++func mustBeInvalid(t *testing.T, name string, b types.Block, e Expect) {
++	t.Helper()
++	var err error
++	func() {
++		defer func() {
++			if r := recover(); r != nil {
++				t.Fatalf("%s: CheckBlock panicked: %v", name, r)
++			}
++		}()
++		err = CheckBlock(b, e)
++	}()
++	if !errors.Is(err, ErrInvalidBlock) {
++		t.Errorf("H=%d %s: err %v, want ErrInvalidBlock", e.Height, name, err)
++	}
++}
++
++func TestCC_AC04_ValidRulesPerField(t *testing.T) {
++	for _, n := range []int{4, 7} {
++		s := newVSet(n)
++		for _, stored := range []int{0, 1, 3} { // next height 1, 2, 4
++			f := newFixture(t, s, stored)
++			e := f.expect()
++			good := f.block(t, e.Height, [][]byte{{1}, {2, 3}})
++			if err := CheckBlock(good, e); err != nil {
++				t.Fatalf("n=%d H=%d: the valid block is refused: %v", n, e.Height, err)
++			}
++			clone := func() types.Block {
++				b := good
++				b.Txs = append([][]byte(nil), good.Txs...)
++				b.LastCommit = cloneCommit(good.LastCommit)
++				return b
++			}
++			cases := map[string]func(*types.Block){
++				"chain id":                  func(b *types.Block) { b.Header.ChainID = "x" },
++				"height":                    func(b *types.Block) { b.Header.Height++ },
++				"height zero":               func(b *types.Block) { b.Header.Height = 0 },
++				"prev hash":                 func(b *types.Block) { b.Header.PrevHash[0] ^= 1 },
++				"transactions only":         func(b *types.Block) { b.Txs = append(b.Txs, []byte{4}) },
++				"transactions removed":      func(b *types.Block) { b.Txs = b.Txs[:1] },
++				"txs hash":                  func(b *types.Block) { b.Header.TxsHash[0] ^= 1 },
++				"state hash":                func(b *types.Block) { b.Header.StateHash[0] ^= 1 },
++				"last commit hash flipped":  func(b *types.Block) { b.Header.LastCommitHash[0] ^= 1 },
++				"last commit hash of empty": func(b *types.Block) { b.Header.LastCommitHash, _ = types.Commit{}.Hash() },
++			}
++			if e.Height == 1 {
++				cases["non-empty last commit"] = func(b *types.Block) { b.LastCommit = types.Commit{Height: 1} }
++				cases["valid commit as last commit"] = func(b *types.Block) {
++					b.LastCommit = s.commit(cid, 1, 0, hashOf("x"), seq(0, s.quorum())...)
++				}
++				cases["non-zero last commit hash"] = func(b *types.Block) { b.Header.LastCommitHash = types.Hash{1} }
++			} else {
++				cases["last commit hash is zero"] = func(b *types.Block) { b.Header.LastCommitHash = types.Hash{} }
++				cases["last commit changed, hash kept"] = func(b *types.Block) { b.LastCommit.Round++ }
++				cases["last commit empty"] = func(b *types.Block) { b.LastCommit = types.Commit{}; bindLC(t, b) }
++				cases["last commit height"] = func(b *types.Block) { b.LastCommit.Height++; bindLC(t, b) }
++				cases["last commit block hash"] = func(b *types.Block) { b.LastCommit.BlockHash[0] ^= 1; bindLC(t, b) }
++			}
++			for name, mut := range cases {
++				b := clone()
++				mut(&b)
++				mustBeInvalid(t, fmt.Sprintf("n=%d %s", n, name), b, e)
++			}
++			if e.Height == 1 {
++				continue
++			}
++			// The validator set is part of the rule: another set refuses the same block.
++			other := e
++			other.Validators = newVSet(n + 3).vs
++			mustBeInvalid(t, fmt.Sprintf("n=%d another validator set", n), good, other)
++			other.Validators = types.ValidatorSet{}
++			mustBeInvalid(t, fmt.Sprintf("n=%d empty validator set", n), good, other)
++
++			// A LastCommit that VerifyCommit refuses, with LastCommitHash bound to it.
++			prev := f.store.LastHash()
++			var unbound []string
++			for _, form := range forgeries(s, e.Height-1, prev) {
++				b := clone()
++				b.LastCommit = form.c
++				lch, err := form.c.Hash()
++				if err != nil { // the C10 encoding refuses it: no LastCommitHash can be bound
++					unbound = append(unbound, form.name)
++					b.Header.LastCommitHash, _ = good.LastCommit.Hash()
++					mustBeInvalid(t, fmt.Sprintf("n=%d %s (unbound)", n, form.name), b, e)
++					if _, err := b.Encode(); err == nil {
++						t.Errorf("n=%d %s: the block encodes", n, form.name)
++					}
++					continue
++				}
++				b.Header.LastCommitHash = lch
++				mustBeInvalid(t, fmt.Sprintf("n=%d %s", n, form.name), b, e)
++			}
++			if len(unbound) != 3 || !strings.HasPrefix(unbound[0], "b ") || !strings.HasPrefix(unbound[1], "c ") || !strings.HasPrefix(unbound[2], "c ") {
++				t.Errorf("n=%d: forms that the encoding refuses: %v, want the forms b and c", n, unbound)
++			}
++		}
++	}
++}
++
++// The checks of the block agree with VerifyCommit on a stored chain: the valid
++// block of each height passes, and one of its LastCommit forms that the
++// certificate rule refuses (2f entries) does not.
++func TestCC_AC04_LastCommitCountIsTheCertificateRule(t *testing.T) {
++	s := newVSet(7)
++	f := newFixture(t, s, 2)
++	e := f.expect()
++	b := f.block(t, e.Height, nil)
++	b.LastCommit.Sigs = b.LastCommit.Sigs[:len(b.LastCommit.Sigs)-1] // 2f entries
++	bindLC(t, &b)
++	mustBeInvalid(t, "2f entries", b, e)
++}
+diff --git a/internal/chain/verifycommit_test.go b/internal/chain/verifycommit_test.go
+new file mode 100644
+index 0000000..25cd16a
+--- /dev/null
++++ b/internal/chain/verifycommit_test.go
+@@ -0,0 +1,662 @@
++package chain
++
++// Tests of VerifyCommit (task chain-commit): AC-01, AC-02, AC-03. The
++// signatures are made with ed25519 directly over sign bytes that this file
++// builds from the C3 text, so that the tests do not depend on the helpers of
++// the code under test.
++
++import (
++	"crypto/ed25519"
++	"crypto/sha256"
++	"encoding/binary"
++	"fmt"
++	mrand "math/rand"
++	"math/rand/v2"
++	"os"
++	"strconv"
++	"testing"
++	"testing/quick"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++const cid = "cc-chain"
++
++// vset is a validator set with its keys. The keys come from fixed seeds (C-05).
++type vset struct {
++	n    int
++	keys []ed25519.PrivateKey
++	vs   types.ValidatorSet
++}
++
++func newVSet(n int) *vset {
++	s := &vset{n: n, vs: types.ValidatorSet{Keys: make([]types.PublicKey, n)}}
++	for i := range n {
++		seed := sha256.Sum256(fmt.Appendf(nil, "chain-commit-test-key/%d/%d", n, i))
++		k := ed25519.NewKeyFromSeed(seed[:])
++		s.keys = append(s.keys, k)
++		copy(s.vs.Keys[i][:], k.Public().(ed25519.PublicKey))
++	}
++	return s
++}
++
++func (s *vset) quorum() int { return 2*((s.n-1)/3) + 1 }
++
++// extraKey is a key outside the set (index n and above).
++func extraKey() ed25519.PrivateKey {
++	seed := sha256.Sum256([]byte("chain-commit-test-key/extra"))
++	return ed25519.NewKeyFromSeed(seed[:])
++}
++
++const (
++	kindPrevote   = 2
++	kindPrecommit = 3
++)
++
++// rawSign builds C3 sign bytes from the C3 text: domain, u16 chain ID length,
++// chain ID, kind, u64 height, u32 round, value (flag and hash), u16 index.
++func rawSign(chainID string, kind byte, h uint64, round uint32, value *types.Hash, idx uint16) []byte {
++	b := []byte("consensus.sig.v1")
++	b = binary.BigEndian.AppendUint16(b, uint16(len(chainID)))
++	b = append(b, chainID...)
++	b = append(b, kind)
++	b = binary.BigEndian.AppendUint64(b, h)
++	b = binary.BigEndian.AppendUint32(b, round)
++	if value == nil {
++		b = append(b, 0)
++	} else {
++		b = append(b, 1)
++		b = append(b, value[:]...)
++	}
++	return binary.BigEndian.AppendUint16(b, idx)
++}
++
++func sign(k ed25519.PrivateKey, sb []byte) (s types.Signature) {
++	copy(s[:], ed25519.Sign(k, sb))
++	return s
++}
++
++// precommit is the real signature of validator i for a precommit of (h, round, x).
++func (s *vset) precommit(i int, chainID string, h types.Height, round types.Round, x types.Hash) types.CommitSig {
++	return types.CommitSig{Validator: types.ValidatorIndex(i),
++		Sig: sign(s.keys[i], rawSign(chainID, kindPrecommit, uint64(h), uint32(round), &x, uint16(i)))}
++}
++
++// commit is a valid commit of (h, round, x) with the entries of idxs.
++func (s *vset) commit(chainID string, h types.Height, round types.Round, x types.Hash, idxs ...int) types.Commit {
++	c := types.Commit{Height: h, Round: round, BlockHash: x}
++	for _, i := range idxs {
++		c.Sigs = append(c.Sigs, s.precommit(i, chainID, h, round, x))
++	}
++	return c
++}
++
++func seq(from, to int) []int {
++	var out []int
++	for i := from; i < to; i++ {
++		out = append(out, i)
++	}
++	return out
++}
++
++func cloneCommit(c types.Commit) types.Commit {
++	c.Sigs = append([]types.CommitSig(nil), c.Sigs...)
++	return c
++}
++
++func hashOf(tag string) types.Hash { return sha256.Sum256([]byte(tag)) }
++
++// safeVerify calls VerifyCommit and reports a panic as a test failure.
++func safeVerify(t testing.TB, vs types.ValidatorSet, chainID string, h types.Height, x types.Hash, c types.Commit) (ok bool) {
++	t.Helper()
++	defer func() {
++		if r := recover(); r != nil {
++			t.Fatalf("VerifyCommit panicked: %v", r)
++		}
++	}()
++	return VerifyCommit(vs, chainID, h, x, c)
++}
++
++// oracle is VerifyCommit written again from the C10 text, with its own sign
++// bytes and ed25519 directly. The height range of C3 (height 1 and above) and
++// the chain ID length (1..64) are part of "valid over the C3 sign bytes".
++func oracle(vs types.ValidatorSet, chainID string, h types.Height, x types.Hash, c types.Commit) bool {
++	if c.Height != h || c.BlockHash != x || c.Round < 0 || h < 1 || len(chainID) < 1 || len(chainID) > 64 {
++		return false
++	}
++	n := len(vs.Keys)
++	prev := -1
++	for _, e := range c.Sigs {
++		idx := int(e.Validator)
++		if idx <= prev || idx >= n {
++			return false
++		}
++		prev = idx
++		sb := rawSign(chainID, kindPrecommit, uint64(h), uint32(c.Round), &x, uint16(e.Validator))
++		if !ed25519.Verify(vs.Keys[idx][:], sb, e.Sig[:]) {
++			return false
++		}
++	}
++	return len(c.Sigs) >= 2*((n-1)/3)+1
++}
++
++// ---- forged commits (AC-02, reused by AC-04) ---------------------------------
++
++type forged struct {
++	name string
++	c    types.Commit // a commit that VerifyCommit(vs, cid, h, x, c) must refuse
++}
++
++// forgeries returns the AC-02 (a)-(n) forms for the arguments (h, x). The
++// commit of each form is wrong in one way only.
++func forgeries(s *vset, h types.Height, x types.Hash) []forged {
++	const round = types.Round(3)
++	q := s.quorum()
++	base := func() types.Commit { return s.commit(cid, h, round, x, seq(0, q)...) }
++	var out []forged
++	add := func(name string, c types.Commit) { out = append(out, forged{name, c}) }
++
++	add("a 2f valid entries", s.commit(cid, h, round, x, seq(0, q-1)...))
++
++	dup := s.commit(cid, h, round, x, seq(0, q)...) // entries 0..q-1, then entry 1 again
++	dup.Sigs = append(dup.Sigs[:2:2], append([]types.CommitSig{dup.Sigs[1]}, dup.Sigs[2:]...)...)
++	add("b same index twice", dup)
++
++	desc := s.commit(cid, h, round, x, seq(0, s.n)...)
++	desc.Sigs[0], desc.Sigs[1] = desc.Sigs[1], desc.Sigs[0]
++	add("c descending pair", desc)
++	rev := s.commit(cid, h, round, x, seq(0, s.n)...)
++	for i, j := 0, len(rev.Sigs)-1; i < j; i, j = i+1, j-1 {
++		rev.Sigs[i], rev.Sigs[j] = rev.Sigs[j], rev.Sigs[i]
++	}
++	add("c descending all", rev)
++
++	for _, idx := range []int{s.n, 0xFFFF} {
++		d := base()
++		d.Sigs = append(d.Sigs, types.CommitSig{Validator: types.ValidatorIndex(idx),
++			Sig: sign(extraKey(), rawSign(cid, kindPrecommit, uint64(h), uint32(round), &x, uint16(idx)))})
++		add(fmt.Sprintf("d index %d with %d valid entries", idx, q), d)
++	}
++
++	add("e height + 1", s.commit(cid, h+1, round, x, seq(0, q)...))
++	eh := base()
++	eh.Height = h + 1 // field changed, signatures for h
++	add("e height field only", eh)
++	eh0 := base()
++	eh0.Height = 0
++	add("e height zero", eh0)
++
++	y := hashOf("other block")
++	add("f commit for another hash", s.commit(cid, h, round, y, seq(0, q)...))
++	fh := base()
++	fh.BlockHash = y // field changed, signatures for x
++	add("f block hash field only", fh)
++
++	for _, other := range []types.Round{0, 2, 4, 1 << 20} {
++		for _, which := range []string{"first", "last", "all but one"} {
++			c := base()
++			for i := range c.Sigs {
++				if which == "first" && i != 0 || which == "last" && i != len(c.Sigs)-1 || which == "all but one" && i == 0 {
++					continue
++				}
++				c.Sigs[i] = s.precommit(int(c.Sigs[i].Validator), cid, h, other, x)
++			}
++			add(fmt.Sprintf("g mixed rounds, %s entry at round %d", which, other), c)
++		}
++	}
++
++	bad := base()
++	bad.Sigs[1].Sig = sign(s.keys[1], rawSign(cid, kindPrevote, uint64(h), uint32(round), &x, 1))
++	add("h prevote signature", bad)
++
++	nilc := base()
++	nilc.Sigs[q-1].Sig = sign(s.keys[q-1], rawSign(cid, kindPrecommit, uint64(h), uint32(round), nil, uint16(q-1)))
++	add("i nil precommit", nilc)
++
++	wrong := base()
++	wrong.Sigs[1].Sig = s.precommit(2, cid, h, round, x).Sig // the signature of validator 2 in the entry of 1
++	add("j signature of another validator", wrong)
++	wrong2 := base()
++	wrong2.Sigs[1].Sig = sign(s.keys[2], rawSign(cid, kindPrecommit, uint64(h), uint32(round), &x, 1))
++	add("j key of another validator over own sign bytes", wrong2)
++
++	add("k other chain ID", s.commit("other-chain", h, round, x, seq(0, q)...))
++
++	l := s.commit(cid, h, round, x, seq(0, s.n)...)
++	l.Sigs[s.n/2].Sig[10] ^= 0x01
++	add("l n entries, one signature changed", l)
++
++	add("m zero entries", types.Commit{Height: h, Round: round, BlockHash: x})
++	add("m nil entries and zero round", types.Commit{Height: h, BlockHash: x})
++	return out
++}
++
++// negRound is the AC-02 (n) form: round -1, signatures over the u32 form
++// 0xFFFFFFFF of that round, made with ed25519.Sign directly, so that only the
++// range rule of the round can refuse the commit.
++func negRound(s *vset, h types.Height, x types.Hash) types.Commit {
++	c := types.Commit{Height: h, Round: -1, BlockHash: x}
++	for i := range s.quorum() {
++		c.Sigs = append(c.Sigs, types.CommitSig{Validator: types.ValidatorIndex(i),
++			Sig: sign(s.keys[i], rawSign(cid, kindPrecommit, uint64(h), 0xFFFFFFFF, &x, uint16(i)))})
++	}
++	return c
++}
++
++func sets() []*vset { return []*vset{newVSet(4), newVSet(7)} }
++
++// ---- AC-01 -------------------------------------------------------------------
++
++func subsets(n, k int) [][]int {
++	var out [][]int
++	var rec func(from int, cur []int)
++	rec = func(from int, cur []int) {
++		if len(cur) == k {
++			out = append(out, append([]int(nil), cur...))
++			return
++		}
++		for i := from; i < n; i++ {
++			rec(i+1, append(cur, i))
++		}
++	}
++	rec(0, nil)
++	return out
++}
++
++func TestCC_AC01_ValidCommitsAreAccepted(t *testing.T) {
++	x := hashOf("block")
++	for _, s := range sets() {
++		subs := subsets(s.n, s.quorum())
++		if want := map[int]int{4: 4, 7: 21}[s.n]; len(subs) != want {
++			t.Fatalf("n=%d: %d subsets, want %d", s.n, len(subs), want)
++		}
++		subs = append(subs, seq(0, s.n)) // all n validators
++		for _, idxs := range subs {
++			for _, hr := range [][2]int{{1, 0}, {9, 4}, {1 << 40, int(types.MaxRound)}} {
++				h, r := types.Height(hr[0]), types.Round(hr[1])
++				if c := s.commit(cid, h, r, x, idxs...); !safeVerify(t, s.vs, cid, h, x, c) {
++					t.Errorf("n=%d entries %v height %d round %d: refused", s.n, idxs, h, r)
++				}
++			}
++		}
++	}
++}
++
++// ---- AC-02 -------------------------------------------------------------------
++
++func TestCC_AC02_ForgedCommitsAreRefused(t *testing.T) {
++	x, h := hashOf("block"), types.Height(7)
++	for _, s := range sets() {
++		if !safeVerify(t, s.vs, cid, h, x, s.commit(cid, h, 3, x, seq(0, s.quorum())...)) {
++			t.Fatalf("n=%d: the base commit of the forged forms is refused", s.n)
++		}
++		forms := forgeries(s, h, x)
++		if len(forms) < 25 {
++			t.Fatalf("n=%d: %d forms", s.n, len(forms))
++		}
++		for _, f := range forms {
++			if safeVerify(t, s.vs, cid, h, x, f.c) {
++				t.Errorf("n=%d, %s: accepted", s.n, f.name)
++			}
++		}
++		// (f), the second form: a correct c.blockHash and another blockHash argument.
++		good := s.commit(cid, h, 3, x, seq(0, s.quorum())...)
++		if safeVerify(t, s.vs, cid, h, hashOf("other block"), good) {
++			t.Errorf("n=%d, f block hash argument: accepted", s.n)
++		}
++		// (e), the argument form: a commit of height h for the argument h+1.
++		if safeVerify(t, s.vs, cid, h+1, x, good) {
++			t.Errorf("n=%d, e height argument: accepted", s.n)
++		}
++		// (k), the argument form: another chain ID in the argument.
++		if safeVerify(t, s.vs, "other-chain", h, x, good) {
++			t.Errorf("n=%d, k chain ID argument: accepted", s.n)
++		}
++		// (n) round -1.
++		if safeVerify(t, s.vs, cid, h, x, negRound(s, h, x)) {
++			t.Errorf("n=%d, n round -1: accepted", s.n)
++		}
++		// (o) control: the largest round.
++		if !safeVerify(t, s.vs, cid, h, x, s.commit(cid, h, types.MaxRound, x, seq(0, s.quorum())...)) {
++			t.Errorf("n=%d, o MaxRound: refused", s.n)
++		}
++	}
++}
++
++// (n) must be refused only by the round range rule: the same commit with the
++// round 0 and signatures over round 0 is accepted, so the signatures of the
++// negative round are well formed.
++func TestCC_AC02n_OnlyTheRoundRangeRefuses(t *testing.T) {
++	x, h := hashOf("block"), types.Height(7)
++	for _, s := range sets() {
++		neg := negRound(s, h, x)
++		for _, e := range neg.Sigs {
++			sb := rawSign(cid, kindPrecommit, uint64(h), 0xFFFFFFFF, &x, uint16(e.Validator))
++			if !ed25519.Verify(s.vs.Keys[e.Validator][:], sb, e.Sig[:]) {
++				t.Fatalf("n=%d: signature of entry %d is not valid over the u32 form", s.n, e.Validator)
++			}
++		}
++		if safeVerify(t, s.vs, cid, h, x, neg) {
++			t.Errorf("n=%d: round -1 accepted", s.n)
++		}
++	}
++}
++
++// An empty and a one-key set, a negative height and an empty chain ID: no panic.
++func TestCC_AC02_DegenerateInputsDoNotPanic(t *testing.T) {
++	x := hashOf("block")
++	s := newVSet(4)
++	c := s.commit(cid, 7, 3, x, 0, 1, 2)
++	for name, vs := range map[string]types.ValidatorSet{"empty set": {}, "nil keys": {Keys: nil}, "one key": newVSet(1).vs} {
++		if safeVerify(t, vs, cid, 7, x, c) {
++			t.Errorf("%s: accepted", name)
++		}
++	}
++	if safeVerify(t, s.vs, "", 7, x, s.commit("", 7, 3, x, 0, 1, 2)) {
++		t.Error("empty chain ID: accepted")
++	}
++	if safeVerify(t, s.vs, cid, 0, x, s.commit(cid, 0, 3, x, 0, 1, 2)) {
++		t.Error("height 0: accepted")
++	}
++	var zero types.Commit
++	if safeVerify(t, s.vs, cid, 0, types.Hash{}, zero) {
++		t.Error("zero commit: accepted")
++	}
++}
++
++// ---- AC-03 -------------------------------------------------------------------
++
++func quickCfg(t testing.TB, count int) *quick.Config {
++	seed := time.Now().UnixNano()
++	if v := os.Getenv("QUICK_SEED"); v != "" {
++		p, err := strconv.ParseInt(v, 10, 64)
++		if err != nil {
++			t.Fatalf("bad QUICK_SEED: %v", err)
++		}
++		seed = p
++	}
++	t.Logf("testing/quick seed=%d (repeat with QUICK_SEED=%d); a failing input is a generator seed", seed, seed)
++	return &quick.Config{MaxCount: count, Rand: mrand.New(mrand.NewSource(seed))}
++}
++
++func checkSeeds(t *testing.T, count int, f func(r *rand.Rand) bool) {
++	t.Helper()
++	err := quick.Check(func(seed uint64) bool {
++		return f(rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)))
++	}, quickCfg(t, count))
++	if err != nil {
++		t.Fatal(err)
++	}
++}
++
++func randHash(r *rand.Rand) (h types.Hash) {
++	for i := range h {
++		h[i] = byte(r.Uint32())
++	}
++	return h
++}
++
++func randSig(r *rand.Rand) (s types.Signature) {
++	for i := range s {
++		s[i] = byte(r.Uint32())
++	}
++	return s
++}
++
++// randHeight is a height of 1 and above, with the edges over-represented.
++func randHeight(r *rand.Rand) types.Height {
++	switch r.IntN(8) {
++	case 0:
++		return 1
++	case 1:
++		return types.Height(1<<64 - 1)
++	}
++	return types.Height(1 + r.Uint64N(1<<63))
++}
++
++// randRound is a round in 0..MaxRound, with the edges over-represented.
++func randRound(r *rand.Rand) types.Round {
++	switch r.IntN(8) {
++	case 0:
++		return 0
++	case 1:
++		return types.MaxRound
++	}
++	return types.Round(r.Uint32() >> 1)
++}
++
++// randSubset returns a sorted subset of 0..n-1 with at least k entries.
++func randSubset(r *rand.Rand, n, k int) []int {
++	size := k + r.IntN(n-k+1)
++	perm := r.Perm(n)[:size]
++	in := make([]bool, n)
++	for _, i := range perm {
++		in[i] = true
++	}
++	var out []int
++	for i, ok := range in {
++		if ok {
++			out = append(out, i)
++		}
++	}
++	return out
++}
++
++func randValid(r *rand.Rand, s *vset) (types.Height, types.Hash, types.Commit) {
++	h, x := randHeight(r), randHash(r)
++	return h, x, s.commit(cid, h, randRound(r), x, randSubset(r, s.n, s.quorum())...)
++}
++
++const (
++	ac03aCount = 1000 // A-03: commits per validator set in (a) and (c)
++	// A-03: commits per validator set in (b). The goal asks for 16; the 60 s
++	// budget of all AC-03 tests under -race (RISK-23) lowers it (floor 4, A-03):
++	// 16 commits took about 90 s, 8 took 54 s for all AC-03 tests (too near
++	// the limit when other packages run at the same time).
++	ac03bCount = 6
++)
++
++func TestCC_AC03a_RandomValidCommitsAreAccepted(t *testing.T) {
++	for _, s := range sets() {
++		checkSeeds(t, ac03aCount, func(r *rand.Rand) bool {
++			h, x, c := randValid(r, s)
++			return safeVerify(t, s.vs, cid, h, x, c)
++		})
++	}
++}
++
++func flipHash(h types.Hash, bit int) types.Hash { h[bit/8] ^= 1 << (bit % 8); return h }
++
++// TestCC_AC03b: each single-bit change of one commit field or argument is refused.
++func TestCC_AC03b_EverySingleBitFlipIsRefused(t *testing.T) {
++	for _, s := range sets() {
++		flips := 0
++		checkSeeds(t, ac03bCount, func(r *rand.Rand) bool {
++			h, x, c := randValid(r, s)
++			if !safeVerify(t, s.vs, cid, h, x, c) {
++				t.Errorf("n=%d: the unchanged commit is refused", s.n)
++				return false
++			}
++			ok := true
++			check := func(what string, h types.Height, x types.Hash, c types.Commit) {
++				flips++
++				if safeVerify(t, s.vs, cid, h, x, c) {
++					t.Errorf("n=%d: accepted after a flip of %s", s.n, what)
++					ok = false
++				}
++			}
++			for b := range 64 {
++				m := cloneCommit(c)
++				m.Height ^= 1 << b
++				check(fmt.Sprintf("height bit %d", b), h, x, m)
++				check(fmt.Sprintf("height argument bit %d", b), h^(1<<b), x, c)
++			}
++			for b := range 32 {
++				m := cloneCommit(c)
++				m.Round ^= 1 << b
++				check(fmt.Sprintf("round bit %d", b), h, x, m)
++			}
++			for b := range 256 {
++				m := cloneCommit(c)
++				m.BlockHash = flipHash(m.BlockHash, b)
++				check(fmt.Sprintf("block hash bit %d", b), h, x, m)
++				check(fmt.Sprintf("block hash argument bit %d", b), h, flipHash(x, b), c)
++			}
++			for i := range c.Sigs {
++				for b := range 16 {
++					m := cloneCommit(c)
++					m.Sigs[i].Validator ^= 1 << b
++					check(fmt.Sprintf("entry %d index bit %d", i, b), h, x, m)
++				}
++				for b := range 512 {
++					m := cloneCommit(c)
++					m.Sigs[i].Sig[b/8] ^= 1 << (b % 8)
++					check(fmt.Sprintf("entry %d signature bit %d", i, b), h, x, m)
++				}
++			}
++			return ok
++		})
++		t.Logf("n=%d: %d single-bit flips refused", s.n, flips)
++	}
++}
++
++// mutate changes a valid commit (and the arguments) in one random way.
++func mutate(r *rand.Rand, s *vset, h *types.Height, x *types.Hash, c *types.Commit) {
++	pick := func() int { return r.IntN(len(c.Sigs)) }
++	resign := func(i int, chainID string, kind byte, hh uint64, round uint32, value *types.Hash) {
++		idx := c.Sigs[i].Validator
++		c.Sigs[i].Sig = sign(s.keys[int(idx)%s.n], rawSign(chainID, kind, hh, round, value, uint16(idx)))
++	}
++	other := randHash(r)
++	switch op := r.IntN(14); {
++	case op == 0 && len(c.Sigs) > 0: // drop an entry
++		i := pick()
++		c.Sigs = append(c.Sigs[:i:i], c.Sigs[i+1:]...)
++	case op == 1: // add an entry that is valid, if an index is free
++		have := map[int]bool{}
++		for _, e := range c.Sigs {
++			have[int(e.Validator)] = true
++		}
++		for i := range s.n {
++			if !have[i] {
++				c.Sigs = append(c.Sigs, s.precommit(i, cid, *h, c.Round, *x))
++				for j := len(c.Sigs) - 1; j > 0 && c.Sigs[j].Validator < c.Sigs[j-1].Validator; j-- {
++					c.Sigs[j], c.Sigs[j-1] = c.Sigs[j-1], c.Sigs[j]
++				}
++				return
++			}
++		}
++	case op == 2 && len(c.Sigs) > 0: // duplicate an entry
++		i := pick()
++		c.Sigs = append(c.Sigs[:i+1:i+1], append([]types.CommitSig{c.Sigs[i]}, c.Sigs[i+1:]...)...)
++	case op == 3 && len(c.Sigs) > 1: // swap two neighbours
++		i := r.IntN(len(c.Sigs) - 1)
++		c.Sigs[i], c.Sigs[i+1] = c.Sigs[i+1], c.Sigs[i]
++	case op == 4 && len(c.Sigs) > 0: // entry for another round
++		resign(pick(), cid, kindPrecommit, uint64(*h), uint32(randRound(r)), x)
++	case op == 5 && len(c.Sigs) > 0: // entry of another kind
++		if r.IntN(2) == 0 {
++			resign(pick(), cid, kindPrevote, uint64(*h), uint32(c.Round), x)
++		} else {
++			resign(pick(), cid, kindPrecommit, uint64(*h), uint32(c.Round), nil)
++		}
++	case op == 6 && len(c.Sigs) > 0: // entry for another hash
++		resign(pick(), cid, kindPrecommit, uint64(*h), uint32(c.Round), &other)
++	case op == 7 && len(c.Sigs) > 0: // entry for another chain ID
++		resign(pick(), "other-chain", kindPrecommit, uint64(*h), uint32(c.Round), x)
++	case op == 8 && len(c.Sigs) > 0: // another index
++		c.Sigs[pick()].Validator = types.ValidatorIndex(r.IntN(s.n + 3))
++	case op == 9 && len(c.Sigs) > 0: // another signature
++		if r.IntN(2) == 0 {
++			c.Sigs[pick()].Sig = randSig(r)
++		} else {
++			c.Sigs[pick()].Sig[r.IntN(64)] ^= byte(1 + r.IntN(255))
++		}
++	case op == 10: // other commit fields
++		switch r.IntN(3) {
++		case 0:
++			c.Height = randHeight(r)
++		case 1:
++			c.Round = types.Round(int32(r.Uint32()))
++		default:
++			c.BlockHash = other
++		}
++	case op == 11: // other arguments
++		if r.IntN(2) == 0 {
++			*h = randHeight(r)
++		} else {
++			*x = other
++		}
++	case op == 12: // an entry with an index outside the set
++		c.Sigs = append(c.Sigs, types.CommitSig{Validator: types.ValidatorIndex(s.n + r.IntN(0x10000-s.n)), Sig: randSig(r)})
++	}
++}
++
++// randomCommit has random field values, with indexes mostly in the set.
++func randomCommit(r *rand.Rand, s *vset) (types.Height, types.Hash, types.Commit) {
++	h, x := randHeight(r), randHash(r)
++	c := types.Commit{Height: randHeight(r), Round: types.Round(int32(r.Uint32())), BlockHash: randHash(r)}
++	if r.IntN(2) == 0 {
++		c.Height, c.BlockHash = h, x
++	}
++	for range r.IntN(s.n + 3) {
++		idx := r.IntN(s.n + 2)
++		if r.IntN(10) == 0 {
++			idx = r.IntN(0x10000)
++		}
++		c.Sigs = append(c.Sigs, types.CommitSig{Validator: types.ValidatorIndex(idx), Sig: randSig(r)})
++	}
++	return h, x, c
++}
++
++func TestCC_AC03c_MixedGeneratorMatchesTheOracle(t *testing.T) {
++	for _, s := range sets() {
++		var yes, no int
++		checkSeeds(t, ac03aCount, func(r *rand.Rand) bool {
++			var h types.Height
++			var x types.Hash
++			var c types.Commit
++			if r.IntN(6) == 0 {
++				h, x, c = randomCommit(r, s)
++			} else {
++				h, x, c = randValid(r, s)
++				for range r.IntN(4) { // 0 changes: a valid commit
++					mutate(r, s, &h, &x, &c)
++				}
++			}
++			got, want := safeVerify(t, s.vs, cid, h, x, c), oracle(s.vs, cid, h, x, c)
++			if got {
++				yes++
++			} else {
++				no++
++			}
++			if got != want {
++				t.Errorf("n=%d: VerifyCommit %v, oracle %v (height %d round %d entries %d)", s.n, got, want, c.Height, c.Round, len(c.Sigs))
++			}
++			return got == want
++		})
++		t.Logf("n=%d: %d true, %d false", s.n, yes, no)
++		if yes < 1 || no < 1 {
++			t.Errorf("n=%d: vacuous generator (%d true, %d false)", s.n, yes, no)
++		}
++	}
++}
++
++// The oracle agrees with VerifyCommit on the AC-02 forms.
++func TestCC_AC03_OracleRefusesTheForgeries(t *testing.T) {
++	x, h := hashOf("block"), types.Height(7)
++	for _, s := range sets() {
++		for _, f := range forgeries(s, h, x) {
++			if oracle(s.vs, cid, h, x, f.c) {
++				t.Errorf("n=%d, %s: the oracle accepts", s.n, f.name)
++			}
++		}
++		if oracle(s.vs, cid, h, x, negRound(s, h, x)) {
++			t.Errorf("n=%d: the oracle accepts round -1", s.n)
++		}
++		if !oracle(s.vs, cid, h, x, s.commit(cid, h, 3, x, seq(0, s.quorum())...)) {
++			t.Errorf("n=%d: the oracle refuses a valid commit", s.n)
++		}
++	}
++}
+diff --git a/internal/consensus/chaincommit_test.go b/internal/consensus/chaincommit_test.go
+new file mode 100644
+index 0000000..b464621
+--- /dev/null
++++ b/internal/consensus/chaincommit_test.go
+@@ -0,0 +1,129 @@
++package consensus
++
++// AC-06 of task chain-commit (R-03): the commit of each Decide that the core
++// returns is accepted by VerifyCommit (C10), has Commit.round = Decide.R, and
++// holds only precommits of round R for hash(Block) that the core received.
++// All votes carry real signatures.
++
++import (
++	"testing"
++
++	chn "github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// feeder records the signature of each precommit that it gives to the core.
++type feeder struct {
++	c    *tc
++	sent map[voteKey]types.Signature
++}
++
++func newFeeder(c *tc) *feeder { return &feeder{c: c, sent: map[voteKey]types.Signature{}} }
++
++func (f *feeder) precommit(r types.Round, from int, val types.Value) []Action {
++	f.c.t.Helper()
++	in := voteIn(f.c.t, types.KindPrecommit, 1, r, from, val)
++	f.sent[voteKey{r, types.KindPrecommit, types.ValidatorIndex(from)}] = in.Vote.Sig
++	return f.c.m.Handle(in)
++}
++
++func (f *feeder) check(what string, acts []Action, r types.Round, b types.Block, wantEntries int) {
++	f.c.t.Helper()
++	ds := decidesOf(acts)
++	if len(ds) != 1 {
++		f.c.t.Fatalf("%s: want one Decide, got %+v", what, acts)
++	}
++	d := ds[0]
++	if d.H != 1 || d.R != r || d.Commit.Round != r {
++		f.c.t.Fatalf("%s: Decide H %d R %d, commit round %d, want round %d", what, d.H, d.R, d.Commit.Round, r)
++	}
++	if !chn.VerifyCommit(validators(4), chain, d.H, d.Block.Hash(), d.Commit) {
++		f.c.t.Fatalf("%s: VerifyCommit refuses the commit %+v", what, d.Commit)
++	}
++	if d.Block.Hash() != b.Hash() || len(d.Commit.Sigs) != wantEntries {
++		f.c.t.Fatalf("%s: block %x, %d entries, want block %x, %d entries", what, d.Block.Hash(), len(d.Commit.Sigs), b.Hash(), wantEntries)
++	}
++	for _, e := range d.Commit.Sigs {
++		sig, ok := f.sent[voteKey{r, types.KindPrecommit, e.Validator}]
++		if !ok || sig != e.Sig {
++			f.c.t.Fatalf("%s: entry of validator %d is not a precommit of round %d that the core received", what, e.Validator, r)
++		}
++	}
++}
++
++func TestCC_AC06_DecideCommitPassesVerifyCommit(t *testing.T) {
++	v := valOf(bv)
++	t.Run("a_lower_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		f := newFeeder(c)
++		c.prop(0, types.NoRound, bv)
++		f.precommit(0, 0, v)
++		f.precommit(0, 1, v)
++		c.toRound(1)
++		if c.m.round <= 0 {
++			t.Fatalf("round %d, want a round above 0", c.m.round)
++		}
++		// The same validators sent other votes in other rounds.
++		f.precommit(1, 0, nilV)
++		f.precommit(2, 1, valOf(bw))
++		f.precommit(3, 2, nilV)
++		f.check("lower", f.precommit(0, 2, v), 0, bv, 3)
++	})
++	t.Run("a_current_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		f := newFeeder(c)
++		c.lockIn(0, bv)
++		f.precommit(1, 0, nilV)
++		f.precommit(2, 1, valOf(bw))
++		f.precommit(3, 2, nilV)
++		f.precommit(0, 0, v)
++		f.precommit(0, 1, v)
++		if c.m.round != 0 {
++			t.Fatalf("round %d, want 0", c.m.round)
++		}
++		f.check("current", f.precommit(0, 2, v), 0, bv, 3)
++	})
++	t.Run("a_higher_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		f := newFeeder(c)
++		f.precommit(2, 0, v)
++		f.precommit(2, 1, v) // the skip to round 2
++		c.wantState("skip", StepPropose, 2)
++		c.prop(2, types.NoRound, bv)
++		// The same validators sent other votes in other rounds.
++		f.precommit(0, 0, nilV)
++		f.precommit(0, 1, valOf(bw))
++		f.precommit(1, 2, valOf(bx))
++		f.precommit(1, 0, nilV)
++		f.check("higher", f.precommit(2, 2, v), 2, bv, 3)
++	})
++	t.Run("b_precommits_before_the_proposal", func(t *testing.T) {
++		c := newCore(t, 3)
++		f := newFeeder(c)
++		f.precommit(1, 0, nilV)
++		f.precommit(2, 1, valOf(bw))
++		f.precommit(3, 2, nilV)
++		for _, from := range []int{0, 1, 2} {
++			f.precommit(0, from, v)
++		}
++		f.check("proposal last", c.prop(0, types.NoRound, bv), 0, bv, 3)
++	})
++	t.Run("b_fourth_precommit_before_the_proposal", func(t *testing.T) {
++		c := newCore(t, 3)
++		f := newFeeder(c)
++		f.precommit(1, 0, nilV)
++		for _, from := range []int{0, 1, 2, 3} {
++			f.precommit(0, from, v)
++		}
++		f.check("four precommits", c.prop(0, types.NoRound, bv), 0, bv, 4)
++	})
++	t.Run("b_higher_round_proposal_last", func(t *testing.T) {
++		c := newCore(t, 3)
++		f := newFeeder(c)
++		for _, from := range []int{0, 1, 2} {
++			f.precommit(2, from, v)
++		}
++		f.precommit(0, 3, nilV)
++		f.check("round 2", c.m.Handle(signedProposal(t, 1, 2, proposerOf(2), types.NoRound, bv)), 2, bv, 3)
++	})
++}
+diff --git a/internal/node/chaincommit_test.go b/internal/node/chaincommit_test.go
+new file mode 100644
+index 0000000..fc9d348
+--- /dev/null
++++ b/internal/node/chaincommit_test.go
+@@ -0,0 +1,125 @@
++package node
++
++// AC-05 of task chain-commit (R-05, R-02, T-11): an honest node with the real
++// core prevotes nil for a correctly signed proposal whose block fails Valid
++// because of its LastCommit, and prevotes the block for a valid one.
++
++import (
++	"testing"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// ownPrevotes returns the SendVote actions (prevotes) that the real core returned.
++func ownPrevotes(r *rrig) (prevotes []types.Vote, allVotes []types.Vote) {
++	for _, c := range r.rec.calls {
++		for _, a := range c.Out {
++			if s, ok := a.(consensus.SendVote); ok {
++				allVotes = append(allVotes, s.Vote)
++				if s.Vote.Kind == types.KindPrevote {
++					prevotes = append(prevotes, s.Vote)
++				}
++			}
++		}
++	}
++	return prevotes, allVotes
++}
++
++func TestCC_AC05_NodePrevotesNilForAForgedLastCommit(t *testing.T) {
++	const h = types.Height(3)
++	tc := buildChain(t, int(h)) // blocks 1..3; the block of height 3 has the valid LastCommit of height 2
++	prevHash := tc.hash(h - 1)
++	valid := tc.blocks[h-1]
++	if valid.LastCommit.Height != h-1 || len(valid.LastCommit.Sigs) != 3 {
++		t.Fatalf("fixture: last commit height %d, %d entries", valid.LastCommit.Height, len(valid.LastCommit.Sigs))
++	}
++	with := func(c types.Commit) types.Block { // the block with c as LastCommit and LastCommitHash bound to it
++		b := valid
++		b.LastCommit = c
++		var err error
++		if b.Header.LastCommitHash, err = c.Hash(); err != nil {
++			t.Fatal(err)
++		}
++		return b
++	}
++	mixed := func() types.Commit { // validator 2 signed its precommit for round 1 (DRV-01)
++		c := valid.LastCommit
++		c.Sigs = append([]types.CommitSig(nil), c.Sigs...)
++		sv, err := types.SignVote(key(2), chainID, types.Vote{Kind: types.KindPrecommit, Height: h - 1, Round: 1,
++			Value: types.ValueOf(prevHash), Validator: 2})
++		if err != nil {
++			t.Fatal(err)
++		}
++		c.Sigs[1].Sig = sv.Sig
++		return c
++	}()
++	twoF := valid.LastCommit
++	twoF.Sigs = twoF.Sigs[:2]
++	outside := valid.LastCommit
++	outside.Sigs = append(append([]types.CommitSig(nil), outside.Sigs...), types.CommitSig{Validator: 4, Sig: valid.LastCommit.Sigs[0].Sig})
++
++	cases := []struct {
++		name  string
++		block types.Block
++		want  bool // the block is valid and the node prevotes for it
++	}{
++		{"a 2f valid entries", with(twoF), false},
++		{"b mixed rounds", with(mixed), false},
++		{"c 2f+1 entries and an index outside the set", with(outside), false},
++		{"d control: valid last commit", valid, true},
++	}
++	for _, tt := range cases {
++		t.Run(tt.name, func(t *testing.T) {
++			vs := validators(4)
++			proposer := int(consensus.Proposer(vs, h, 0))
++			r := newRealRig(t, (proposer+1)%4, 2)
++			for i := range int(h) - 1 {
++				if err := r.store.Append(tc.blocks[i], tc.commits[i]); err != nil {
++					t.Fatal(err)
++				}
++			}
++			if err := r.n.Start(); err != nil {
++				t.Fatal(err)
++			}
++			if got := (ports{r.n}).Valid(tt.block); got != tt.want {
++				t.Fatalf("Valid = %v, want %v", got, tt.want)
++			}
++			if tt.block.Header.PrevHash != prevHash || tt.block.Header.Height != h {
++				t.Fatal("fixture: the block is not a block of the next height")
++			}
++			r.send(t, prop(t, proposer, 0, tt.block))
++			prevotes, all := ownPrevotes(r)
++			if len(prevotes) != 1 || prevotes[0].Height != h || prevotes[0].Round != 0 {
++				t.Fatalf("own prevotes %+v, want one for (%d, 0)", prevotes, h)
++			}
++			if tt.want {
++				if want := types.ValueOf(tt.block.Hash()); prevotes[0].Value != want {
++					t.Fatalf("prevote %+v, want the block hash", prevotes[0].Value)
++				}
++				return
++			}
++			if prevotes[0].Value.Present {
++				t.Fatalf("prevote %+v, want nil", prevotes[0].Value)
++			}
++			for _, v := range all {
++				if v.Value.Present && v.Value.Hash == tt.block.Hash() {
++					t.Errorf("the node sent a vote for the invalid block: %+v", v)
++				}
++			}
++			for _, f := range r.net.frames { // the same on the wire
++				typ, body, err := types.DecodeFrame(f)
++				if err != nil || typ != types.FrameVote {
++					continue
++				}
++				m, err := types.DecodeVote(body)
++				if err != nil {
++					t.Fatal(err)
++				}
++				if m.Vote.Vote.Value.Present && m.Vote.Vote.Value.Hash == tt.block.Hash() {
++					t.Errorf("the node broadcast a vote for the invalid block")
++				}
++			}
++		})
++	}
++}
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 48012be..153fe9b 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -466,7 +466,8 @@ func (n *Node) replay(h types.Height) []consensus.Input {
+ type ports struct{ n *Node }
+ 
+ func (p ports) expect(h types.Height) chain.Expect {
+-	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash()}
++	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash(),
++		Validators: p.n.cfg.Validators}
+ }
+ 
+ // GetValue builds the block of height h on top of the stored chain: no
+diff --git a/internal/runtime/chaincommit_test.go b/internal/runtime/chaincommit_test.go
+new file mode 100644
+index 0000000..37e3753
+--- /dev/null
++++ b/internal/runtime/chaincommit_test.go
+@@ -0,0 +1,97 @@
++package runtime
++
++// AC-08 of task chain-commit (R-04): four runtimes on real TCP (127.0.0.1:0),
++// no fault. Each stored chain is hash-linked with a verifiable certificate at
++// each height. The stores are read after the runtimes stopped, so that no
++// goroutine writes them while the test reads them (race-free under -race).
++
++import (
++	"crypto/ed25519"
++	"fmt"
++	"net"
++	"testing"
++
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// checkStoredChain applies the R-04 checks to each stored height of st.
++func checkStoredChain(vs types.ValidatorSet, id string, genesis types.Hash, st *chain.MemStore) (checked int, failures []string) {
++	top, _ := st.Height()
++	prev := genesis
++	for h := types.Height(1); h <= top; h++ {
++		b, c, ok := st.Load(h)
++		if !ok {
++			return checked, append(failures, fmt.Sprintf("height %d: no block", h))
++		}
++		bad := func(what string) { failures = append(failures, fmt.Sprintf("height %d: %s", h, what)) }
++		if b.Header.Height != h {
++			bad("block height")
++		}
++		if b.Header.PrevHash != prev {
++			bad("PrevHash is not the hash of the previous stored block")
++		}
++		if b.Header.TxsHash != types.TxsHash(b.Txs) {
++			bad("TxsHash")
++		}
++		if h == 1 {
++			if !b.LastCommit.IsEmpty() || b.Header.LastCommitHash != (types.Hash{}) {
++				bad("LastCommit of block 1")
++			}
++		} else {
++			if lch, err := b.LastCommit.Hash(); err != nil || lch != b.Header.LastCommitHash {
++				bad("LastCommitHash")
++			}
++			if !chain.VerifyCommit(vs, id, h-1, prev, b.LastCommit) {
++				bad("LastCommit is refused by VerifyCommit")
++			}
++		}
++		if !chain.VerifyCommit(vs, id, h, b.Hash(), c) {
++			bad("the stored commit is refused by VerifyCommit")
++		}
++		checked++
++		prev = b.Hash()
++	}
++	return checked, failures
++}
++
++func TestCC_AC08_ClusterStoresVerifiableChains(t *testing.T) {
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	c := newCluster(t, addrs)
++	for i := range lns {
++		c.start(i, lns[i], nil)
++	}
++	c.waitFor("every node at height 3", func() bool { return c.allAtLeast(3) })
++	// Stop every runtime and wait for its Run to return. The error goes back
++	// into the channel for the cleanup of the cluster.
++	for i, n := range c.nodes {
++		n.cancel()
++		err := <-n.done
++		n.done <- err
++		if err != nil {
++			t.Errorf("node %d stopped with an error: %v", i, err)
++		}
++	}
++	vs := types.ValidatorSet{Keys: make([]types.PublicKey, nodes)}
++	for i, k := range c.keys {
++		copy(vs.Keys[i][:], k.Public().(ed25519.PublicKey))
++	}
++	gen, err := types.GenesisHash(c.g.ChainID, vs)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for i, n := range c.nodes {
++		checked, fails := checkStoredChain(vs, c.g.ChainID, gen, n.rt.store)
++		for _, f := range fails {
++			t.Errorf("node %d: %s", i, f)
++		}
++		if checked < 3 {
++			t.Errorf("node %d: %d stored heights checked, want at least 3", i, checked)
++		}
++	}
++}
+diff --git a/internal/sim/chaincommit_test.go b/internal/sim/chaincommit_test.go
+new file mode 100644
+index 0000000..d2bf5dd
+--- /dev/null
++++ b/internal/sim/chaincommit_test.go
+@@ -0,0 +1,149 @@
++package sim
++
++// AC-07 of task chain-commit (R-03, R-04): in sim runs, each commit that a
++// node appends after a Decide passes VerifyCommit, and the chain that each
++// node stores is hash-linked with a verifiable certificate at each height.
++
++import (
++	"fmt"
++	"testing"
++
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// storedChain is the part of a block store that the R-04 check reads.
++type storedChain interface {
++	Height() (types.Height, error)
++	Load(h types.Height) (types.Block, types.Commit, bool)
++}
++
++// checkChainR04 applies the R-04 checks to each stored height. It returns the
++// number of checked heights, the number of stored commits with round 1 or
++// more, and the failures.
++func checkChainR04(vs types.ValidatorSet, id string, genesis types.Hash, st storedChain) (checked, laterRounds int, failures []string) {
++	top, _ := st.Height()
++	prev := genesis
++	for h := types.Height(1); h <= top; h++ {
++		b, c, ok := st.Load(h)
++		if !ok {
++			return checked, laterRounds, append(failures, fmt.Sprintf("height %d: no block", h))
++		}
++		bad := func(what string) { failures = append(failures, fmt.Sprintf("height %d: %s", h, what)) }
++		if b.Header.Height != h {
++			bad("block height")
++		}
++		if b.Header.PrevHash != prev {
++			bad("PrevHash is not the hash of the previous stored block")
++		}
++		if b.Header.TxsHash != types.TxsHash(b.Txs) {
++			bad("TxsHash")
++		}
++		if h == 1 {
++			if !b.LastCommit.IsEmpty() || b.Header.LastCommitHash != (types.Hash{}) {
++				bad("LastCommit of block 1")
++			}
++		} else {
++			if lch, err := b.LastCommit.Hash(); err != nil || lch != b.Header.LastCommitHash {
++				bad("LastCommitHash")
++			}
++			if !chain.VerifyCommit(vs, id, h-1, prev, b.LastCommit) {
++				bad("LastCommit is refused by VerifyCommit")
++			}
++		}
++		if !chain.VerifyCommit(vs, id, h, b.Hash(), c) {
++			bad("the stored commit is refused by VerifyCommit")
++		}
++		if c.Round >= 1 {
++			laterRounds++
++		}
++		checked++
++		prev = b.Hash()
++	}
++	return checked, laterRounds, failures
++}
++
++// ccRun runs one seed. The hook checks each commit at the moment that a node
++// appends it (the Decide record: height, round, block hash, commit).
++func ccRun(t *testing.T, seed uint64, target types.Height, f Faults) (s *sim, res Result, hooked int) {
++	t.Helper()
++	vs, _ := validators(seed)
++	s, res = runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: target, Faults: f}, func(kind byte, node int, data []byte) {
++		if kind != recDecide {
++			return
++		}
++		h, round := types.Height(be64(data)), data[8:12]
++		var hash types.Hash
++		copy(hash[:], data[12:44])
++		c, err := types.DecodeCommit(data[44:])
++		if err != nil {
++			t.Errorf("seed %d node %d: the recorded commit does not decode: %v", seed, node, err)
++			return
++		}
++		hooked++
++		if !chain.VerifyCommit(vs, chainID, h, hash, c) {
++			t.Errorf("seed %d node %d height %d: the commit that the node appended is refused by VerifyCommit (round bytes %x)", seed, node, h, round)
++		}
++	})
++	return s, res, hooked
++}
++
++func checkAllNodes(t *testing.T, s *sim, seed uint64) (checked, later int) {
++	t.Helper()
++	gen, err := types.GenesisHash(chainID, s.vs)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for i := range s.stores {
++		c, l, fails := checkChainR04(s.vs, chainID, gen, s.stores[i])
++		for _, f := range fails {
++			t.Errorf("seed %d node %d: %s", seed, i, f)
++		}
++		checked, later = checked+c, later+l
++	}
++	return checked, later
++}
++
++func TestCC_AC07_FaultFreeRunStoresVerifiableChains(t *testing.T) {
++	s, res, hooked := ccRun(t, 42, 10, Faults{})
++	if res.Failure != "" {
++		t.Fatalf("seed 42: %s %s", res.Failure, res.Detail)
++	}
++	checked, _ := checkAllNodes(t, s, 42)
++	for i := range s.stores {
++		if top, _ := s.stores[i].Height(); top < 5 {
++			t.Errorf("node %d stores %d heights, want at least 5", i, top)
++		}
++	}
++	t.Logf("seed 42: %d commits checked at Append, %d stored heights checked", hooked, checked)
++	if hooked < 4*5 || checked < 4*5 {
++		t.Errorf("vacuous run: %d commits at Append, %d stored heights", hooked, checked)
++	}
++}
++
++// Fault runs: the faults of lock-properties AC-05 (delays longer than the
++// timeouts, loss and partitions before GST). A run can end with liveness
++// (RISK-21); the checks apply to the chains of such a run too.
++func TestCC_AC07_FaultRunsStoreVerifiableChains(t *testing.T) {
++	const seeds = 50
++	var hookedTotal, checkedTotal, laterTotal, liveness int
++	for seed := uint64(1); seed <= seeds; seed++ {
++		s, res, hooked := ccRun(t, seed, 6, lpSimFaults())
++		if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
++			t.Fatalf("seed %d: %q %s", seed, res.Failure, res.Detail)
++		}
++		if res.Failure == InvLiveness {
++			liveness++
++		}
++		checked, later := checkAllNodes(t, s, seed)
++		hookedTotal, checkedTotal, laterTotal = hookedTotal+hooked, checkedTotal+checked, laterTotal+later
++	}
++	t.Logf("%d seeds: %d commits checked at Append, %d stored heights checked, %d stored commits of round 1 or more, %d liveness ends",
++		seeds, hookedTotal, checkedTotal, laterTotal, liveness)
++	if checkedTotal < 100 {
++		t.Errorf("vacuous: %d stored heights checked, want at least 100", checkedTotal)
++	}
++	if laterTotal < 1 {
++		t.Errorf("vacuous: no stored commit of round 1 or more")
++	}
++}

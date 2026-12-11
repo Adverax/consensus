@@ -39,7 +39,7 @@ Environment: macOS (owner laptop), Go 1.27.5; Linux through `make test-linux` (D
 - Baseline on 11deb06: BASE (`go test -race ./...`), BASE.check (`make check`), BASE.sim1..BASE.sim20, BASE.sim42 (`go run -buildvcs=true ./cmd/sim -seed k`) — exit 0 each. No failure on the base.
 - Candidate a4fd09b (kind `check`), exit 0 each: C.race (`go test -race -count=1 ./...`), C.ac-tests (15 `TestCC_` tests, `-race -count=1 -v`), C.check (`make check`), C.sim1..C.sim20, C.sim42, C.diff-frozen (`contracts.md` unchanged: empty), C.diff-tests.
 - AC-09 (a): the 21 `PASS … digest=` lines of base and candidate are equal (integrator compare; logs BASE.simk / C.simk).
-- AC-03: (a) and (c) 1000 commits per validator set; (b) 6 commits per set (A-03: 16 took about 100 s, 8 about 54 s; 6 take 45.5 s in C.ac-tests; floor 4 not reached; RISK-23).
+- AC-03: (a) and (c) 1000 commits per validator set; (b) 6 commits per set (A-03; integrator claims, not recorded: 16 took about 90–100 s, 8 about 54 s; recorded: 6 take about 47 s for all AC-03 tests in C.ac-tests; floor 4 not reached; RISK-23; review finding CC-R1-01).
 - AC-07: fault-free seed 42 — 40 heights checked, ≥ 5 per node; 50 fault seeds — 1293 stored heights checked, 278 commits with round ≥ 1, 35 runs end `liveness` (permitted, RISK-21).
 - AC-10: mutants V1–V7 each make AC-01..AC-04 tests fail (`evidence/mutants/results.md`, `V1.diff`..`V7.diff`; plain `go test`, not recorded runs; the candidate is clean after each revert; C.ac-tests ran again after the mutants).
 - C-02 changed existing test file: `internal/chain/chain_test.go` (`valid2` LastCommit gets real signatures of validators 0..2, and `Expect` gets `Validators`, because `CheckBlock` now verifies the signatures). No test removed or weakened.
@@ -47,11 +47,13 @@ Environment: macOS (owner laptop), Go 1.27.5; Linux through `make test-linux` (D
 
 ## Review and minimality
 Contract review rounds 1–3 in `review.md` §Contract review (round 3 PASS on r3).
+Code review round 1 on a4fd09b: PASS (0 blocker, 0 major; minor CC-R1-01 and CC-R1-02 accepted as recorded residuals, 5 notes without change), `review.md` §Code review. Handoff: `review-package.md`, `evidence/review-r1-diff.patch`. Verdict recorded with `proven-check set --review PASS --round 1`. Minimality: one function of about 20 lines, one `Expect` field, one call in `CheckBlock`, one line in `node.go`; no new dependency; nothing removed as unnecessary (no unnecessary code found).
+Interface contracts: A-01 form only (`chain.VerifyCommit`), accepted under the mandate (RAT-45); `contracts.md` unchanged (C.diff-frozen). No ADR (no important decision).
 
 ## Checkpoints and recovery
-Contract records committed on `main` in the issue session.
+Contract records committed on `main` in the issue session. Delivery: code candidate a4fd09b, check records 6cf3773 and later `proven:` commits on `factory/chain-commit`. Registers updated: requirements (F-03, F-06 partial; chain-commit rows verified), risks (RISK-23, RISK-26 reviewed), owner queue OQ-47 (ratification RAT-45..RAT-49, deferred to the release by Q-088).
 
 ## Blockers and next action
-No blocker. Next: `/proven:deliver chain-commit --factory` (the driver starts it). M3 continues without a checkpoint stop (Q-088); ratification of RAT-45..RAT-49 waits for the release batch (Q-088).
+No blocker. Next: the `proven:integrator` merges `factory/chain-commit` into `main` and runs the smoke set; then the driver selects kv-app (carried check RAT-49, RISK-26). M3 continues without a checkpoint stop (Q-088); ratification of RAT-45..RAT-49 waits for the release batch (OQ-47, Q-088).
 
 Resume: `/proven:deliver chain-commit` from a new Opus session in the specified checkout.
