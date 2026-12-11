@@ -51,14 +51,19 @@ func TestKV_AC10b_EmptyStateHashInHappyRuns(t *testing.T) {
 
 // kvRestartFaults: every message takes 10 ms, so a height takes 30 ms (the
 // proposal arrives 10 ms after the commit of the height before). Node 2 has
-// committed heights 1..3 at 90 ms; it crashes at 95 ms and restarts at 96 ms,
-// before the proposal of height 4 arrives at 100 ms. The skeleton has no block
-// sync, so a node that loses a message of its height cannot catch up; this
-// timing loses none.
-func kvRestartFaults() Faults {
+// committed k heights at 30k ms. The crash and the restart times depend on the
+// seed: k = 3..5 heights, the crash 1..8 ms after the commit of height k, and
+// the restart 1 ms or more later, but before the proposal of height k+1 arrives
+// (at 30k+10 ms). The skeleton has no block sync, so a node that loses a
+// message of its height cannot catch up; these timings lose none.
+func kvRestartFaults(seed uint64) Faults {
+	k := time.Duration(3 + seed%3)
+	crash := 1 + seed*5%8 // 1..8 ms after the commit
+	down := 1 + seed*3%(9-crash)
+	at := 30*k*ms + time.Duration(crash)*ms
 	return Faults{
 		Delay: Delay{Min: 10 * ms, Max: 10 * ms}, TimeLimit: 10 * time.Second,
-		Crashes: []Crash{{Node: 2, At: 95 * ms, Type: CrashProcess, RestartAt: 96 * ms}},
+		Crashes: []Crash{{Node: 2, At: at, Type: CrashProcess, RestartAt: at + time.Duration(down)*ms}},
 	}
 }
 
@@ -72,7 +77,7 @@ func TestKV_AC12_RestartAfterCommits(t *testing.T) {
 	for seed := uint64(1); seed <= 20; seed++ {
 		decides := map[int]int{}
 		before := -1
-		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: kvRestartFaults()}, func(kind byte, node int, _ []byte) {
+		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: kvRestartFaults(seed)}, func(kind byte, node int, _ []byte) {
 			switch {
 			case kind == recDecide:
 				decides[node]++

@@ -303,6 +303,23 @@ func TestKV_AC08_ValidExecutesTheBlock(t *testing.T) {
 		many, manyState[k] = append(many, kvSet(k, "v")), "v"
 	}
 	bad := func(tx []byte) types.Block { return on([][]byte{txs[0], tx, txs[2]}, m3) }
+	// The state where the invalid transaction is skipped (a reference
+	// computation): a node that ignores the error of the execution would
+	// compare this hash, or the zero hash that the execution gives with its error.
+	_, skipped := kvTxs(m2, "a", "x", "f", "z")
+	badWith := func(tx []byte, h types.Hash) types.Block {
+		b := bad(tx)
+		b.Header.StateHash = h
+		return b
+	}
+	manyWith := func(h types.Hash) types.Block {
+		b := on(many, manyState)
+		b.Header.StateHash = h
+		return b
+	}
+	trailing := append(kvSet("e", "y"), 0)
+	key65 := kvEnc(1, bytes.Repeat([]byte("k"), 65), nil)
+	op2 := kvEnc(2, []byte("e"), nil)
 	cases := []struct {
 		name  string
 		block types.Block
@@ -310,10 +327,18 @@ func TestKV_AC08_ValidExecutesTheBlock(t *testing.T) {
 	}{
 		{"a valid block", valid, true},
 		{"b wrong StateHash", wrongState, false},
-		{"c trailing byte", bad(append(kvSet("e", "y"), 0)), false},
-		{"c key of 65 bytes", bad(kvEnc(1, bytes.Repeat([]byte("k"), 65), nil)), false},
-		{"c op 0x02", bad(kvEnc(2, []byte("e"), nil)), false},
+		{"c trailing byte", bad(trailing), false},
+		{"c key of 65 bytes", bad(key65), false},
+		{"c op 0x02", bad(op2), false},
+		{"c' trailing byte, zero StateHash", badWith(trailing, types.Hash{}), false},
+		{"c' key of 65 bytes, zero StateHash", badWith(key65, types.Hash{}), false},
+		{"c' op 0x02, zero StateHash", badWith(op2, types.Hash{}), false},
+		{"c'' trailing byte, StateHash of the state without it", badWith(trailing, kvRef(skipped)), false},
+		{"c'' key of 65 bytes, StateHash of the state without it", badWith(key65, kvRef(skipped)), false},
+		{"c'' op 0x02, StateHash of the state without it", badWith(op2, kvRef(skipped)), false},
 		{"d 1001 transactions", on(many, manyState), false},
+		{"d' 1001 transactions, zero StateHash", manyWith(types.Hash{}), false},
+		{"d' 1001 transactions, reference StateHash after all", manyWith(kvRef(manyState)), false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

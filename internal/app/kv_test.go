@@ -211,14 +211,19 @@ func TestAC05_StateHash(t *testing.T) {
 		prop := func(seed int64) bool {
 			rng := rand.New(rand.NewSource(seed))
 			kvs := map[string]string{}
-			for range 1 + rng.Intn(10) {
+			want := 2 + rng.Intn(9) // at least 2 distinct keys
+			for len(kvs) < want {
 				tx := randTx(rng, 0)
 				kvs[string(tx.Key)] = string(tx.Value)
 			}
 			keys := slices.Collect(maps.Keys(kvs))
 			var hs []types.Hash
-			for range 2 {
-				rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
+			for pass := range 2 {
+				if pass == 0 {
+					rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
+				} else {
+					slices.Reverse(keys) // the second order is the reverse of the first, so the two differ
+				}
 				var txs [][]byte
 				for _, k := range keys {
 					txs = append(txs, set(k, kvs[k]))
