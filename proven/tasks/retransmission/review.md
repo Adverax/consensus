@@ -74,3 +74,12 @@ Reviewer: new `proven:reviewer` (Opus; model pending (driver)). Inputs: goal r5,
 | RT-R1-06 | note | C-05 evidence | `forkcheck_test.go:32-34` logs `fork=false` for later forked seeds after the first fork. | compute the flag for each seed | fix (round 2) |
 | RT-R1-07 | note | identity | HEAD after the review package is 943a272; regression on 79d06cb. | confirm identity | confirmed: `git diff --stat a254fe2 HEAD -- . ':!proven'` empty; tree 6de2ddd |
 | RT-R1-08 | note | AC-03 (b) | no check that the round-5 prevote reached the core. | assert a `VoteIn` of round 5 | fix (round 2) |
+
+### Round 2 — candidate da81dd6 (test-only changes after round 1) — PASS
+Reviewer: new `proven:reviewer` (Opus; model pending (driver)). Inputs: `review-package/round2.patch` (a254fe2 → da81dd6, three test files), the round 1 table, the test files, `evidence/BASE.c05.log`, `evidence/mutants/M8.*`, `evidence.json` (C.* and REG.* on da81dd6). Verdict PASS: 0 blocker, 0 major, 0 minor, 3 notes. RT-R1-01, RT-R1-03, RT-R1-04, RT-R1-06, RT-R1-08 closed; dispositions of RT-R1-02 and RT-R1-05 accepted. No assertion weaker.
+
+| ID | Severity | Ref | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|
+| RT-R2-01 | note | AC-08 | `heightAtDup` is read at the next 10 ms poll, not at the arrival of the duplicate; a commit in that gap can give a false failure (not a false pass). | run the test 50 times; if it fails, read the heights under the spy lock | checked: `C.ac08x50` (`go test -race -count=50 -run TestRT_AC08_RuntimeRetransmitsOverTCP ./internal/runtime/`) exit 0, 0 FAIL, 62.9 s; no change |
+| RT-R2-02 | note | C-05 log | `forked = st.Failed()` is correct only while `agree` uses `Errorf`. | `forked = !t.Run(...)` (optional) | no change (correct now; log only) |
+| RT-R2-03 | note | evidence | M1..M7 ran on the round 1 tests; round 2 only adds assertions, so the kills stay valid. `C.c05.log` identity comes from `evidence.json`. | none | no change |
