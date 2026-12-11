@@ -53,7 +53,8 @@ Machine record: `evidence.json` (base e38a52d, contract 5, candidate da81dd6, re
 - Open questions: none. Parked by: none.
 
 ## Merge
-Next: `proven:integrator` merges `factory/retransmission` into local `main` and runs the smoke set (build; `go vet`; sim S-F1..S-F6 with one fixed seed each and one determinism pair; demo-smoke). A smoke failure makes the task `reopened`.
+Merged into local `main` by `proven:integrator`: merge commit b5b0431 (`--no-ff`, base 560b841); `git diff --stat da81dd6 b5b0431 -- . ':!proven'` empty. Smoke set on b5b0431, all exit 0: M.build (`go build ./...`), M.vet (`go vet ./...`), M.sim (12 sim tests: seed 42, determinism pair, fault-run determinism, silent validator S-F3, partition and heal S-F5, crash and restart S-F6, RT AC-05/AC-06, C-05), M.demo (`make demo-smoke`). Records commit 32341af on `main`. The sim has no tests that name S-F1, S-F2 and S-F4 (Byzantine actors are byzantine-nodes, F-12); the full regression on da81dd6 ran all tests. Not pushed.
+Next: the driver selects the next task (`proven/plan.md`).
 
 ## Change history
 - 2026-12-12 — delivery session: integrator round 1 (candidate a254fe2), regression run, review round 1 PASS (minors), integrator round 2 test-only remedies (candidate da81dd6), regression run again, review round 2 PASS, AC-08 repeat run; registers updated; `done`.
