@@ -1,10 +1,10 @@
 go test -tags e2e -count=1 -timeout 5m -v -run '^TestDemoSmoke$' ./e2e
 === RUN   TestDemoSmoke
-    e2e_test.go:233: start order seed 1797021744940857000
-    e2e_test.go:259: start node 0 after 1.577s
-    e2e_test.go:259: start node 1 after 2.95s
-    e2e_test.go:259: start node 3 after 846ms
-    e2e_test.go:259: start node 2 after 692ms
---- PASS: TestDemoSmoke (7.74s)
+    e2e_test.go:233: start order seed 1797024272175094000
+    e2e_test.go:259: start node 3 after 2.028s
+    e2e_test.go:259: start node 2 after 1.935s
+    e2e_test.go:259: start node 0 after 2.267s
+    e2e_test.go:259: start node 1 after 1.757s
+--- PASS: TestDemoSmoke (9.71s)
 PASS
-ok  	github.com/adverax/consensus/e2e	7.975s
+ok  	github.com/adverax/consensus/e2e	10.015s

@@ -1,14 +1,3 @@
-$ git diff --stat 55463b6 1991146 -- . ':!proven'
- internal/consensus/consensus.go             |  62 ++-
- internal/consensus/lockprops_named_test.go  |  66 +--
- internal/consensus/lockprops_net_test.go    |  25 +-
- internal/consensus/lockprops_oracle_test.go |  36 +-
- internal/consensus/property_test.go         |  54 ++-
- internal/consensus/rules.go                 |   2 +-
- internal/consensus/voteconflicts_test.go    | 675 ++++++++++++++++++++++++++++
- 7 files changed, 840 insertions(+), 80 deletions(-)
-
-$ git diff --name-status 55463b6 1991146 -- . ':!proven'
 M	internal/consensus/consensus.go
 M	internal/consensus/lockprops_named_test.go
 M	internal/consensus/lockprops_net_test.go
