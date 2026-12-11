@@ -58,4 +58,18 @@ Worktrees `bin/c04-base` and `bin/c04-cand` (gitignored `bin/`) stay; their remo
 Durable records: `goal.md` r4, `review.md`, `design-note.md`, this file, `evidence.json`; branch `factory/kv-app`.
 
 ## Blockers and next action
-None. Next: integrator #1 makes the candidate.
+None. Next: merge `factory/kv-app` into `main` and run the smoke set (`proven:integrator`); then the driver selects mempool.
+
+## Acceptance evidence (candidate d5f34fb9d6, code fca660a; all recorded items exit 0)
+| AC | Evidence |
+|---|---|
+| AC-01, AC-02 | `internal/app/tx_test.go` `TestAC01_*`, `TestAC02_RoundTripAndBitFlips` (1000 cases) — REG.test-race, REG.test-linux |
+| AC-03..AC-06, AC-15 | `internal/app/kv_test.go` `TestAC03_ExecuteLists`, `TestAC04_*` (200), `TestAC05_StateHash` (reference `refHash`), `TestAC06_ExecuteThenApply` (200), `TestAC15_Get` — REG.test-race, C.kvtime |
+| AC-07..AC-09, AC-11 | `internal/node/kvapp_test.go` `TestKV_AC07a_*`, `TestKV_AC07b_AC11b_*`, `TestKV_AC08_ValidExecutesTheBlock` (a–d, c′, c″, d′), `TestKV_AC09_ThreeNodesAgree`, `TestKV_AC11a_EmptyStore`, `TestKV_AC11c_*` — REG.test-race, C.kvtime |
+| AC-10 | (a) C.sim42a = C.sim42b digest 15cc4dcf…, REG.sim-full; (b) `internal/sim/kvapp_test.go` `TestKV_AC10b_*` (per-height: see review KV-R2-03); (c) C.c04, C.c04-lists, C.c04-base-patch (1031 equal digests) |
+| AC-12 | `TestKV_AC12_RestartAfterCommits` (20 seeds, crash after 3..5 heights) — C.simtime |
+| AC-13 | `FuzzDecodeTx` — REG.fuzz (30 s per target) |
+| AC-14 | `internal/archtest/kvapp_test.go` `TestKVApp_NoStubInProductWiring`; e2e `state_hash` assertion — REG.demo-smoke, REG.compose-smoke |
+| AC-16 | REG.static, REG.vuln, REG.secrets, REG.test-race, REG.test-linux, REG.sim-full, REG.fuzz, REG.demo-smoke, REG.compose-smoke (macOS host; Linux in the pinned golang container) |
+| AC-17 | C.mutants: M1..M11 (A-06; M3 as literal skip) and M12, each caught |
+Security: T-11 — AC-08 (b, c, c′, c″, d, d′), M1, M3, M12; T-21 — AC-01, AC-02, AC-13. Security tooling baseline: REG.static (gofmt, vet, staticcheck, stdlib guard), REG.vuln (govulncheck), REG.secrets (gitleaks), race (REG.test-race) — all in thresholds. No failure on the baseline (BASE, BASE.check exit 0).
