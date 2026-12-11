@@ -53,16 +53,31 @@ Sequential, one writer (`proven:integrator`, Sonnet) in the integration checkout
 - Candidate 9e602be: C.* (also C.repeat-ac01/ac03) and REG.* all exit 0 (commit e6187fa); fuzz stall investigated read-only: Go engine minimization, not a hang or core defect (RISK-25); review package r2 9e677b3; code review round 2 CHANGES_REQUIRED (1 major LP-R2-01 seed not printed in AC-05; `review.md`).
 - Repair round 2 (integrator): commit 6ca5207 (AC-05 per-seed subtests, `-lp.simseed=N` repeat flag; timeout texts; note limit RISK-25). Mutant evidence stays on 7b7689b: the code changes after it are the AC-05 output form and comments only (to be confirmed by the round 3 reviewer).
 
+- Candidate 6ca5207: all checks and the full regression run exit 0 (commit 37e5e4a); review package r3 6e0cc4f; code review round 3 PASS (0 blocker, 0 major; 2 notes).
+
 ## Evidence
-Candidate 6ca5207: checks pending (re-run of C.* and REG.* with the same IDs).
+All on the candidate code 6ca5207 (recorded on 57622ea; `git diff --stat 6ca5207 57622ea -- . ':(exclude)proven'` empty). Environment: owner laptop macOS, Go 1.27.5; `make test-linux` in the pinned `golang` container; local Docker for compose. Machine record `evidence.json`, logs `evidence/<ID>.log`.
+
+| AC | Evidence (ID, command) | Result |
+|---|---|---|
+| AC-01 | C.ac-tests `go test -race -count=1 -v -run 'TestLP_\|FuzzCoreSequence' ./internal/consensus ./internal/sim` (`TestLP_AC01_LocalLockProperties`, 1000 sequences, seed 20261211); C.repeat-ac01 (`-lp.seed=12345`) | pass, exit 0; counts 454 / 13 / 186 / 4 |
+| AC-02 | C.ac-tests (`FuzzCoreSequence` corpus 5 entries, `TestLP_AC02_CorpusFiresLockRules`); REG.fuzz `make fuzz FUZZTIME=30s` (line `== fuzz internal/consensus FuzzCoreSequence (30s)`) | pass, exit 0, no crash file; limit RISK-25 |
+| AC-03 | C.ac-tests (`TestLP_AC03_RandomSchedules` 1000 seeds, `TestLP_AC03b_SameSeedSameSteps`); C.repeat-ac03 (`-lp.sched=168`) | pass; all counts ≥ 1 (equivocation accepted by two honest cores 1564) |
+| AC-04 | C.ac-tests (`TestLP_AC04a..f`; LP-C-22 safety schedule `TestLP_AC03c_ConflictingByzantinePrevoteSafety`) | pass; (a)/(e)/(f) decide in round 2 |
+| AC-05 | C.ac-tests (`TestLP_AC05_SimPartitionsKeepAgreement` 60 seeds, `TestLP_AC05_RepeatedSeedAndHookDigest`); C.repeat-ac05 (`-lp.simseed=7`) | pass; 1329 commits, GST reached in 23 runs, 93 lock votes in non-committed rounds, 44 `liveness` ends (permitted) |
+| AC-06 | `evidence/mutants/` (M1–M6 on 7b7689b; C.mutant-diff: later code change is AC-05 output form and comments only) | each mutant fails 2–13 tests; candidate passes 14 |
+| AC-07 | `explanation.md`; reviewer check rounds 1–3 (names exist, counts agree) | pass |
+| AC-08 | C.diff-frozen, C.diff-core, C.status empty; C.diff-sim only the hook; C.diff-tree 12 files (tests, corpus, hook); C.sim42a/b digest e251557a…756a8a = BASE.sim42; C.quick 100 seeds exit 0; REG static, vuln, secrets, test-race, test-linux, sim-full (1000 seeds), fuzz, demo-smoke, compose-smoke all exit 0; C.race `go test -race -count=1 ./...` exit 0 (consensus 29.7 s, sim 41.3 s; new tests about 12 s) | pass |
+
+Baseline failures: none (BASE, BASE.check, BASE.sim42 exit 0). Not run: none of the required checks. Security: T-10, T-05, T-04 covered by AC-03, AC-04, AC-02; no trust boundary, asset or untrusted input changed (threat model unchanged); ASVS not applicable (Q-022). Security tooling baseline (vet/staticcheck in `make check`, govulncheck, gitleaks, race, fuzz) within thresholds.
 
 ## Review and minimality
-Contract review rounds 1–5 in `review.md` §Contract review (round 5 PASS on r5).
+Contract review rounds 1–5 in `review.md` §Contract review (round 5 PASS on r5). Code review rounds 1–3 in `review.md` §Code review: round 1 CHANGES_REQUIRED (1 major), round 2 CHANGES_REQUIRED (1 major), round 3 PASS on 6ca5207. Open notes: LP-R3-01 (text only, not changed). Minimality: only test files, corpus files, the C-04 hook and the note; no core change; no dependency.
 
 ## Checkpoints and recovery
 Contract records committed on `main` (8db0add). Delivery branch `factory/lock-properties` created at 8db0add.
 
 ## Blockers and next action
-No blocker. Next: integrator baseline runs and phase 1.
+No blocker. Next: done gate, merge into `main` by the integrator, smoke set on `main`. Owner items at the M2 checkpoint: OQ-43, OQ-44, OQ-45 (RAT-37..RAT-44).
 
 Resume: `/proven:deliver lock-properties --factory` (driver) or `/proven:deliver lock-properties` from a new Opus session in the specified checkout.

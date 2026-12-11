@@ -136,3 +136,16 @@ Reviewer: new `proven:reviewer` (Opus by definition; model confirmation pending 
 | LP-R2-03 | minor | NFR-08 (AC-02 (b) met) | `REG.fuzz.log`; Makefile (outside C-04) | `FuzzCoreSequence` makes progress in about 9 s of 30 s; the Go engine minimizes new inputs (default cap 60 s) | Do not change the Makefile in this task; record the limit in the note and the risk register; later change of `make fuzz` | accepted as a limit: RISK-25 (new), note §limits |
 | LP-R2-04 | note | §4 regression | `REG.test-race.log` | `(cached)` results; C.race (`-count=1`) is the uncached full run on the same code; grouped `--step` runs are permitted | none | closed |
 | LP-R2-05 | note | clarity | `TestLP_AC03c_…` | The name suggests an AC-03 clause (c); it is the LP-C-22 delivery check | Keep; the note explains it | closed (no change) |
+
+### Round 2 closure (from round 3)
+LP-R2-01 closed (per-seed subtests with the seed and a repeat command in each failure; `-lp.simseed=N`; set-level assertions active in the full run; C.repeat-ac05). LP-R2-02 closed (texts say "of any kind (step)"). LP-R2-03 accepted as a limit (note §7, RISK-25). Mutant evidence on 7b7689b stays valid: the code change after it is the AC-05 output form and comments only (`evidence/review-package-r3/diff-code-since-mutants.patch`, C.mutant-diff).
+
+### Round 3
+Reviewer: new `proven:reviewer` (Opus by definition; model confirmation pending (driver)). Candidate 6ca52074bffdf8a397763c8e38a262831d2d8d90 (tree d8d0735a472ee04ac97387ddf3b8f25795ad9689). Scope: the round 2 repairs and related areas, the mutant evidence validity, all C.* and REG.* logs on the candidate code (recorded on 57622ea, code equal to 6ca5207). Verdict: PASS (0 blocker, 0 major, 0 minor, 2 notes). Minimality: good; the only duplicate is `lpAgreeErrors` (about 20 lines, a copy of `agree` that returns the errors so that the test can print the repeat command; justified).
+
+| ID | Severity | Requirement | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|---|
+| LP-R3-01 | note | AC-07 / A-02 text | `lockprops_sched_test.go:59-60`; `explanation.md:47` | "line 65 has no step guard" is true for the precommit timeout only; the propose and prevote timeouts (lines 57, 61) have step guards, and the core ignores them at a different step ("fires it … or ignores it" covers it) | Optional text addition | recorded, not changed (text only; a change would make a new candidate) |
+| LP-R3-02 | note | evidence freshness | `REG.test-race.log:12` | `(cached)` package; C.race (`-count=1`) ran it on the same code | none | closed |
+
+Residual risks: RISK-21 (44 of 60 AC-05 runs end `liveness`, permitted), RISK-24 (owner, OQ-44), RISK-25 (`make fuzz` minimization).
