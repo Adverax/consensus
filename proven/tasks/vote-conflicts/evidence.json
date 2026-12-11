@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "vote-conflicts",
+  "evidence": [],
+  "base": {
+    "commit": "55463b6e9d072aeb4caddaedb82d96b7a5b59542"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "mandate r10"
+  }
+}
