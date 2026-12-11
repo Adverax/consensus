@@ -1,0 +1,11 @@
+--- FAIL: TestInv4_AC12b_FirstVoteCountsOnly (0.01s)
+    property_test.go:195: commit entry 0: {Validator:0 Sig:[125 213 198 91 160 211 1 196 228 230 154 217 77 174 198 51 35 89 173 133 195 86 200 104 51 131 237 105 200 80 162 42 204 200 125 22 205 50 41 23 225 200 252 154 95 143 151 86 154 86 227 53 203 71 29 181 225 54 22 68 177 200 207 8]}
+--- FAIL: TestVC_AC01b_Line49 (0.00s)
+    voteconflicts_test.go:90: commit entry 0: {Validator:0 Sig:[125 213 198 91 160 211 1 196 228 230 154 217 77 174 198 51 35 89 173 133 195 86 200 104 51 131 237 105 200 80 162 42 204 200 125 22 205 50 41 23 225 200 252 154 95 143 151 86 154 86 227 53 203 71 29 181 225 54 22 68 177 200 207 8]}
+--- FAIL: TestVC_AC03c_BoundProperty (0.01s)
+    voteconflicts_test.go:406: seed 3 step 55: commit entry 3 (validator 4) is not the stored precommit, or not ascending
+--- FAIL: TestVC_AC09a_TwinCoresWithConflictingVotes (0.01s)
+    voteconflicts_test.go:640: seed 10002 step 30: commit entry 1 (validator 1) is not the stored precommit, or not ascending
+FAIL
+FAIL	github.com/adverax/consensus/internal/consensus	20.951s
+FAIL

@@ -1,0 +1,13 @@
+diff --git a/internal/consensus/consensus.go b/internal/consensus/consensus.go
+index f48d6af..f765f27 100644
+--- a/internal/consensus/consensus.go
++++ b/internal/consensus/consensus.go
+@@ -267,7 +267,7 @@ func (m *Machine) KnownVotes() []types.SignedVote {
+ 	})
+ 	var out []types.SignedVote
+ 	for _, k := range keys {
+-		out = append(out, m.votes[k]...)
++		out = append(out, m.votes[k][0])
+ 	}
+ 	return out
+ }

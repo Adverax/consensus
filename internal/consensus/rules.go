@@ -171,7 +171,7 @@ func (m *Machine) decideRule(acts []Action) ([]Action, bool) {
 		}
 		c := types.Commit{Height: m.h, Round: r, BlockHash: e.hash}
 		for i := 0; i < m.vs.N(); i++ {
-			if v, ok := m.votes[voteKey{r, types.KindPrecommit, types.ValidatorIndex(i)}]; ok && v.Vote.Value == val {
+			if v, ok := m.voteFor(r, types.KindPrecommit, i, val); ok {
 				c.Sigs = append(c.Sigs, types.CommitSig{Validator: v.Vote.Validator, Sig: v.Sig})
 			}
 		}

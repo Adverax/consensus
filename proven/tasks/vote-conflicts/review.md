@@ -45,4 +45,37 @@ Contract review verdict (goal r2): PASS. Traced AC-01 (a)–(g), AC-04 (b), AC-0
 
 r3 = r2 plus these minor remedies only; no new requirement, AC or assumption. Status `ready` under the mandate (input contract 5.4 item 6).
 
+## Code review
+
+### Round 1 (2026-12-11, factory delivery session)
+Reviewer: new `proven:reviewer` (Opus), independent; no author rationale given. Candidate 1991146d5fc0532fae1fa9e10fff2d3b3ebeded7 (tree 656324be…); base 55463b6; goal r3; C1 r17; evidence package `evidence/review-package/` (commit 49d1077); all 9 regression steps had exit 0 before the review (factory: long checks in the foreground).
+Verdict: CHANGES_REQUIRED (0 blocker, 1 major). No defect in the product code. Minimality: small (one helper `voteFor` and a few changed lines); no dead code.
+
+| ID | Severity | Ref | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|
+| VC-R1-01 | major | AC-10 (b), R-05, C1 r17 inv. 6, C10 | `TestVC_AC10b_VerifyCommitOfRisk24` (`voteconflicts_test.go` ~648–676) signs each Commit entry again before `VerifyCommit`, because the lock-properties net inputs have no signatures. A Commit entry for a nil or other-block precommit would pass. The criterion "Run `VerifyCommit` on the Decide Commit" is not checked on the core output. | Sign the AC-06 run (an opt-in signer in the test net: own votes with `key(core)`, Byzantine inputs with `key(0)`), and call `VerifyCommit` on the unchanged `Decide.Commit` | accepted; to Sonnet (keeps the criterion, no contract revision) |
+| VC-R1-02 | minor | AC-03 (c), A-07 | The `FuzzCoreSequence` part only logs `fuzzMost`; nothing asserts that a conflicting vote was stored | Assert `fuzzMost ≥ 2` | accepted; to Sonnet |
+| VC-R1-03 | minor | AC-15, A-08 | `mutants.md` has no raw run logs; M8 and M10 are described in words, not as diffs | Keep the diff and the `go test` output of each mutant in `evidence/` | accepted; to Sonnet |
+| VC-R1-04 | minor | AC-12, A-07 | The digest helper is only in git-ignored `.demo/simdigest/`; the base time 30.7 s is not in a raw log (`BASE.log` cached); BASE ran on 7b9824c (code equal to 55463b6) | Copy the helper source into `evidence/`; record an uncached base timing | accepted; to Sonnet (7b9824c = 55463b6 outside `proven/`, recorded in `state.md`) |
+| VC-R1-05 | note | AC-09 (a) | The twin property compares zero signatures; signature checks of the Commit are in the unit tests only | none | recorded |
+| VC-R1-06 | note | AC-06 | The setup check reads the oracle model `accFirst`, not the core storage | Read the core storage (as AC-07) | accepted; to Sonnet (stronger, small) |
+| VC-R1-07 | note | AC-13 | `TestInv4_AC12b_FirstVoteCountsOnly` keeps the old name (permitted); nil precommit refusal is checked for prevotes only, AC-05 covers a refused precommit | none | recorded |
+
+Checked and holding (reviewer): inv. 4 (a)–(f), inv. 6, `KnownVotes` order independent of map order; bound proof; refused vote leaves no state (`noteSender` after store); C-02 changes only design-note §7 items 1–5, `accEquivocated`/`decAfterAccEqui` not easier; `settleSafety` had no caller; the oracle model is not permissive (M1 fails LP tests); T-04, T-09, T-05, T-10; AC-12 digests equal.
+
+### Round 2 (2026-12-11, factory delivery session)
+Reviewer: new `proven:reviewer` (Opus), independent. Candidate 7300076506e7ebeec963543e84e63306a23541db (tree a6bccbff…); repair diff 1991146→7300076 changes three test files only (`consensus.go`, `rules.go` unchanged; reviewer confirmed by blob IDs). Full regression (9 steps) exit 0 on 6b96667 (same code) before the review. Package commit 3ea98be.
+Verdict: PASS (0 blocker, 0 major). Minimality: the repair is about 60 lines in three test files; the opt-in signer is the smallest change that runs `VerifyCommit` on the real core output.
+
+Round 1 findings: VC-R1-01 resolved (`voteconflicts_test.go:664-665` calls `VerifyCommit` on the unchanged `d.Commit`; own votes, proposals and Byzantine inputs signed; signer off by default, other tests unchanged; non-vacuity: a flipped signature bit gives false); VC-R1-02 resolved (`:453-455`); VC-R1-03 resolved (12 real mutant diffs, logs end in FAIL); VC-R1-04 resolved (helper copy byte-identical; BASE.time 28.8 s uncached; +9.1 s); VC-R1-06 resolved and stronger. VC-R1-05, VC-R1-07: notes, no action.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| VC-R2-01 | note | AC-10 (b) | The test signer signs own sends with `key(vote.Validator)`, not `key(core)`; a core that sends a wrong `Validator` would still get a valid signature in this test | recorded, no change: the own-vote validator index is a consensus-core behavior covered by its own tests; not in this task's scope |
+| VC-R2-02 | note | — | `lockprops_net_test.go:14-15` comment says messages carry no signatures; not true with `sign` on | recorded, no change (comment only; a change would void the regression run of the last candidate) |
+| VC-R2-03 | note | minimality | Count, order and signature checks in `TestVC_AC10b` repeat `VerifyCommit` | recorded; kept for exact error messages |
+| VC-R2-04 | note | AC-06, AC-10 (b) | `vcRisk24` copies the AC-06 schedule; the copies can drift | recorded; the copies are identical at 7300076 |
+
+## Contract review notes
+
 Round 1 — checked and holding: numbers of AC-02, AC-03 (a), (b), AC-06 round 2, AC-08 counts; mutants M1, M2, M3, M4, M6, M7, M9, M10, M11 killed as written; the carried check lock-properties → vote-conflicts covered by AC-06, AC-11 and the design review; C-04/AC-12 and C-05/AC-14 consistent; no assumption touches money, personal data, legal items or a feature boundary.

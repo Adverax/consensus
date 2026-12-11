@@ -3,6 +3,7 @@ package consensus
 import (
 	"flag"
 	"fmt"
+	"slices"
 
 	"github.com/adverax/consensus/internal/types"
 )
@@ -86,12 +87,12 @@ type lpOracle struct {
 
 	h       types.Height
 	decided bool
-	votes   map[voteKey]types.Value // accepted votes of the height
-	props   map[types.Round]lpProp  // accepted proposals of the height
-	sent    map[voteKey]bool        // own sends of the height; a proposal has the kind KindProposal
+	votes   map[voteKey][]types.Value // accepted votes of the height: the set of values of each (round, kind, validator), C1 r17 inv. 4
+	props   map[types.Round]lpProp    // accepted proposals of the height
+	sent    map[voteKey]bool          // own sends of the height; a proposal has the kind KindProposal
 	hashes  map[*types.Block]types.Value
 
-	// onAccept, if set, sees each kept vote and proposal (the first one for its key) with its value.
+	// onAccept, if set, sees each kept vote (also a stored conflicting vote) and proposal with its value.
 	// A proposal has the kind KindProposal and the proposer as sender.
 	onAccept func(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value)
 }
@@ -100,24 +101,29 @@ func newLPOracle(vs types.ValidatorSet, self types.ValidatorIndex, counts *lpCou
 	return &lpOracle{vs: vs, self: self, counts: counts, hashes: map[*types.Block]types.Value{}}
 }
 
-// holds is the model count of the accepted votes of (round, kind) for val: "held" if 2f+1 or more.
-func (o *lpOracle) holds(r types.Round, kind types.Kind, val types.Value) bool {
+// support is the model count of the validators with an accepted vote of (round, kind) for val.
+func (o *lpOracle) support(r types.Round, kind types.Kind, val types.Value) int {
 	n := 0
 	for i := 0; i < o.vs.N(); i++ {
-		if v, ok := o.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok && v == val {
+		if slices.Contains(o.votes[voteKey{r, kind, types.ValidatorIndex(i)}], val) {
 			n++
 		}
 	}
-	return n >= o.vs.Quorum()
+	return n
 }
 
-func (o *lpOracle) has(k voteKey) bool { _, ok := o.votes[k]; return ok }
+// holds is "held": 2f+1 or more different validators with an accepted vote of (round, kind) for val.
+func (o *lpOracle) holds(r types.Round, kind types.Kind, val types.Value) bool {
+	return o.support(r, kind, val) >= o.vs.Quorum()
+}
 
 // quorumValue returns a value with a held quorum of (round, kind). It is for the generators.
 func (o *lpOracle) quorumValue(r types.Round, kind types.Kind) (types.Value, bool) {
 	for i := 0; i < o.vs.N(); i++ {
-		if v, ok := o.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok && o.holds(r, kind, v) {
-			return v, true
+		for _, v := range o.votes[voteKey{r, kind, types.ValidatorIndex(i)}] {
+			if o.holds(r, kind, v) {
+				return v, true
+			}
 		}
 	}
 	return types.Value{}, false
@@ -132,7 +138,7 @@ func (o *lpOracle) accept(in Input) bool {
 			return false
 		}
 		o.h, o.decided = in.H, false
-		o.votes, o.props, o.sent = map[voteKey]types.Value{}, map[types.Round]lpProp{}, map[voteKey]bool{}
+		o.votes, o.props, o.sent = map[voteKey][]types.Value{}, map[types.Round]lpProp{}, map[voteKey]bool{}
 		return true
 	case ProposalIn:
 		p := in.Proposal.Proposal
@@ -152,8 +158,10 @@ func (o *lpOracle) accept(in Input) bool {
 			int(v.Validator) >= o.vs.N() {
 			return false
 		}
-		if k := (voteKey{v.Round, v.Kind, v.Validator}); !o.has(k) {
-			o.votes[k] = v.Value
+		// C1 r17 inv. 4: a stored value is a duplicate; a conflicting vote needs f+1 other validators with its value.
+		k := voteKey{v.Round, v.Kind, v.Validator}
+		if have := o.votes[k]; !slices.Contains(have, v.Value) && (len(have) == 0 || o.support(v.Round, v.Kind, v.Value) >= o.vs.F()+1) {
+			o.votes[k] = append(have, v.Value)
 			if o.onAccept != nil {
 				o.onAccept(o.h, v.Round, v.Kind, v.Validator, v.Value)
 			}

@@ -1,0 +1,7 @@
+M	internal/consensus/consensus.go
+M	internal/consensus/lockprops_named_test.go
+M	internal/consensus/lockprops_net_test.go
+M	internal/consensus/lockprops_oracle_test.go
+M	internal/consensus/property_test.go
+M	internal/consensus/rules.go
+A	internal/consensus/voteconflicts_test.go

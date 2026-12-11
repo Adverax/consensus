@@ -1,0 +1,13 @@
+diff --git a/internal/consensus/consensus.go b/internal/consensus/consensus.go
+index f48d6af..deab93e 100644
+--- a/internal/consensus/consensus.go
++++ b/internal/consensus/consensus.go
+@@ -364,7 +364,7 @@ func (m *Machine) acceptVote(sv types.SignedVote) bool {
+ 		}
+ 	}
+ 	// The sender has no stored vote for this value, so the count is of others.
+-	if len(stored) > 0 && m.count(v.Round, v.Kind, v.Value) < m.vs.F()+1 {
++	if false {
+ 		return false
+ 	}
+ 	m.votes[key] = append(stored, sv)
