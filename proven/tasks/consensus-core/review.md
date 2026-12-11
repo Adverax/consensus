@@ -108,3 +108,20 @@ Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 1 minor, 4 notes). No defect in t
 | CR2-04 | note | AC-15 (a) RISK-09 diagnostic | `internal/sim/safety_test.go` (lockedOffRound) | The diagnostic counts only precommits for blocks that committed later; locks on blocks that never committed are not visible | Optional: count non-nil precommits from `wal.Mem` | known limit, not a pass condition; no change (the adversarial lock schedules stay with lock-properties, RISK-09) |
 | CR2-05 | note | AC-17 wording | `explanation.md:5` | "Each named test exists and passes" includes §6 old names | "Each test that §1 and §4 name …" | fixed (explanation.md line 5) |
 | CR2-06 | note | C-05 | `C.sim42a.log`; explanation §7 | Seed 42 digest did not change; plausible (happy path adds no timer actions) | none | closed (no action) |
+
+Round 2 dispositions after round 3 (reviewer round 3, from code and evidence): CR2-01 closed (file gone; no other code change; the RISK-21 result stays in `state.md` with `C.risk21.log`); CR2-02 closed (C.race-fresh: 14 packages `ok`, none cached); CR2-03 closed in substance (two record notes CR3-01, CR3-02); CR2-04 accepted as a known limit (lock-properties, RISK-09); CR2-05 closed; CR2-06 closed.
+
+### Round 3 (last review, repair of round 2)
+Type: code, last review of the integrated candidate after the round 2 repair (factory mode: all long checks ran in the foreground before the review)
+Reviewer/profile and confirmed model: new `proven:reviewer` (Opus by definition), agent a7d4c47b933f9f3b8; model confirmation pending (driver)
+Contract revision: goal.md r4 (sha256 db3a9564…3526); contracts.md r15 (sha256 df05a9d3…c8b8e9), unchanged by the candidate
+Baseline / candidate identity: base 906e990a199e2fe89fab032ffc78699471143998; candidate ddc37bd6d1d4ccce881245e767ba28312436dfc2 (code = cc9cb27; = 2a2ad21 without `internal/sim/risk21_test.go`); evidence recorded on 5a58bd3, HEAD at the review 8d3a713. Coordinator identity check before and after the review: `git diff --stat ddc37bd 5a58bd3 -- . ':(exclude)proven'` and `git diff --stat ddc37bd HEAD -- . ':(exclude)proven'` empty; `git status --short` empty.
+Scope and inspected evidence: `evidence/review-r2.diff` without the `risk21_test.go` hunk; Glob of `internal/sim/`; `runtime.go` RAT-36 lines; goal r4, `state.md`, `explanation.md`, `evidence.json`; logs C.ac-verbose, C.ac16, C.sim42a/b, C.quick, C.diffstat, C.race-fresh, all nine REG.*, C.risk21, PRE.ac16
+Gate before the review: `proven-check task consensus-core --gate review` PASS (0 fail, 0 warn)
+Verdict: PASS (0 blocker, 0 major, 0 minor, 3 notes). Minimality: 16 changed code files, all in C-04 or C-06; no code without need; no `t.Skip`, `nolint` or `lint:ignore` in the diff.
+
+| ID | Severity | Area | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|---|
+| CR3-01 | note | Records | `state.md` §Evidence, §Blockers | The evidence heading names cc9cb27; no paragraph for the ddc37bd runs; C.race-fresh not in the table; next action out of date | Update `state.md` | fixed (state.md, session 3 done record) |
+| CR3-02 | note | PRE provenance | `state.md` §Diagnostics | The PRE log has 3 iterations, thus `-count=3`; `-race` unknown | "with `-count=3`, `-race` unknown" | fixed (state.md) |
+| CR3-03 | note | AC-18 evidence map | `state.md` §Evidence | The `internal/node` buffer tests run in C.race-fresh and REG.test-linux, not in C.ac-verbose | Map AC-18 to C.race-fresh and REG.test-linux | fixed (state.md) |

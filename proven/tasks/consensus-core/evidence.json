@@ -264,12 +264,12 @@
     "tree": "4f4ebc66ca3f5cf31c7ac800b4b673fe5834ca21"
   },
   "review": {
-    "verdict": "CHANGES_REQUIRED",
-    "commit": "2a2ad219c87c2b255fb78c5d24e684d1eba0988f",
-    "round": 2,
+    "verdict": "PASS",
+    "commit": "ddc37bd6d1d4ccce881245e767ba28312436dfc2",
+    "round": 3,
     "open": {
       "blocker": 0,
-      "major": 1
+      "major": 0
     }
   }
 }
