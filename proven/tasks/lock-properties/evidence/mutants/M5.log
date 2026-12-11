@@ -1,6 +1,11 @@
+commit: 7b7689b470b9eea7a4b2692eed7ba91c1aa1fd47
+mutant: M5
 === RUN   TestLP_AC04a_SplitProposal
     lockprops_named_test.go:140: core 2: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
 --- FAIL: TestLP_AC04a_SplitProposal (0.00s)
+=== RUN   TestLP_AC03c_ConflictingByzantinePrevoteSafety
+    lockprops_named_test.go:195: core 2: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
+--- FAIL: TestLP_AC03c_ConflictingByzantinePrevoteSafety (0.00s)
 === RUN   TestLP_AC04b_ForkAgainstLock
 --- PASS: TestLP_AC04b_ForkAgainstLock (0.00s)
 === RUN   TestLP_AC04c_LockReleased
@@ -8,32 +13,32 @@
 === RUN   TestLP_AC04d_LockMoves
 --- PASS: TestLP_AC04d_LockMoves (0.00s)
 === RUN   TestLP_AC04e_ValidValueCarried
-    lockprops_named_test.go:335: core 1: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
+    lockprops_named_test.go:394: core 1: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
 --- FAIL: TestLP_AC04e_ValidValueCarried (0.00s)
 === RUN   TestLP_AC04f_HiddenLock
-    lockprops_named_test.go:390: core 1: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
+    lockprops_named_test.go:449: core 1: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
 --- FAIL: TestLP_AC04f_HiddenLock (0.00s)
 === RUN   TestLP_AC03_RandomSchedules
-    lockprops_sched_test.go:172: AC-03: seeds 1..1000, up to 600 steps each; repeat one: go test -run TestLP_AC03 -lp.sched=<seed> ./internal/consensus
-    lockprops_sched_test.go:179: seed 1 step 94: core 0: LP-6: proposal with valid round 2 (validRound 2 before the call) without a valid proposal and 2f+1 prevotes; repeat: go test -run TestLP_AC03 -lp.sched=1 ./internal/consensus
+    lockprops_sched_test.go:194: AC-03: seeds 1..1000, up to 600 steps each; repeat one: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=<seed>
+    lockprops_sched_test.go:201: seed 1 step 69: core 0: LP-6: proposal with valid round 2 (validRound 2 before the call) without a valid proposal and 2f+1 prevotes; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=1
 --- FAIL: TestLP_AC03_RandomSchedules (0.00s)
 === RUN   TestLP_AC03b_SameSeedSameSteps
-    lockprops_sched_test.go:205: seed 1: seed 1 step 94: core 0: LP-6: proposal with valid round 2 (validRound 2 before the call) without a valid proposal and 2f+1 prevotes; repeat: go test -run TestLP_AC03 -lp.sched=1 ./internal/consensus seed 1 step 94: core 0: LP-6: proposal with valid round 2 (validRound 2 before the call) without a valid proposal and 2f+1 prevotes; repeat: go test -run TestLP_AC03 -lp.sched=1 ./internal/consensus
+    lockprops_sched_test.go:239: seed 1: seed 1 step 69: core 0: LP-6: proposal with valid round 2 (validRound 2 before the call) without a valid proposal and 2f+1 prevotes; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=1 seed 1 step 69: core 0: LP-6: proposal with valid round 2 (validRound 2 before the call) without a valid proposal and 2f+1 prevotes; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=1
 --- FAIL: TestLP_AC03b_SameSeedSameSteps (0.00s)
 === RUN   TestLP_AC01_LocalLockProperties
-    lockprops_seq_test.go:275: AC-01: testing/quick, 1000 sequences, master seed 20261211; repeat: go test -run TestLP_AC01 -lp.seed 20261211 ./internal/consensus
+    lockprops_seq_test.go:275: AC-01: testing/quick, 1000 sequences, master seed 20261211; repeat: go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=20261211
     lockprops_seq_test.go:279: sequence seed 12406086755843902002: validator 0, input 54 {H:1 R:3 Step:3}: LP-6: proposal with valid round 3 (validRound 3 before the call) without a valid proposal and 2f+1 prevotes
     lockprops_seq_test.go:285: #5: failed on input 0xac2b462c96c10a32
 --- FAIL: TestLP_AC01_LocalLockProperties (0.00s)
 === RUN   TestLP_AC02_CorpusFiresLockRules
+    lockprops_seq_test.go:355: nillock-3: validator 0, input 263 {Vote:{Vote:{Kind:3 Height:5 Round:4 Value:{Present:true Hash:[44 124 246 4 250 114 168 1 204 229 223 56 179 37 172 168 130 204 234 16 131 155 153 65 12 251 183 246 18 64 144 140]} Validator:2} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
+    lockprops_seq_test.go:358: nillock-3: the entry does not reach its rule: lock set 1, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 4
     lockprops_seq_test.go:355: lockset-1: validator 2, input 149 {H:8 R:6 Step:3}: LP-6: proposal with valid round 6 (validRound 6 before the call) without a valid proposal and 2f+1 prevotes
     lockprops_seq_test.go:358: lockset-1: the entry does not reach its rule: lock set 0, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 7
     lockprops_seq_test.go:355: lockmoved-26: validator 2, input 83 {Vote:{Vote:{Kind:2 Height:7 Round:4 Value:{Present:true Hash:[155 73 131 84 130 12 43 25 137 190 225 50 151 63 97 100 16 190 168 139 219 112 219 146 88 103 78 87 59 102 5 138]} Validator:3} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
     lockprops_seq_test.go:358: lockmoved-26: the entry does not reach its rule: lock set 1, lock moved 0, nil prevote because of the lock 1, line-29 prevote over a lock 0, new heights 6
     lockprops_seq_test.go:355: line29-101: validator 3, input 21 {Vote:{Vote:{Kind:3 Height:1 Round:3 Value:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]} Validator:0} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-6: proposal with valid round 1 (validRound 1 before the call) without a valid proposal and 2f+1 prevotes
     lockprops_seq_test.go:358: line29-101: the entry does not reach its rule: lock set 1, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 0
-    lockprops_seq_test.go:355: nillock-3: validator 0, input 263 {Vote:{Vote:{Kind:3 Height:5 Round:4 Value:{Present:true Hash:[44 124 246 4 250 114 168 1 204 229 223 56 179 37 172 168 130 204 234 16 131 155 153 65 12 251 183 246 18 64 144 140]} Validator:2} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-6: proposal with valid round 0 (validRound 0 before the call) without a valid proposal and 2f+1 prevotes
-    lockprops_seq_test.go:358: nillock-3: the entry does not reach its rule: lock set 1, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 4
 --- FAIL: TestLP_AC02_CorpusFiresLockRules (0.02s)
 === RUN   FuzzCoreSequence
 === RUN   FuzzCoreSequence/line29-101
@@ -52,12 +57,13 @@
     --- PASS: FuzzCoreSequence/newheight-1 (0.00s)
     --- FAIL: FuzzCoreSequence/nillock-3 (0.01s)
 FAIL
-FAIL	github.com/adverax/consensus/internal/consensus	0.315s
+FAIL	github.com/adverax/consensus/internal/consensus	0.268s
 === RUN   TestLP_AC05_SimPartitionsKeepAgreement
-    lockprops_sim_test.go:144: 60 seeds, 43ms: 4 commits, 60 runs ended with liveness; votes with a lock at a round that no node commits: 59 (distinct node/height/round locks 58, in 30 seeds); lock changes to a different block within one height (diagnostic): 0
---- PASS: TestLP_AC05_SimPartitionsKeepAgreement (0.04s)
+    lockprops_sim_test.go:179: runs whose last virtual time reaches the start of each partition [60 59 52] (starts [1s 3s 5s]) and GST 8s: 23 (of 60); highest height of a node at the end of a run 60
+    lockprops_sim_test.go:181: 60 seeds, 380ms: 1329 commits, 44 runs ended with liveness; votes with a lock at a round that no node commits: 93 (distinct node/height/round locks 28, in 18 seeds); lock changes to a different block within one height (diagnostic): 0
+--- PASS: TestLP_AC05_SimPartitionsKeepAgreement (0.38s)
 === RUN   TestLP_AC05_RepeatedSeedAndHookDigest
 --- PASS: TestLP_AC05_RepeatedSeedAndHookDigest (0.00s)
 PASS
-ok  	github.com/adverax/consensus/internal/sim	0.319s
+ok  	github.com/adverax/consensus/internal/sim	0.618s
 FAIL

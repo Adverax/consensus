@@ -1,6 +1,11 @@
+commit: 7b7689b470b9eea7a4b2692eed7ba91c1aa1fd47
+mutant: none (unmutated candidate)
 === RUN   TestLP_AC04a_SplitProposal
     lockprops_named_test.go:142: highest round at the heal 0, decisions: [core 2 round 2 core 1 round 2 core 3 round 2]
 --- PASS: TestLP_AC04a_SplitProposal (0.00s)
+=== RUN   TestLP_AC03c_ConflictingByzantinePrevoteSafety
+    lockprops_named_test.go:196: LP-C-22 schedule: all honest cores decided: false; decisions []; highest round 53; lock rounds of cores 1, 2, 3: -1 0 0; Byzantine messages kept differently by two cores: true
+--- PASS: TestLP_AC03c_ConflictingByzantinePrevoteSafety (0.15s)
 === RUN   TestLP_AC04b_ForkAgainstLock
 --- PASS: TestLP_AC04b_ForkAgainstLock (0.00s)
 === RUN   TestLP_AC04c_LockReleased
@@ -10,16 +15,16 @@
 === RUN   TestLP_AC04e_ValidValueCarried
 --- PASS: TestLP_AC04e_ValidValueCarried (0.00s)
 === RUN   TestLP_AC04f_HiddenLock
-    lockprops_named_test.go:392: highest round at the heal 1, decisions: [core 1 round 2 core 2 round 2 core 0 round 2 core 3 round 2]
+    lockprops_named_test.go:451: highest round at the heal 1, decisions: [core 1 round 2 core 2 round 2 core 0 round 2 core 3 round 2]
 --- PASS: TestLP_AC04f_HiddenLock (0.00s)
 === RUN   TestLP_AC03_RandomSchedules
-    lockprops_sched_test.go:172: AC-03: seeds 1..1000, up to 600 steps each; repeat one: go test -run TestLP_AC03 -lp.sched=<seed> ./internal/consensus
-    lockprops_sched_test.go:186: AC-03 counts: lock set 5021, lock moved 17, nil prevote because of the lock 551, line-29 prevote over a lock 19, new heights 2965, decisions 4343, in a round >= 1 2269, after a Byzantine equivocation 2310, Byzantine index [250 250 250 250]
---- PASS: TestLP_AC03_RandomSchedules (0.36s)
+    lockprops_sched_test.go:194: AC-03: seeds 1..1000, up to 600 steps each; repeat one: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=<seed>
+    lockprops_sched_test.go:211: AC-03 counts: lock set 4679, lock moved 17, nil prevote because of the lock 929, line-29 prevote over a lock 24, new heights 2719, decisions 3876, in a round >= 1 2369, after the Byzantine validator sent an equivocation 2231, after two honest cores accepted different Byzantine messages of one (h, r, kind) 1564, unscheduled timeouts given 32264 (the core acted after 16135), Byzantine index [250 250 250 250]
+--- PASS: TestLP_AC03_RandomSchedules (0.49s)
 === RUN   TestLP_AC03b_SameSeedSameSteps
 --- PASS: TestLP_AC03b_SameSeedSameSteps (0.01s)
 === RUN   TestLP_AC01_LocalLockProperties
-    lockprops_seq_test.go:275: AC-01: testing/quick, 1000 sequences, master seed 20261211; repeat: go test -run TestLP_AC01 -lp.seed 20261211 ./internal/consensus
+    lockprops_seq_test.go:275: AC-01: testing/quick, 1000 sequences, master seed 20261211; repeat: go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=20261211
     lockprops_seq_test.go:287: AC-01 counts: lock set 454, lock moved 13, nil prevote because of the lock 186, line-29 prevote over a lock 4, new heights 4774
 --- PASS: TestLP_AC01_LocalLockProperties (0.12s)
 === RUN   TestLP_AC02_CorpusFiresLockRules
@@ -37,11 +42,12 @@
     --- PASS: FuzzCoreSequence/newheight-1 (0.00s)
     --- PASS: FuzzCoreSequence/nillock-3 (0.01s)
 PASS
-ok  	github.com/adverax/consensus/internal/consensus	0.623s
+ok  	github.com/adverax/consensus/internal/consensus	0.922s
 === RUN   TestLP_AC05_SimPartitionsKeepAgreement
-    lockprops_sim_test.go:144: 60 seeds, 33ms: 4 commits, 60 runs ended with liveness; votes with a lock at a round that no node commits: 59 (distinct node/height/round locks 58, in 30 seeds); lock changes to a different block within one height (diagnostic): 0
---- PASS: TestLP_AC05_SimPartitionsKeepAgreement (0.03s)
+    lockprops_sim_test.go:179: runs whose last virtual time reaches the start of each partition [60 59 52] (starts [1s 3s 5s]) and GST 8s: 23 (of 60); highest height of a node at the end of a run 60
+    lockprops_sim_test.go:181: 60 seeds, 371ms: 1329 commits, 44 runs ended with liveness; votes with a lock at a round that no node commits: 93 (distinct node/height/round locks 28, in 18 seeds); lock changes to a different block within one height (diagnostic): 0
+--- PASS: TestLP_AC05_SimPartitionsKeepAgreement (0.37s)
 === RUN   TestLP_AC05_RepeatedSeedAndHookDigest
 --- PASS: TestLP_AC05_RepeatedSeedAndHookDigest (0.00s)
 PASS
-ok  	github.com/adverax/consensus/internal/sim	0.137s
+ok  	github.com/adverax/consensus/internal/sim	0.619s

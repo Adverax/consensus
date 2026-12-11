@@ -62,16 +62,16 @@ AC-05 parameters (A-04): n = 4, no crash, no Byzantine node, delay [1 ms, 1.5 s]
 
 ## 5. Mutants (AC-06)
 
-Evidence: `proven/tasks/lock-properties/evidence/mutants/README.md`. Each mutant makes one or more tests fail. The candidate passes.
+Evidence: `proven/tasks/lock-properties/evidence/mutants/README.md`. The mutants were run again on the repaired candidate (commit 7b7689b), and the logs name this commit. Each mutant makes one or more tests fail. The candidate passes all 14 tests.
 
-| Mutant | Line | First failing test |
-|---|---|---|
-| M1 line 23 ignores the lock | 23 | `TestLP_AC04a_SplitProposal` (LP-4) |
-| M2 line 29 always true | 29 | `TestLP_AC03_RandomSchedules` (LP-4); only random tests find it |
-| M3 line 28 ignores the prevotes in vr | 28 | `TestLP_AC03_RandomSchedules` (LP-4) |
-| M4 lines 38–39 set no lock | 38–39 | `TestLP_AC04a_SplitProposal` (LP-5) |
-| M5 line 15 ignores validValue | 15 | `TestLP_AC04a_SplitProposal` (LP-6) |
-| M6 height reset keeps the lock | 10–11, 54 | `TestLP_AC03_RandomSchedules` (LP-7) |
+| Mutant | Line | Tests that fail | First failing test |
+|---|---|---|---|
+| M1 line 23 ignores the lock | 23 | 11 | `TestLP_AC04a_SplitProposal` (LP-4) |
+| M2 line 29 always true | 29 | 2 | `TestLP_AC03_RandomSchedules`, seed 210 (LP-4); only the random tests find it |
+| M3 line 28 ignores the prevotes in vr | 28 | 6 | `TestLP_AC03c_ConflictingByzantinePrevoteSafety` (LP-4) |
+| M4 lines 38–39 set no lock | 38–39 | 13 | `TestLP_AC04a_SplitProposal` (LP-5) |
+| M5 line 15 ignores validValue | 15 | 9 | `TestLP_AC04a_SplitProposal` (LP-6) |
+| M6 height reset keeps the lock | 10–11, 54 | 5 | `TestLP_AC03_RandomSchedules`, seed 2 (LP-7) |
 
 ## 6. Assumptions
 
@@ -89,5 +89,5 @@ Evidence: `proven/tasks/lock-properties/evidence/mutants/README.md`. Each mutant
 - Non-goals: Byzantine nodes (byzantine-nodes), the invariant checker and the liveness bound (invariants), retransmission, WAL restore, Evidence and block sync, a TLA+ model. No run has a crash.
 - RISK-24: two honest cores that keep different Byzantine votes of one (h, r, kind) can stop for all time (C1 inv. 4). The random schedules check only safety for such cases. The change is reserved (OQ-44).
 - A core that misses a decision needs block sync (F-20). The named schedules do not test this.
-- The named schedules (c) and (d) do not find M2, M3 and M6. Only the random tests find them.
+- The named schedules (a)–(f) do not find M2 and M6. Only the random tests find them. M3 is found by the LP-C-22 schedule and by the random tests.
 - The sim runs of AC-05 find only M4. Their value is Agreement with locks in rounds that do not commit.
