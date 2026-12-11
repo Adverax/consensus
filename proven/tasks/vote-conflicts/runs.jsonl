@@ -1,0 +1,12 @@
+{"at":"2026-12-11T19:56:59.668Z","id":"BASE","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":2048,"commit":"7b9824cc8948f3d23da49f2eb2b57edcecaae546"}
+{"at":"2026-12-11T19:57:04.795Z","id":"BASE.sim","kind":"baseline","command":"go run ./.demo/simdigest","exit":0,"duration_ms":1497,"commit":"7b9824cc8948f3d23da49f2eb2b57edcecaae546"}
+{"at":"2026-12-11T20:21:32.961Z","id":"C.test-race","kind":"check","command":"go test -race -count=1 ./...","exit":0,"duration_ms":78361,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:23:00.959Z","id":"C.check","kind":"check","command":"make check","exit":0,"duration_ms":519,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:23:01.653Z","id":"C.ac12","kind":"check","command":"go run ./.demo/simdigest","exit":0,"duration_ms":2052,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:23:03.891Z","id":"C.ac12.cmp","kind":"check","command":"git diff --no-index --exit-code --stat bin/base-digests.txt bin/cand-digests.txt","exit":0,"duration_ms":10,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:23:10.959Z","id":"C.ac12.s42a","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":538,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:23:11.695Z","id":"C.ac12.s42b","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":266,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:23:12.140Z","id":"C.ac12.s42cmp","kind":"check","command":"git diff --no-index --exit-code --stat proven/tasks/vote-conflicts/evidence/C.ac12.s42a.log proven/tasks/vote-conflicts/evidence/C.ac12.s42b.log","exit":0,"duration_ms":8,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:23:15.803Z","id":"C.fuzz","kind":"check","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":460359,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:30:56.363Z","id":"C.scope","kind":"check","command":"git diff --exit-code --stat 55463b6 HEAD -- . ':!proven' ':!internal/consensus'","exit":0,"duration_ms":10,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
+{"at":"2026-12-11T20:30:56.555Z","id":"C.mutants","kind":"check","command":"git diff --exit-code -- internal/consensus","exit":0,"duration_ms":9,"commit":"1991146d5fc0532fae1fa9e10fff2d3b3ebeded7"}
