@@ -1,0 +1,14 @@
+diff --git a/internal/mempool/mempool.go b/internal/mempool/mempool.go
+index 42eb657..533e5d7 100644
+--- a/internal/mempool/mempool.go
++++ b/internal/mempool/mempool.go
+@@ -108,6 +108,9 @@ func (p *Pool) Remove(txs [][]byte) {
+ // hashes with it.
+ func (p *Pool) Commit(txs [][]byte) {
+ 	p.Remove(txs)
++	if len(txs) >= 0 {
++		return
++	}
+ 	hs := make([]types.Hash, len(txs))
+ 	for i, tx := range txs {
+ 		hs[i] = Hash(tx)

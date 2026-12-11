@@ -1,0 +1,13 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 0b3613a..bb924e2 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -207,7 +207,7 @@ func (n *Node) Start() error {
+ 		if err := n.d.App.Apply(b); err != nil {
+ 			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
+ 		}
+-		if i+mempool.WindowBlocks > h { // the committed window (mempool A-04)
++		if i+mempool.WindowBlocks > h+1 { // the committed window (mempool A-04)
+ 			n.pool.Commit(b.Txs)
+ 		}
+ 	}

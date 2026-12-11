@@ -1,0 +1,6 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.091s
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:904: SubmitTx(t21) = baf41ce649d722a98a3317ee5ca10a3a20a9fb66c9b39fdfc53d6e48c4365b85, <nil>; want its hash and ErrAlreadyCommitted
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.246s
+FAIL

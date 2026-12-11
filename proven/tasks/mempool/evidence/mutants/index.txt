@@ -1,0 +1,41 @@
+AC-14 mutant evidence (goal r4, A-09 plus M17), candidate f7f91f38ea (mempool: review round 1 repairs)
+Worktree: bin/mp-cand, detached HEAD f7f91f38ea29f8346a0784df7a70d08ecd2e66ea, one mutant at a time, by hand edit, reversed after each run.
+Test command (same for each mutant, run in the worktree):
+  go test -count=1 -run 'TestMP_|TestHashIsSHA256|TestAdd|TestCount|TestByte|TestRemove|TestWindow|TestCommit' ./internal/mempool ./internal/node > Mx.out 2>&1
+Each Mx.diff is `git diff` of the worktree with the mutant applied; each Mx.out is the test output (it has "--- FAIL").
+After each run the edit was reversed; the worktree has only the untracked generator file.
+
+M1  a relayed transaction is broadcast
+    FAIL: TestMP_AC04_RelayedTransactionsAreNotRelayed, TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode, TestMP_AC09_FourNodesCommitTheSubmittedTransactions, TestMP_AC12_StartRebuildsTheWindow
+M2  no dedupe in the pool
+    FAIL: TestAddOrderDedupeAndCopy, TestCountLimitHasNoEviction, TestMP_AC03_DedupeByHash
+M3  the count limit permits 5001
+    FAIL: TestCountLimitHasNoEviction, TestMP_AC05a_CountLimit
+M4  no byte limit
+    FAIL: TestByteLimit, TestByteLimitExactBoundary, TestMP_AC05b_ByteLimit
+M5  GetValue takes 1001 transactions
+    FAIL: TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit, TestMP_AC06c_NotMoreThan1000
+M6  GetValue orders by hash
+    FAIL: TestMP_AC06b_PendingTransactionsInArrivalOrder, TestMP_AC06c_NotMoreThan1000, TestMP_AC06d_ExecuteErrorProposesTheEmptyList, TestMP_AC09_FourNodesCommitTheSubmittedTransactions
+M7  the commit does not remove
+    FAIL: TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit, TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit, TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC09_FourNodesCommitTheSubmittedTransactions
+M8  no committed window
+    FAIL: TestWindowBoundary, TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit, TestWindowCountsRepeats, TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC12_StartRebuildsTheWindow
+M9  no window rebuild at start
+    FAIL: TestMP_AC12_StartRebuildsTheWindow
+M10 SubmitTx broadcasts a rejected transaction
+    FAIL: TestMP_AC02_InvalidTransactionIsRejected
+M11 a duplicate SubmitTx broadcasts again
+    FAIL: TestMP_AC03_DedupeByHash
+M12 a full pool evicts the oldest
+    FAIL: TestCountLimitHasNoEviction, TestByteLimit, TestByteLimitExactBoundary, TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit
+M13 the proposal removes its transactions from the pool
+    FAIL: TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit, TestMP_AC06b_PendingTransactionsInArrivalOrder, TestMP_AC06c_NotMoreThan1000, TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC08_FailedRoundKeepsThePool
+M14 a committed duplicate gives nil in place of ErrAlreadyCommitted
+    FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC12_StartRebuildsTheWindow
+M15 the error path keeps the failed transactions
+    FAIL: TestMP_AC06d_ExecuteErrorProposesTheEmptyList
+M16 the error path proposes with a zero StateHash in place of the fail-stop
+    FAIL: TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode
+M17 Start window rebuild edge: i+mempool.WindowBlocks > h+1
+    FAIL: TestMP_AC12_StartRebuildsTheWindow

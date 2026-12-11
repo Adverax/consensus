@@ -1,0 +1,65 @@
+=== RUN   TestHashIsSHA256
+--- PASS: TestHashIsSHA256 (0.00s)
+=== RUN   TestAddOrderDedupeAndCopy
+--- PASS: TestAddOrderDedupeAndCopy (0.00s)
+=== RUN   TestCountLimitHasNoEviction
+--- PASS: TestCountLimitHasNoEviction (0.01s)
+=== RUN   TestByteLimit
+--- PASS: TestByteLimit (0.02s)
+=== RUN   TestByteLimitExactBoundary
+--- PASS: TestByteLimitExactBoundary (0.02s)
+=== RUN   TestRemoveKeepsTheOrder
+--- PASS: TestRemoveKeepsTheOrder (0.00s)
+=== RUN   TestWindowBoundary
+--- PASS: TestWindowBoundary (0.00s)
+=== RUN   TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit
+--- PASS: TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit (0.01s)
+=== RUN   TestWindowCountsRepeats
+--- PASS: TestWindowCountsRepeats (0.00s)
+PASS
+ok  	github.com/adverax/consensus/internal/mempool	1.259s
+=== RUN   TestMP_AC01_SubmitTxAddsBroadcastsAndCopies
+--- PASS: TestMP_AC01_SubmitTxAddsBroadcastsAndCopies (0.01s)
+=== RUN   TestMP_AC02_InvalidTransactionIsRejected
+--- PASS: TestMP_AC02_InvalidTransactionIsRejected (0.00s)
+=== RUN   TestMP_AC03_DedupeByHash
+--- PASS: TestMP_AC03_DedupeByHash (0.03s)
+=== RUN   TestMP_AC04_RelayedTransactionsAreNotRelayed
+--- PASS: TestMP_AC04_RelayedTransactionsAreNotRelayed (0.00s)
+=== RUN   TestMP_AC05a_CountLimit
+--- PASS: TestMP_AC05a_CountLimit (0.03s)
+=== RUN   TestMP_AC05b_ByteLimit
+--- PASS: TestMP_AC05b_ByteLimit (0.06s)
+=== RUN   TestMP_AC06a_EmptyPoolGivesTheEmptyBlock
+--- PASS: TestMP_AC06a_EmptyPoolGivesTheEmptyBlock (0.00s)
+=== RUN   TestMP_AC06b_PendingTransactionsInArrivalOrder
+--- PASS: TestMP_AC06b_PendingTransactionsInArrivalOrder (0.01s)
+=== RUN   TestMP_AC06c_NotMoreThan1000
+--- PASS: TestMP_AC06c_NotMoreThan1000 (0.02s)
+=== RUN   TestMP_AC06d_ExecuteErrorProposesTheEmptyList
+--- PASS: TestMP_AC06d_ExecuteErrorProposesTheEmptyList (0.03s)
+=== RUN   TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode
+--- PASS: TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode (0.00s)
+=== RUN   TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies
+--- PASS: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies (0.01s)
+=== RUN   TestMP_AC08_FailedRoundKeepsThePool
+--- PASS: TestMP_AC08_FailedRoundKeepsThePool (0.02s)
+=== RUN   TestMP_AC09_FourNodesCommitTheSubmittedTransactions
+--- PASS: TestMP_AC09_FourNodesCommitTheSubmittedTransactions (0.11s)
+=== RUN   TestMP_AC12_StartRebuildsTheWindow
+--- PASS: TestMP_AC12_StartRebuildsTheWindow (0.16s)
+=== RUN   TestMP_AC16_NoSubmissionAfterFailStop
+--- PASS: TestMP_AC16_NoSubmissionAfterFailStop (0.00s)
+PASS
+ok  	github.com/adverax/consensus/internal/node	1.699s
+=== RUN   TestMP_AC10_WorkloadCommitsOnceInEqualChains
+    mempool_test.go:192: 20 seeds, 0 replacements, 5.064s
+--- PASS: TestMP_AC10_WorkloadCommitsOnceInEqualChains (5.06s)
+=== RUN   TestMP_AC11a_WorkloadDigestIsStable
+--- PASS: TestMP_AC11a_WorkloadDigestIsStable (0.50s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	6.780s
+=== RUN   TestMP_AC13_InjectedTransactionReachesAllNodes
+--- PASS: TestMP_AC13_InjectedTransactionReachesAllNodes (1.07s)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	2.213s

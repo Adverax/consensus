@@ -12,8 +12,11 @@
 // round, kind and validator) and replays after the commit of h. Step 6: a
 // message of height h+2 or more is sync trigger (a); the skeleton has no sync,
 // so it discards the message and counts it (SyncDiscards). The Evidence
-// detector and SyncDelay, SubmitTx, Query, retransmission and restart are later
-// tasks.
+// detector and SyncDelay, Query, retransmission and restart are later tasks.
+//
+// Mempool (task mempool): SubmitTx and the Tx frame add transactions to a
+// bounded pool (package mempool); the proposer puts them in its block; a commit
+// removes them.
 package node
 
 import (
@@ -23,8 +26,10 @@ import (
 	"slices"
 	"time"
 
+	"github.com/adverax/consensus/internal/app"
 	"github.com/adverax/consensus/internal/chain"
 	"github.com/adverax/consensus/internal/consensus"
+	"github.com/adverax/consensus/internal/mempool"
 	"github.com/adverax/consensus/internal/types"
 	"github.com/adverax/consensus/internal/wal"
 )
@@ -118,8 +123,20 @@ type Deps struct {
 	Log    *slog.Logger // injected: no package-level default logger
 }
 
-// ErrStopped is returned after a fail-stop error (a WAL or store error).
+// ErrStopped is returned after a fail-stop error (a WAL, store or App error;
+// mempool A-02: an App error when the empty proposal list also fails).
 var ErrStopped = errors.New("node: stopped")
+
+// Results of SubmitTx (task mempool). Match them with errors.Is.
+var (
+	// ErrAlreadyCommitted: the transaction is in the committed window (the last
+	// mempool.WindowBlocks blocks).
+	ErrAlreadyCommitted = errors.New("node: transaction already committed")
+	// ErrInvalidTx: the application rules reject the transaction.
+	ErrInvalidTx = errors.New("node: invalid transaction")
+	// ErrMempoolFull: a limit of the pool forbids a new transaction.
+	ErrMempoolFull = errors.New("node: mempool is full")
+)
 
 // Node is one validator.
 type Node struct {
@@ -128,6 +145,7 @@ type Node struct {
 	core core
 	q    []consensus.Input
 	err  error // fail-stop error
+	pool *mempool.Pool
 
 	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
@@ -153,7 +171,7 @@ type core interface {
 
 // New makes a node. Call Start to begin.
 func New(cfg Config, d Deps) *Node {
-	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}}
+	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}, pool: mempool.New()}
 	n.core, _ = consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, nil)
 	return n
 }
@@ -189,6 +207,9 @@ func (n *Node) Start() error {
 		if err := n.d.App.Apply(b); err != nil {
 			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
 		}
+		if i+mempool.WindowBlocks > h { // the committed window (mempool A-04)
+			n.pool.Commit(b.Txs)
+		}
 	}
 	n.q = append(n.q, consensus.StartHeight{H: h + 1})
 	return n.drain()
@@ -203,6 +224,41 @@ func (n *Node) OnTimer(ev TimerEvent) error {
 		n.q = append(n.q, t.In)
 	}
 	return n.drain()
+}
+
+// SubmitTx adds a transaction that a client sent (task mempool) and broadcasts
+// it one time. tx is the transaction bytes; the node keeps its own copy. The
+// check order is: fail-stop, application rules, dedupe (pool, then committed
+// window), limits. It gives the transaction hash (SHA-256 of tx) with nil for an
+// added or pending transaction, and with ErrAlreadyCommitted for a transaction
+// in the committed window. Other errors give the zero hash: ErrInvalidTx,
+// ErrMempoolFull, or the fail-stop error (matches ErrStopped).
+func (n *Node) SubmitTx(tx []byte) (types.Hash, error) {
+	if n.err != nil {
+		return types.Hash{}, n.err
+	}
+	h, res, err := n.admit(tx)
+	switch {
+	case err != nil:
+		return types.Hash{}, err
+	case res == mempool.Full:
+		return types.Hash{}, ErrMempoolFull
+	case res == mempool.Committed:
+		return h, ErrAlreadyCommitted
+	case res == mempool.Added:
+		n.broadcast(types.FrameTx, types.TxMsg{Tx: tx})
+	}
+	return h, nil
+}
+
+// admit applies the application rules (ErrInvalidTx) and then the pool to one
+// transaction. A relayed transaction (ingress) uses it too.
+func (n *Node) admit(tx []byte) (types.Hash, mempool.Result, error) {
+	if _, err := app.DecodeTx(tx); err != nil {
+		return types.Hash{}, 0, fmt.Errorf("%w: %w", ErrInvalidTx, err)
+	}
+	h, res := n.pool.Add(tx)
+	return h, res, nil
 }
 
 // OnMessage processes one frame (ingress, C2). A frame that fails a check is
@@ -257,11 +313,22 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 		}
 		v := m.Vote.Vote
 		in, key = consensus.VoteIn{Vote: m.Vote}, futureKey{v.Height, v.Round, v.Kind, v.Validator}
+	case types.FrameTx:
+		// A relayed transaction goes to the pool (task mempool). The node never
+		// sends a frame because of it, and a transaction that the application
+		// rules reject is dropped without an invalid_message event.
+		m, err := types.DecodeTx(body)
+		if err != nil {
+			n.invalid(from, "tx body", err)
+			return nil, false
+		}
+		n.admit(m.Tx)
+		return nil, false
 	default:
 		// Step 1 for the types without a handler in this task: Hello is the
-		// transport's; the use of Tx, BlockRequest and BlockResponse is for the
-		// mempool and block-sync tasks. A valid frame gives no core input, no
-		// buffer entry and no state change.
+		// transport's; the use of BlockRequest and BlockResponse is for the
+		// block-sync task. A valid frame gives no core input, no buffer entry
+		// and no state change.
 		if what, err := decodeUnhandled(typ, body); err != nil {
 			n.invalid(from, what, err)
 		}
@@ -285,9 +352,6 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 func decodeUnhandled(typ types.FrameType, body []byte) (string, error) {
 	var err error
 	switch typ {
-	case types.FrameTx:
-		_, err = types.DecodeTx(body)
-		return "tx body", err
 	case types.FrameBlockRequest:
 		_, err = types.DecodeBlockRequest(body)
 		return "block request body", err
@@ -446,6 +510,7 @@ func (n *Node) commit(d consensus.Decide) {
 		n.fail("app apply", err)
 		return
 	}
+	n.pool.Commit(d.Block.Txs)            // mempool A-08: after step 3, before step 6
 	n.d.WAL.DropBelow(d.H + 1)            // step 4
 	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
 	n.d.Log.Info("decided", "event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
@@ -484,9 +549,14 @@ func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
 		Validators: p.n.cfg.Validators}
 }
 
-// GetValue builds the block of height h on top of the stored chain: no
-// transactions until the mempool task. Its StateHash is the hash that
-// App.Execute gives for the block (C10: execute before propose).
+// GetValue builds the block of height h on top of the stored chain with the
+// first app.MaxTxsPerBlock pending transactions in arrival order. Its StateHash
+// is the hash that App.Execute gives for the block (C10: execute before
+// propose). The proposal does not remove the transactions from the pool; a
+// commit does. Error path (mempool A-02): if Execute rejects the selection, the
+// selected transactions leave the pool and the block has no transaction; if
+// Execute rejects that block too, the node stops (fail-stop) and the caller
+// does not process the proposal.
 func (p ports) GetValue(h types.Height) types.Block {
 	b := types.Block{Header: types.Header{
 		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
@@ -497,10 +567,24 @@ func (p ports) GetValue(h types.Height) types.Block {
 		b.LastCommit = c
 		b.Header.LastCommitHash, _ = c.Hash()
 	}
-	var err error
-	if b.Header.StateHash, err = p.n.d.App.Execute(b); err != nil { // the block is then invalid for Valid
+	if txs := p.n.pool.First(app.MaxTxsPerBlock); len(txs) > 0 {
+		b.Txs, b.Header.TxsHash = txs, types.TxsHash(txs)
+		state, err := p.n.d.App.Execute(b)
+		if err == nil {
+			b.Header.StateHash = state
+			return b
+		}
 		p.n.d.Log.Error("own block does not execute", "event", "execute_failed", "node", p.n.cfg.Self, "height", h, "err", err)
+		p.n.pool.Remove(txs)
+		b.Txs, b.Header.TxsHash = nil, types.TxsHash(nil)
 	}
+	state, err := p.n.d.App.Execute(b)
+	if err != nil {
+		p.n.d.Log.Error("own empty block does not execute", "event", "execute_failed", "node", p.n.cfg.Self, "height", h, "err", err)
+		p.n.fail("app execute", err)
+		return b
+	}
+	b.Header.StateHash = state
 	return b
 }
 

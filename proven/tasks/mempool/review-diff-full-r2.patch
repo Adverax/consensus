@@ -1,0 +1,1908 @@
+diff --git a/internal/mempool/mempool.go b/internal/mempool/mempool.go
+new file mode 100644
+index 0000000..42eb657
+--- /dev/null
++++ b/internal/mempool/mempool.go
+@@ -0,0 +1,132 @@
++// Package mempool keeps the pending transactions of a node (task mempool). The
++// pool is in memory, in arrival order, with a count limit and a byte limit and
++// no eviction. A window of the last WindowBlocks committed blocks keeps the
++// hashes of their transactions, so that a late copy of a committed transaction
++// is not added again. The pool has no goroutine, no clock and no I/O (ADR-0002);
++// maps are used only for membership, so no order depends on map iteration.
++//
++// The pool does not check the application rules: the node does that before Add.
++package mempool
++
++import "github.com/adverax/consensus/internal/types"
++
++// Limits of the pool and of the committed window (task mempool, A-01, A-03).
++const (
++	// MaxCount is the most transactions that the pool keeps.
++	MaxCount = 5000
++	// MaxBytes is the most transaction bytes (the sum of the lengths) that the pool keeps.
++	MaxBytes = 4 << 20
++	// WindowBlocks is the number of committed blocks whose transactions the window keeps.
++	WindowBlocks = 100
++)
++
++// Result is the outcome of Add.
++type Result int
++
++const (
++	// Added: the transaction is new and is now in the pool.
++	Added Result = iota + 1
++	// Pending: the transaction is already in the pool.
++	Pending
++	// Committed: the transaction is in the committed window.
++	Committed
++	// Full: the transaction is new, but a limit forbids it.
++	Full
++)
++
++// Hash is the transaction hash (A-06): SHA-256 of the transaction bytes.
++func Hash(tx []byte) types.Hash { return types.HashBytes(tx) }
++
++// Pool is the pending transactions and the committed window. It has no lock:
++// the node calls it on one goroutine.
++type Pool struct {
++	txs   [][]byte            // arrival order
++	set   map[types.Hash]bool // hashes of txs
++	bytes int                 // sum of the lengths of txs
++
++	window    [][]types.Hash     // hashes of the last WindowBlocks blocks, oldest first
++	committed map[types.Hash]int // for each hash, the number of window blocks that have it
++}
++
++// New returns an empty pool.
++func New() *Pool {
++	return &Pool{set: map[types.Hash]bool{}, committed: map[types.Hash]int{}}
++}
++
++// Add adds tx (its own copy) if it is new and the limits permit. The check order
++// is: pool, window, limits.
++func (p *Pool) Add(tx []byte) (types.Hash, Result) {
++	h := Hash(tx)
++	switch {
++	case p.set[h]:
++		return h, Pending
++	case p.committed[h] > 0:
++		return h, Committed
++	case len(p.txs) >= MaxCount || p.bytes+len(tx) > MaxBytes:
++		return h, Full
++	}
++	p.txs = append(p.txs, append([]byte(nil), tx...))
++	p.set[h] = true
++	p.bytes += len(tx)
++	return h, Added
++}
++
++// First returns the first n pending transactions in arrival order (fewer if the
++// pool has fewer). It does not remove them.
++func (p *Pool) First(n int) [][]byte {
++	n = min(n, len(p.txs))
++	return append([][]byte(nil), p.txs[:n]...)
++}
++
++// Remove takes the transactions out of the pool. The others keep their order.
++func (p *Pool) Remove(txs [][]byte) {
++	gone := map[types.Hash]bool{}
++	for _, tx := range txs {
++		if h := Hash(tx); p.set[h] {
++			gone[h] = true
++		}
++	}
++	if len(gone) == 0 {
++		return
++	}
++	kept := p.txs[:0]
++	for _, tx := range p.txs {
++		if h := Hash(tx); gone[h] {
++			delete(p.set, h)
++			p.bytes -= len(tx)
++		} else {
++			kept = append(kept, tx)
++		}
++	}
++	clear(p.txs[len(kept):]) // let the removed bytes go
++	p.txs = kept
++}
++
++// Commit is called for each committed block (also for each replayed block that
++// is in the window at start): the transactions of the block leave the pool and
++// their hashes go into the window. A block that goes out of the window takes its
++// hashes with it.
++func (p *Pool) Commit(txs [][]byte) {
++	p.Remove(txs)
++	hs := make([]types.Hash, len(txs))
++	for i, tx := range txs {
++		hs[i] = Hash(tx)
++		p.committed[hs[i]]++
++	}
++	p.window = append(p.window, hs)
++	if len(p.window) > WindowBlocks {
++		for _, h := range p.window[0] {
++			if p.committed[h]--; p.committed[h] == 0 {
++				delete(p.committed, h)
++			}
++		}
++		p.window[0] = nil
++		p.window = p.window[1:]
++	}
++}
++
++// Len is the number of pending transactions.
++func (p *Pool) Len() int { return len(p.txs) }
++
++// Bytes is the sum of the lengths of the pending transactions.
++func (p *Pool) Bytes() int { return p.bytes }
+diff --git a/internal/mempool/mempool_test.go b/internal/mempool/mempool_test.go
+new file mode 100644
+index 0000000..dc6c4d6
+--- /dev/null
++++ b/internal/mempool/mempool_test.go
+@@ -0,0 +1,176 @@
++package mempool
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"fmt"
++	"slices"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++func tx(i int) []byte { return []byte(fmt.Sprintf("tx-%05d", i)) }
++
++func same(a, b [][]byte) bool { return slices.EqualFunc(a, b, bytes.Equal) }
++
++func TestHashIsSHA256(t *testing.T) {
++	if got := Hash([]byte("abc")); got != types.Hash(sha256.Sum256([]byte("abc"))) {
++		t.Fatalf("Hash = %x", got)
++	}
++}
++
++func TestAddOrderDedupeAndCopy(t *testing.T) {
++	p := New()
++	in := tx(1)
++	if _, res := p.Add(in); res != Added {
++		t.Fatalf("first Add = %v", res)
++	}
++	in[0] ^= 0xFF
++	if _, res := p.Add(tx(2)); res != Added {
++		t.Fatalf("second Add = %v", res)
++	}
++	if _, res := p.Add(tx(1)); res != Pending {
++		t.Fatalf("a copy = %v, want Pending (the pool has its own copy of the bytes)", res)
++	}
++	if got := p.First(10); !same(got, [][]byte{tx(1), tx(2)}) || p.Len() != 2 || p.Bytes() != 2*len(tx(1)) {
++		t.Fatalf("pool %q, len %d, bytes %d", got, p.Len(), p.Bytes())
++	}
++	if got := p.First(1); !same(got, [][]byte{tx(1)}) {
++		t.Fatalf("First(1) = %q", got)
++	}
++	if got := New().First(5); len(got) != 0 {
++		t.Fatalf("First of an empty pool = %q", got)
++	}
++}
++
++func TestCountLimitHasNoEviction(t *testing.T) {
++	p := New()
++	for i := range MaxCount {
++		if _, res := p.Add(tx(i)); res != Added {
++			t.Fatalf("Add #%d = %v", i, res)
++		}
++	}
++	if _, res := p.Add(tx(MaxCount)); res != Full {
++		t.Fatalf("Add past the count limit = %v", res)
++	}
++	if _, res := p.Add(tx(7)); res != Pending {
++		t.Fatalf("a pending copy in a full pool = %v, want Pending", res)
++	}
++	got := p.First(MaxCount + 1)
++	if len(got) != MaxCount || !bytes.Equal(got[0], tx(0)) || !bytes.Equal(got[MaxCount-1], tx(MaxCount-1)) {
++		t.Fatalf("pool changed: %d transactions", len(got))
++	}
++}
++
++func TestByteLimit(t *testing.T) {
++	p := New()
++	big := func(i int) []byte { return append(bytes.Repeat([]byte{'x'}, 1095-8), fmt.Appendf(nil, "%08d", i)...) }
++	n := 0
++	for ; (n+1)*1095 <= MaxBytes; n++ {
++		if _, res := p.Add(big(n)); res != Added {
++			t.Fatalf("Add #%d = %v", n, res)
++		}
++	}
++	if _, res := p.Add(big(n)); res != Full {
++		t.Fatalf("Add past the byte limit = %v", res)
++	}
++	if _, res := p.Add([]byte("s")); res != Added { // 1 byte still fits: the limit is on the sum
++		t.Fatalf("a small transaction under the limit = %v", res)
++	}
++	if p.Bytes() > MaxBytes {
++		t.Fatalf("%d bytes", p.Bytes())
++	}
++}
++
++// The pool fills to exactly MaxBytes (accepted), and one more byte is refused.
++func TestByteLimitExactBoundary(t *testing.T) {
++	p := New()
++	const size = 1095
++	n := 0
++	for ; (n+1)*size <= MaxBytes; n++ {
++		if _, res := p.Add(append(bytes.Repeat([]byte{'x'}, size-8), fmt.Appendf(nil, "%08d", n)...)); res != Added {
++			t.Fatalf("Add #%d = %v", n, res)
++		}
++	}
++	rest := MaxBytes - p.Bytes()
++	if rest <= 1 || n+1 >= MaxCount {
++		t.Fatalf("fixture: rest %d, count %d", rest, n)
++	}
++	if _, res := p.Add(bytes.Repeat([]byte{'y'}, rest)); res != Added || p.Bytes() != MaxBytes {
++		t.Fatalf("exact fill: result %v, %d bytes, want Added and %d", res, p.Bytes(), MaxBytes)
++	}
++	if _, res := p.Add([]byte("z")); res != Full {
++		t.Fatalf("1 byte over MaxBytes = %v, want Full", res)
++	}
++	if p.Bytes() != MaxBytes {
++		t.Fatalf("%d bytes after the refusal", p.Bytes())
++	}
++}
++
++func TestRemoveKeepsTheOrder(t *testing.T) {
++	p := New()
++	for i := range 6 {
++		p.Add(tx(i))
++	}
++	p.Remove([][]byte{tx(4), tx(1), tx(99)})
++	if got := p.First(10); !same(got, [][]byte{tx(0), tx(2), tx(3), tx(5)}) || p.Bytes() != 4*len(tx(0)) {
++		t.Fatalf("pool %q, bytes %d", got, p.Bytes())
++	}
++	if _, res := p.Add(tx(1)); res != Added { // Remove does not fill the window
++		t.Fatalf("Add after Remove = %v", res)
++	}
++}
++
++// A-03: the window keeps the last WindowBlocks blocks, not more, not less.
++func TestWindowBoundary(t *testing.T) {
++	p := New()
++	for i := 1; i <= WindowBlocks+1; i++ { // block i has the transaction tx(i)
++		p.Commit([][]byte{tx(i)})
++	}
++	if _, res := p.Add(tx(1)); res != Added {
++		t.Fatalf("a transaction of block 1 after %d blocks = %v, want Added (out of the window)", WindowBlocks+1, res)
++	}
++	if _, res := p.Add(tx(2)); res != Committed {
++		t.Fatalf("a transaction of block 2 after %d blocks = %v, want Committed (the oldest block of the window)", WindowBlocks+1, res)
++	}
++	if _, res := p.Add(tx(WindowBlocks + 1)); res != Committed {
++		t.Fatalf("a transaction of the last block = %v, want Committed", res)
++	}
++}
++
++func TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit(t *testing.T) {
++	p := New()
++	for i := range MaxCount {
++		p.Add(tx(i))
++	}
++	p.Commit([][]byte{tx(3), tx(1), tx(MaxCount + 5)})
++	if p.Len() != MaxCount-2 {
++		t.Fatalf("pool has %d, want %d", p.Len(), MaxCount-2)
++	}
++	if _, res := p.Add(tx(MaxCount + 5)); res != Committed {
++		t.Fatalf("a committed transaction that was never pending = %v", res)
++	}
++	if _, res := p.Add(tx(3)); res != Committed {
++		t.Fatalf("a committed pending transaction = %v", res)
++	}
++}
++
++// A block can have a transaction two times (a Byzantine proposer) or the window
++// can have it in two blocks: it leaves the window with the last of them.
++func TestWindowCountsRepeats(t *testing.T) {
++	p := New()
++	p.Commit([][]byte{tx(1), tx(1)})
++	p.Commit([][]byte{tx(1)})
++	for i := 0; i < WindowBlocks-1; i++ {
++		p.Commit(nil)
++	}
++	// The first block is out now; the second one (with tx(1)) is the oldest of the window.
++	if _, res := p.Add(tx(1)); res != Committed {
++		t.Fatalf("tx(1) = %v, want Committed", res)
++	}
++	p.Commit(nil)
++	if _, res := p.Add(tx(1)); res != Added {
++		t.Fatalf("tx(1) after both blocks left = %v, want Added", res)
++	}
++}
+diff --git a/internal/node/mempool_test.go b/internal/node/mempool_test.go
+new file mode 100644
+index 0000000..9b04dd3
+--- /dev/null
++++ b/internal/node/mempool_test.go
+@@ -0,0 +1,939 @@
++package node
++
++// Tests of task mempool for the node: AC-01 .. AC-09, AC-12, AC-16. The
++// transactions are written with kvSet (kv-app A-01 layout) and the expected
++// state hashes come from kvRef (kv-app AC-05 reference computation); neither
++// uses the code under test.
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"encoding/binary"
++	"errors"
++	"fmt"
++	"log/slog"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// ---- helpers ----------------------------------------------------------------
++
++// allNet records each call of the network port.
++type allNet struct{ sends, broadcasts, replies [][]byte }
++
++func (a *allNet) Send(_ types.ValidatorIndex, f []byte) { a.sends = append(a.sends, f) }
++func (a *allNet) Broadcast(f []byte)                    { a.broadcasts = append(a.broadcasts, f) }
++func (a *allNet) Reply(_ ConnID, f []byte)              { a.replies = append(a.replies, f) }
++func (a *allNet) total() int                            { return len(a.sends) + len(a.broadcasts) + len(a.replies) }
++
++// txs are the transactions of the Tx frames that the node broadcast.
++func (a *allNet) txs(t *testing.T) [][]byte {
++	t.Helper()
++	var out [][]byte
++	for _, f := range a.broadcasts {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if typ == types.FrameTx {
++			m, err := types.DecodeTx(body)
++			if err != nil {
++				t.Fatal(err)
++			}
++			out = append(out, m.Tx)
++		}
++	}
++	return out
++}
++
++// proposals are the proposals that the node broadcast.
++func (a *allNet) proposals(t *testing.T) []types.ProposalMsg {
++	t.Helper()
++	var out []types.ProposalMsg
++	for _, f := range a.broadcasts {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if typ == types.FrameProposal {
++			m, err := types.DecodeProposal(body)
++			if err != nil {
++				t.Fatal(err)
++			}
++			out = append(out, m)
++		}
++	}
++	return out
++}
++
++// prevotes are the prevotes that the node broadcast.
++func (a *allNet) prevotes(t *testing.T) []types.Vote {
++	t.Helper()
++	var out []types.Vote
++	for _, f := range a.broadcasts {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if typ == types.FrameVote {
++			m, err := types.DecodeVote(body)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if m.Vote.Vote.Kind == types.KindPrevote {
++				out = append(out, m.Vote.Vote)
++			}
++		}
++	}
++	return out
++}
++
++// countWAL counts the Persist calls.
++type countWAL struct {
++	*wal.Mem
++	persists int
++}
++
++func (w *countWAL) Persist(in wal.Intent) error {
++	w.persists++
++	return w.Mem.Persist(in)
++}
++
++// countSigner counts the Sign calls.
++type countSigner struct {
++	signer
++	calls int
++}
++
++func (s *countSigner) Sign(sb []byte) types.Signature {
++	s.calls++
++	return s.signer.Sign(sb)
++}
++
++// failApp is a test application: Execute records the transaction list of each
++// call and fails for each non-empty list (and for the empty list if failEmpty);
++// the empty list gives the fixed hash.
++type failApp struct {
++	calls     [][][]byte
++	failEmpty bool
++}
++
++var failAppHash = types.Hash{0xAB, 0xCD}
++
++func (a *failApp) Apply(types.Block) error { return nil }
++func (a *failApp) StateHash() types.Hash   { return failAppHash }
++func (a *failApp) Execute(b types.Block) (types.Hash, error) {
++	a.calls = append(a.calls, slices.Clone(b.Txs))
++	if len(b.Txs) > 0 || a.failEmpty {
++		return types.Hash{}, errors.New("test application: rejected")
++	}
++	return failAppHash, nil
++}
++func (a *failApp) Get([]byte) ([]byte, bool) { return nil, false }
++
++type mpOpts struct {
++	self   int
++	app    App
++	wal    WAL
++	signer Signer
++	tc     *testChain // blocks of the store
++	blocks int
++	net    Network
++}
++
++// mpRig is a node with the real core and the recording net.
++type mpRig struct {
++	n     *Node
++	net   *allNet
++	tm    *fakeTimers
++	store *chain.MemStore
++	log   *capLog
++	self  int
++}
++
++func newMP(t *testing.T, o mpOpts) *mpRig {
++	t.Helper()
++	vs := validators(4)
++	gen, err := types.GenesisHash(chainID, vs)
++	if err != nil {
++		t.Fatal(err)
++	}
++	r := &mpRig{net: &allNet{}, tm: &fakeTimers{}, store: chain.NewMemStore(gen), log: &capLog{}, self: o.self}
++	if o.app == nil {
++		o.app = app.NewKV()
++	}
++	if o.wal == nil {
++		o.wal = wal.NewMem()
++	}
++	if o.signer == nil {
++		o.signer = signer{key(o.self)}
++	}
++	var net Network = r.net
++	if o.net != nil {
++		net = o.net
++	}
++	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(o.self), BufferRounds: 2, Validators: vs,
++		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
++		Deps{Net: net, Timers: r.tm, Clock: fixedClock{}, WAL: o.wal, Store: r.store, App: o.app,
++			Signer: o.signer, Log: slog.New(r.log)})
++	for i := range o.blocks {
++		if err := r.store.Append(o.tc.blocks[i], o.tc.commits[i]); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return r
++}
++
++func (r *mpRig) start(t *testing.T) {
++	t.Helper()
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func (r *mpRig) recv(t *testing.T, from Peer, f []byte) {
++	t.Helper()
++	if err := r.n.OnMessage(from, 1, f); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// relay delivers the Tx frame of tx from an unknown (inbound) peer.
++func (r *mpRig) relay(t *testing.T, tx []byte) { r.recv(t, Unknown, txFrame(t, tx)) }
++
++func (r *mpRig) pending() [][]byte { return r.n.pool.First(1 << 20) }
++
++// blockNext is the block on top of the stored chain with the transactions txs
++// and the reference StateHash of model.
++func (r *mpRig) blockNext(t *testing.T, txs [][]byte, model kvModel) types.Block {
++	t.Helper()
++	h := r.n.Height() + 1
++	var lc types.Commit
++	if h > 1 {
++		_, lc, _ = r.store.Load(h - 1)
++	}
++	return kvBlockOn(t, r.store.LastHash(), lc, h, txs, model)
++}
++
++// commit makes the node commit b (the next height) at round rd: the
++// test-signed proposal of validator pr (nothing if pr is the node, which sent
++// its own) and the precommits of the three other validators.
++func (r *mpRig) commit(t *testing.T, b types.Block, pr int, rd types.Round) {
++	t.Helper()
++	h := b.Header.Height
++	if pr != r.self {
++		sp, err := types.SignProposal(key(pr), chainID, types.Proposal{Height: h, Round: rd, ValidRound: types.NoRound, Value: b.Hash(), Validator: types.ValidatorIndex(pr)})
++		if err != nil {
++			t.Fatal(err)
++		}
++		r.recv(t, Unknown, frame(t, types.FrameProposal, types.ProposalMsg{ChainID: chainID, Proposal: sp, Block: b}))
++	}
++	for v := range 4 {
++		if v != r.self {
++			sv, err := types.SignVote(key(v), chainID, types.Vote{Kind: types.KindPrecommit, Height: h, Round: rd, Value: types.ValueOf(b.Hash()), Validator: types.ValidatorIndex(v)})
++			if err != nil {
++				t.Fatal(err)
++			}
++			r.recv(t, Unknown, frame(t, types.FrameVote, types.VoteMsg{ChainID: chainID, Vote: sv}))
++		}
++	}
++	if r.n.Height() != h {
++		t.Fatalf("the node is at height %d after the commit frames of height %d", r.n.Height(), h)
++	}
++}
++
++func txFrame(t *testing.T, tx []byte) []byte {
++	t.Helper()
++	return frame(t, types.FrameTx, types.TxMsg{Tx: tx})
++}
++
++func sameTxs(a, b [][]byte) bool { return slices.EqualFunc(a, b, bytes.Equal) }
++
++func txHash(tx []byte) types.Hash { return types.Hash(sha256.Sum256(tx)) }
++
++// listHash is the C10 TxsHash written by hand: SHA-256 of u32 count and, for
++// each transaction, u32 length and bytes.
++func listHash(txs [][]byte) types.Hash {
++	b := binary.BigEndian.AppendUint32(nil, uint32(len(txs)))
++	for _, tx := range txs {
++		b = binary.BigEndian.AppendUint32(b, uint32(len(tx)))
++		b = append(b, tx...)
++	}
++	return types.Hash(sha256.Sum256(b))
++}
++
++// smallTx is the i-th distinct small transaction: key "k<i>", value "v".
++func smallTx(i int) []byte { return kvSet(fmt.Sprintf("k%05d", i), "v") }
++
++func smallModel(n int) kvModel {
++	m := kvModel{}
++	for i := range n {
++		m[fmt.Sprintf("k%05d", i)] = "v"
++	}
++	return m
++}
++
++// ---- AC-01 ------------------------------------------------------------------
++
++// AC-01 (R-01, R-02, A-06): SubmitTx adds, broadcasts one Tx frame, keeps its
++// own copy, and the proposer puts the original bytes in its block.
++func TestMP_AC01_SubmitTxAddsBroadcastsAndCopies(t *testing.T) {
++	r := newMP(t, mpOpts{self: 1})
++	r.start(t)
++	if r.net.total() != 0 {
++		t.Fatalf("fixture: Start sent %d frames", r.net.total())
++	}
++	orig := kvSet("a", "1")
++	in := bytes.Clone(orig)
++	h, err := r.n.SubmitTx(in)
++	if err != nil || h != types.Hash(sha256.Sum256(orig)) {
++		t.Fatalf("SubmitTx = %x, %v; want SHA-256(t), nil", h, err)
++	}
++	if r.net.total() != 1 || len(r.net.broadcasts) != 1 {
++		t.Fatalf("frames: %d sends, %d broadcasts, %d replies; want one broadcast", len(r.net.sends), len(r.net.broadcasts), len(r.net.replies))
++	}
++	if got := r.net.txs(t); len(got) != 1 || !bytes.Equal(got[0], orig) {
++		t.Fatalf("the broadcast Tx frames carry %x, want %x", got, orig)
++	}
++	if got := r.pending(); len(got) != 1 || !bytes.Equal(got[0], orig) {
++		t.Fatalf("pool %x, want [%x]", got, orig)
++	}
++	for i := range in {
++		in[i] ^= 0xFF
++	}
++	if got := r.pending(); len(got) != 1 || !bytes.Equal(got[0], orig) {
++		t.Fatalf("the change of the caller's slice changed the pool: %x", got)
++	}
++	r.commit(t, r.blockNext(t, nil, kvModel{}), 0, 0)
++	var own *types.ProposalMsg
++	for _, p := range r.net.proposals(t) {
++		if p.Block.Header.Height == 2 {
++			own = &p
++		}
++	}
++	if own == nil {
++		t.Fatal("no proposal of height 2")
++	}
++	if len(own.Block.Txs) != 1 || !bytes.Equal(own.Block.Txs[0], orig) || own.Block.Header.StateHash != kvRef(kvModel{"a": "1"}) {
++		t.Fatalf("block of height 2: %x with StateHash %x", own.Block.Txs, own.Block.Header.StateHash)
++	}
++}
++
++// ---- AC-02 ------------------------------------------------------------------
++
++// AC-02 (R-01, T-21): a transaction that the A-01 rules reject gives
++// ErrInvalidTx, no frame and no pool change.
++func TestMP_AC02_InvalidTransactionIsRejected(t *testing.T) {
++	r := newMP(t, mpOpts{self: 1})
++	r.start(t)
++	good := kvSet("a", "1")
++	cases := map[string][]byte{
++		"empty":            {},
++		"nil":              nil,
++		"op 0x02":          kvEnc(2, []byte("a"), []byte("1")),
++		"key of 65 bytes":  kvEnc(1, bytes.Repeat([]byte("k"), 65), nil),
++		"key /":            kvSet("/", "1"),
++		"value of 1025":    kvEnc(1, []byte("a"), bytes.Repeat([]byte("v"), 1025)),
++		"trailing byte":    append(bytes.Clone(good), 0),
++		"cut by one byte":  good[:len(good)-1],
++		"empty key":        kvEnc(1, nil, []byte("1")),
++		"only dots in key": kvSet("..", "1"),
++	}
++	for name, tx := range cases {
++		h, err := r.n.SubmitTx(tx)
++		if !errors.Is(err, ErrInvalidTx) || !errors.Is(err, app.ErrInvalidTx) || h != (types.Hash{}) {
++			t.Errorf("%s: SubmitTx = %x, %v; want the zero hash and ErrInvalidTx", name, h, err)
++		}
++	}
++	if r.net.total() != 0 || r.n.pool.Len() != 0 {
++		t.Fatalf("%d frames, %d pooled transactions; want none", r.net.total(), r.n.pool.Len())
++	}
++}
++
++// ---- AC-03 ------------------------------------------------------------------
++
++// AC-03 (R-04, R-05, T-31): dedupe by hash, also when the pool is full.
++func TestMP_AC03_DedupeByHash(t *testing.T) {
++	r := newMP(t, mpOpts{self: 1})
++	r.start(t)
++	tx := kvSet("a", "1")
++	want := txHash(tx)
++	for i := range 2 {
++		if h, err := r.n.SubmitTx(tx); err != nil || h != want {
++			t.Fatalf("SubmitTx #%d = %x, %v; want %x, nil", i, h, err, want)
++		}
++	}
++	if got := len(r.net.txs(t)); got != 1 || r.net.total() != 1 {
++		t.Fatalf("%d Tx frames, %d frames in all; want 1 and 1", got, r.net.total())
++	}
++	r.recv(t, 1, txFrame(t, tx))
++	r.relay(t, tx)
++	if r.net.total() != 1 || r.n.pool.Len() != 1 {
++		t.Fatalf("after relayed copies: %d frames, %d pooled", r.net.total(), r.n.pool.Len())
++	}
++	for i := 1; r.n.pool.Len() < 5000; i++ { // fill to the count limit with other transactions
++		r.relay(t, smallTx(i))
++	}
++	before := r.net.total()
++	if h, err := r.n.SubmitTx(tx); err != nil || h != want {
++		t.Fatalf("SubmitTx of a pending transaction in a full pool = %x, %v; want %x, nil", h, err, want)
++	}
++	r.relay(t, tx)
++	if r.net.total() != before || r.n.pool.Len() != 5000 {
++		t.Fatalf("a full pool: %d new frames, %d pooled", r.net.total()-before, r.n.pool.Len())
++	}
++}
++
++// ---- AC-04 ------------------------------------------------------------------
++
++// AC-04 (R-03, T-31, message-validation AC-05): a relayed transaction is not
++// relayed again; a valid Tx frame with an A-01-invalid transaction is discarded
++// without an invalid_message event; a bad Tx body is an invalid_message.
++func TestMP_AC04_RelayedTransactionsAreNotRelayed(t *testing.T) {
++	r := newMP(t, mpOpts{self: 1})
++	rec := &recorder{}
++	r.n.core = rec
++	r.start(t)
++	if len(rec.inputs) != 1 {
++		t.Fatalf("fixture: %d core inputs after Start", len(rec.inputs))
++	}
++	var want [][]byte
++	for i, from := range []Peer{2, Unknown, 2} {
++		tx := smallTx(i)
++		want = append(want, tx)
++		r.recv(t, from, txFrame(t, tx))
++	}
++	if got := r.pending(); !sameTxs(got, want) {
++		t.Fatalf("pool %x, want %x in delivery order", got, want)
++	}
++	check := func(what string) {
++		t.Helper()
++		if r.net.total() != 0 || len(rec.inputs) != 1 || len(r.n.future) != 0 || r.n.SyncDiscards() != 0 || r.n.Err() != nil {
++			t.Fatalf("%s: %d frames, %d core inputs, %d buffered, %d discards, err %v", what, r.net.total(), len(rec.inputs), len(r.n.future), r.n.SyncDiscards(), r.n.Err())
++		}
++		if got := r.log.invalid(); len(got) != 0 {
++			t.Fatalf("%s: invalid_message events %v", what, got)
++		}
++	}
++	check("valid relayed transactions")
++
++	good := kvSet("a", "1")
++	for name, tx := range map[string][]byte{
++		"op 0x02":         kvEnc(2, []byte("a"), nil),
++		"abc":             []byte("abc"),
++		"key of 65 bytes": kvEnc(1, bytes.Repeat([]byte("k"), 65), nil),
++		"value of 1025":   kvEnc(1, []byte("a"), bytes.Repeat([]byte("v"), 1025)),
++		"trailing byte":   append(bytes.Clone(good), 0),
++	} {
++		r.recv(t, 2, txFrame(t, tx))
++		if !sameTxs(r.pending(), want) {
++			t.Fatalf("%s: the pool changed", name)
++		}
++	}
++	check("A-01-invalid relayed transactions")
++
++	r.recv(t, 2, mustFrame(t, types.FrameTx, append(be32(5), 1, 2)))
++	if got := r.log.invalid(); len(got) != 1 || got[0] != "tx body" {
++		t.Fatalf("a bad Tx body gave invalid_message %q, want one \"tx body\"", got)
++	}
++	if !sameTxs(r.pending(), want) || r.net.total() != 0 || len(rec.inputs) != 1 {
++		t.Fatalf("a bad Tx body changed the state")
++	}
++}
++
++// ---- AC-05 ------------------------------------------------------------------
++
++// fillAndCheckLimit is AC-05: add transactions (half by SubmitTx, half relayed),
++// then one more of each is refused; after a commit of the first 10 the refused
++// transaction is added and broadcast.
++func fillAndCheckLimit(t *testing.T, txs [][]byte, model10 kvModel, extra, extra2 []byte) {
++	r := newMP(t, mpOpts{self: 1})
++	r.start(t)
++	for i, tx := range txs {
++		if i%2 == 0 {
++			if _, err := r.n.SubmitTx(tx); err != nil {
++				t.Fatalf("SubmitTx #%d: %v", i, err)
++			}
++		} else {
++			r.relay(t, tx)
++		}
++	}
++	if r.n.pool.Len() != len(txs) {
++		t.Fatalf("pool has %d transactions, want %d", r.n.pool.Len(), len(txs))
++	}
++	snapshot := r.pending()
++	nTx, nAll := len(r.net.txs(t)), r.net.total()
++
++	if h, err := r.n.SubmitTx(extra); !errors.Is(err, ErrMempoolFull) || h != (types.Hash{}) {
++		t.Fatalf("SubmitTx in a full pool = %x, %v; want the zero hash and ErrMempoolFull", h, err)
++	}
++	r.relay(t, extra2)
++	if r.net.total() != nAll || !sameTxs(r.pending(), snapshot) {
++		t.Fatalf("a full pool: %d new frames, pool changed %v", r.net.total()-nAll, !sameTxs(r.pending(), snapshot))
++	}
++
++	r.commit(t, r.blockNext(t, snapshot[:10], model10), 0, 0)
++	if got := r.pending(); !sameTxs(got, snapshot[10:]) {
++		t.Fatalf("after the commit the pool has %d transactions, want the %d that were not in the block", len(got), len(snapshot)-10)
++	}
++	if h, err := r.n.SubmitTx(extra); err != nil || h != txHash(extra) {
++		t.Fatalf("SubmitTx after the commit = %x, %v; want the hash and nil", h, err)
++	}
++	if got := r.net.txs(t); len(got) != nTx+1 || !bytes.Equal(got[len(got)-1], extra) {
++		t.Fatalf("the transaction was not broadcast after the commit")
++	}
++}
++
++func TestMP_AC05a_CountLimit(t *testing.T) {
++	var txs [][]byte
++	for i := range 5000 {
++		txs = append(txs, smallTx(i))
++	}
++	fillAndCheckLimit(t, txs, smallModel(10), smallTx(5000), smallTx(5001))
++}
++
++func TestMP_AC05b_ByteLimit(t *testing.T) {
++	const limit = 4194304
++	value := strings.Repeat("x", 1024)
++	var txs [][]byte
++	model := kvModel{}
++	total := 0
++	for i := 0; total+1095 <= limit; i++ {
++		k := fmt.Sprintf("%064d", i)
++		txs = append(txs, kvSet(k, value))
++		if i < 10 {
++			model[k] = value
++		}
++		total += 1095
++	}
++	if len(txs) != 3830 || len(txs[0]) != 1095 {
++		t.Fatalf("fixture: %d transactions of %d bytes", len(txs), len(txs[0]))
++	}
++	// The next transaction (1095 bytes) would go past the limit; a small one would not, so the extra ones are as long.
++	big := func(i int) []byte { return kvSet(fmt.Sprintf("%064d", i), value) }
++	fillAndCheckLimit(t, txs, model, big(900001), big(900002))
++}
++
++// ---- AC-06 ------------------------------------------------------------------
++
++// AC-06 (a) (R-06, C-02): with an empty pool the block is the block of the base code.
++func TestMP_AC06a_EmptyPoolGivesTheEmptyBlock(t *testing.T) {
++	r := newMP(t, mpOpts{self: 0})
++	want := r.blockNext(t, nil, kvModel{})
++	r.start(t)
++	ps := r.net.proposals(t)
++	if len(ps) != 1 || ps[0].Block.Hash() != want.Hash() || len(ps[0].Block.Txs) != 0 {
++		t.Fatalf("proposals %d, want one with the empty block %x", len(ps), want.Hash())
++	}
++}
++
++// AC-06 (b) (R-06): the pending transactions in arrival order, with the
++// reference StateHash; the proposal does not remove them.
++func TestMP_AC06b_PendingTransactionsInArrivalOrder(t *testing.T) {
++	tc, state := kvChain3(t)
++	r := newMP(t, mpOpts{self: 3, tc: tc, blocks: 3}) // proposer(4, 0)
++	txs, model := kvTxs(state, "a", "x", "e", "y", "f", "z")
++	for _, tx := range txs {
++		r.relay(t, tx)
++	}
++	r.start(t)
++	ps := r.net.proposals(t)
++	if len(ps) != 1 {
++		t.Fatalf("%d proposals, want 1", len(ps))
++	}
++	b := ps[0].Block
++	if b.Header.Height != 4 || !sameTxs(b.Txs, txs) || b.Header.TxsHash != listHash(txs) || b.Header.StateHash != kvRef(model) {
++		t.Fatalf("block of height %d: %d transactions, TxsHash %x, StateHash %x; want %x, %x", b.Header.Height, len(b.Txs), b.Header.TxsHash, b.Header.StateHash, listHash(txs), kvRef(model))
++	}
++	if !sameTxs(r.pending(), txs) {
++		t.Fatal("the proposal removed transactions from the pool")
++	}
++}
++
++// AC-06 (c) (R-06, kv-app A-01): not more than 1000 transactions; a second node accepts the block.
++func TestMP_AC06c_NotMoreThan1000(t *testing.T) {
++	r := newMP(t, mpOpts{self: 0})
++	var txs [][]byte
++	for i := range 1500 {
++		txs = append(txs, smallTx(i))
++		r.relay(t, txs[i])
++	}
++	r.start(t)
++	ps := r.net.proposals(t)
++	if len(ps) != 1 {
++		t.Fatalf("%d proposals, want 1", len(ps))
++	}
++	b := ps[0].Block
++	if !sameTxs(b.Txs, txs[:1000]) || b.Header.StateHash != kvRef(smallModel(1000)) {
++		t.Fatalf("block has %d transactions and StateHash %x; want the first 1000 and %x", len(b.Txs), b.Header.StateHash, kvRef(smallModel(1000)))
++	}
++	if got := r.pending(); len(got) != 1500 {
++		t.Fatalf("the proposal changed the pool: %d transactions", len(got))
++	}
++	// A second node prevotes for the block: its Valid accepts it.
++	r2 := newMP(t, mpOpts{self: 1})
++	r2.start(t)
++	for _, f := range r.net.broadcasts {
++		if typ, _, _ := types.DecodeFrame(f); typ == types.FrameProposal {
++			r2.recv(t, 0, f)
++		}
++	}
++	if pv := r2.net.prevotes(t); len(pv) != 1 || pv[0].Value != types.ValueOf(b.Hash()) {
++		t.Fatalf("prevotes of the second node %+v, want one for the block", pv)
++	}
++}
++
++// AC-06 (d) (R-06, A-02, RAT-58): the error path drops the failed selection and
++// proposes the empty list, at two heights.
++func TestMP_AC06d_ExecuteErrorProposesTheEmptyList(t *testing.T) {
++	tc := buildKVChain(t, kvSpec{nil, kvModel{}}, kvSpec{nil, kvModel{}}, kvSpec{nil, kvModel{}}, kvSpec{nil, kvModel{}})
++	fa := &failApp{}
++	r := newMP(t, mpOpts{self: 0, app: fa, tc: tc, blocks: 4}) // proposer(5, 0), and again proposer(9, 0)
++	p, q, rr := kvSet("p", "1"), kvSet("q", "2"), kvSet("r", "3")
++	r.relay(t, p)
++	r.relay(t, q)
++	r.start(t)
++
++	// The calls of GetValue come first; Valid of the own proposal comes after them.
++	if len(fa.calls) < 2 || !sameTxs(fa.calls[0], [][]byte{p, q}) || len(fa.calls[1]) != 0 {
++		t.Fatalf("Execute calls %x, want [p q] and then the empty list", fa.calls)
++	}
++	ps := r.net.proposals(t)
++	if len(ps) != 1 || len(ps[0].Block.Txs) != 0 || ps[0].Block.Header.StateHash != failAppHash || ps[0].Block.Header.Height != 5 {
++		t.Fatalf("proposals %d; want one with the empty list and the fixed hash at height 5", len(ps))
++	}
++	if got := r.log.events("execute_failed"); got != 1 {
++		t.Fatalf("%d execute_failed events, want 1", got)
++	}
++	if r.n.pool.Len() != 0 {
++		t.Fatalf("%d transactions in the pool, want none (p and q are dropped)", r.n.pool.Len())
++	}
++
++	// Submit r after the first proposal; the node is the proposer of height 9 again.
++	if _, err := r.n.SubmitTx(rr); err != nil {
++		t.Fatal(err)
++	}
++	mark := len(fa.calls)
++	r.commit(t, ps[0].Block, 0, 0) // height 5, then 6, 7 and 8 by validators 1, 2, 3
++	for h := 6; h <= 8; h++ {
++		b := r.blockNext(t, nil, kvModel{})
++		b.Header.StateHash = failAppHash
++		r.commit(t, b, (h-1)%4, 0)
++	}
++	// Only GetValue gives Execute a non-empty list here (the blocks of the others and the Valid calls have none).
++	i := slices.IndexFunc(fa.calls[mark:], func(txs [][]byte) bool { return len(txs) > 0 })
++	if i < 0 || mark+i+1 >= len(fa.calls) || !sameTxs(fa.calls[mark+i], [][]byte{rr}) || len(fa.calls[mark+i+1]) != 0 {
++		t.Fatalf("Execute calls at the later height %x, want [r] and then the empty list", fa.calls[mark:])
++	}
++	ps = r.net.proposals(t)
++	last := ps[len(ps)-1].Block
++	if last.Header.Height != 9 || len(last.Txs) != 0 || last.Header.StateHash != failAppHash {
++		t.Fatalf("last proposal: height %d with %d transactions; want height 9 with the empty list", last.Header.Height, len(last.Txs))
++	}
++	if got := r.log.events("execute_failed"); got != 2 {
++		t.Fatalf("%d execute_failed events, want 2", got)
++	}
++	if r.n.pool.Len() != 0 {
++		t.Fatalf("%d transactions in the pool, want none (r is dropped)", r.n.pool.Len())
++	}
++}
++
++// events counts the log records with the event name.
++func (c *capLog) events(name string) int {
++	n := 0
++	for _, r := range c.recs {
++		r.Attrs(func(a slog.Attr) bool {
++			if a.Key == "event" && a.Value.String() == name {
++				n++
++			}
++			return true
++		})
++	}
++	return n
++}
++
++// AC-06 (e) (R-06, A-02): Execute fails also for the empty list: fail-stop, no
++// persist, no signature, no proposal.
++func TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode(t *testing.T) {
++	w := &countWAL{Mem: wal.NewMem()}
++	s := &countSigner{signer: signer{key(0)}}
++	r := newMP(t, mpOpts{self: 0, app: &failApp{failEmpty: true}, wal: w, signer: s})
++	r.relay(t, kvSet("p", "1"))
++	err := r.n.Start()
++	if !errors.Is(err, ErrStopped) || !errors.Is(r.n.Err(), ErrStopped) {
++		t.Fatalf("Start = %v, Err = %v; want ErrStopped", err, r.n.Err())
++	}
++	if w.persists != 0 || s.calls != 0 || r.net.total() != 0 {
++		t.Fatalf("%d Persist, %d Sign, %d frames; want none", w.persists, s.calls, r.net.total())
++	}
++}
++
++// ---- AC-07 ------------------------------------------------------------------
++
++// AC-07 (R-07, R-04, A-03): the commit removes the transactions of the block
++// (also a block of another validator), keeps the others in order, and the
++// window refuses a late copy.
++func TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies(t *testing.T) {
++	r := newMP(t, mpOpts{self: 1})
++	r.start(t)
++	a, b, c, d := kvSet("a", "1"), kvSet("b", "2"), kvSet("c", "3"), kvSet("d", "4")
++	for _, tx := range [][]byte{a, b, c} {
++		if _, err := r.n.SubmitTx(tx); err != nil {
++			t.Fatal(err)
++		}
++	}
++	block := [][]byte{b, d, a}
++	_, model := kvTxs(nil, "b", "2", "d", "4", "a", "1")
++	r.commit(t, r.blockNext(t, block, model), 0, 0)
++	if got := r.pending(); !sameTxs(got, [][]byte{c}) {
++		t.Fatalf("after the commit the pool is %x, want [c]", got)
++	}
++	// The node is the proposer of height 2: its block has [c].
++	ps := r.net.proposals(t)
++	if own := ps[len(ps)-1].Block; own.Header.Height != 2 || !sameTxs(own.Txs, [][]byte{c}) {
++		t.Fatalf("block of height %d has %x, want height 2 with [c]", own.Header.Height, own.Txs)
++	}
++	before := r.net.total()
++	r.relay(t, a)
++	r.relay(t, d)
++	h, err := r.n.SubmitTx(b)
++	if h != txHash(b) || !errors.Is(err, ErrAlreadyCommitted) {
++		t.Fatalf("SubmitTx of a committed transaction = %x, %v; want its hash and ErrAlreadyCommitted", h, err)
++	}
++	if r.net.total() != before || !sameTxs(r.pending(), [][]byte{c}) {
++		t.Fatalf("late copies: %d new frames, pool %x", r.net.total()-before, r.pending())
++	}
++}
++
++// ---- AC-08 ------------------------------------------------------------------
++
++// AC-08 (R-06, R-07, A-02): a proposal does not remove the transactions: after
++// a round that ends without a decision and a commit of an empty block, they are
++// still pending and the next own proposal has them.
++func TestMP_AC08_FailedRoundKeepsThePool(t *testing.T) {
++	r := newMP(t, mpOpts{self: 0})
++	x, y := kvSet("x", "1"), kvSet("y", "2")
++	r.relay(t, x)
++	r.relay(t, y)
++	r.start(t)
++	if ps := r.net.proposals(t); len(ps) != 1 || !sameTxs(ps[0].Block.Txs, [][]byte{x, y}) {
++		t.Fatalf("fixture: the first proposal does not have [x y]")
++	}
++	for v := 1; v <= 3; v++ { // round 0 ends without a decision
++		r.recv(t, Unknown, vote(t, v, types.KindPrecommit, 1, 0, types.Value{}))
++	}
++	if err := r.n.OnTimer(ConsensusTimeout{In: consensus.TimeoutIn{H: 1, R: 0, Step: consensus.StepPrecommit}}); err != nil {
++		t.Fatal(err)
++	}
++	// Round 1: validator 1 proposes an empty block, which commits at round 1.
++	b := r.blockNext(t, nil, kvModel{})
++	r.commit(t, b, 1, 1)
++	if got := r.pending(); !sameTxs(got, [][]byte{x, y}) {
++		t.Fatalf("after the commit at round 1 the pool is %x, want [x y]", got)
++	}
++	for h := 2; h <= 4; h++ { // proposers 1, 2, 3 with empty blocks; then the node proposes height 5
++		r.commit(t, r.blockNext(t, nil, kvModel{}), h-1, 0)
++	}
++	ps := r.net.proposals(t)
++	if own := ps[len(ps)-1].Block; own.Header.Height != 5 || !sameTxs(own.Txs, [][]byte{x, y}) {
++		t.Fatalf("block of height %d has %x, want height 5 with [x y]", own.Header.Height, own.Txs)
++	}
++}
++
++// ---- AC-09 ------------------------------------------------------------------
++
++// meshNet is the in-memory network of four nodes: one queue, delivery in send order.
++type meshNet struct {
++	q     []meshFrame
++	txOut [4]int // Tx frames that each node broadcast
++}
++
++type meshFrame struct {
++	from, to int // to = -1: all other nodes
++	frame    []byte
++}
++
++type meshPort struct {
++	m    *meshNet
++	self int
++}
++
++func (p meshPort) Send(to types.ValidatorIndex, f []byte) {
++	p.m.q = append(p.m.q, meshFrame{p.self, int(to), f})
++}
++func (p meshPort) Broadcast(f []byte) {
++	if typ, _, err := types.DecodeFrame(f); err == nil && typ == types.FrameTx {
++		p.m.txOut[p.self]++
++	}
++	p.m.q = append(p.m.q, meshFrame{p.self, -1, f})
++}
++func (p meshPort) Reply(ConnID, []byte) {}
++
++// AC-09 (R-02, R-03, R-06, R-07, S-05): four nodes with their own application
++// commit the same blocks and show the same state hash.
++func TestMP_AC09_FourNodesCommitTheSubmittedTransactions(t *testing.T) {
++	mesh := &meshNet{}
++	var rigs [4]*mpRig
++	for i := range rigs {
++		rigs[i] = newMP(t, mpOpts{self: i, net: meshPort{mesh, i}})
++	}
++	for _, r := range rigs {
++		r.start(t)
++	}
++	tx1, tx2, tx3 := kvSet("a", "1"), kvSet("b", "2"), kvSet("a", "3")
++	for _, tx := range [][]byte{tx1, tx2, tx3} {
++		if _, err := rigs[2].n.SubmitTx(tx); err != nil {
++			t.Fatal(err)
++		}
++	}
++	low := func() types.Height {
++		l := rigs[0].n.Height()
++		for _, r := range rigs {
++			l = min(l, r.n.Height())
++		}
++		return l
++	}
++	since, last := 0, types.Height(0)
++	for low() < 6 {
++		if len(mesh.q) == 0 {
++			t.Fatalf("no frame is left at height %d", low())
++		}
++		if since++; since > 1000 {
++			t.Fatalf("1000 frames delivered at height %d", low())
++		}
++		f := mesh.q[0]
++		mesh.q = mesh.q[1:]
++		for j, r := range rigs {
++			if j != f.from && (f.to == -1 || f.to == j) {
++				if err := r.n.OnMessage(Peer(f.from), 1, f.frame); err != nil {
++					t.Fatal(err)
++				}
++			}
++		}
++		if l := low(); l != last {
++			since, last = 0, l
++		}
++	}
++	var got [][]byte
++	for h := types.Height(1); h <= 6; h++ {
++		ref, _, ok := rigs[0].store.Load(h)
++		if !ok {
++			t.Fatalf("node 0 has no block %d", h)
++		}
++		got = append(got, ref.Txs...)
++		for i, r := range rigs {
++			b, _, ok := r.store.Load(h)
++			if !ok || b.Hash() != ref.Hash() {
++				t.Fatalf("node %d: block %d differs", i, h)
++			}
++		}
++	}
++	if !sameTxs(got, [][]byte{tx1, tx2, tx3}) {
++		t.Fatalf("the committed transactions are %x, want the three in submission order, each one time", got)
++	}
++	want := kvRef(kvModel{"a": "3", "b": "2"})
++	for i, r := range rigs {
++		a := r.n.d.App
++		if a.StateHash() != want {
++			t.Errorf("node %d: StateHash() %x, want %x", i, a.StateHash(), want)
++		}
++		if v, ok := a.Get([]byte("a")); !ok || string(v) != "3" {
++			t.Errorf("node %d: Get(a) = %q, %v; want 3", i, v, ok)
++		}
++	}
++	if mesh.txOut != [4]int{0, 0, 3, 0} {
++		t.Errorf("Tx frames broadcast by node: %v, want [0 0 3 0]", mesh.txOut)
++	}
++}
++
++// ---- AC-12 ------------------------------------------------------------------
++
++// AC-12 (R-04, R-07, A-03, A-04, S-06): after a start on a store of 120 blocks the
++// pool is empty and the window has the transactions of blocks 21..120.
++func TestMP_AC12_StartRebuildsTheWindow(t *testing.T) {
++	t1, t2 := kvSet("t1", "1"), kvSet("t2", "2")
++	t20, t21 := kvSet("t20", "20"), kvSet("t21", "21") // blocks 20 (outside) and 21 (inside the window 21..120)
++	specs := make([]kvSpec, 120)
++	model := kvModel{}
++	for i := range specs {
++		switch i + 1 {
++		case 10:
++			specs[i].txs, model["t1"] = [][]byte{t1}, "1"
++		case 115:
++			specs[i].txs, model["t2"] = [][]byte{t2}, "2"
++		case 20:
++			specs[i].txs, model["t20"] = [][]byte{t20}, "20"
++		case 21:
++			specs[i].txs, model["t21"] = [][]byte{t21}, "21"
++		}
++		specs[i].state = kvModel{}
++		for k, v := range model {
++			specs[i].state[k] = v
++		}
++	}
++	tc := buildKVChain(t, specs...)
++	r := newMP(t, mpOpts{self: 1, tc: tc, blocks: 120})
++	if got := consensus.Proposer(validators(4), 121, 0); got == 1 {
++		t.Fatalf("fixture: the node is proposer(121, 0)")
++	}
++	r.start(t)
++	if r.n.pool.Len() != 0 || r.net.total() != 0 {
++		t.Fatalf("after Start: %d pooled, %d frames", r.n.pool.Len(), r.net.total())
++	}
++	r.relay(t, t2)
++	if r.n.pool.Len() != 0 {
++		t.Fatal("t2 (block 115, in the window) was added")
++	}
++	r.relay(t, t1)
++	if got := r.pending(); !sameTxs(got, [][]byte{t1}) {
++		t.Fatalf("pool %x, want [t1] (block 10 is older than the window)", got)
++	}
++	if h, err := r.n.SubmitTx(t2); h != txHash(t2) || !errors.Is(err, ErrAlreadyCommitted) {
++		t.Fatalf("SubmitTx(t2) = %x, %v; want its hash and ErrAlreadyCommitted", h, err)
++	}
++	// Window edge: block 21 is the oldest block in the window, block 20 is outside.
++	if h, err := r.n.SubmitTx(t21); h != txHash(t21) || !errors.Is(err, ErrAlreadyCommitted) {
++		t.Fatalf("SubmitTx(t21) = %x, %v; want its hash and ErrAlreadyCommitted", h, err)
++	}
++	r.relay(t, t21)
++	if got := r.pending(); !sameTxs(got, [][]byte{t1}) {
++		t.Fatalf("pool %x, want [t1] (t21 is in block 21, in the window)", got)
++	}
++	r.relay(t, t20)
++	if got := r.pending(); !sameTxs(got, [][]byte{t1, t20}) {
++		t.Fatalf("pool %x, want [t1 t20] (block 20 is older than the window)", got)
++	}
++	if r.net.total() != 0 {
++		t.Fatalf("%d frames, want none", r.net.total())
++	}
++}
++
++// ---- AC-16 ------------------------------------------------------------------
++
++// AC-16 (R-01, C2 fail-stop): after a fail-stop, SubmitTx and a relayed Tx frame
++// change nothing and send nothing.
++func TestMP_AC16_NoSubmissionAfterFailStop(t *testing.T) {
++	r := newMP(t, mpOpts{self: 0, wal: &failingWAL{}})
++	if err := r.n.Start(); !errors.Is(err, ErrStopped) {
++		t.Fatalf("Start = %v, want ErrStopped", err)
++	}
++	before := r.net.total()
++	h, err := r.n.SubmitTx(kvSet("a", "1"))
++	if !errors.Is(err, ErrStopped) || h != (types.Hash{}) {
++		t.Fatalf("SubmitTx = %x, %v; want the zero hash and ErrStopped", h, err)
++	}
++	if err := r.n.OnMessage(Unknown, 1, txFrame(t, kvSet("b", "2"))); !errors.Is(err, ErrStopped) {
++		t.Fatalf("OnMessage = %v, want ErrStopped", err)
++	}
++	if r.n.pool.Len() != 0 || r.net.total() != before {
++		t.Fatalf("%d pooled, %d new frames; want none", r.n.pool.Len(), r.net.total()-before)
++	}
++}
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 6ed5cf9..0b3613a 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -12,8 +12,11 @@
+ // round, kind and validator) and replays after the commit of h. Step 6: a
+ // message of height h+2 or more is sync trigger (a); the skeleton has no sync,
+ // so it discards the message and counts it (SyncDiscards). The Evidence
+-// detector and SyncDelay, SubmitTx, Query, retransmission and restart are later
+-// tasks.
++// detector and SyncDelay, Query, retransmission and restart are later tasks.
++//
++// Mempool (task mempool): SubmitTx and the Tx frame add transactions to a
++// bounded pool (package mempool); the proposer puts them in its block; a commit
++// removes them.
+ package node
+ 
+ import (
+@@ -23,8 +26,10 @@ import (
+ 	"slices"
+ 	"time"
+ 
++	"github.com/adverax/consensus/internal/app"
+ 	"github.com/adverax/consensus/internal/chain"
+ 	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/mempool"
+ 	"github.com/adverax/consensus/internal/types"
+ 	"github.com/adverax/consensus/internal/wal"
+ )
+@@ -118,9 +123,21 @@ type Deps struct {
+ 	Log    *slog.Logger // injected: no package-level default logger
+ }
+ 
+-// ErrStopped is returned after a fail-stop error (a WAL or store error).
++// ErrStopped is returned after a fail-stop error (a WAL, store or App error;
++// mempool A-02: an App error when the empty proposal list also fails).
+ var ErrStopped = errors.New("node: stopped")
+ 
++// Results of SubmitTx (task mempool). Match them with errors.Is.
++var (
++	// ErrAlreadyCommitted: the transaction is in the committed window (the last
++	// mempool.WindowBlocks blocks).
++	ErrAlreadyCommitted = errors.New("node: transaction already committed")
++	// ErrInvalidTx: the application rules reject the transaction.
++	ErrInvalidTx = errors.New("node: invalid transaction")
++	// ErrMempoolFull: a limit of the pool forbids a new transaction.
++	ErrMempoolFull = errors.New("node: mempool is full")
++)
++
+ // Node is one validator.
+ type Node struct {
+ 	cfg  Config
+@@ -128,6 +145,7 @@ type Node struct {
+ 	core core
+ 	q    []consensus.Input
+ 	err  error // fail-stop error
++	pool *mempool.Pool
+ 
+ 	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
+ 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
+@@ -153,7 +171,7 @@ type core interface {
+ 
+ // New makes a node. Call Start to begin.
+ func New(cfg Config, d Deps) *Node {
+-	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}}
++	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}, pool: mempool.New()}
+ 	n.core, _ = consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, nil)
+ 	return n
+ }
+@@ -189,6 +207,9 @@ func (n *Node) Start() error {
+ 		if err := n.d.App.Apply(b); err != nil {
+ 			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
+ 		}
++		if i+mempool.WindowBlocks > h { // the committed window (mempool A-04)
++			n.pool.Commit(b.Txs)
++		}
+ 	}
+ 	n.q = append(n.q, consensus.StartHeight{H: h + 1})
+ 	return n.drain()
+@@ -205,6 +226,41 @@ func (n *Node) OnTimer(ev TimerEvent) error {
+ 	return n.drain()
+ }
+ 
++// SubmitTx adds a transaction that a client sent (task mempool) and broadcasts
++// it one time. tx is the transaction bytes; the node keeps its own copy. The
++// check order is: fail-stop, application rules, dedupe (pool, then committed
++// window), limits. It gives the transaction hash (SHA-256 of tx) with nil for an
++// added or pending transaction, and with ErrAlreadyCommitted for a transaction
++// in the committed window. Other errors give the zero hash: ErrInvalidTx,
++// ErrMempoolFull, or the fail-stop error (matches ErrStopped).
++func (n *Node) SubmitTx(tx []byte) (types.Hash, error) {
++	if n.err != nil {
++		return types.Hash{}, n.err
++	}
++	h, res, err := n.admit(tx)
++	switch {
++	case err != nil:
++		return types.Hash{}, err
++	case res == mempool.Full:
++		return types.Hash{}, ErrMempoolFull
++	case res == mempool.Committed:
++		return h, ErrAlreadyCommitted
++	case res == mempool.Added:
++		n.broadcast(types.FrameTx, types.TxMsg{Tx: tx})
++	}
++	return h, nil
++}
++
++// admit applies the application rules (ErrInvalidTx) and then the pool to one
++// transaction. A relayed transaction (ingress) uses it too.
++func (n *Node) admit(tx []byte) (types.Hash, mempool.Result, error) {
++	if _, err := app.DecodeTx(tx); err != nil {
++		return types.Hash{}, 0, fmt.Errorf("%w: %w", ErrInvalidTx, err)
++	}
++	h, res := n.pool.Add(tx)
++	return h, res, nil
++}
++
+ // OnMessage processes one frame (ingress, C2). A frame that fails a check is
+ // discarded and logged; the node never panics on input.
+ func (n *Node) OnMessage(from Peer, conn ConnID, frame []byte) error {
+@@ -257,11 +313,22 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
+ 		}
+ 		v := m.Vote.Vote
+ 		in, key = consensus.VoteIn{Vote: m.Vote}, futureKey{v.Height, v.Round, v.Kind, v.Validator}
++	case types.FrameTx:
++		// A relayed transaction goes to the pool (task mempool). The node never
++		// sends a frame because of it, and a transaction that the application
++		// rules reject is dropped without an invalid_message event.
++		m, err := types.DecodeTx(body)
++		if err != nil {
++			n.invalid(from, "tx body", err)
++			return nil, false
++		}
++		n.admit(m.Tx)
++		return nil, false
+ 	default:
+ 		// Step 1 for the types without a handler in this task: Hello is the
+-		// transport's; the use of Tx, BlockRequest and BlockResponse is for the
+-		// mempool and block-sync tasks. A valid frame gives no core input, no
+-		// buffer entry and no state change.
++		// transport's; the use of BlockRequest and BlockResponse is for the
++		// block-sync task. A valid frame gives no core input, no buffer entry
++		// and no state change.
+ 		if what, err := decodeUnhandled(typ, body); err != nil {
+ 			n.invalid(from, what, err)
+ 		}
+@@ -285,9 +352,6 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
+ func decodeUnhandled(typ types.FrameType, body []byte) (string, error) {
+ 	var err error
+ 	switch typ {
+-	case types.FrameTx:
+-		_, err = types.DecodeTx(body)
+-		return "tx body", err
+ 	case types.FrameBlockRequest:
+ 		_, err = types.DecodeBlockRequest(body)
+ 		return "block request body", err
+@@ -446,6 +510,7 @@ func (n *Node) commit(d consensus.Decide) {
+ 		n.fail("app apply", err)
+ 		return
+ 	}
++	n.pool.Commit(d.Block.Txs)            // mempool A-08: after step 3, before step 6
+ 	n.d.WAL.DropBelow(d.H + 1)            // step 4
+ 	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
+ 	n.d.Log.Info("decided", "event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
+@@ -484,9 +549,14 @@ func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
+ 		Validators: p.n.cfg.Validators}
+ }
+ 
+-// GetValue builds the block of height h on top of the stored chain: no
+-// transactions until the mempool task. Its StateHash is the hash that
+-// App.Execute gives for the block (C10: execute before propose).
++// GetValue builds the block of height h on top of the stored chain with the
++// first app.MaxTxsPerBlock pending transactions in arrival order. Its StateHash
++// is the hash that App.Execute gives for the block (C10: execute before
++// propose). The proposal does not remove the transactions from the pool; a
++// commit does. Error path (mempool A-02): if Execute rejects the selection, the
++// selected transactions leave the pool and the block has no transaction; if
++// Execute rejects that block too, the node stops (fail-stop) and the caller
++// does not process the proposal.
+ func (p ports) GetValue(h types.Height) types.Block {
+ 	b := types.Block{Header: types.Header{
+ 		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
+@@ -497,10 +567,24 @@ func (p ports) GetValue(h types.Height) types.Block {
+ 		b.LastCommit = c
+ 		b.Header.LastCommitHash, _ = c.Hash()
+ 	}
+-	var err error
+-	if b.Header.StateHash, err = p.n.d.App.Execute(b); err != nil { // the block is then invalid for Valid
++	if txs := p.n.pool.First(app.MaxTxsPerBlock); len(txs) > 0 {
++		b.Txs, b.Header.TxsHash = txs, types.TxsHash(txs)
++		state, err := p.n.d.App.Execute(b)
++		if err == nil {
++			b.Header.StateHash = state
++			return b
++		}
+ 		p.n.d.Log.Error("own block does not execute", "event", "execute_failed", "node", p.n.cfg.Self, "height", h, "err", err)
++		p.n.pool.Remove(txs)
++		b.Txs, b.Header.TxsHash = nil, types.TxsHash(nil)
++	}
++	state, err := p.n.d.App.Execute(b)
++	if err != nil {
++		p.n.d.Log.Error("own empty block does not execute", "event", "execute_failed", "node", p.n.cfg.Self, "height", h, "err", err)
++		p.n.fail("app execute", err)
++		return b
+ 	}
++	b.Header.StateHash = state
+ 	return b
+ }
+ 
+diff --git a/internal/runtime/mempool_test.go b/internal/runtime/mempool_test.go
+new file mode 100644
+index 0000000..073c125
+--- /dev/null
++++ b/internal/runtime/mempool_test.go
+@@ -0,0 +1,93 @@
++package runtime
++
++import (
++	"crypto/sha256"
++	"encoding/binary"
++	"encoding/hex"
++	"net"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// kvSetState is the kv-app A-02 state hash of one pair, written by hand from
++// the byte layout (not the code under test).
++func kvSetState(key, value string) string {
++	b := append([]byte("consensus.kvs.v1"), 0, 0, 0, 1)
++	b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++	b = append(b, key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(value)))
++	b = append(b, value...)
++	h := sha256.Sum256(b)
++	return hex.EncodeToString(h[:])
++}
++
++// AC-13 (R-03, R-06, R-07, F-08, T-31): a local process sends one valid Tx frame
++// to validator 1; the transaction goes into a block of some proposer, and the four
++// nodes show the same state hash. The nodes run with the 1 s block-interval pause
++// (as TestAC16_BlockIntervalKeepsRoundZero a): without the pause a node can fall
++// behind (RISK-21).
++func TestMP_AC13_InjectedTransactionReachesAllNodes(t *testing.T) {
++	const limit = 60 * time.Second
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	c := newCluster(t, addrs)
++	c.interval = time.Second
++	for i := range lns {
++		c.start(i, lns[i], nil)
++	}
++
++	gh, err := c.g.Hash()
++	if err != nil {
++		t.Fatal(err)
++	}
++	hello, err := types.Hello{ChainID: c.g.ChainID, GenesisHash: gh}.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	tx := []byte{1, 0, 1, 'k', 0, 0, 0, 1, 'v'} // set "k" to "v" (kv-app A-01)
++	body, err := types.TxMsg{Tx: tx}.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	conn, err := net.Dial("tcp", addrs[1])
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++	for _, f := range []struct {
++		typ  types.FrameType
++		body []byte
++	}{{types.FrameHello, hello}, {types.FrameTx, body}} {
++		fr, err := types.EncodeFrame(f.typ, f.body)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, err := conn.Write(fr); err != nil {
++			t.Fatal(err)
++		}
++	}
++
++	want := kvSetState("k", "v")
++	deadline := time.Now().Add(limit)
++	for {
++		ok := true
++		for i := range c.nodes {
++			if c.status(i).StateHash != want {
++				ok = false
++			}
++		}
++		if ok {
++			return
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("the state hashes of the four nodes are not %s after %v%s", want, limit, c.diag())
++		}
++		time.Sleep(50 * time.Millisecond)
++	}
++}
+diff --git a/internal/sim/mempool_test.go b/internal/sim/mempool_test.go
+new file mode 100644
+index 0000000..7eb2b8f
+--- /dev/null
++++ b/internal/sim/mempool_test.go
+@@ -0,0 +1,210 @@
++package sim
++
++// Sim tests of task mempool: AC-10 (a workload of client transactions with
++// delays and GST, no loss, no partition, no crash) and AC-11 (a). The expected
++// state hashes come from refHash, which writes the kv-app A-02 byte layout from
++// a plain key-value map; it does not use the code under test.
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"encoding/binary"
++	"fmt"
++	"maps"
++	"math/rand/v2"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++const (
++	mpSeeds   = 20 // A-07; the floor is 10
++	mpTxs     = 20 // A-07; the floor is 10
++	mpMaxSwap = 5  // replacements that AC-10 permits
++	mpTarget  = types.Height(4 + 2*nodes + 2)
++)
++
++func refHash(m map[string]string) types.Hash {
++	var b bytes.Buffer
++	b.WriteString("consensus.kvs.v1")
++	binary.Write(&b, binary.BigEndian, uint32(len(m)))
++	for _, k := range slices.Sorted(maps.Keys(m)) {
++		binary.Write(&b, binary.BigEndian, uint16(len(k)))
++		b.WriteString(k)
++		binary.Write(&b, binary.BigEndian, uint32(len(m[k])))
++		b.WriteString(m[k])
++	}
++	return types.Hash(sha256.Sum256(b.Bytes()))
++}
++
++// setTx is the A-01 encoding of "set key value", written by hand.
++func setTx(key, value string) []byte {
++	b := []byte{1}
++	b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++	b = append(b, key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(value)))
++	return append(b, value...)
++}
++
++// mpSetup makes the fault schedule and the workload of a seed (AC-10). The keys
++// repeat (5 keys, 20 distinct values), so the order of the commits shows in the state.
++// It also returns the pair (key, value) of each transaction.
++func mpSetup(seed uint64) (Faults, []ClientTx, map[string][2]string) {
++	rng := rand.New(rand.NewPCG(seed, 0x6d656d706f6f6c))
++	d := time.Duration(1+rng.IntN(50)) * ms
++	f := Faults{Delay: Delay{Min: ms, Max: d}, HasGST: true, GST: time.Duration(rng.IntN(2001)) * ms, Delta: 20 * ms, TimeLimit: 60 * time.Second}
++	var work []ClientTx
++	pairs := map[string][2]string{}
++	for i := range mpTxs {
++		k, v := fmt.Sprintf("k%d", i%5), fmt.Sprintf("v%d", i)
++		tx := setTx(k, v)
++		pairs[string(tx)] = [2]string{k, v}
++		work = append(work, ClientTx{Node: rng.IntN(nodes), Height: types.Height(1 + rng.IntN(4)), Tx: tx})
++	}
++	return f, work, pairs
++}
++
++// mpRun runs one seed with the workload and checks AC-10. It returns "" if the
++// run is good, or the RISK-21 sign of a run that stopped early (a validator that
++// stays behind with SyncDiscards() > 0); any other problem fails the test.
++func mpRun(t *testing.T, seed uint64) (sign string, digest [32]byte) {
++	t.Helper()
++	faults, work, byTx := mpSetup(seed)
++	submitted := map[int][]types.Hash{}
++	// Before a node applies height h (its Decide record), its application holds
++	// the state of heights 1..h-1: the test reads StateHash() of each validator
++	// at each height step, also when one event commits more than one height.
++	var sm *sim
++	before := map[[2]int]types.Hash{} // (node, h-1) -> StateHash() before height h
++	s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: mpTarget, Faults: faults, Workload: work,
++		onNew: func(s *sim) { sm = s }},
++		func(kind byte, node int, data []byte) {
++			switch kind {
++			case recSubmit:
++				submitted[node] = append(submitted[node], types.Hash(data))
++			case recDecide:
++				h := int(binary.BigEndian.Uint64(data[:8]))
++				before[[2]int{node, h - 1}] = sm.apps[node].StateHash()
++			}
++		})
++	if res.Failure != "" {
++		if res.Failure == InvLiveness && s != nil {
++			for i, n := range s.nodes {
++				if n.Height() < mpTarget && n.SyncDiscards() > 0 {
++					return fmt.Sprintf("node %d at height %d with %d discards (%s)", i, n.Height(), n.SyncDiscards(), res.Detail), res.Digest
++				}
++			}
++		}
++		t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++	}
++	for i, h := range res.Heights {
++		if h < mpTarget {
++			t.Fatalf("seed %d: node %d at height %d", seed, i, h)
++		}
++	}
++	// Each submission has its digest record.
++	for _, w := range work {
++		want := types.Hash(sha256.Sum256(w.Tx))
++		if !slices.Contains(submitted[w.Node], want) {
++			t.Fatalf("seed %d: no digest record for the submission of %q at node %d", seed, w.Tx, w.Node)
++		}
++	}
++	// The chains of heights 1..14 are equal; each transaction is in exactly one block.
++	count := map[string]int{}
++	for h := types.Height(1); h <= mpTarget; h++ {
++		ref, _, _ := s.stores[0].Load(h)
++		for _, tx := range ref.Txs {
++			count[string(tx)]++
++		}
++		for i := 1; i < nodes; i++ {
++			if b, _, _ := s.stores[i].Load(h); b.Hash() != ref.Hash() {
++				t.Fatalf("seed %d: height %d differs at node %d", seed, h, i)
++			}
++		}
++	}
++	for _, w := range work {
++		if count[string(w.Tx)] != 1 {
++			t.Fatalf("seed %d: transaction %q is in %d blocks of heights 1..%d, want 1", seed, w.Tx, count[string(w.Tx)], mpTarget)
++		}
++	}
++	// The StateHash of each block and the final state of each node equal the reference hash of the chain.
++	kv := map[string]string{}
++	steps := 0
++	for h := types.Height(0); h <= mpTarget; h++ {
++		if h > 0 {
++			ref, _, _ := s.stores[0].Load(h)
++			for _, tx := range ref.Txs {
++				kv[byTx[string(tx)][0]] = byTx[string(tx)][1]
++			}
++		}
++		for i := range s.stores {
++			if got, ok := before[[2]int{i, int(h)}]; ok {
++				steps++
++				if got != refHash(kv) {
++					t.Fatalf("seed %d: node %d StateHash() %x after height %d, want %x", seed, i, got, h, refHash(kv))
++				}
++			}
++			if h == 0 {
++				continue
++			}
++			if b, _, _ := s.stores[i].Load(h); b.Header.StateHash != refHash(kv) {
++				t.Fatalf("seed %d: node %d height %d: StateHash %x, want %x", seed, i, h, b.Header.StateHash, refHash(kv))
++			}
++		}
++	}
++	if steps < nodes*int(mpTarget) { // heights 0..mpTarget-1 at each node are read before the next Apply
++		t.Fatalf("seed %d: %d StateHash() reads, want at least %d", seed, steps, nodes*int(mpTarget))
++	}
++	for i := range s.apps {
++		top := s.nodes[i].Height()
++		full := map[string]string{}
++		for h := types.Height(1); h <= top; h++ {
++			b, _, _ := s.stores[i].Load(h)
++			for _, tx := range b.Txs {
++				full[byTx[string(tx)][0]] = byTx[string(tx)][1]
++			}
++		}
++		if got := s.apps[i].StateHash(); got != refHash(full) {
++			t.Fatalf("seed %d: node %d StateHash() %x at height %d, want %x", seed, i, got, top, refHash(full))
++		}
++	}
++	return "", res.Digest
++}
++
++// AC-10 (R-08, A-05, S-05): the workload commits, once each, with equal chains and the reference state.
++func TestMP_AC10_WorkloadCommitsOnceInEqualChains(t *testing.T) {
++	start := time.Now()
++	swaps := 0
++	good := 0
++	for seed := uint64(1); good < mpSeeds; seed++ {
++		sign, _ := mpRun(t, seed)
++		if sign != "" {
++			if swaps++; swaps > mpMaxSwap {
++				t.Fatalf("more than %d replacements (seed %d: %s)", mpMaxSwap, seed, sign)
++			}
++			t.Logf("replacement %d: seed %d stopped early with the RISK-21 sign: %s", swaps, seed, sign)
++			continue
++		}
++		good++
++	}
++	t.Logf("%d seeds, %d replacements, %v", good, swaps, time.Since(start).Round(time.Millisecond))
++}
++
++// AC-11 (a) (R-09, C-05, NFR-03): seed 42 with the AC-10 form of faults and
++// workload gives the same digest in two runs of one process, and each
++// submission is processed.
++func TestMP_AC11a_WorkloadDigestIsStable(t *testing.T) {
++	var digests [2][32]byte
++	for i := range digests {
++		sign, d := mpRun(t, 42)
++		if sign != "" {
++			t.Fatalf("seed 42 stopped early: %s", sign)
++		}
++		digests[i] = d
++	}
++	if digests[0] != digests[1] {
++		t.Fatalf("digests differ: %x vs %x", digests[0], digests[1])
++	}
++}
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 5fca621..f728f76 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -65,6 +65,7 @@ import (
+ 	"hash"
+ 	"log/slog"
+ 	"math/rand/v2"
++	"slices"
+ 	"time"
+ 
+ 	"github.com/adverax/consensus/internal/app"
+@@ -98,6 +99,23 @@ type Config struct {
+ 	TargetHeight types.Height // each node must commit this height
+ 	Faults       Faults       // the zero value is no fault
+ 	Observer     func(Observation)
++	// Workload is an optional list of client transactions (task mempool, A-05),
++	// for tests. Without it, a run and its digest are the same as before.
++	Workload []ClientTx
++
++	// onNew is a hook for in-package tests: it gets the sim before the first
++	// event, so an Observer or a record callback can read the applications.
++	onNew func(*sim)
++}
++
++// ClientTx is one client transaction of a workload: the sim calls SubmitTx of
++// validator Node at the first event after which the Height() of that validator
++// is Height or more (Height 0: after Start). Each submission adds one digest
++// record (kind recSubmit: the time, the node and the transaction hash).
++type ClientTx struct {
++	Node   int
++	Height types.Height
++	Tx     []byte
+ }
+ 
+ // Result is the outcome of one run.
+@@ -132,6 +150,7 @@ const (
+ 	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
+ 	recCrash       byte = 0x40 // crash: the crash type
+ 	recRestart     byte = 0x41 // restart
++	recSubmit      byte = 0x50 // workload submission: the transaction hash
+ 	recFinal       byte = 0xFF
+ )
+ 
+@@ -188,6 +207,7 @@ type sim struct {
+ 	vs     types.ValidatorSet
+ 	keys   [nodes]ed25519.PrivateKey
+ 	events int
++	work   []ClientTx // the workload submissions that did not occur yet, in list order
+ 	obs    func(Observation)
+ 	// onRecord is a test hook: it sees each digest record before it is hashed.
+ 	onRecord func(kind byte, node int, data []byte)
+@@ -263,7 +283,17 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 		return nil, res
+ 	}
+ 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
+-	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent}
++	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
++		work: slices.Clone(cfg.Workload)}
++	if cfg.onNew != nil {
++		cfg.onNew(s)
++	}
++	for _, w := range s.work {
++		if w.Node < 0 || w.Node >= nodes {
++			res.Failure, res.Detail = "usage", fmt.Sprintf("workload: node %d", w.Node)
++			return nil, res
++		}
++	}
+ 	var keys [nodes]ed25519.PrivateKey
+ 	s.vs, keys = validators(cfg.Seed)
+ 	s.keys = keys
+@@ -293,6 +323,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 			s.schedule(c.RestartAt, event{kind: evRestart, node: c.Node})
+ 		}
+ 	}
++	if err := s.submitDue(); err != nil {
++		return fail("usage", err.Error())
++	}
+ 	limit := cfg.Faults.TimeLimit
+ 	for !s.reached(cfg.TargetHeight) {
+ 		if len(s.q) == 0 || s.events >= maxEvents || (limit > 0 && s.q[0].at >= limit) {
+@@ -333,6 +366,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 		if err != nil {
+ 			return fail(InvNodeAlive, fmt.Sprintf("node %d: %v", e.node, err))
+ 		}
++		if err := s.submitDue(); err != nil {
++			return fail("usage", err.Error())
++		}
+ 	}
+ 	// Agreement by block hash (the full invariants belong to a later task).
+ 	for h := types.Height(1); h <= cfg.TargetHeight; h++ {
+@@ -346,6 +382,26 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 	return s, s.finish(res)
+ }
+ 
++// submitDue submits the workload transactions whose trigger height is reached,
++// in list order. A SubmitTx error is a fault of the workload (a test bug) or a
++// stopped node, and ends the run.
++func (s *sim) submitDue() error {
++	kept := s.work[:0]
++	for _, w := range s.work {
++		if s.nodes[w.Node].Height() < w.Height {
++			kept = append(kept, w)
++			continue
++		}
++		h, err := s.nodes[w.Node].SubmitTx(w.Tx)
++		if err != nil {
++			return fmt.Errorf("workload: SubmitTx at node %d: %w", w.Node, err)
++		}
++		s.record(recSubmit, w.Node, h[:])
++	}
++	s.work = kept
++	return nil
++}
++
+ func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
+ 
+ func (s *sim) reached(target types.Height) bool {

@@ -1,0 +1,16 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 0b3613a..3e56fe1 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -567,7 +567,10 @@ func (p ports) GetValue(h types.Height) types.Block {
+ 		b.LastCommit = c
+ 		b.Header.LastCommitHash, _ = c.Hash()
+ 	}
+-	if txs := p.n.pool.First(app.MaxTxsPerBlock); len(txs) > 0 {
++	if txs := slices.SortedFunc(slices.Values(p.n.pool.First(app.MaxTxsPerBlock)), func(a, b []byte) int {
++		ha, hb := types.HashBytes(a), types.HashBytes(b)
++		return slices.Compare(ha[:], hb[:])
++	}); len(txs) > 0 {
+ 		b.Txs, b.Header.TxsHash = txs, types.TxsHash(txs)
+ 		state, err := p.n.d.App.Execute(b)
+ 		if err == nil {

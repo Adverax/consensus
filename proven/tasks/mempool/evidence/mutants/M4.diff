@@ -1,0 +1,13 @@
+diff --git a/internal/mempool/mempool.go b/internal/mempool/mempool.go
+index 42eb657..f5247bd 100644
+--- a/internal/mempool/mempool.go
++++ b/internal/mempool/mempool.go
+@@ -62,7 +62,7 @@ func (p *Pool) Add(tx []byte) (types.Hash, Result) {
+ 		return h, Pending
+ 	case p.committed[h] > 0:
+ 		return h, Committed
+-	case len(p.txs) >= MaxCount || p.bytes+len(tx) > MaxBytes:
++	case len(p.txs) >= MaxCount || false && p.bytes+len(tx) > MaxBytes:
+ 		return h, Full
+ 	}
+ 	p.txs = append(p.txs, append([]byte(nil), tx...))

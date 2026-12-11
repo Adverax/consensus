@@ -1,0 +1,12 @@
+ok  	github.com/adverax/consensus/internal/mempool	0.092s
+--- FAIL: TestMP_AC06b_PendingTransactionsInArrivalOrder (0.00s)
+    mempool_test.go:554: block of height 4: 3 transactions, TxsHash 0950f147ee139b8311d5053096f8f570871e62c321039b93a79ea6a3c62621ae, StateHash ada4d1fdc5ffb44420ce5da81391a807e9a7093aae8ac31d864ee48a2682bda4; want 1c867d9688d09f4a6dd2fb80ccbcc7652ef9e34f0df11f295d71a17bcd9def12, ada4d1fdc5ffb44420ce5da81391a807e9a7093aae8ac31d864ee48a2682bda4
+--- FAIL: TestMP_AC06c_NotMoreThan1000 (0.00s)
+    mempool_test.go:576: block has 1000 transactions and StateHash 55520bc62fd549622bcbade81b80840d8f66417e2a8f83e2117e11db6af4fb43; want the first 1000 and 55520bc62fd549622bcbade81b80840d8f66417e2a8f83e2117e11db6af4fb43
+--- FAIL: TestMP_AC06d_ExecuteErrorProposesTheEmptyList (0.00s)
+    mempool_test.go:607: Execute calls [[010001710000000132 010001700000000131] [] []], want [p q] and then the empty list
+--- FAIL: TestMP_AC09_FourNodesCommitTheSubmittedTransactions (0.01s)
+    mempool_test.go:840: the committed transactions are [010001620000000132 010001610000000133 010001610000000131], want the three in submission order, each one time
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.253s
+FAIL

@@ -1,0 +1,211 @@
+AC-14 mutant evidence (goal r4, A-09 plus M17), candidate f7f91f38ea (mempool: review round 1 repairs)
+Worktree: bin/mp-cand, detached HEAD f7f91f38ea29f8346a0784df7a70d08ecd2e66ea, one mutant at a time, by hand edit, reversed after each run.
+Test command (same for each mutant, run in the worktree):
+  go test -count=1 -run 'TestMP_|TestHashIsSHA256|TestAdd|TestCount|TestByte|TestRemove|TestWindow|TestCommit' ./internal/mempool ./internal/node > Mx.out 2>&1
+Each Mx.diff is `git diff` of the worktree with the mutant applied; each Mx.out is the test output (it has "--- FAIL").
+After each run the edit was reversed; the worktree has only the untracked generator file.
+
+M1  a relayed transaction is broadcast
+    FAIL: TestMP_AC04_RelayedTransactionsAreNotRelayed, TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode, TestMP_AC09_FourNodesCommitTheSubmittedTransactions, TestMP_AC12_StartRebuildsTheWindow
+M2  no dedupe in the pool
+    FAIL: TestAddOrderDedupeAndCopy, TestCountLimitHasNoEviction, TestMP_AC03_DedupeByHash
+M3  the count limit permits 5001
+    FAIL: TestCountLimitHasNoEviction, TestMP_AC05a_CountLimit
+M4  no byte limit
+    FAIL: TestByteLimit, TestByteLimitExactBoundary, TestMP_AC05b_ByteLimit
+M5  GetValue takes 1001 transactions
+    FAIL: TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit, TestMP_AC06c_NotMoreThan1000
+M6  GetValue orders by hash
+    FAIL: TestMP_AC06b_PendingTransactionsInArrivalOrder, TestMP_AC06c_NotMoreThan1000, TestMP_AC06d_ExecuteErrorProposesTheEmptyList, TestMP_AC09_FourNodesCommitTheSubmittedTransactions
+M7  the commit does not remove
+    FAIL: TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit, TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit, TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC09_FourNodesCommitTheSubmittedTransactions
+M8  no committed window
+    FAIL: TestWindowBoundary, TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit, TestWindowCountsRepeats, TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC12_StartRebuildsTheWindow
+M9  no window rebuild at start
+    FAIL: TestMP_AC12_StartRebuildsTheWindow
+M10 SubmitTx broadcasts a rejected transaction
+    FAIL: TestMP_AC02_InvalidTransactionIsRejected
+M11 a duplicate SubmitTx broadcasts again
+    FAIL: TestMP_AC03_DedupeByHash
+M12 a full pool evicts the oldest
+    FAIL: TestCountLimitHasNoEviction, TestByteLimit, TestByteLimitExactBoundary, TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit
+M13 the proposal removes its transactions from the pool
+    FAIL: TestMP_AC05a_CountLimit, TestMP_AC05b_ByteLimit, TestMP_AC06b_PendingTransactionsInArrivalOrder, TestMP_AC06c_NotMoreThan1000, TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC08_FailedRoundKeepsThePool
+M14 a committed duplicate gives nil in place of ErrAlreadyCommitted
+    FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies, TestMP_AC12_StartRebuildsTheWindow
+M15 the error path keeps the failed transactions
+    FAIL: TestMP_AC06d_ExecuteErrorProposesTheEmptyList
+M16 the error path proposes with a zero StateHash in place of the fail-stop
+    FAIL: TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode
+M17 Start window rebuild edge: i+mempool.WindowBlocks > h+1
+    FAIL: TestMP_AC12_StartRebuildsTheWindow
+ok  	github.com/adverax/consensus/internal/mempool	0.204s
+--- FAIL: TestMP_AC04_RelayedTransactionsAreNotRelayed (0.00s)
+    mempool_test.go:426: valid relayed transactions: 3 frames, 1 core inputs, 0 buffered, 0 discards, err <nil>
+--- FAIL: TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode (0.00s)
+    mempool_test.go:675: 0 Persist, 0 Sign, 1 frames; want none
+--- FAIL: TestMP_AC09_FourNodesCommitTheSubmittedTransactions (0.01s)
+    mempool_test.go:853: Tx frames broadcast by node: [3 3 3 3], want [0 0 3 0]
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:915: 2 frames, want none
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.258s
+FAIL
+--- FAIL: TestAddOrderDedupeAndCopy (0.00s)
+    mempool_test.go:34: a copy = 1, want Pending (the pool has its own copy of the bytes)
+--- FAIL: TestCountLimitHasNoEviction (0.00s)
+    mempool_test.go:58: a pending copy in a full pool = 4, want Pending
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.206s
+--- FAIL: TestMP_AC03_DedupeByHash (0.00s)
+    mempool_test.go:375: 2 Tx frames, 2 frames in all; want 1 and 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.243s
+FAIL
+--- FAIL: TestCountLimitHasNoEviction (0.00s)
+    mempool_test.go:55: Add past the count limit = 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.280s
+--- FAIL: TestMP_AC05a_CountLimit (0.00s)
+    mempool_test.go:476: SubmitTx in a full pool = 65e61bbb81fa385d6a601cf13c3240b37650fbc25a0ba762658c0dd7bbab959c, <nil>; want the zero hash and ErrMempoolFull
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.239s
+FAIL
+--- FAIL: TestByteLimit (0.00s)
+    mempool_test.go:76: Add past the byte limit = 1
+--- FAIL: TestByteLimitExactBoundary (0.00s)
+    mempool_test.go:104: 1 byte over MaxBytes = 1, want Full
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.202s
+--- FAIL: TestMP_AC05b_ByteLimit (0.01s)
+    mempool_test.go:476: SubmitTx in a full pool = c77c09c24968d61f651d0814f6067a144d2010c3ac58b134afc43cea145795bf, <nil>; want the zero hash and ErrMempoolFull
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.229s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.089s
+--- FAIL: TestMP_AC05a_CountLimit (0.00s)
+    mempool_test.go:485: after the commit the pool has 3989 transactions, want the 4990 that were not in the block
+--- FAIL: TestMP_AC05b_ByteLimit (0.01s)
+    mempool_test.go:485: after the commit the pool has 2819 transactions, want the 3820 that were not in the block
+--- FAIL: TestMP_AC06c_NotMoreThan1000 (0.00s)
+    mempool_test.go:576: block has 0 transactions and StateHash c65a42757e673b7443a470c5401472dab79d01b825a74afbcda570bc9d5642f9; want the first 1000 and 55520bc62fd549622bcbade81b80840d8f66417e2a8f83e2117e11db6af4fb43
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.250s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.092s
+--- FAIL: TestMP_AC06b_PendingTransactionsInArrivalOrder (0.00s)
+    mempool_test.go:554: block of height 4: 3 transactions, TxsHash 0950f147ee139b8311d5053096f8f570871e62c321039b93a79ea6a3c62621ae, StateHash ada4d1fdc5ffb44420ce5da81391a807e9a7093aae8ac31d864ee48a2682bda4; want 1c867d9688d09f4a6dd2fb80ccbcc7652ef9e34f0df11f295d71a17bcd9def12, ada4d1fdc5ffb44420ce5da81391a807e9a7093aae8ac31d864ee48a2682bda4
+--- FAIL: TestMP_AC06c_NotMoreThan1000 (0.00s)
+    mempool_test.go:576: block has 1000 transactions and StateHash 55520bc62fd549622bcbade81b80840d8f66417e2a8f83e2117e11db6af4fb43; want the first 1000 and 55520bc62fd549622bcbade81b80840d8f66417e2a8f83e2117e11db6af4fb43
+--- FAIL: TestMP_AC06d_ExecuteErrorProposesTheEmptyList (0.00s)
+    mempool_test.go:607: Execute calls [[010001710000000132 010001700000000131] [] []], want [p q] and then the empty list
+--- FAIL: TestMP_AC09_FourNodesCommitTheSubmittedTransactions (0.01s)
+    mempool_test.go:840: the committed transactions are [010001620000000132 010001610000000133 010001610000000131], want the three in submission order, each one time
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.253s
+FAIL
+--- FAIL: TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit (0.00s)
+    mempool_test.go:149: pool has 5000, want 4998
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.198s
+--- FAIL: TestMP_AC05a_CountLimit (0.00s)
+    mempool_test.go:485: after the commit the pool has 5000 transactions, want the 4990 that were not in the block
+--- FAIL: TestMP_AC05b_ByteLimit (0.01s)
+    mempool_test.go:485: after the commit the pool has 3830 transactions, want the 3820 that were not in the block
+--- FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies (0.00s)
+    mempool_test.go:697: after the commit the pool is [010001610000000131 010001620000000132 010001630000000133], want [c]
+--- FAIL: TestMP_AC09_FourNodesCommitTheSubmittedTransactions (0.01s)
+    mempool_test.go:840: the committed transactions are [010001610000000131 010001620000000132 010001610000000133 010001610000000131 010001620000000132 010001610000000133 010001610000000131 010001620000000132 010001610000000133 010001610000000131 010001620000000132 010001610000000133 010001610000000131 010001620000000132 010001610000000133], want the three in submission order, each one time
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.241s
+FAIL
+--- FAIL: TestWindowBoundary (0.00s)
+    mempool_test.go:135: a transaction of block 2 after 101 blocks = 1, want Committed (the oldest block of the window)
+--- FAIL: TestCommitRemovesFromThePoolAndDedupesBeforeTheLimit (0.00s)
+    mempool_test.go:152: a committed transaction that was never pending = 1
+--- FAIL: TestWindowCountsRepeats (0.00s)
+    mempool_test.go:170: tx(1) = 1, want Committed
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.201s
+--- FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies (0.00s)
+    mempool_test.go:709: SubmitTx of a committed transaction = 0f29bb6577338656aeb7b79624c574a2e468077aba18d982de58fc5498bbb714, <nil>; want its hash and ErrAlreadyCommitted
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:893: t2 (block 115, in the window) was added
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.255s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.090s
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:893: t2 (block 115, in the window) was added
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.240s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.087s
+--- FAIL: TestMP_AC02_InvalidTransactionIsRejected (0.00s)
+    mempool_test.go:357: 8 frames, 0 pooled transactions; want none
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.258s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.089s
+--- FAIL: TestMP_AC03_DedupeByHash (0.00s)
+    mempool_test.go:375: 2 Tx frames, 2 frames in all; want 1 and 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.247s
+FAIL
+--- FAIL: TestCountLimitHasNoEviction (0.00s)
+    mempool_test.go:55: Add past the count limit = 1
+--- FAIL: TestByteLimit (0.01s)
+    mempool_test.go:76: Add past the byte limit = 1
+--- FAIL: TestByteLimitExactBoundary (0.01s)
+    mempool_test.go:104: 1 byte over MaxBytes = 1, want Full
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.200s
+--- FAIL: TestMP_AC05a_CountLimit (0.00s)
+    mempool_test.go:476: SubmitTx in a full pool = 65e61bbb81fa385d6a601cf13c3240b37650fbc25a0ba762658c0dd7bbab959c, <nil>; want the zero hash and ErrMempoolFull
+--- FAIL: TestMP_AC05b_ByteLimit (0.01s)
+    mempool_test.go:476: SubmitTx in a full pool = c77c09c24968d61f651d0814f6067a144d2010c3ac58b134afc43cea145795bf, <nil>; want the zero hash and ErrMempoolFull
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.232s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.095s
+--- FAIL: TestMP_AC05a_CountLimit (0.00s)
+    mempool_test.go:485: after the commit the pool has 3990 transactions, want the 4990 that were not in the block
+--- FAIL: TestMP_AC05b_ByteLimit (0.02s)
+    mempool_test.go:485: after the commit the pool has 2820 transactions, want the 3820 that were not in the block
+--- FAIL: TestMP_AC06b_PendingTransactionsInArrivalOrder (0.00s)
+    mempool_test.go:557: the proposal removed transactions from the pool
+--- FAIL: TestMP_AC06c_NotMoreThan1000 (0.00s)
+    mempool_test.go:579: the proposal changed the pool: 500 transactions
+--- FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies (0.00s)
+    mempool_test.go:697: after the commit the pool is [], want [c]
+--- FAIL: TestMP_AC08_FailedRoundKeepsThePool (0.00s)
+    mempool_test.go:740: after the commit at round 1 the pool is [], want [x y]
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.246s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.093s
+--- FAIL: TestMP_AC07_CommitRemovesAndTheWindowRefusesLateCopies (0.00s)
+    mempool_test.go:709: SubmitTx of a committed transaction = 0f29bb6577338656aeb7b79624c574a2e468077aba18d982de58fc5498bbb714, <nil>; want its hash and ErrAlreadyCommitted
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:900: SubmitTx(t2) = 6bba8abdeab165811aabc3400fa55edda772582d8760ba0445246f4051f078fe, <nil>; want its hash and ErrAlreadyCommitted
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.247s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.089s
+--- FAIL: TestMP_AC06d_ExecuteErrorProposesTheEmptyList (0.00s)
+    mempool_test.go:617: 2 transactions in the pool, want none (p and q are dropped)
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.293s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.087s
+--- FAIL: TestMP_AC06e_ExecuteErrorOfTheEmptyListStopsTheNode (0.00s)
+    mempool_test.go:672: Start = <nil>, Err = <nil>; want ErrStopped
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.248s
+FAIL
+ok  	github.com/adverax/consensus/internal/mempool	0.091s
+--- FAIL: TestMP_AC12_StartRebuildsTheWindow (0.01s)
+    mempool_test.go:904: SubmitTx(t21) = baf41ce649d722a98a3317ee5ca10a3a20a9fb66c9b39fdfc53d6e48c4365b85, <nil>; want its hash and ErrAlreadyCommitted
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.246s
+FAIL

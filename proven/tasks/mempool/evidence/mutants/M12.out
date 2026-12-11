@@ -1,0 +1,15 @@
+--- FAIL: TestCountLimitHasNoEviction (0.00s)
+    mempool_test.go:55: Add past the count limit = 1
+--- FAIL: TestByteLimit (0.01s)
+    mempool_test.go:76: Add past the byte limit = 1
+--- FAIL: TestByteLimitExactBoundary (0.01s)
+    mempool_test.go:104: 1 byte over MaxBytes = 1, want Full
+FAIL
+FAIL	github.com/adverax/consensus/internal/mempool	0.200s
+--- FAIL: TestMP_AC05a_CountLimit (0.00s)
+    mempool_test.go:476: SubmitTx in a full pool = 65e61bbb81fa385d6a601cf13c3240b37650fbc25a0ba762658c0dd7bbab959c, <nil>; want the zero hash and ErrMempoolFull
+--- FAIL: TestMP_AC05b_ByteLimit (0.01s)
+    mempool_test.go:476: SubmitTx in a full pool = c77c09c24968d61f651d0814f6067a144d2010c3ac58b134afc43cea145795bf, <nil>; want the zero hash and ErrMempoolFull
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.232s
+FAIL
