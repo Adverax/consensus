@@ -1,0 +1,1681 @@
+diff --git a/e2e/e2e_test.go b/e2e/e2e_test.go
+index b81fca9..36c4a05 100644
+--- a/e2e/e2e_test.go
++++ b/e2e/e2e_test.go
+@@ -7,6 +7,8 @@ package e2e
+ 
+ import (
+ 	"bufio"
++	"crypto/sha256"
++	"encoding/hex"
+ 	"encoding/json"
+ 	"fmt"
+ 	"math/rand/v2"
+@@ -95,6 +97,7 @@ type status struct {
+ 	ValidatorIndex int    `json:"validator_index"`
+ 	Height         uint64 `json:"height"`
+ 	LastBlockHash  string `json:"last_block_hash"`
++	StateHash      string `json:"state_hash"`
+ }
+ 
+ func getStatus(addr string) (status, error) {
+@@ -290,6 +293,19 @@ func TestDemoSmoke(t *testing.T) {
+ 	if c := crashed(); c != "" {
+ 		t.Fatal(c)
+ 	}
++	// kv-app AC-14: no block has a transaction, so each node shows the A-02
++	// hash of the empty state (written here by hand): SHA-256 of
++	// "consensus.kvs.v1" and the u32 count 0.
++	emptyState := sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0))
++	for i, a := range httpAddrs {
++		st, err := getStatus(a)
++		if err != nil {
++			t.Fatalf("node %d: %v", i, err)
++		}
++		if want := hex.EncodeToString(emptyState[:]); st.StateHash != want {
++			t.Errorf("node %d: state_hash %s, want the empty-state hash %s", i, st.StateHash, want)
++		}
++	}
+ 	for i, p := range procs {
+ 		p.stop()
+ 		if p.err != nil {
+diff --git a/internal/app/kv.go b/internal/app/kv.go
+new file mode 100644
+index 0000000..dfd44ba
+--- /dev/null
++++ b/internal/app/kv.go
+@@ -0,0 +1,83 @@
++package app
++
++import (
++	"encoding/binary"
++	"maps"
++	"slices"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// stateDomain starts the input of the state hash (A-02).
++const stateDomain = "consensus.kvs.v1" // 16 bytes
++
++// KV is the deterministic key-value application (task kv-app). It has no lock:
++// the node calls it on one goroutine. The stored values are never changed in
++// place, so a copy of the map is a copy of the state.
++type KV struct{ m map[string][]byte }
++
++// NewKV returns the application with the empty state.
++func NewKV() *KV { return &KV{m: map[string][]byte{}} }
++
++// next returns the state after the transactions of b, or an error if b is invalid.
++func (k *KV) next(b types.Block) (map[string][]byte, error) {
++	if len(b.Txs) > MaxTxsPerBlock {
++		return nil, ErrTooManyTxs
++	}
++	txs := make([]Tx, len(b.Txs))
++	for i, raw := range b.Txs {
++		var err error
++		if txs[i], err = DecodeTx(raw); err != nil {
++			return nil, err
++		}
++	}
++	m := maps.Clone(k.m)
++	for _, t := range txs {
++		m[string(t.Key)] = t.Value
++	}
++	return m, nil
++}
++
++// Execute returns the state hash after the transactions of b. The state does not change.
++func (k *KV) Execute(b types.Block) (types.Hash, error) {
++	m, err := k.next(b)
++	if err != nil {
++		return types.Hash{}, err
++	}
++	return stateHash(m), nil
++}
++
++// Apply applies the transactions of b, or gives an error and changes nothing (A-07).
++func (k *KV) Apply(b types.Block) error {
++	m, err := k.next(b)
++	if err != nil {
++		return err
++	}
++	k.m = m
++	return nil
++}
++
++// StateHash is the state hash of the current state (A-02).
++func (k *KV) StateHash() types.Hash { return stateHash(k.m) }
++
++// Get returns a copy of the value of key (A-04).
++func (k *KV) Get(key []byte) ([]byte, bool) {
++	v, ok := k.m[string(key)]
++	if !ok {
++		return nil, false
++	}
++	return append([]byte{}, v...), true
++}
++
++// stateHash is SHA-256 of the domain, u32 count, and for each key in ascending
++// byte order: u16 keyLen | key | u32 valueLen | value.
++func stateHash(m map[string][]byte) types.Hash {
++	b := binary.BigEndian.AppendUint32([]byte(stateDomain), uint32(len(m)))
++	for _, key := range slices.Sorted(maps.Keys(m)) {
++		b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++		b = append(b, key...)
++		b = binary.BigEndian.AppendUint32(b, uint32(len(m[key])))
++		b = append(b, m[key]...)
++	}
++	return types.HashBytes(b)
++}
+diff --git a/internal/app/kv_test.go b/internal/app/kv_test.go
+new file mode 100644
+index 0000000..6e06ca9
+--- /dev/null
++++ b/internal/app/kv_test.go
+@@ -0,0 +1,361 @@
++package app_test
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"encoding/binary"
++	"fmt"
++	"maps"
++	"math/rand"
++	"slices"
++	"testing"
++	"testing/quick"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// refHash is the reference computation of the A-02 state hash (AC-05): it
++// writes the byte layout from a plain key-value list and hashes it.
++func refHash(kvs map[string]string) types.Hash {
++	var b bytes.Buffer
++	b.WriteString("consensus.kvs.v1")
++	binary.Write(&b, binary.BigEndian, uint32(len(kvs)))
++	for _, k := range slices.Sorted(maps.Keys(kvs)) {
++		binary.Write(&b, binary.BigEndian, uint16(len(k)))
++		b.WriteString(k)
++		binary.Write(&b, binary.BigEndian, uint32(len(kvs[k])))
++		b.WriteString(kvs[k])
++	}
++	return types.Hash(sha256.Sum256(b.Bytes()))
++}
++
++func blockOf(txs ...[]byte) types.Block {
++	return types.Block{Header: types.Header{Height: 1}, Txs: txs}
++}
++
++// newState makes a key-value application that has the given pairs.
++func newState(t testing.TB, kvs map[string]string) *app.KV {
++	t.Helper()
++	a := app.NewKV()
++	var txs [][]byte
++	for _, k := range slices.Sorted(maps.Keys(kvs)) {
++		txs = append(txs, set(k, kvs[k]))
++	}
++	if err := a.Apply(blockOf(txs...)); err != nil {
++		t.Fatal(err)
++	}
++	return a
++}
++
++// view is what a caller can see of the application, for the keys.
++func view(a *app.KV, keys ...string) string {
++	s := fmt.Sprintf("%x", a.StateHash())
++	for _, k := range keys {
++		v, ok := a.Get([]byte(k))
++		s += fmt.Sprintf("|%s=%q,%v", k, v, ok)
++	}
++	return s
++}
++
++// AC-03 (R-02, A-01).
++func TestAC03_ExecuteLists(t *testing.T) {
++	base := map[string]string{"k1": "x", "k2": "y"}
++	with := func(over map[string]string) map[string]string {
++		m := maps.Clone(base)
++		maps.Copy(m, over)
++		return m
++	}
++	many := func(n int) ([][]byte, map[string]string) {
++		var txs [][]byte
++		m := maps.Clone(base)
++		for i := range n {
++			k := fmt.Sprintf("n%d", i)
++			txs, m[k] = append(txs, set(k, "v")), "v"
++		}
++		return txs, m
++	}
++	t1000, m1000 := many(1000)
++	t1001, _ := many(1001)
++	valid := []struct {
++		name string
++		txs  [][]byte
++		want map[string]string
++	}{
++		{"empty", nil, base},
++		{"one set", [][]byte{set("k1", "a")}, with(map[string]string{"k1": "a"})},
++		{"later set wins", [][]byte{set("k1", "a"), set("k1", "b")}, with(map[string]string{"k1": "b"})},
++		{"new key and old key", [][]byte{set("k3", "c"), set("k1", "d")}, with(map[string]string{"k3": "c", "k1": "d"})},
++		{"1000 transactions", t1000, m1000},
++	}
++	for _, c := range valid {
++		t.Run(c.name, func(t *testing.T) {
++			a := newState(t, base)
++			h, err := a.Execute(blockOf(c.txs...))
++			if err != nil || h != refHash(c.want) {
++				t.Fatalf("Execute = %x, %v; want %x", h, err, refHash(c.want))
++			}
++			if c.name == "empty" && h != a.StateHash() {
++				t.Fatal("empty list changes the hash")
++			}
++			if err := a.Apply(blockOf(c.txs...)); err != nil || a.StateHash() != h {
++				t.Fatalf("Apply: %v, hash %x, want %x", err, a.StateHash(), h)
++			}
++			for k, v := range c.want {
++				if got, ok := a.Get([]byte(k)); !ok || string(got) != v {
++					t.Errorf("Get(%s) = %q, %v; want %q", k, got, ok, v)
++				}
++			}
++		})
++	}
++	bad := map[string][]byte{
++		"trailing byte": append(set("k3", "z"), 0), "key 65": enc(1, bytes.Repeat([]byte("k"), 65), nil),
++		"op 2": enc(2, []byte("k3"), nil), "truncated": set("k3", "z")[:5], "empty tx": nil,
++	}
++	invalid := map[string][][]byte{"1001 transactions": t1001}
++	for name, tx := range bad {
++		for pos := range 3 {
++			txs := [][]byte{set("k1", "a"), set("k3", "c"), set("k2", "b")}
++			txs[pos] = tx
++			invalid[fmt.Sprintf("%s at position %d", name, pos+1)] = txs
++		}
++	}
++	for name, txs := range invalid {
++		t.Run(name, func(t *testing.T) {
++			a := newState(t, base)
++			before := view(a, "k1", "k2", "k3")
++			if h, err := a.Execute(blockOf(txs...)); err == nil {
++				t.Fatalf("Execute accepted, hash %x", h)
++			}
++			if err := a.Apply(blockOf(txs...)); err == nil {
++				t.Fatal("Apply accepted")
++			}
++			if after := view(a, "k1", "k2", "k3"); after != before {
++				t.Fatalf("state changed: %s -> %s", before, after)
++			}
++		})
++	}
++}
++
++// poolKeys are the keys of the random tests.
++var poolKeys = []string{"ka", "kb", "kc", "kd", "ke", "kf"}
++
++// randTxs makes n valid transactions with keys of the pool, and the state after them (model).
++func randTxs(rng *rand.Rand, n int, model map[string]string) [][]byte {
++	var txs [][]byte
++	for range n {
++		tx := randTx(rng, len(poolKeys))
++		txs = append(txs, enc(1, tx.Key, tx.Value))
++		model[string(tx.Key)] = string(tx.Value)
++	}
++	return txs
++}
++
++// AC-04 (R-02, R-06, NFR-03): Execute is deterministic and does not change the state; 200 cases.
++func TestAC04_ExecuteDeterministicAndPure(t *testing.T) {
++	prop := func(seed int64) bool {
++		rng := rand.New(rand.NewSource(seed))
++		model := map[string]string{}
++		setup := blockOf(randTxs(rng, rng.Intn(8), model)...)
++		b := blockOf(randTxs(rng, rng.Intn(8), map[string]string{})...)
++		var hashes []types.Hash
++		for range 2 {
++			a := app.NewKV()
++			if err := a.Apply(setup); err != nil {
++				t.Error(err)
++				return false
++			}
++			before := view(a, poolKeys...)
++			for range 2 {
++				h, err := a.Execute(b)
++				if err != nil {
++					t.Error(err)
++					return false
++				}
++				hashes = append(hashes, h)
++				if after := view(a, poolKeys...); after != before {
++					t.Errorf("Execute changed the state: %s -> %s", before, after)
++					return false
++				}
++			}
++		}
++		if hashes[0] != hashes[1] || hashes[0] != hashes[2] || hashes[0] != hashes[3] {
++			t.Errorf("results differ: %x", hashes)
++			return false
++		}
++		return true
++	}
++	if err := quick.Check(prop, &quick.Config{MaxCount: 200}); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// AC-05 (R-03, A-02): the state hash is a function of the state.
++func TestAC05_StateHash(t *testing.T) {
++	t.Run("a empty state", func(t *testing.T) {
++		want := sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0))
++		if got := app.NewKV().StateHash(); got != types.Hash(want) || got != refHash(nil) {
++			t.Fatalf("hash %x, want %x", got, want)
++		}
++	})
++	t.Run("b two keys, one with an empty value", func(t *testing.T) {
++		// Written by hand: domain, count 2, "a"="1", "b"="".
++		raw := []byte("consensus.kvs.v1\x00\x00\x00\x02" + "\x00\x01a\x00\x00\x00\x011" + "\x00\x01b\x00\x00\x00\x00")
++		want := sha256.Sum256(raw)
++		kvs := map[string]string{"a": "1", "b": ""}
++		if got := newState(t, kvs).StateHash(); got != types.Hash(want) || got != refHash(kvs) {
++			t.Fatalf("hash %x, want %x", got, want)
++		}
++	})
++	t.Run("c order of the transactions", func(t *testing.T) {
++		prop := func(seed int64) bool {
++			rng := rand.New(rand.NewSource(seed))
++			kvs := map[string]string{}
++			for range 1 + rng.Intn(10) {
++				tx := randTx(rng, 0)
++				kvs[string(tx.Key)] = string(tx.Value)
++			}
++			keys := slices.Collect(maps.Keys(kvs))
++			var hs []types.Hash
++			for range 2 {
++				rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
++				var txs [][]byte
++				for _, k := range keys {
++					txs = append(txs, set(k, kvs[k]))
++				}
++				a := app.NewKV()
++				if err := a.Apply(blockOf(txs...)); err != nil {
++					t.Error(err)
++					return false
++				}
++				hs = append(hs, a.StateHash())
++			}
++			if hs[0] != hs[1] || hs[0] != refHash(kvs) {
++				t.Errorf("hashes %x, reference %x", hs, refHash(kvs))
++				return false
++			}
++			return true
++		}
++		if err := quick.Check(prop, &quick.Config{MaxCount: 200}); err != nil {
++			t.Fatal(err)
++		}
++	})
++	t.Run("d states that differ", func(t *testing.T) {
++		for name, pair := range map[string][2]map[string]string{
++			"one value":              {{"a": "1", "b": "2"}, {"a": "1", "b": "3"}},
++			"one key":                {{"a": "1", "b": "2"}, {"a": "1", "c": "2"}},
++			"key with empty value":   {{"a": "1"}, {"a": "1", "c": ""}},
++			"value moved to the key": {{"a": "1", "b": "2"}, {"a": "2", "b": "1"}},
++			"empty value, not key":   {{"a": "1", "b": "2"}, {"a": "1", "b": ""}},
++			"key and value joined":   {{"a": "bc"}, {"ab": "c"}},
++		} {
++			if newState(t, pair[0]).StateHash() == newState(t, pair[1]).StateHash() {
++				t.Errorf("%s: equal hashes", name)
++			}
++		}
++		if newState(t, map[string]string{"a": "1"}).StateHash() == app.NewKV().StateHash() {
++			t.Error("the empty state and a state with a key have the same hash")
++		}
++	})
++}
++
++// invalidTx makes one transaction that DecodeTx rejects.
++func invalidTx(rng *rand.Rand) []byte {
++	switch rng.Intn(4) {
++	case 0:
++		return append(set("kx", "v"), 0)
++	case 1:
++		return enc(1, bytes.Repeat([]byte("k"), 65), nil)
++	case 2:
++		return enc(2, []byte("kx"), nil)
++	}
++	return set("kx", "value")[:6]
++}
++
++// AC-06 (R-06, R-10, A-04, A-07): Execute then Apply, valid or invalid blocks; 200 cases.
++func TestAC06_ExecuteThenApply(t *testing.T) {
++	prop := func(seed int64) bool {
++		rng := rand.New(rand.NewSource(seed))
++		model := map[string]string{}
++		a := app.NewKV()
++		if err := a.Apply(blockOf(randTxs(rng, rng.Intn(8), model)...)); err != nil {
++			t.Error(err)
++			return false
++		}
++		after := maps.Clone(model)
++		txs := randTxs(rng, 1+rng.Intn(8), after)
++		invalid := rng.Intn(2) == 0
++		if invalid {
++			txs[rng.Intn(len(txs))] = invalidTx(rng)
++			after = model
++		}
++		b := blockOf(txs...)
++		before := view(a, poolKeys...)
++		h, execErr := a.Execute(b)
++		applyErr := a.Apply(b)
++		if invalid {
++			if execErr == nil || applyErr == nil || view(a, poolKeys...) != before {
++				t.Errorf("invalid block: Execute %v, Apply %v, view %s -> %s", execErr, applyErr, before, view(a, poolKeys...))
++				return false
++			}
++		} else if execErr != nil || applyErr != nil || h != refHash(after) || a.StateHash() != h {
++			t.Errorf("valid block: Execute %v, Apply %v, hash %x, Execute hash %x, reference %x", execErr, applyErr, a.StateHash(), h, refHash(after))
++			return false
++		}
++		// Change the bytes of the block and of each slice that Get gave.
++		var got [][]byte
++		for _, k := range poolKeys {
++			if v, ok := a.Get([]byte(k)); ok {
++				got = append(got, v)
++			}
++		}
++		for _, s := range append(slices.Clone(b.Txs), got...) {
++			for i := range s {
++				s[i] ^= 0xFF
++			}
++		}
++		if a.StateHash() != refHash(after) {
++			t.Errorf("a byte change moved the hash")
++			return false
++		}
++		for _, k := range poolKeys {
++			v, ok := a.Get([]byte(k))
++			w, wok := after[k]
++			if ok != wok || string(v) != w {
++				t.Errorf("Get(%s) = %q, %v; want %q, %v", k, v, ok, w, wok)
++				return false
++			}
++		}
++		return true
++	}
++	if err := quick.Check(prop, &quick.Config{MaxCount: 200}); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// AC-15 (R-10, C6): Get.
++func TestAC15_Get(t *testing.T) {
++	a := newState(t, map[string]string{"a": "1", "b": ""})
++	h := a.StateHash()
++	if v, ok := a.Get([]byte("a")); !ok || string(v) != "1" {
++		t.Errorf("a = %q, %v", v, ok)
++	}
++	if v, ok := a.Get([]byte("b")); !ok || len(v) != 0 {
++		t.Errorf("b = %q, %v", v, ok)
++	}
++	if v, ok := a.Get([]byte("c")); ok || len(v) != 0 {
++		t.Errorf("c = %q, %v", v, ok)
++	}
++	if a.StateHash() != h {
++		t.Fatal("Get changed the hash")
++	}
++	if err := a.Apply(blockOf(set("a", "2"))); err != nil {
++		t.Fatal(err)
++	}
++	if v, ok := a.Get([]byte("a")); !ok || string(v) != "2" {
++		t.Errorf("a after the set = %q, %v", v, ok)
++	}
++	if a.StateHash() == h {
++		t.Error("the hash did not change after the set")
++	}
++}
+diff --git a/internal/app/stub.go b/internal/app/stub.go
+index c6e93dc..6acc3dc 100644
+--- a/internal/app/stub.go
++++ b/internal/app/stub.go
+@@ -1,10 +1,11 @@
+-// Package app holds the replicated application. The walking skeleton has a stub
+-// with a fixed state hash; the kv-app task replaces it.
++// Package app holds the replicated application: the key-value application KV
++// (task kv-app) and, for tests only, a stub with a fixed state hash.
+ package app
+ 
+ import "github.com/adverax/consensus/internal/types"
+ 
+-// Stub applies nothing and always has the same state hash (task constraint C-03).
++// Stub applies nothing and always has the same state hash. Tests use it; the
++// product wiring uses KV (task kv-app R-09).
+ type Stub struct{}
+ 
+ // Apply accepts every block.
+@@ -12,3 +13,9 @@ func (Stub) Apply(types.Block) error { return nil }
+ 
+ // StateHash is a fixed value.
+ func (Stub) StateHash() types.Hash { return types.HashBytes([]byte("consensus.app.stub")) }
++
++// Execute accepts every block and gives the fixed hash.
++func (s Stub) Execute(types.Block) (types.Hash, error) { return s.StateHash(), nil }
++
++// Get has no keys.
++func (Stub) Get([]byte) ([]byte, bool) { return nil, false }
+diff --git a/internal/app/tx.go b/internal/app/tx.go
+new file mode 100644
+index 0000000..37fb730
+--- /dev/null
++++ b/internal/app/tx.go
+@@ -0,0 +1,76 @@
++package app
++
++import (
++	"encoding/binary"
++	"errors"
++)
++
++// Transaction encoding and limits (task kv-app, A-01), big-endian:
++// u8 op (0x01 = set) | u16 keyLen | key | u32 valueLen | value.
++const (
++	opSet = 0x01
++	// MaxKeyLen is the longest key (the shortest has 1 byte).
++	MaxKeyLen = 64
++	// MaxValueLen is the longest value (the shortest has 0 bytes).
++	MaxValueLen = 1024
++	// MaxTxsPerBlock is the most transactions that a block can have.
++	MaxTxsPerBlock = 1000
++)
++
++// ErrInvalidTx is the error of a transaction that is not in the A-01 form.
++var ErrInvalidTx = errors.New("app: invalid transaction")
++
++// ErrTooManyTxs is the error of a block with more than MaxTxsPerBlock transactions.
++var ErrTooManyTxs = errors.New("app: too many transactions in the block")
++
++// Tx sets Key to Value.
++type Tx struct{ Key, Value []byte }
++
++// validKey reports whether k is a key of A-01: 1..64 bytes of A-Z a-z 0-9 . _ ~ -,
++// and not only dots.
++func validKey(k []byte) bool {
++	if len(k) < 1 || len(k) > MaxKeyLen {
++		return false
++	}
++	dots := 0
++	for _, c := range k {
++		switch {
++		case c == '.':
++			dots++
++		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '_', c == '~', c == '-':
++		default:
++			return false
++		}
++	}
++	return dots != len(k)
++}
++
++// Encode returns the canonical encoding of t, or ErrInvalidTx if t is out of the limits.
++func (t Tx) Encode() ([]byte, error) {
++	if !validKey(t.Key) || len(t.Value) > MaxValueLen {
++		return nil, ErrInvalidTx
++	}
++	b := append([]byte{opSet}, byte(len(t.Key)>>8), byte(len(t.Key)))
++	b = append(b, t.Key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(t.Value)))
++	return append(b, t.Value...), nil
++}
++
++// DecodeTx decodes a transaction. It accepts the canonical encodings in the
++// limits and nothing else. The result does not share memory with b.
++func DecodeTx(b []byte) (Tx, error) {
++	if len(b) < 3 || b[0] != opSet {
++		return Tx{}, ErrInvalidTx
++	}
++	kl := int(binary.BigEndian.Uint16(b[1:3]))
++	if kl < 1 || kl > MaxKeyLen || len(b) < 3+kl+4 {
++		return Tx{}, ErrInvalidTx
++	}
++	key := b[3 : 3+kl]
++	vl := binary.BigEndian.Uint32(b[3+kl:])
++	value := b[3+kl+4:]
++	if !validKey(key) || vl > MaxValueLen || uint32(len(value)) != vl {
++		return Tx{}, ErrInvalidTx
++	}
++	return Tx{Key: append([]byte{}, key...), Value: append([]byte{}, value...)}, nil
++}
+diff --git a/internal/app/tx_test.go b/internal/app/tx_test.go
+new file mode 100644
+index 0000000..a36a99a
+--- /dev/null
++++ b/internal/app/tx_test.go
+@@ -0,0 +1,204 @@
++package app_test
++
++import (
++	"bytes"
++	"encoding/binary"
++	"fmt"
++	"math/rand"
++	"strings"
++	"testing"
++	"testing/quick"
++
++	"github.com/adverax/consensus/internal/app"
++)
++
++// enc writes the A-01 transaction layout by hand (the oracle of these tests):
++// u8 op | u16 keyLen | key | u32 valueLen | value, big-endian.
++func enc(op byte, key, value []byte) []byte {
++	b := []byte{op}
++	b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++	b = append(b, key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(value)))
++	return append(b, value...)
++}
++
++func set(key, value string) []byte { return enc(1, []byte(key), []byte(value)) }
++
++type txCase struct {
++	name  string
++	input []byte
++	key   string // expected key and value of a valid case
++	value string
++	valid bool
++}
++
++// ac01Cases is the table of AC-01. The fuzz target takes it as its seed corpus.
++func ac01Cases() []txCase {
++	k64 := strings.Repeat("k", 64)
++	v1024 := strings.Repeat("\x00\xff", 512)
++	alphabet := "ABCXYZabcxyz0123456789._~-"
++	ok := set("a", "x")
++	var cs []txCase
++	valid := func(name, key, value string) {
++		cs = append(cs, txCase{name: name, input: set(key, value), key: key, value: value, valid: true})
++	}
++	bad := func(name string, in []byte) { cs = append(cs, txCase{name: name, input: in}) }
++
++	valid("key 1 byte, empty value", "a", "")
++	valid("key 64 bytes, value 1024 bytes", k64, v1024)
++	valid("each permitted key byte class", alphabet, "v")
++	valid("dots inside a key", "a.b", "v")
++	valid("leading dot", ".a", "v")
++	valid("binary value", "k", "\x00\x01\xff\x80")
++
++	bad("empty input", nil)
++	bad("op 0x00", enc(0, []byte("a"), nil))
++	bad("op 0x02", enc(2, []byte("a"), nil))
++	bad("key length 0", enc(1, nil, []byte("v")))
++	bad("key length 65", enc(1, []byte(strings.Repeat("k", 65)), nil))
++	for _, c := range []byte{'/', ' ', 0x00, 0x80, '\n', '%', '+'} {
++		bad(fmt.Sprintf("key byte %#x outside the set", c), enc(1, []byte{'a', c, 'b'}, nil))
++	}
++	bad("key .", set(".", "v"))
++	bad("key ..", set("..", "v"))
++	bad("key ...", set("...", "v"))
++	bad("key of 64 dots", set(strings.Repeat(".", 64), "v"))
++	bad("value length 1025", enc(1, []byte("a"), make([]byte, 1025)))
++	bad("key length prefix 0xFFFF, short body", append([]byte{1, 0xFF, 0xFF}, "abc"...))
++	bad("value length prefix 0xFFFFFFFF, short body", append([]byte{1, 0, 1, 'a', 0xFF, 0xFF, 0xFF, 0xFF}, "abc"...))
++	bad("value length prefix 0xFFFFFFFF, no body", []byte{1, 0, 1, 'a', 0xFF, 0xFF, 0xFF, 0xFF})
++	bad("value length 2, body 1 byte", []byte{1, 0, 1, 'a', 0, 0, 0, 2, 'x'})
++	bad("valid plus one trailing byte", append(append([]byte{}, ok...), 0))
++	bad("valid plus one trailing byte, empty value", append(set("a", ""), 0))
++	for n := 1; n < len(ok); n++ {
++		bad(fmt.Sprintf("valid cut at length %d", n), ok[:n])
++	}
++	long := set("key", strings.Repeat("v", 30))
++	for n := 1; n < len(long); n++ {
++		bad("long valid cut", long[:n])
++	}
++	return cs
++}
++
++// AC-01 (R-01, A-01).
++func TestAC01_DecodeTable(t *testing.T) {
++	for _, c := range ac01Cases() {
++		tx, err := app.DecodeTx(c.input)
++		if !c.valid {
++			if err == nil {
++				t.Errorf("%s: accepted %x", c.name, c.input)
++			}
++			continue
++		}
++		if err != nil {
++			t.Errorf("%s: %v", c.name, err)
++			continue
++		}
++		if string(tx.Key) != c.key || string(tx.Value) != c.value {
++			t.Errorf("%s: decoded %q = %q", c.name, tx.Key, tx.Value)
++		}
++		if got, err := tx.Encode(); err != nil || !bytes.Equal(got, c.input) {
++			t.Errorf("%s: encoding %x (%v), want %x", c.name, got, err, c.input)
++		}
++	}
++}
++
++// AC-01: the encoder refuses a transaction out of the limits.
++func TestAC01_EncodeRefusesOutOfLimits(t *testing.T) {
++	for name, tx := range map[string]app.Tx{
++		"empty key": {Value: []byte("v")}, "key 65": {Key: bytes.Repeat([]byte("k"), 65)},
++		"bad byte": {Key: []byte("a/b")}, "dot": {Key: []byte(".")}, "value 1025": {Key: []byte("a"), Value: make([]byte, 1025)},
++	} {
++		if b, err := tx.Encode(); err == nil {
++			t.Errorf("%s: encoded %x", name, b)
++		}
++	}
++}
++
++const keyAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~-"
++
++// randTx makes a valid transaction; the key pool is small when pool > 0, so that keys repeat.
++func randTx(rng *rand.Rand, pool int) app.Tx {
++	var key []byte
++	if pool > 0 {
++		key = []byte{'k', byte('a' + rng.Intn(pool))}
++	} else {
++		for {
++			key = make([]byte, 1+rng.Intn(64))
++			for i := range key {
++				key[i] = keyAlphabet[rng.Intn(len(keyAlphabet))]
++			}
++			if strings.Trim(string(key), ".") != "" {
++				break
++			}
++		}
++	}
++	value := make([]byte, rng.Intn(1+rng.Intn(1025)))
++	rng.Read(value)
++	return app.Tx{Key: key, Value: value}
++}
++
++// AC-02 (R-01, ADR-0004): round trip and the bit-flip property, 1000 cases.
++func TestAC02_RoundTripAndBitFlips(t *testing.T) {
++	prop := func(seed int64) bool {
++		rng := rand.New(rand.NewSource(seed))
++		tx := randTx(rng, 0)
++		e1, err := tx.Encode()
++		if err != nil || !bytes.Equal(e1, enc(1, tx.Key, tx.Value)) {
++			t.Errorf("encode: %v", err)
++			return false
++		}
++		back, err := app.DecodeTx(e1)
++		if err != nil || !bytes.Equal(back.Key, tx.Key) || !bytes.Equal(back.Value, tx.Value) {
++			t.Errorf("decode %x: %v", e1, err)
++			return false
++		}
++		if e2, err := back.Encode(); err != nil || !bytes.Equal(e1, e2) {
++			t.Errorf("second encoding differs")
++			return false
++		}
++		for i := range e1 {
++			for bit := range 8 {
++				f := append([]byte{}, e1...)
++				f[i] ^= 1 << bit
++				got, err := app.DecodeTx(f)
++				if err != nil {
++					continue
++				}
++				if again, err := got.Encode(); err != nil || !bytes.Equal(again, f) {
++					t.Errorf("flip of bit %d of byte %d: accepted, but its encoding is %x", bit, i, again)
++					return false
++				}
++			}
++		}
++		return true
++	}
++	if err := quick.Check(prop, &quick.Config{MaxCount: 1000}); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// AC-13 (R-08, T-21): the fuzz target of the decoder. Each accepted input
++// encodes again to the same bytes and is in the A-01 limits.
++func FuzzDecodeTx(f *testing.F) {
++	for _, c := range ac01Cases() {
++		f.Add(c.input)
++	}
++	f.Fuzz(func(t *testing.T, in []byte) {
++		tx, err := app.DecodeTx(in)
++		if err != nil {
++			return
++		}
++		if n := len(tx.Key); n < 1 || n > 64 || len(tx.Value) > 1024 || strings.Trim(string(tx.Key), ".") == "" {
++			t.Fatalf("accepted %x out of the limits", in)
++		}
++		for _, c := range tx.Key {
++			if !strings.ContainsRune(keyAlphabet, rune(c)) {
++				t.Fatalf("accepted key byte %#x", c)
++			}
++		}
++		if again, err := tx.Encode(); err != nil || !bytes.Equal(again, in) {
++			t.Fatalf("accepted %x, encodes to %x (%v)", in, again, err)
++		}
++	})
++}
+diff --git a/internal/archtest/kvapp_test.go b/internal/archtest/kvapp_test.go
+new file mode 100644
+index 0000000..b6e52d1
+--- /dev/null
++++ b/internal/archtest/kvapp_test.go
+@@ -0,0 +1,40 @@
++package archtest
++
++import (
++	"io/fs"
++	"os"
++	"path/filepath"
++	"regexp"
++	"strings"
++	"testing"
++)
++
++// AC-14 of task kv-app (R-09): the sim, the runtime and the commands do not
++// reference the stub application.
++func TestKVApp_NoStubInProductWiring(t *testing.T) {
++	root := moduleRoot(t)
++	stub := regexp.MustCompile(`\bStub\b`)
++	files := 0
++	for _, dir := range []string{"internal/sim", "internal/runtime", "cmd"} {
++		err := filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
++			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") {
++				return err
++			}
++			src, err := os.ReadFile(p)
++			if err != nil {
++				return err
++			}
++			files++
++			if stub.Match(src) {
++				t.Errorf("%s refers to the stub application", p)
++			}
++			return nil
++		})
++		if err != nil {
++			t.Fatal(err)
++		}
++	}
++	if files < 10 {
++		t.Fatalf("vacuous search: %d files", files)
++	}
++}
+diff --git a/internal/node/kvapp_test.go b/internal/node/kvapp_test.go
+new file mode 100644
+index 0000000..34cf722
+--- /dev/null
++++ b/internal/node/kvapp_test.go
+@@ -0,0 +1,473 @@
++package node
++
++// Tests of task kv-app for the node: AC-07 (the proposer executes before it
++// proposes), AC-08 (Valid executes), AC-09 (three nodes agree on the state
++// hash), AC-11 (replay at start). The expected hashes come from kvRef, which
++// writes the A-02 byte layout from a plain key-value map; the transactions are
++// written with kvSet (A-01 layout). Neither uses the code under test.
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"encoding/binary"
++	"errors"
++	"fmt"
++	"io"
++	"log/slog"
++	"maps"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++type kvModel map[string]string
++
++func kvEnc(op byte, key, value []byte) []byte {
++	b := []byte{op}
++	b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++	b = append(b, key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(value)))
++	return append(b, value...)
++}
++
++func kvSet(k, v string) []byte { return kvEnc(1, []byte(k), []byte(v)) }
++
++// kvRef is the A-02 state hash of the pairs.
++func kvRef(m kvModel) types.Hash {
++	var b bytes.Buffer
++	b.WriteString("consensus.kvs.v1")
++	binary.Write(&b, binary.BigEndian, uint32(len(m)))
++	for _, k := range slices.Sorted(maps.Keys(m)) {
++		binary.Write(&b, binary.BigEndian, uint16(len(k)))
++		b.WriteString(k)
++		binary.Write(&b, binary.BigEndian, uint32(len(m[k])))
++		b.WriteString(m[k])
++	}
++	return types.Hash(sha256.Sum256(b.Bytes()))
++}
++
++// kvTxs returns the transactions that set the pairs (k1, v1, k2, v2, ...) and the model after them.
++func kvTxs(m kvModel, pairs ...string) ([][]byte, kvModel) {
++	next := kvModel{}
++	maps.Copy(next, m)
++	var txs [][]byte
++	for i := 0; i < len(pairs); i += 2 {
++		txs = append(txs, kvSet(pairs[i], pairs[i+1]))
++		next[pairs[i]] = pairs[i+1]
++	}
++	return txs, next
++}
++
++// kvBlockOn is the block of height h with the transactions txs, on the block
++// with hash prev whose commit is lc; its StateHash is the reference hash of state.
++func kvBlockOn(t testing.TB, prev types.Hash, lc types.Commit, h types.Height, txs [][]byte, state kvModel) types.Block {
++	t.Helper()
++	b := types.Block{Header: types.Header{ChainID: chainID, Height: h, PrevHash: prev, TxsHash: types.TxsHash(txs), StateHash: kvRef(state)}, Txs: txs}
++	if h > 1 {
++		var err error
++		b.LastCommit = lc
++		if b.Header.LastCommitHash, err = lc.Hash(); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return b
++}
++
++// kvCommit is the commit of b with the precommits of validators 1, 2 and 3.
++func kvCommit(t testing.TB, b types.Block) types.Commit {
++	t.Helper()
++	c := types.Commit{Height: b.Header.Height, BlockHash: b.Hash()}
++	for v := 1; v <= 3; v++ {
++		sv, err := types.SignVote(key(v), chainID, types.Vote{Kind: types.KindPrecommit, Height: c.Height, Value: types.ValueOf(c.BlockHash), Validator: types.ValidatorIndex(v)})
++		if err != nil {
++			t.Fatal(err)
++		}
++		c.Sigs = append(c.Sigs, types.CommitSig{Validator: types.ValidatorIndex(v), Sig: sv.Sig})
++	}
++	return c
++}
++
++type kvSpec struct {
++	txs   [][]byte
++	state kvModel // the state after the block (for its StateHash)
++}
++
++func buildKVChain(t testing.TB, specs ...kvSpec) *testChain {
++	t.Helper()
++	prev, err := types.GenesisHash(chainID, validators(4))
++	if err != nil {
++		t.Fatal(err)
++	}
++	tc := &testChain{}
++	var lc types.Commit
++	for i, s := range specs {
++		b := kvBlockOn(t, prev, lc, types.Height(i+1), s.txs, s.state)
++		lc = kvCommit(t, b)
++		tc.blocks, tc.commits = append(tc.blocks, b), append(tc.commits, lc)
++		prev = b.Hash()
++	}
++	return tc
++}
++
++// kvChain3 is a chain of 3 blocks with transactions; block 2 overwrites a key of block 1.
++func kvChain3(t testing.TB) (*testChain, kvModel) {
++	t1, m1 := kvTxs(nil, "a", "1", "b", "2", "c", "3")
++	t2, m2 := kvTxs(m1, "b", "20", "d", "4")
++	t3, m3 := kvTxs(m2, "a", "9")
++	return buildKVChain(t, kvSpec{t1, m1}, kvSpec{t2, m2}, kvSpec{t3, m3}), m3
++}
++
++// newKVRig is a node with the real core and the application a.
++func newKVRig(t testing.TB, self int, a App, tc *testChain, blocks int) *rrig {
++	t.Helper()
++	vs := validators(4)
++	gen, err := types.GenesisHash(chainID, vs)
++	if err != nil {
++		t.Fatal(err)
++	}
++	r := &rrig{net: &fakeNet{}, tm: &fakeTimers{}, store: chain.NewMemStore(gen), log: &capLog{}}
++	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(self), BufferRounds: 2, Validators: vs,
++		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
++		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: r.store, App: a,
++			Signer: signer{key(self)}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
++	r.rec = &recCore{inner: r.n.core}
++	r.n.core = r.rec
++	for i := range blocks {
++		if err := r.store.Append(tc.blocks[i], tc.commits[i]); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return r
++}
++
++// sentProposals are the proposals that the node broadcast.
++func sentProposals(t testing.TB, r *rrig) []types.ProposalMsg {
++	t.Helper()
++	var out []types.ProposalMsg
++	for _, f := range r.net.frames {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil || typ != types.FrameProposal {
++			continue
++		}
++		m, err := types.DecodeProposal(body)
++		if err != nil {
++			t.Fatal(err)
++		}
++		out = append(out, m)
++	}
++	return out
++}
++
++// sentPrevotes are the prevotes that the node broadcast.
++func sentPrevotes(t testing.TB, r *rrig) []types.Vote {
++	t.Helper()
++	var out []types.Vote
++	for _, f := range r.net.frames {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil || typ != types.FrameVote {
++			continue
++		}
++		m, err := types.DecodeVote(body)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if m.Vote.Vote.Kind == types.KindPrevote {
++			out = append(out, m.Vote.Vote)
++		}
++	}
++	return out
++}
++
++// kvView is what the application shows for the keys a..f.
++func kvView(a App) string {
++	s := fmt.Sprintf("%x", a.StateHash())
++	for _, k := range []string{"a", "b", "c", "d", "e", "f"} {
++		v, ok := a.Get([]byte(k))
++		s += fmt.Sprintf("|%s=%q,%v", k, v, ok)
++	}
++	return s
++}
++
++// spyApp is a test application whose Execute hash differs from its StateHash.
++type spyApp struct {
++	state, exec types.Hash
++	applies     int
++}
++
++func (s *spyApp) Apply(types.Block) error                 { s.applies++; return nil }
++func (s *spyApp) StateHash() types.Hash                   { return s.state }
++func (s *spyApp) Execute(types.Block) (types.Hash, error) { return s.exec, nil }
++func (s *spyApp) Get([]byte) ([]byte, bool)               { return nil, false }
++
++// AC-07 (a) (R-04, C10 "execute before propose"): the proposed StateHash is the Execute result.
++func TestKV_AC07a_ProposalCarriesTheExecuteHash(t *testing.T) {
++	spy := &spyApp{state: types.Hash{1}, exec: types.Hash{2}}
++	r := newKVRig(t, 0, spy, nil, 0) // proposer(1, 0) = validator 0
++	if got := consensus.Proposer(validators(4), 1, 0); got != 0 {
++		t.Fatalf("fixture: proposer(1, 0) = %d", got)
++	}
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	ps := sentProposals(t, r)
++	if len(ps) != 1 {
++		t.Fatalf("%d proposals, want 1", len(ps))
++	}
++	if got := ps[0].Block.Header.StateHash; got != spy.exec {
++		t.Fatalf("proposed StateHash %x, want the Execute hash %x (StateHash() is %x)", got, spy.exec, spy.state)
++	}
++	if spy.applies != 0 {
++		t.Fatalf("%d Apply calls before a Decide", spy.applies)
++	}
++}
++
++// AC-07 (b), AC-11 (b) (R-04, R-07): the node restarts on a store of 3 blocks.
++func TestKV_AC07b_AC11b_ReplayThenPropose(t *testing.T) {
++	tc, state := kvChain3(t)
++	kv := app.NewKV()
++	r := newKVRig(t, 3, kv, tc, 3)
++	if got := consensus.Proposer(validators(4), 4, 0); got != 3 {
++		t.Fatalf("fixture: proposer(4, 0) = %d", got)
++	}
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	if kv.StateHash() != tc.blocks[2].Header.StateHash || kv.StateHash() != kvRef(state) {
++		t.Fatalf("StateHash() %x, want the StateHash of block 3 %x", kv.StateHash(), kvRef(state))
++	}
++	for k, v := range state {
++		if got, ok := kv.Get([]byte(k)); !ok || string(got) != v {
++			t.Errorf("Get(%s) = %q, %v; want %q", k, got, ok, v)
++		}
++	}
++	ps := sentProposals(t, r)
++	if len(ps) != 1 || ps[0].Block.Header.Height != 4 || !ps[0].Proposal.Verify(chainID, validators(4)) {
++		t.Fatalf("proposals %+v, want one signed proposal of height 4", ps)
++	}
++	if got := ps[0].Block.Header.StateHash; got != kvRef(state) {
++		t.Fatalf("proposed StateHash %x, want %x", got, kvRef(state))
++	}
++}
++
++// AC-11 (a) (R-07): an empty store.
++func TestKV_AC11a_EmptyStore(t *testing.T) {
++	kv := app.NewKV()
++	r := newKVRig(t, 1, kv, nil, 0)
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	if kv.StateHash() != kvRef(nil) {
++		t.Fatalf("StateHash() %x, want the empty-state hash %x", kv.StateHash(), kvRef(nil))
++	}
++}
++
++// AC-11 (c) (R-07, A-03): a stored block that does not replay stops the start.
++func TestKV_AC11c_ReplayFailureStopsTheStart(t *testing.T) {
++	t1, m1 := kvTxs(nil, "a", "1")
++	t2 := [][]byte{kvSet("b", "2"), append(kvSet("c", "3"), 0)} // one invalid transaction
++	t3, m3 := kvTxs(m1, "d", "4")
++	tc := buildKVChain(t, kvSpec{t1, m1}, kvSpec{t2, m1}, kvSpec{t3, m3})
++	r := newKVRig(t, 3, app.NewKV(), tc, 3) // validator 3 would propose at height 4
++	err := r.n.Start()
++	if !errors.Is(err, ErrStopped) {
++		t.Fatalf("Start = %v, want ErrStopped", err)
++	}
++	if len(r.net.frames) != 0 || len(r.tm.evs) != 0 {
++		t.Fatalf("the node sent %d frames and set %d timers", len(r.net.frames), len(r.tm.evs))
++	}
++}
++
++// AC-08 (R-05, T-11): Valid executes the block; the node under test (validator
++// 0) is not the proposer of height 3 (validator 2).
++func TestKV_AC08_ValidExecutesTheBlock(t *testing.T) {
++	tc, _ := kvChain3(t)
++	_, m2 := kvTxs(nil, "a", "1", "b", "20", "c", "3", "d", "4") // the state after blocks 1, 2
++	txs, m3 := kvTxs(m2, "a", "x", "e", "y", "f", "z")
++	on := func(txs [][]byte, state kvModel) types.Block {
++		return kvBlockOn(t, tc.hash(2), tc.commits[1], 3, txs, state)
++	}
++	valid := on(txs, m3)
++	wrongState := valid
++	wrongState.Header.StateHash[0] ^= 1
++	var many [][]byte
++	manyState := kvModel{}
++	maps.Copy(manyState, m2)
++	for i := range 1001 {
++		k := fmt.Sprintf("n%d", i)
++		many, manyState[k] = append(many, kvSet(k, "v")), "v"
++	}
++	bad := func(tx []byte) types.Block { return on([][]byte{txs[0], tx, txs[2]}, m3) }
++	cases := []struct {
++		name  string
++		block types.Block
++		want  bool
++	}{
++		{"a valid block", valid, true},
++		{"b wrong StateHash", wrongState, false},
++		{"c trailing byte", bad(append(kvSet("e", "y"), 0)), false},
++		{"c key of 65 bytes", bad(kvEnc(1, bytes.Repeat([]byte("k"), 65), nil)), false},
++		{"c op 0x02", bad(kvEnc(2, []byte("e"), nil)), false},
++		{"d 1001 transactions", on(many, manyState), false},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			const h = types.Height(3)
++			if got := consensus.Proposer(validators(4), h, 0); got != 2 {
++				t.Fatalf("fixture: proposer(3, 0) = %d", got)
++			}
++			kv := app.NewKV()
++			r := newKVRig(t, 0, kv, tc, 2)
++			if err := r.n.Start(); err != nil {
++				t.Fatal(err)
++			}
++			before := kvView(kv)
++			if kv.StateHash() != kvRef(m2) {
++				t.Fatalf("fixture: the state before the proposal is not the state after block 2")
++			}
++			r.send(t, prop(t, 2, 0, c.block))
++			pv := sentPrevotes(t, r)
++			if len(pv) != 1 || pv[0].Height != h || pv[0].Round != 0 {
++				t.Fatalf("prevotes %+v, want one for (3, 0)", pv)
++			}
++			if c.want {
++				if pv[0].Value != types.ValueOf(c.block.Hash()) {
++					t.Fatalf("prevote %+v, want the block hash", pv[0].Value)
++				}
++			} else if pv[0].Value.Present {
++				t.Fatalf("prevote %+v, want nil", pv[0].Value)
++			}
++			if after := kvView(kv); after != before || r.n.Height() != 2 {
++				t.Fatalf("state changed before a commit: %s -> %s", before, after)
++			}
++		})
++	}
++}
++
++// recApp records the state hash after each Apply.
++type recApp struct {
++	*app.KV
++	applied []appliedState
++}
++
++type appliedState struct {
++	height types.Height
++	state  types.Hash
++}
++
++func (a *recApp) Apply(b types.Block) error {
++	err := a.KV.Apply(b)
++	a.applied = append(a.applied, appliedState{b.Header.Height, a.KV.StateHash()})
++	return err
++}
++
++// AC-09 (R-04, R-05, R-06, S-05): three nodes with their own application commit
++// 8 heights with the same blocks and the same state hash. The test holds the
++// key of validator 0 and signs its proposals at heights 1 and 5.
++func TestKV_AC09_ThreeNodesAgree(t *testing.T) {
++	ids := []int{1, 2, 3}
++	apps := map[int]*recApp{}
++	rigs := map[int]*rrig{}
++	for _, i := range ids {
++		apps[i] = &recApp{KV: app.NewKV()}
++		rigs[i] = newKVRig(t, i, apps[i], nil, 0)
++	}
++	type delivery struct {
++		from  int
++		frame []byte
++	}
++	var queue []delivery
++	collect := func() {
++		for _, i := range ids {
++			for _, f := range rigs[i].net.frames {
++				queue = append(queue, delivery{i, f})
++			}
++			rigs[i].net.frames = nil
++		}
++	}
++	pump := func(limit int) {
++		t.Helper()
++		collect()
++		for n := 0; len(queue) > 0 && n < limit; n++ {
++			d := queue[0]
++			queue = queue[1:]
++			for _, j := range ids {
++				if j != d.from {
++					if err := rigs[j].n.OnMessage(Peer(d.from), 1, d.frame); err != nil {
++						t.Fatal(err)
++					}
++				}
++			}
++			collect()
++		}
++	}
++	heights := func() []types.Height {
++		var hs []types.Height
++		for _, i := range ids {
++			hs = append(hs, rigs[i].n.Height())
++		}
++		return hs
++	}
++	sendAll := func(f []byte) {
++		for _, i := range ids {
++			if err := rigs[i].n.OnMessage(Unknown, 1, f); err != nil {
++				t.Fatal(err)
++			}
++		}
++	}
++
++	for _, i := range ids {
++		if err := rigs[i].n.Start(); err != nil {
++			t.Fatal(err)
++		}
++	}
++	txs1, m1 := kvTxs(nil, "a", "1", "b", "2", "c", "3")
++	b1 := kvBlockOn(t, rigs[1].store.LastHash(), types.Commit{}, 1, txs1, m1)
++	sendAll(prop(t, 0, 0, b1))
++	pump(1000 * 4)
++	for _, h := range heights() {
++		if h != 4 {
++			t.Fatalf("heights %v after the first pump, want 4 on each node", heights())
++		}
++	}
++
++	b4, c4, _ := rigs[1].store.Load(4)
++	txs5, m5 := kvTxs(m1, "a", "9", "d", "4", "b", "7")
++	b5 := kvBlockOn(t, b4.Hash(), c4, 5, txs5, m5)
++	sendAll(prop(t, 0, 0, b5))
++	pump(1000 * 4)
++	if hs := heights(); hs[0] != 8 || hs[1] != 8 || hs[2] != 8 {
++		t.Fatalf("heights %v, want 8 on each node", hs)
++	}
++
++	for h := types.Height(1); h <= 8; h++ {
++		ref, _, _ := rigs[1].store.Load(h)
++		for _, i := range ids {
++			b, _, ok := rigs[i].store.Load(h)
++			if !ok || b.Hash() != ref.Hash() {
++				t.Fatalf("node %d: block %d differs", i, h)
++			}
++			if got := apps[i].applied[h-1]; got.height != h || got.state != b.Header.StateHash || got.state != apps[1].applied[h-1].state {
++				t.Fatalf("node %d: after height %d the state is %x, block StateHash %x", i, h, got.state, b.Header.StateHash)
++			}
++		}
++	}
++	for _, i := range ids {
++		if len(apps[i].applied) != 8 {
++			t.Errorf("node %d applied %d blocks", i, len(apps[i].applied))
++		}
++		for k, v := range m5 {
++			if got, ok := apps[i].Get([]byte(k)); !ok || string(got) != v {
++				t.Errorf("node %d: Get(%s) = %q, %v; want %q", i, k, got, ok, v)
++			}
++		}
++		if apps[i].StateHash() != kvRef(m5) {
++			t.Errorf("node %d: final state hash %x, want %x", i, apps[i].StateHash(), kvRef(m5))
++		}
++	}
++}
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 153fe9b..6ed5cf9 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -78,10 +78,12 @@ type BlockStore interface {
+ 	Load(h types.Height) (types.Block, types.Commit, bool)
+ }
+ 
+-// App is the replicated state machine.
++// App is the replicated state machine (C2 revision 16).
+ type App interface {
+-	Apply(b types.Block) error
+-	StateHash() types.Hash
++	Apply(b types.Block) error                 // commit path step 3; restart step 2 (replay)
++	StateHash() types.Hash                     // state hash of the current state
++	Execute(b types.Block) (types.Hash, error) // no state change
++	Get(key []byte) (value []byte, ok bool)    // no state change
+ }
+ 
+ // Signer signs sign bytes with the validator key (ed25519, deterministic).
+@@ -170,12 +172,24 @@ func (n *Node) Height() types.Height {
+ 	return h
+ }
+ 
+-// Start begins the node at the height after the last committed block.
++// Start begins the node at the height after the last committed block. It first
++// replays the stored blocks 1..B into the App (C2 restart step 2). An Apply
++// error or a missing block stops the node before it sends a frame; the replay
++// does not compare the StateHash (kv-app A-03).
+ func (n *Node) Start() error {
+ 	h, err := n.d.Store.Height()
+ 	if err != nil {
+ 		return n.fail("block store height", err)
+ 	}
++	for i := types.Height(1); i <= h; i++ {
++		b, _, ok := n.d.Store.Load(i)
++		if !ok {
++			return n.fail("replay", fmt.Errorf("block %d is not in the store", i))
++		}
++		if err := n.d.App.Apply(b); err != nil {
++			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
++		}
++	}
+ 	n.q = append(n.q, consensus.StartHeight{H: h + 1})
+ 	return n.drain()
+ }
+@@ -465,26 +479,34 @@ func (n *Node) replay(h types.Height) []consensus.Input {
+ // ports are the synchronous services that the core calls.
+ type ports struct{ n *Node }
+ 
+-func (p ports) expect(h types.Height) chain.Expect {
+-	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash(),
++func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
++	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: state,
+ 		Validators: p.n.cfg.Validators}
+ }
+ 
+ // GetValue builds the block of height h on top of the stored chain: no
+-// transactions in the skeleton.
++// transactions until the mempool task. Its StateHash is the hash that
++// App.Execute gives for the block (C10: execute before propose).
+ func (p ports) GetValue(h types.Height) types.Block {
+ 	b := types.Block{Header: types.Header{
+ 		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
+-		TxsHash: types.TxsHash(nil), StateHash: p.n.d.App.StateHash(),
++		TxsHash: types.TxsHash(nil),
+ 	}}
+ 	if h > 1 {
+ 		_, c, _ := p.n.d.Store.Load(h - 1)
+ 		b.LastCommit = c
+ 		b.Header.LastCommitHash, _ = c.Hash()
+ 	}
++	var err error
++	if b.Header.StateHash, err = p.n.d.App.Execute(b); err != nil { // the block is then invalid for Valid
++		p.n.d.Log.Error("own block does not execute", "event", "execute_failed", "node", p.n.cfg.Self, "height", h, "err", err)
++	}
+ 	return b
+ }
+ 
++// Valid is the chain check of C10 where the expected StateHash is the hash that
++// App.Execute gives for b; a block that Execute rejects is not valid.
+ func (p ports) Valid(b types.Block) bool {
+-	return chain.CheckBlock(b, p.expect(p.n.Height()+1)) == nil
++	state, err := p.n.d.App.Execute(b)
++	return err == nil && chain.CheckBlock(b, p.expect(p.n.Height()+1, state)) == nil
+ }
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index 022cfe8..d6824de 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -55,7 +55,7 @@ type Runtime struct {
+ 	tr      *transport.Transport
+ 	node    *node.Node
+ 	store   *chain.MemStore
+-	app     app.Stub
++	app     *app.KV
+ 	timerCh chan node.TimerEvent
+ 	pending []pendingTimer  // timers that the node scheduled in this loop pass; only the loop uses it
+ 	done    <-chan struct{} // closed when Run ends
+@@ -93,7 +93,7 @@ func New(cfg Config) (*Runtime, error) {
+ 			peers = append(peers, transport.Peer{Index: types.ValidatorIndex(v.Index), Addr: v.P2PAddr})
+ 		}
+ 	}
+-	r := &Runtime{cfg: cfg, store: chain.NewMemStore(gh), timerCh: make(chan node.TimerEvent, 1024)}
++	r := &Runtime{cfg: cfg, store: chain.NewMemStore(gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024)}
+ 	if r.tr, err = transport.New(transport.Config{
+ 		Self: cfg.Self, ChainID: g.ChainID, GenesisHash: gh, Peers: peers, Listener: cfg.Listener, Log: cfg.Log,
+ 	}); err != nil {
+diff --git a/internal/sim/kvapp_test.go b/internal/sim/kvapp_test.go
+new file mode 100644
+index 0000000..14fe4b1
+--- /dev/null
++++ b/internal/sim/kvapp_test.go
+@@ -0,0 +1,102 @@
++package sim
++
++// Sim tests of task kv-app: AC-10 (b) and AC-12.
++
++import (
++	"crypto/sha256"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// emptyStateHash is the A-02 hash of the empty state, written by hand.
++func emptyStateHash() types.Hash {
++	return types.Hash(sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0)))
++}
++
++// AC-10 (b) (R-06, R-09, S-05): in the runs of seed 42 and seeds 1..20 of the
++// full set, no block has a transaction, so each stored block has the
++// empty-state hash, and the application of each node ends in that state.
++func TestKV_AC10b_EmptyStateHashInHappyRuns(t *testing.T) {
++	want := emptyStateHash()
++	seeds := []uint64{42}
++	for s := uint64(1); s <= 20; s++ {
++		seeds = append(seeds, s)
++	}
++	blocks := 0
++	for _, seed := range seeds {
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10}, nil)
++		if res.Failure != "" {
++			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++		}
++		for i := range s.stores {
++			top, _ := s.stores[i].Height()
++			for h := types.Height(1); h <= top; h++ {
++				b, _, _ := s.stores[i].Load(h)
++				if b.Header.StateHash != want || len(b.Txs) != 0 {
++					t.Fatalf("seed %d node %d height %d: StateHash %x with %d transactions, want %x with none", seed, i, h, b.Header.StateHash, len(b.Txs), want)
++				}
++				blocks++
++			}
++			if got := s.apps[i].StateHash(); got != want {
++				t.Fatalf("seed %d node %d: StateHash() %x at the end, want %x", seed, i, got, want)
++			}
++		}
++	}
++	if blocks < 21*4*10 {
++		t.Fatalf("vacuous: %d stored blocks", blocks)
++	}
++}
++
++// kvRestartFaults: every message takes 10 ms, so a height takes 30 ms (the
++// proposal arrives 10 ms after the commit of the height before). Node 2 has
++// committed heights 1..3 at 90 ms; it crashes at 95 ms and restarts at 96 ms,
++// before the proposal of height 4 arrives at 100 ms. The skeleton has no block
++// sync, so a node that loses a message of its height cannot catch up; this
++// timing loses none.
++func kvRestartFaults() Faults {
++	return Faults{
++		Delay: Delay{Min: 10 * ms, Max: 10 * ms}, TimeLimit: 10 * time.Second,
++		Crashes: []Crash{{Node: 2, At: 95 * ms, Type: CrashProcess, RestartAt: 96 * ms}},
++	}
++}
++
++// AC-12 (R-07, R-09, S-06): regression check of crash and restart. A node
++// that restarts after it committed 3 heights or more gets a new application,
++// the replay rebuilds it, and the node commits later heights that agree with
++// the other nodes. Blocks are empty in this task, so this does not show a
++// missing replay (AC-11 b does).
++func TestKV_AC12_RestartAfterCommits(t *testing.T) {
++	restarted := 0
++	for seed := uint64(1); seed <= 20; seed++ {
++		decides := map[int]int{}
++		before := -1
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: kvRestartFaults()}, func(kind byte, node int, _ []byte) {
++			switch {
++			case kind == recDecide:
++				decides[node]++
++			case kind == recRestart && node == 2:
++				before = decides[2]
++			}
++		})
++		if res.Failure != "" {
++			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++		}
++		if before < 3 {
++			t.Errorf("seed %d: node 2 restarted after %d commits, want 3 or more", seed, before)
++			continue
++		}
++		restarted++
++		if decides[2] <= before {
++			t.Errorf("seed %d: node 2 committed nothing after the restart (%d before, %d in all)", seed, before, decides[2])
++		}
++		agree(t, s)
++		if got := s.apps[2].StateHash(); got != emptyStateHash() {
++			t.Errorf("seed %d: node 2 state %x after the restart", seed, got)
++		}
++	}
++	if restarted < 20 {
++		t.Errorf("%d seeds with a restart after 3 commits, want 20", restarted)
++	}
++}
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 1b02ac7..5fca621 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -182,6 +182,7 @@ type sim struct {
+ 	digest hash.Hash
+ 	nodes  [nodes]*node.Node
+ 	stores [nodes]*chain.MemStore
++	apps   [nodes]*app.KV // the application of each node instance (a restart builds a new one)
+ 	wals   [nodes]*wal.Mem
+ 	inst   [nodes]uint64 // node instance; a crash starts a new one
+ 	vs     types.ValidatorSet
+@@ -234,6 +235,7 @@ func (s *sim) observe(o Observation) {
+ 
+ // build makes a node instance on the stores of node i (a restart uses the same stores).
+ func (s *sim) build(i int) *node.Node {
++	s.apps[i] = app.NewKV()
+ 	return node.New(
+ 		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
+ 			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
+@@ -241,7 +243,7 @@ func (s *sim) build(i int) *node.Node {
+ 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
+ 		}},
+ 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
+-			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
++			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+ }
+ 
+ // runSim is run that also gives the sim (tests only).
+diff --git a/proven/tasks/kv-app/evidence.json b/proven/tasks/kv-app/evidence.json
+new file mode 100644
+index 0000000..9e4db43
+--- /dev/null
++++ b/proven/tasks/kv-app/evidence.json
+@@ -0,0 +1,12 @@
++{
++  "schema": 1,
++  "task": "kv-app",
++  "evidence": [],
++  "base": {
++    "commit": "f6cdeec3ccfca3461545bb2009b4a8dd9b7a7e31"
++  },
++  "contract": {
++    "revision": 4,
++    "approval": "mandate r10"
++  }
++}
+diff --git a/proven/tasks/kv-app/state.md b/proven/tasks/kv-app/state.md
+index f416862..392d4ff 100644
+--- a/proven/tasks/kv-app/state.md
++++ b/proven/tasks/kv-app/state.md
+@@ -1,43 +1,56 @@
+ # Task state: kv-app
+ 
+-Status: ready
++Status: in-progress
++Previous status: ready (goal r4, factory issue session)
+ Previous status: planned (OQ-48 answered by the owner, Q-094: C2 revision with `App.Execute` and `App.Get`)
+ Previous status: parked (OQ-48)
+ Previous status: planned (plan, factory readiness)
+-Last updated: 2026-12-11 (factory issue session, `/proven:elicit kv-app --factory`, goal r4)
++Last updated: 2026-12-11 (factory delivery session, `/proven:deliver kv-app --factory`)
+ Plugin version: 3.15.0
+ Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088)
+ Contract: `goal.md` revision 4, ready; approval: mandate r10, issue rule, contract review round 2 (PASS on r3; r4 = round 2 minor remedies only); `review.md`. The owner approved the mandate and the C2 behavior change (Q-094), not this contract.
+ Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
+ Normative input identities: contracts.md r16 (C2 App port r16 per Q-094, RAT-50; C1, C3, C4, C10 unchanged; C6); threat model r9 (T-11, T-21); skeleton.md §Proposed task sequence row 7; ADR-0002, ADR-0003 r2, ADR-0004 r4, ADR-0006 r6; `proven/plan.md` §Carried checks (RAT-49, RAT-58)
+-Base commit: `main` at the commit of this issue session (code outside `proven/` = merge 8fe31a8 of chain-commit candidate a4fd09b)
++Base commit: f6cdeec (`main` at delivery start; code outside `proven/` = chain-commit candidate a4fd09b, `git diff --stat a4fd09b f6cdeec -- . ':!proven'` is empty; recorded with `proven-check set --base`)
+ Candidate: none
+-Machine record: `evidence.json` (not made; written only with `proven-check set` and `proven-check run`)
++Machine record: `evidence.json` (base f6cdeec, contract 4, approval "mandate r10")
+ Candidate identity exclusions: none
+-Integration checkout/branch: none yet
+-Protected pre-existing changes: `proven/factory/` driver records (not task paths)
++Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/kv-app` from `main` f6cdeec
++Protected pre-existing changes: `proven/factory/` driver records (not task paths; untracked `proven/factory/sessions/8f5bf947-….json` belongs to the driver)
+ Linked risks: RISK-26 (occurred; owner response Q-094 applied in contracts.md r16), RISK-23 (open; test time, A-05)
+ 
+ ## Model confirmation
+ | Role | Expected | Actual/confirmed | Verification source |
+ |---|---|---|---|
+-| Coordinator | Opus | Opus 5.5 (session model) | driver session record |
+-| Contract reviewer (rounds 1, 2) | Opus | `proven:reviewer` (pending driver confirmation) | driver session record |
++| Coordinator (issue session) | Opus | claude-opus-5-5 | driver record `proven/factory/sessions/8f5bf947-49c0-4225-877d-059ea6bb0a2c.json` (coordinatorOk true) |
++| Contract reviewer (rounds 1, 2) | Opus | claude-opus-5-5 (2 agents) | same driver record (modelsOk true) |
++| Coordinator (this delivery session) | Opus | pending (driver) | driver session record |
++| `proven:integrator` (code and tests) | Sonnet | pending (driver) | driver session record |
++| `proven:reviewer` (code review) | Opus | pending (driver) | driver session record |
+ 
+ ## Current design and decisions
+-C2 App port revision 16 (`Execute`, `Get`): behavior by the owner (Q-094), text and Go form accepted (mandate), RAT-50. Assumptions A-01..A-07 (RAT-51..RAT-57). Carried checks to mempool, byzantine-nodes and tcp-transport (RAT-58). No ADR.
++C2 App port revision 16 (`Execute`, `Get`): behavior by the owner (Q-094), text and Go form accepted (mandate), RAT-50. Assumptions A-01..A-07 (RAT-51..RAT-57). Carried checks to mempool, byzantine-nodes and tcp-transport (RAT-58). No ADR: the contract, A-01, A-02 and ADR-0002/0003/0004/0006 settle the design; no new boundary, dependency or persistence decision. No architect session: the goal fixes the port, the encodings and the hash form; the work is in `internal/app`, `internal/node`, `internal/sim`, `internal/runtime` only.
+ 
+ ## Interface contracts
+-C2 r16 `App` port (contracts.md §"C2 App port (revision 16)"); transaction encoding and limits (A-01); state hash form (A-02).
++C2 r16 `App` port (contracts.md §"C2 App port (revision 16)", accepted r16); transaction encoding and limits (goal r4 A-01, RAT-51); state hash form (goal r4 A-02, RAT-52). No other boundary changes (no wire frame, storage, CLI, HTTP or C1 change).
++
++## Security
++Threat model r9: T-11 (StateHash after execution, application rules) — AC-08, AC-17; T-21 (fuzz transaction decoder) — AC-01, AC-13. No new trust boundary, asset or untrusted input beyond the threat model (TB-1 block transaction lists already in T-11). ASVS not applicable (Q-022). Not applicable here: injection, authn/authz, SSRF, LLM, data exposure (no secrets or personal data in the app state), path traversal (key alphabet A-01 excludes `/`), deserialization other than the A-01 decoder (covered).
++
++## Work assignments
++| Worker | Model | Checkout / branch | Owned paths | ACs | Depends on |
++|---|---|---|---|---|---|
++| `proven:integrator` #1 | Sonnet | main checkout, `factory/kv-app` | `internal/app/**`, `internal/node/**`, `internal/sim/**`, `internal/runtime/**`, `cmd/**` (only stub wiring), `Makefile` (fuzz target list only), test files in those packages, `test/e2e` (AC-14 assertion only) | AC-01..AC-17 | base f6cdeec |
++Sequential: one worker. Reason: the node tests (AC-07..AC-11) need the key-value application; a split saves little and adds an integration step.
+ 
+ ## Evidence
+-None (no delivery).
++Baseline: the full regression run of chain-commit on a4fd09b (`proven/tasks/chain-commit/evidence.json`, REG.* items, 2026-12-11) has the same executable inputs as base f6cdeec (empty diff outside `proven/`); tools unchanged in this clone. Without CI: last `make vuln` and e2e runs are from that run (< 1 day). Baseline items in this record: to be run by the integrator (`BASE`, `BASE.check`).
+ 
+ ## Review and minimality
+-Contract review: round 1 FAIL on r2 (3 major), round 2 PASS on r3; r4 = round 2 minor remedies (`review.md`).
++Contract review: round 1 FAIL on r2 (3 major), round 2 PASS on r3; r4 = round 2 minor remedies (`review.md`). Code review: not started.
+ 
+ ## Checkpoints and recovery
+-Durable records: `goal.md` r4, `review.md`, `design-note.md`, this file, `outcome.json`; committed on `main`. No worktree, no branch.
++Durable records: `goal.md` r4, `review.md`, `design-note.md`, this file, `evidence.json`; branch `factory/kv-app`.
+ 
+ ## Blockers and next action
+-None. Next: `/proven:deliver kv-app --factory`.
++None. Next: integrator #1 makes the candidate.
