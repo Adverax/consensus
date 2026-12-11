@@ -1,0 +1,30 @@
+{
+  "prompt": "/proven:elicit kv-app --factory",
+  "startedAt": 1797003388242,
+  "endedAt": 1797003671795,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a562d322f89a90487",
+      "type": "proven:architect",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 2.8325986000000007,
+  "denials": [
+    {
+      "at": "2026-12-11T15:40:13.641Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cat >> proven/owner-queue.md <<'EOF'\\n| OQ-48 | decision | The key-value task stopped: the block check must run the transactions of a proposed block without a change of the state, but the frozen node contract C2 gives the application only \\\"apply a committed block\\\" and \\\"give the state ",
+      "reason": "sed of the project root"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "ed7a8ffb-5c16-4521-9135-70ea56168cc9"
+}

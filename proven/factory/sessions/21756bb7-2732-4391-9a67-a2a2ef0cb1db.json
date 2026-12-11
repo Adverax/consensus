@@ -1,0 +1,85 @@
+{
+  "prompt": "/proven:deliver chain-commit --factory",
+  "startedAt": 1797001050325,
+  "endedAt": 1797003385162,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a6ab34edf4d876de0",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aa111efc2ecf9f9ca",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ac1c1759cd085c186",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a455f8b8661ff67aa",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 8.5516981,
+  "denials": [
+    {
+      "at": "2026-12-11T14:57:55.536Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n '\\\"base\\\"\\\\|\\\"contract\\\"\\\\|\\\"approval\\\"\\\\|\\\"candidate\\\"\\\\|\\\"exclude' proven/tasks/lock-properties/evidence.json; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Check prior record fields and tool usage\"}",
+      "reason": "proven-check: unknown command --help"
+    },
+    {
+      "at": "2026-12-11T15:00:15.603Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cat > /tmp/cc_noop 2>/dev/null; sed -n 1,60p internal/sim/sim.go && grep -n \\\"Append\\\\|onIntent\\\\|hook\\\\|Hook\\\\|digest\\\" internal/sim/sim.go | head -60\"}",
+      "reason": "redirect outside the project: /tmp/cc_noop"
+    },
+    {
+      "at": "2026-12-11T15:13:39.534Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks/chain-commit/evidence && grep -h \\\"^PASS\\\" BASE.sim*.log C.sim*.log | sort | uniq -c | awk '{print $1}' | sort | uniq -c; grep -h \\\"^PASS\\\" BASE.sim*.log C.sim*.log | wc -l; grep -L \\\"^PASS\\\" BASE.sim*.log C.sim*.log\"}",
+      "reason": "command not in the mandate: awk {print $1} (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-11T15:35:21.706Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run chain-commit --id SMOKE.build --kind check -- go build ./... ; echo \\\"exit $?\\\"; $P run chain-commit --id SMOKE.vet --kind check -- go vet ./... ; echo \\\"exit $?\\\"\",\"timeout\":600000}",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-11T15:35:46.815Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project | grep -v WARN | tail -5; echo \\\"exit ${?}\\\"\"}",
+      "reason": "variable or ~ in the arguments of echo"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "21756bb7-2732-4391-9a67-a2a2ef0cb1db"
+}

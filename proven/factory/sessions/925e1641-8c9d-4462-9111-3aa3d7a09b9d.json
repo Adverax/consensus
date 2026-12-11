@@ -1,0 +1,55 @@
+{
+  "prompt": "/proven:elicit chain-commit --factory",
+  "startedAt": 1796999534125,
+  "endedAt": 1797001050290,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a786641cb01de35ff",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a8da1a7f34a1682f7",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a315e6942cb2f3b49",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 11.055474000000006,
+  "denials": [
+    {
+      "at": "2026-12-11T14:32:54.786Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git log --oneline factory/lock-properties --format='%h %s' | grep -i 'issue\\\\|ready\\\\|contract' | head -8; git show --stat $(git log factory/lock-properties --format=%h --grep='ready' | tail -1) | head -30\",\"description\":\"Find the lock-properties issue session commit\"}",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-11T14:35:06.379Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git show 8db0add:proven/requirements.md | grep -n 'lock-properties/' | cut -c1-80; git show 8db0add:proven/requirements.md | grep 'lock-properties/R-01\\\\|lock-properties/A-01 '| sed 's/^.\\\\{0,0\\\\}//' | cut -c200-700; grep -n '^| 2026' proven/risks.md | tail -3 | cut -c1-300; grep -n '^#'",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "925e1641-8c9d-4462-9111-3aa3d7a09b9d"
+}
