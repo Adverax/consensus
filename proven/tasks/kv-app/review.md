@@ -42,3 +42,19 @@ Reviewer: new `proven:reviewer` (Opus), factory issue session, 2026-12-11. Verdi
 | KV-CR-24 | note | No carried check gives the largest A-01 block to tcp-transport (MaxFrameSize). | Carried check kv-app → tcp-transport (`plan.md`, RAT-58). |
 
 r4 contains only these remedies; no new requirement, AC or assumption beyond them. Contract status: `ready` (input contract 5.4 item 6).
+
+## Code review round 1 (final review of candidate cd066c76cd, code ad77bca)
+Reviewer: new `proven:reviewer` (Opus; model confirmation pending (driver)), read-only, 2026-12-11. Inputs: goal r4, contracts.md r16, ADR-0002/0003/0004/0006, threat model r9 T-11/T-21, `review-evidence.md`, `review-diff.patch` (base f6cdeec → ad77bca), evidence logs. The long checks (full regression REG.*, all 9 steps pass on 7e08bb4, same code) ran in the foreground before the review (factory mode).
+Verdict: CHANGES_REQUIRED (0 blocker, 1 major). Minimality: minimal; no dead code, no new dependency, no later-task behavior; C-01 and C-02 hold.
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| KV-R1-01 | major | R-05 / T-11 / AC-08 (c), (d): the invalid blocks carry a non-zero StateHash, and `KV.Execute` gives a zero hash with its error; a `Valid` that ignores the `Execute` error still prevotes nil, so no test fails when the T-11 application-rule check is removed. | Accepted. Remedy: AC-08 cases with a zero StateHash and with the "skip the invalid transaction" hash; record a mutant "Valid ignores the Execute error" that the tests catch. |
+| KV-R1-02 | minor | AC-10 (c) / C-04: the base-build patch and the generator command of the base digest list are not in the evidence. | Accepted. Remedy: make the base list again with a recorded patch, base commit and command. |
+| KV-R1-03 | minor | AC-12: one fixed hand-made crash/restart schedule for all 20 seeds. | Accepted. Remedy: crash and restart times vary per seed, after ≥ 3 committed heights. |
+| KV-R1-04 | note | AC-10 (b): `StateHash()` of the app checked only at the end, not after each height. | Accepted as cheap remedy: check after each decide if the sim has a decide hook; else keep (equivalent while blocks are empty). |
+| KV-R1-05 | note | AC-05 (c): the two orders can be equal. | Accepted: ≥ 2 keys and a reversed second order. |
+| KV-R1-06 | note | Mutant M3 replaces the invalid transaction, not a literal skip. | Accepted: run the literal-skip M3 again and record it. |
+| KV-R1-07 | note | `GetValue` proposes a zero StateHash on an `Execute` error. | No change: unreachable with empty lists; carried check to mempool (`plan.md`, RAT-58). |
+| KV-R1-08 | note | `Valid` clones and hashes the full state before `CheckBlock`; `publish` hashes per loop. | No change in this task: NG-07 accepts O(state) for the small v1 state; recheck when blocks carry transactions (mempool). |
+| KV-R1-09 | note | REG.test-race shows `(cached)` for 6 unrelated packages. | No change: C.race ran with `-count=1`. |
