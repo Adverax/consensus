@@ -126,11 +126,17 @@ func TestL22to27_PrevoteValidProposal(t *testing.T) {
 	mustNone(t, "duplicate proposal", m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0))))
 }
 
-func TestL23_InvalidProposalGivesNoPrevote(t *testing.T) {
+// C-06: the walking skeleton gave no prevote for an invalid proposal (step stayed
+// propose). Line 26 gives a nil prevote and line 27 moves to step prevote.
+func TestL26_InvalidProposalGivesNilPrevote(t *testing.T) {
 	m, p := newMachine(t, 1)
 	m.Handle(StartHeight{H: 1})
 	p.invalid = true
-	mustNone(t, "invalid proposal", m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0))))
+	acts := m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0)))
+	sv, ok := acts[0].(SendVote)
+	if len(acts) != 1 || !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != (types.Value{}) || sv.Snap.Step != StepPrevote {
+		t.Fatalf("invalid proposal: want one nil prevote, got %+v", acts)
+	}
 }
 
 func TestL22_ProposalFromNonProposerIgnored(t *testing.T) { // T-28, C1 inv. 3
@@ -179,7 +185,12 @@ func TestL36_TwoFPrevotesGiveNoPrecommit(t *testing.T) {
 	m.Handle(voteIn(t, types.KindPrevote, 1, 0, 1, types.ValueOf(hash1())))
 	mustNone(t, "2 of 4 prevotes", m.Handle(voteIn(t, types.KindPrevote, 1, 0, 0, types.ValueOf(hash1()))))
 	// A prevote for another value or nil does not count for this value (line 36).
-	mustNone(t, "prevote for another block", m.Handle(voteIn(t, types.KindPrevote, 1, 0, 2, types.ValueOf(blockAt(1, 9).Hash()))))
+	// C-06: the third prevote (any value) now schedules timeoutPrevote for the
+	// first time (lines 34-35); the walking skeleton gave no action. It gives no precommit.
+	acts := m.Handle(voteIn(t, types.KindPrevote, 1, 0, 2, types.ValueOf(blockAt(1, 9).Hash())))
+	if len(acts) != 1 || acts[0] != (ScheduleTimeout{H: 1, R: 0, Step: StepPrevote}) {
+		t.Fatalf("prevote for another block: want only the timeoutPrevote, got %+v", acts)
+	}
 	mustNone(t, "nil prevote", m.Handle(voteIn(t, types.KindPrevote, 1, 0, 3, types.Value{})))
 }
 
@@ -250,8 +261,13 @@ func TestL49_DecideWhenProposalComesLast(t *testing.T) {
 	m, _ := newMachine(t, 2)
 	m.Handle(StartHeight{H: 1})
 	val := types.ValueOf(hash1())
-	for _, from := range []int{0, 1, 3} {
+	for _, from := range []int{0, 1} {
 		mustNone(t, "precommit", m.Handle(voteIn(t, types.KindPrecommit, 1, 0, from, val)))
+	}
+	// C-06: the third precommit (any value) now schedules timeoutPrecommit for
+	// the first time (lines 47-48); the walking skeleton gave no action.
+	if a := m.Handle(voteIn(t, types.KindPrecommit, 1, 0, 3, val)); len(a) != 1 || a[0] != (ScheduleTimeout{H: 1, R: 0, Step: StepPrecommit}) {
+		t.Fatalf("third precommit: want only the timeoutPrecommit, got %+v", a)
 	}
 	acts := m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0)))
 	last, ok := acts[len(acts)-1].(Decide)

@@ -2,15 +2,15 @@
 // no goroutines, no clock and no I/O: the same input sequence gives the same
 // action sequence (C1 inv. 1).
 //
-// Walking-skeleton scope (task requirement R-04): Algorithm 1 of Buchman,
-// Kwon, Milosevic (arXiv:1807.04938) lines 11-21 (StartRound), 22-27 (prevote
-// for a proposal with validRound = -1), 36-43 (lock and precommit) and 49-54
-// (decide). The other rules (line 26 nil prevote, 28-33, 34-35, 44-46, 47-48,
-// 55-56, 57-67 timeout handlers) belong to later tasks (consensus-core,
-// lock-properties) and are not implemented: a TimeoutIn changes no state.
+// It does all rules of Algorithm 1 of Buchman, Kwon, Milosevic
+// (arXiv:1807.04938), lines 11-67. The rules are in rules.go, one function for
+// each rule with its line numbers. The fixed rule order is in the comment of
+// run.
 package consensus
 
 import (
+	"cmp"
+	"math"
 	"slices"
 	"time"
 
@@ -34,6 +34,10 @@ type Config struct {
 	PrecommitBase, PrecommitDelta time.Duration
 }
 
+const maxDuration = time.Duration(math.MaxInt64)
+
+// timeout is base + r*delta of the step. If the sum does not fit in a
+// time.Duration, it is the largest time.Duration (A-04).
 func (c Config) timeout(s Step, r types.Round) time.Duration {
 	base, delta := c.ProposeBase, c.ProposeDelta
 	switch s {
@@ -41,6 +45,13 @@ func (c Config) timeout(s Step, r types.Round) time.Duration {
 		base, delta = c.PrevoteBase, c.PrevoteDelta
 	case StepPrecommit:
 		base, delta = c.PrecommitBase, c.PrecommitDelta
+	}
+	base = max(base, 0)
+	if r <= 0 || delta <= 0 {
+		return base
+	}
+	if time.Duration(r) > (maxDuration-base)/delta {
+		return maxDuration
 	}
 	return base + time.Duration(r)*delta
 }
@@ -133,6 +144,11 @@ type voteKey struct {
 	validator types.ValidatorIndex
 }
 
+type roundValidator struct {
+	round     types.Round
+	validator types.ValidatorIndex
+}
+
 type proposalEntry struct {
 	sp         types.SignedProposal
 	block      types.Block
@@ -157,44 +173,98 @@ type Machine struct {
 	lockedBlock *types.Block
 	validRound  types.Round
 	validBlock  *types.Block
-	lockRuleRun bool // line 36 "for the first time" in the current round
+
+	// "For the first time" flags of the current round (lines 34, 36, 47).
+	lockRuleRun         bool
+	prevoteTimeoutSet   bool
+	precommitTimeoutSet bool
 
 	proposals map[types.Round]*proposalEntry
 	votes     map[voteKey]types.SignedVote
+
+	// Round skip (lines 55-56): the distinct validators with a stored message
+	// of each round, and the highest round that has f+1 of them.
+	senders     map[roundValidator]struct{}
+	senderCount map[types.Round]int
+	skipTo      types.Round
 }
 
-// New makes a core with no height: Height() is 0 until the first StartHeight
-// (C1 inv. 7). Restore from a snapshot belongs to the wal-signguard task; a
-// non-nil restored panics (a programmer error, never input).
+// New makes a core. New(nil) has no height: Height() is 0 until the first
+// StartHeight and there is no action (C1 inv. 7). New(restored) sets the state
+// from the snapshot, never calls GetValue and returns one ScheduleTimeout for
+// the restored step (C1 inv. 7, 8). A snapshot that breaks a rule of
+// checkSnapshot is a programmer error and panics (A-01).
 func New(cfg Config, vs types.ValidatorSet, self types.ValidatorIndex, p Ports, restored *Snapshot) (*Machine, []Action) {
-	if restored != nil {
-		panic("consensus: restore is not implemented in the walking skeleton")
+	m := &Machine{cfg: cfg, vs: vs, self: self, ports: p, lockedRound: types.NoRound, validRound: types.NoRound, skipTo: types.NoRound}
+	if restored == nil {
+		return m, nil
 	}
-	return &Machine{cfg: cfg, vs: vs, self: self, ports: p, lockedRound: types.NoRound, validRound: types.NoRound}, nil
+	if rule := checkSnapshot(restored); rule != "" {
+		panic("consensus: invalid snapshot: " + rule)
+	}
+	m.resetHeight(restored.H)
+	m.round, m.step = restored.R, restored.Step
+	m.lockedRound, m.validRound = restored.LockedRound, restored.ValidRound
+	if restored.LockedBlock != nil {
+		b := *restored.LockedBlock
+		m.lockedBlock = &b
+	}
+	if restored.ValidBlock != nil {
+		b := *restored.ValidBlock
+		m.validBlock = &b
+	}
+	return m, []Action{ScheduleTimeout{H: m.h, R: m.round, Step: m.step, Delay: cfg.timeout(m.step, m.round)}}
+}
+
+// checkSnapshot returns the broken snapshot rule of A-01, or "".
+func checkSnapshot(s *Snapshot) string {
+	switch {
+	case s.H < 1:
+		return "H must be at least 1"
+	case s.R < 0 || s.R > types.MaxRound:
+		return "R must be in 0..MaxRound"
+	case s.Step < StepPropose || s.Step > StepPrecommit:
+		return "Step must be propose, prevote or precommit"
+	case s.LockedRound < types.NoRound || (s.LockedRound == types.NoRound) != (s.LockedBlock == nil):
+		return "LockedRound is -1 if and only if LockedBlock is nil"
+	case s.ValidRound < types.NoRound || (s.ValidRound == types.NoRound) != (s.ValidBlock == nil):
+		return "ValidRound is -1 if and only if ValidBlock is nil"
+	case s.LockedRound > s.R || s.ValidRound > s.R:
+		return "LockedRound and ValidRound must not be above R"
+	case s.LockedRound >= 0 && s.ValidRound < s.LockedRound:
+		return "ValidRound must be at least LockedRound when the core is locked"
+	case s.LockedBlock != nil && s.LockedBlock.Header.Height != s.H:
+		return "LockedBlock must have height H"
+	case s.ValidBlock != nil && s.ValidBlock.Header.Height != s.H:
+		return "ValidBlock must have height H"
+	}
+	return ""
 }
 
 // Height is the current height, 0 before the first StartHeight.
 func (m *Machine) Height() types.Height { return m.h }
 
 // Proposer is proposer(h, r): validators take turns by height and round,
-// index = (h-1 + r) mod n. Height 1, round 0 has validator 0.
+// index = (h-1 + r) mod n. Height 1, round 0 has validator 0. The sum is
+// made modulo n, so it does not overflow.
 func Proposer(vs types.ValidatorSet, h types.Height, r types.Round) types.ValidatorIndex {
-	return types.ValidatorIndex((uint64(h-1) + uint64(r)) % uint64(vs.N()))
+	n := uint64(vs.N())
+	return types.ValidatorIndex((uint64(h-1)%n + uint64(r)%n) % n)
 }
 
 // KnownVotes returns the votes of the current height, rounds 0..current round,
-// own votes included, in order of round, kind and validator index.
+// own votes and nil votes included, in order of round, kind and validator index.
 func (m *Machine) KnownVotes() []types.SignedVote {
 	var out []types.SignedVote
-	for r := types.Round(0); r <= m.round && m.h != 0; r++ {
-		for _, kind := range []types.Kind{types.KindPrevote, types.KindPrecommit} {
-			for i := 0; i < m.vs.N(); i++ {
-				if v, ok := m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok {
-					out = append(out, v)
-				}
-			}
+	for k, v := range m.votes {
+		if k.round <= m.round {
+			out = append(out, v)
 		}
 	}
+	slices.SortFunc(out, func(a, b types.SignedVote) int {
+		x, y := a.Vote, b.Vote
+		return cmp.Or(cmp.Compare(x.Round, y.Round), cmp.Compare(x.Kind, y.Kind), cmp.Compare(x.Validator, y.Validator))
+	})
 	return out
 }
 
@@ -215,7 +285,12 @@ func (m *Machine) Handle(in Input) []Action {
 		if !m.acceptVote(in.Vote) {
 			return nil
 		}
-	default: // TimeoutIn: the timeout handlers are not in this task
+	case TimeoutIn:
+		var ok bool
+		if acts, ok = m.onTimeout(in); !ok {
+			return nil
+		}
+	default:
 		return nil
 	}
 	acts = m.run(acts)
@@ -228,34 +303,26 @@ func (m *Machine) startHeight(h types.Height) bool {
 	if (m.h == 0 && h < 1) || (m.h != 0 && h != m.h+1) {
 		return false
 	}
-	m.h, m.round, m.decided = h, 0, false
+	m.resetHeight(h)
+	m.round = 0
 	m.lockedRound, m.lockedBlock = types.NoRound, nil
 	m.validRound, m.validBlock = types.NoRound, nil
-	m.proposals = map[types.Round]*proposalEntry{}
-	m.votes = map[voteKey]types.SignedVote{}
 	return true
 }
 
-// startRound is Algorithm 1, lines 11-21.
-func (m *Machine) startRound(r types.Round, acts []Action) []Action {
-	m.round, m.step, m.lockRuleRun = r, StepPropose, false // lines 12-13
-	if Proposer(m.vs, m.h, r) == m.self {                  // line 14
-		var block types.Block
-		if m.validBlock != nil { // lines 15-16
-			block = *m.validBlock
-		} else {
-			block = m.ports.GetValue(m.h) // line 18
-		}
-		return append(acts, SendProposal{ // line 19
-			Proposal: types.Proposal{Height: m.h, Round: r, ValidRound: m.validRound, Value: block.Hash(), Validator: m.self},
-			Block:    block,
-		})
-	}
-	return append(acts, ScheduleTimeout{H: m.h, R: r, Step: StepPropose, Delay: m.cfg.timeout(StepPropose, r)}) // line 21
+// resetHeight clears the state of the height that is not a lock.
+func (m *Machine) resetHeight(h types.Height) {
+	m.h, m.decided = h, false
+	m.lockRuleRun, m.prevoteTimeoutSet, m.precommitTimeoutSet = false, false, false
+	m.proposals = map[types.Round]*proposalEntry{}
+	m.votes = map[voteKey]types.SignedVote{}
+	m.senders = map[roundValidator]struct{}{}
+	m.senderCount = map[types.Round]int{}
+	m.skipTo = types.NoRound
 }
 
 // acceptProposal keeps the first proposal of proposer(H, R) for each round
-// (C1 inv. 3, 4, 10). Anything else gives no action.
+// (C1 inv. 3, 4, 10, 12). Anything else gives no action.
 func (m *Machine) acceptProposal(in ProposalIn) bool {
 	p := in.Proposal.Proposal
 	if m.h == 0 || m.decided || p.Height != m.h || p.Round < 0 || p.Round > types.MaxRound ||
@@ -270,6 +337,7 @@ func (m *Machine) acceptProposal(in ProposalIn) bool {
 		return false
 	}
 	m.proposals[p.Round] = &proposalEntry{sp: in.Proposal, block: in.Block, hash: hash}
+	m.noteSender(p.Round, p.Validator)
 	return true
 }
 
@@ -285,7 +353,22 @@ func (m *Machine) acceptVote(sv types.SignedVote) bool {
 		return false
 	}
 	m.votes[key] = sv
+	m.noteSender(v.Round, v.Validator)
 	return true
+}
+
+// noteSender counts a validator once for a round, whatever the number and the
+// kind of its stored messages (A-05), and keeps the highest round with f+1.
+func (m *Machine) noteSender(r types.Round, v types.ValidatorIndex) {
+	k := roundValidator{r, v}
+	if _, seen := m.senders[k]; seen {
+		return
+	}
+	m.senders[k] = struct{}{}
+	m.senderCount[r]++
+	if m.senderCount[r] >= m.vs.F()+1 {
+		m.skipTo = max(m.skipTo, r)
+	}
 }
 
 // count returns the number of votes of a kind in round r for the value.
@@ -299,94 +382,22 @@ func (m *Machine) count(r types.Round, kind types.Kind, val types.Value) int {
 	return n
 }
 
+// countAny returns the number of votes of a kind in round r for any value.
+func (m *Machine) countAny(r types.Round, kind types.Kind) int {
+	n := 0
+	for i := 0; i < m.vs.N(); i++ {
+		if _, ok := m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok {
+			n++
+		}
+	}
+	return n
+}
+
 func (m *Machine) isValid(e *proposalEntry) bool {
 	if !e.validKnown {
 		e.valid, e.validKnown = m.ports.Valid(e.block), true
 	}
 	return e.valid
-}
-
-// run applies the rules until none fires.
-func (m *Machine) run(acts []Action) []Action {
-	for !m.decided {
-		var fired bool
-		if acts, fired = m.prevoteRule(acts); fired {
-			continue
-		}
-		if acts, fired = m.lockRule(acts); fired {
-			continue
-		}
-		if acts, fired = m.decideRule(acts); fired {
-			continue
-		}
-		break
-	}
-	return acts
-}
-
-// prevoteRule is lines 22-27 for validRound = -1, with a valid proposal that
-// does not conflict with the lock. The nil prevote of line 26 for an
-// invalid or conflicting proposal is not in this task: the step stays propose.
-func (m *Machine) prevoteRule(acts []Action) ([]Action, bool) {
-	e := m.proposals[m.round]
-	if m.step != StepPropose || e == nil || e.sp.Proposal.ValidRound != types.NoRound { // line 22
-		return acts, false
-	}
-	if !m.isValid(e) || (m.lockedRound != types.NoRound && m.lockedBlock.Hash() != e.hash) { // line 23
-		return acts, false
-	}
-	m.step = StepPrevote                           // line 27
-	return append(acts, SendVote{Vote: types.Vote{ // line 24
-		Kind: types.KindPrevote, Height: m.h, Round: m.round, Value: types.ValueOf(e.hash), Validator: m.self,
-	}}), true
-}
-
-// lockRule is lines 36-43: a valid proposal and 2f+1 prevotes for it, once per
-// round, at step prevote or later.
-func (m *Machine) lockRule(acts []Action) ([]Action, bool) {
-	e := m.proposals[m.round]
-	if e == nil || m.lockRuleRun || m.step < StepPrevote || !m.isValid(e) ||
-		m.count(m.round, types.KindPrevote, types.ValueOf(e.hash)) < m.vs.Quorum() { // line 36
-		return acts, false
-	}
-	m.lockRuleRun = true
-	block := e.block
-	if m.step == StepPrevote { // line 37
-		m.lockedBlock, m.lockedRound = &block, m.round // lines 38-39
-		m.step = StepPrecommit                         // line 41
-		acts = append(acts, SendVote{Vote: types.Vote{ // line 40
-			Kind: types.KindPrecommit, Height: m.h, Round: m.round, Value: types.ValueOf(e.hash), Validator: m.self,
-		}})
-	}
-	m.validBlock, m.validRound = &block, m.round // lines 42-43
-	return acts, true
-}
-
-// decideRule is lines 49-54: a valid proposal of round r and 2f+1 precommits
-// for it in round r. The commit holds the precommits of round r for the block,
-// in ascending validator order (C10).
-func (m *Machine) decideRule(acts []Action) ([]Action, bool) {
-	rounds := make([]types.Round, 0, len(m.proposals))
-	for r := range m.proposals {
-		rounds = append(rounds, r)
-	}
-	slices.Sort(rounds)
-	for _, r := range rounds {
-		e := m.proposals[r]
-		val := types.ValueOf(e.hash)
-		if m.count(r, types.KindPrecommit, val) < m.vs.Quorum() || !m.isValid(e) { // lines 49-50
-			continue
-		}
-		c := types.Commit{Height: m.h, Round: r, BlockHash: e.hash}
-		for i := 0; i < m.vs.N(); i++ {
-			if v, ok := m.votes[voteKey{r, types.KindPrecommit, types.ValidatorIndex(i)}]; ok && v.Vote.Value == val {
-				c.Sigs = append(c.Sigs, types.CommitSig{Validator: v.Vote.Validator, Sig: v.Sig})
-			}
-		}
-		m.decided = true // lines 51-54: no action for this height until StartHeight(H+1)
-		return append(acts, Decide{H: m.h, R: r, Block: e.block, Commit: c}), true
-	}
-	return acts, false
 }
 
 func (m *Machine) snapshot() Snapshot {

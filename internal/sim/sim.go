@@ -211,7 +211,7 @@ func (s *sim) observe(o Observation) {
 // build makes a node instance on the stores of node i (a restart uses the same stores).
 func (s *sim) build(i int) *node.Node {
 	return node.New(
-		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: 4, Consensus: consensus.Config{
+		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
 			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
 			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,

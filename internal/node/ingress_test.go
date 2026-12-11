@@ -514,8 +514,8 @@ func TestAC06_BadSignaturesDoNotChangeTheState(t *testing.T) {
 	valid := []scriptStep{ // node 0 proposes height 1 itself
 		{frame: vote(t, 1, types.KindPrevote, 1, 0, v1)}, {frame: vote(t, 2, types.KindPrevote, 1, 0, v1)},
 		{frame: vote(t, 1, types.KindPrecommit, 1, 0, v1)}, {frame: vote(t, 2, types.KindPrecommit, 1, 0, v1)},
-		{timer: true},
 		{frame: prop(t, 1, 0, tc.blocks[1])},
+		{timer: true}, // timeoutPropose of height 2 after the prevote: no effect (Algorithm 1 line 58); before the proposal it gives a nil prevote (line 59)
 		{frame: vote(t, 2, types.KindPrevote, 2, 0, v2)}, {frame: vote(t, 3, types.KindPrevote, 2, 0, v2)},
 		{frame: vote(t, 2, types.KindPrecommit, 2, 0, v2)}, {frame: vote(t, 3, types.KindPrecommit, 2, 0, v2)},
 	}

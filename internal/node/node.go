@@ -89,6 +89,10 @@ type Signer interface {
 	Sign(signBytes []byte) types.Signature
 }
 
+// BufferRounds is the value of M (C2 step 5, consensus-core A-02) that the
+// runtime and the sim give to Config.BufferRounds.
+const BufferRounds = 4
+
 // Config is the static configuration of a node.
 type Config struct {
 	ChainID    string
