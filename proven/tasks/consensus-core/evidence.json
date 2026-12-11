@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "consensus-core",
+  "evidence": [],
+  "base": {
+    "commit": "906e990a199e2fe89fab032ffc78699471143998"
+  },
+  "contract": {
+    "revision": 4,
+    "approval": "mandate r7"
+  }
+}
