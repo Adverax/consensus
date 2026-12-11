@@ -1,0 +1,48 @@
+# Reviews: vote-conflicts
+
+## Design and contract review
+
+### Round 1 (2026-12-11, factory issue session)
+Reviewer: new `proven:reviewer` (Opus), independent of the architect and the coordinator; read-only; no code run (no candidate). Inputs: contracts.md C1 r17 text, `design-note.md`, goal r1, Q-089, RISK-24, profile r10, threat model r10, plan, code at 55463b6.
+
+Design review verdict: PASS. Safety: no counterexample for n = 4 and n = 7 (two quorums of one (R, kind) need an honest double vote; nil and a value cannot both reach a quorum). Bound proof correct, also when supporters are stored conflicting votes. RISK-24 trace confirmed against the code (Byzantine index 0; proposers of rounds 1, 2 are cores 1, 2; `settleSafety` retransmits before each timeout; decision of w in round 2). Transfer argument sound. Determinism, duplicates, Commit (C10) and the honest-only sim digest claim hold; the crash-restart claim holds. No change of C2, C3, C4 or C10; inside Q-089.
+
+| ID | Severity | Location | Finding | Remedy | Status |
+|---|---|---|---|---|---|
+| VC-D-01 | minor | contracts.md status line | r17 marked accepted with references to goal r2 and `review.md` before they existed; RAT rows missing | Record the review, the goal revision and the RAT rows | fixed (r2; this file; RAT-70..RAT-80) |
+| VC-D-02 | minor | design-note §7; `lockprops_net_test.go:136-147`, `lockprops_sched_test.go:224` | After r17 one core that stores both Byzantine values sets `accEquivocated`: the AC-06 setup check and the `decAfterAccEqui` non-vacuity check become easier to pass (a weaker assertion, not listed) | List it; compare first votes of different cores | fixed (design-note §7 item 5; goal C-02, AC-06, AC-13) |
+| VC-D-03 | note | design-note §7 sim digests | Wrong reason cited (`node.go:431-437`); the reasons are step gating and no crash in `cmd/sim` | Fix the reason | fixed |
+| VC-D-04 | note | design-note §5 transfer | Premises not stated (honest single vote, false after a restart before wal-signguard, RISK-29; quorum holder in round ≥ r) | State them | fixed |
+
+Contract review verdict (goal r1): FAIL.
+
+| ID | Severity | Location | Finding | Remedy | Status |
+|---|---|---|---|---|---|
+| VC-C-01 | major | AC-07 | Setup not possible as written (prevote w needs the proposal first); ambiguous order lets every core refuse id(w), so M7 survives | Proposal w only to cores 2, 3; id(v) first to all; id(w) after both honest prevotes w at 2, 3; assert different first votes | fixed (r2) |
+| VC-C-02 | major | A-08 M5, AC-15 | "Value count counts entries" cannot be killed: storage is keyed by value | One mutant (duplicates stored and entries counted), killed by AC-04; fix AC-08 reason | fixed (r2: M5, AC-04 (b), AC-08 text) |
+| VC-C-03 | minor | AC-01 | Core index, own-vote feedback and proposal presence not fixed; a proposal in (e), (f) makes another rule fire | State them | fixed (r2) |
+| VC-C-04 | minor | AC-05 vs M8 | M8 can survive with some value choices | Conflicting value sorts before the first value | fixed (r2) |
+| VC-C-05 | minor | R-02; AC-02, AC-04, AC-05, AC-15 | No direct profile or threat-model item cited | Add F-01, T-05, T-04, NFR-02, NFR-08 | fixed (r2) |
+| VC-C-06 | minor | header, A-01..A-08 | RAT rows not written | Write them before `ready` | fixed (RAT-70..RAT-80) |
+| VC-C-07 | minor | AC-06 | Setup check relies on the weaker `accEquivocated`; `KnownVotes` read time unclear | Compare first votes; give the read time | fixed (r2) |
+| VC-C-08 | note | Q-089 vs A-01, A-03 | Refusal rule and larger `KnownVotes` are refinements of the "memory bound": record that they stay inside Q-089 | Say so in RAT-72, RAT-74 | fixed |
+
+### Round 2 (2026-12-11, factory issue session)
+Reviewer: a second new `proven:reviewer` (Opus), independent; read-only; hand trace against the code at 55463b6, no test run. Input: goal r2, round 1 findings, RAT-70..RAT-80, profile r10, contracts.md C1 r17, threat model r10, plan, design note.
+
+Contract review verdict (goal r2): PASS. Traced AC-01 (a)–(g), AC-04 (b), AC-07 (decides w in round 2 with correct code; with M7, core 1 never gets the Byzantine id(w) and no honest core decides), AC-08. Mutants: M1 AC-02 (a); M2 AC-02 (a), AC-03 (a); M3 AC-02 (c), AC-03 (b), AC-01 (e); M4 AC-01 (e), (f); M5 AC-04 (a), (b); M6 AC-10 (a); M7 AC-07, AC-02 (b), AC-05, AC-06; M8 AC-05; M9 AC-03 (a); M10 AC-02 (a); M11 AC-01 (a), AC-06, AC-08. Round 1 findings closed: VC-C-01..VC-C-04, VC-C-06..VC-C-08, VC-D-02; VC-C-05 closed in part (see VC-C2-02).
+
+| ID | Severity | Location | Finding | Remedy | Status |
+|---|---|---|---|---|---|
+| VC-C2-01 | minor | goal §Risks, C-05; `risks.md` | RISK-29 not in the register; `internal/sim/runner/runner_test.go:21-23` restarts two nodes (2 and 3) at n = 4: two re-signing nodes are more than f equivocators (not shown, not checked) | Add RISK-29 with the two-restart case | fixed (r3; RISK-29) |
+| VC-C2-02 | minor | AC-08, AC-10, AC-13 | No profile item cited | Cite F-01/PC-02, NFR-01, NFR-05 | fixed (r3) |
+| VC-C2-03 | minor | AC-07 | Wrong loop named for the A-04 limit; extra table cell; R-07 reference | Name `settle` + `wantDecisionIn` (limit round 8); remove the cell; cite R-06, NFR-02 | fixed (r3) |
+| VC-C2-04 | minor | `requirements.md`, `plan.md` | No `assumed` rows for A-01..A-08; RAT-80 carried checks not in the plan | Write them before `ready` | fixed (registers updated in this session) |
+| VC-C2-05 | note | goal §Approval | Contradicts the header (design review PASS) | Correct | fixed (r3) |
+| VC-C2-06 | note | AC-02 (b) | "It counts for x" has no observable | Remove | fixed (r3) |
+| VC-C2-07 | note | AC-01 (d), (g) | Route to round 1 not stated; "refused or stored" weaker than R-02 | Make exact | fixed (r3) |
+| VC-C2-08 | note | R-07 | S-F2 is context, not the liveness source | Mark as context | fixed (r3) |
+
+r3 = r2 plus these minor remedies only; no new requirement, AC or assumption. Status `ready` under the mandate (input contract 5.4 item 6).
+
+Round 1 — checked and holding: numbers of AC-02, AC-03 (a), (b), AC-06 round 2, AC-08 counts; mutants M1, M2, M3, M4, M6, M7, M9, M10, M11 killed as written; the carried check lock-properties → vote-conflicts covered by AC-06, AC-11 and the design review; C-04/AC-12 and C-05/AC-14 consistent; no assumption touches money, personal data, legal items or a feature boundary.

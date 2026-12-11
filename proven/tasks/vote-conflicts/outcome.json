@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "vote-conflicts",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-70", "RAT-71", "RAT-72", "RAT-73", "RAT-74", "RAT-75", "RAT-76", "RAT-77", "RAT-78", "RAT-79", "RAT-80"],
+  "reason": "The contract for the conflicting-vote change is written under the mandate, the design review passed, and the second contract review passed."
+}

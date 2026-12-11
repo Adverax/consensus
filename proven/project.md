@@ -223,7 +223,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 6 | chain-commit | Chain and commit certificates | done |
 | 7 | kv-app | Key-value application | done |
 | 8 | mempool | Mempool | done |
-| 9a | vote-conflicts | Conflicting votes count for the quorum of their value (C1 revision, RISK-24, owner Q-089) | planned |
+| 9a | vote-conflicts | Conflicting votes count for the quorum of their value (C1 revision, RISK-24, owner Q-089) | ready |
 | 9 | retransmission | Retransmission | planned |
 | 10 | wal-signguard | WAL and sign guard | planned |
 | 11 | evidence | Equivocation detection and Evidence | planned |

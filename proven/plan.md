@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-11, mempool issue session (ready)
+Last updated: 2026-12-11, vote-conflicts issue session (ready)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -18,7 +18,7 @@ Parked by: `OQ-` IDs, or `-`.
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | done | - |
 | kv-app | M3 | F-07; S-05 | chain-commit | done | - |
 | mempool | M3 | F-08; S-05 | kv-app | done | - |
-| vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | planned | - |
+| vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | ready | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | planned | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | planned | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | planned | - |
@@ -45,15 +45,19 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | `GetValue` with transactions: the proposer puts only transactions that `App.Execute` accepts into the block, so `Execute` of the proposed block gives no error (C2 r16 item 3 gives no error path for `GetValue`); no panic and no zero StateHash; the A-01 limit of 1000 transactions per block | kv-app (goal r4, review KV-CR-05) | mempool | C2 r16 item 3; kv-app/A-01; RAT-58 |
 | T-11 simulation check: a Byzantine proposer sends blocks with a wrong StateHash and with an invalid transaction; the honest nodes prevote nil, commit no such block, and keep equal state hashes | kv-app (goal r4, review KV-CR-09) | byzantine-nodes | threat model T-11 ("sim with an invalid-proposal variant"); RAT-58 |
 | The final MaxFrameSize holds the largest block that kv-app/A-01 permits (1000 transactions of up to 1095 bytes each, about 1.1 MB, plus header and LastCommit) | kv-app (goal r4, review KV-CR-24) | tcp-transport | C4; kv-app/A-01; RAT-58 |
-| The RISK-24 schedule (`TestLP_AC03c_ConflictingByzantinePrevoteSafety`, lock-properties) must decide after the C1 revision (the behavior change of the frozen C1 inv. 4 is approved by the owner, Q-089; the contract details stay in the delegated authority); Agreement and the lock lemma still hold; the design gets an independent design review before code | lock-properties (RISK-24, owner Q-089) | vote-conflicts | RISK-24, C1 inv. 4 |
+| The RISK-24 schedule (`TestLP_AC03c_ConflictingByzantinePrevoteSafety`, lock-properties) must decide after the C1 revision (the behavior change of the frozen C1 inv. 4 is approved by the owner, Q-089; the contract details stay in the delegated authority); Agreement and the lock lemma still hold; the design gets an independent design review before code | lock-properties (RISK-24, owner Q-089) | vote-conflicts | RISK-24, C1 inv. 4 (taken: vote-conflicts goal r3 R-07, R-08, AC-06, AC-11; design review round 1 PASS) |
 | The runtime `-block-interval` pause (the node does not read frames for the interval after a commit) does not break rounds once timeout handlers change state | walking skeleton (RAT-12, owner note at ratification Q-078) | consensus-core | RAT-12, C1 inv. 9 (taken: consensus-core goal r4 R-12, AC-16, A-07, RAT-34) |
 | `Valid` executes the block transactions and compares the block StateHash with the application state hash after the execution (C10 "execute before propose; `Valid` executes again and compares"); chain-commit kept the compare with the stub state hash (A-02). If the execution needs a change of the C2 `App` port text, park it (frozen contract; RISK-26) | chain-commit (goal r4, A-02) | kv-app | C10 `Valid`; chain-commit/A-02; RAT-46, RAT-49; RISK-26 |
 | Client-transaction workload with loss, partitions and crashes in the seed mix: each transaction submitted to a validator that does not restart before its commit is committed exactly once within the committed window (mempool/A-03); the F-13 Validity oracle sees non-empty blocks | mempool (goal r4, non-goals; review MP-CR-01) | mass-runner | F-08, S-05; mempool/A-05; RISK-21; RAT-68 |
 | The HTTP form of each `SubmitTx` result (also `ErrAlreadyCommitted` and `ErrMempoolFull`); the README limit "the same transaction bytes cannot commit again within 100 heights" (no nonce in kv-app/A-01) | mempool (goal r4, A-03; review MP-CR-13) | client-api, readme | C6 `POST /tx`; mempool/A-03; RAT-68 |
 | A burst of accepted `POST /tx` submissions must not make consensus frames drop: `Tx` broadcasts share the per-peer send queue (4096 frames) with proposals and votes, and the pool takes up to 5000 transactions; a rate limit or a separate or lower-priority queue for `Tx` frames, with a burst test against one slow peer | mempool (delivery, code review MP-SEC-04, MP-CODE-11) | client-api | RISK-28; T-31; RAT-69 |
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
+| Node-level check that the RISK-24 split (one Byzantine validator sends different prevotes of one round to different honest nodes) decides with the real retransmission; the node relays `KnownVotes` with the stored conflicting votes (C1 r17) | vote-conflicts (goal r3, non-goals; design-note §6) | retransmission | RISK-24; C1 r17; RAT-80 |
+| S-F2 double-vote node with split delivery: honest nodes make progress after GST and Agreement holds; runs that combine a restart and a Byzantine node only after wal-signguard | vote-conflicts (goal r3, non-goals; design-note §8) | byzantine-nodes | S-F2; RISK-29; RAT-80 |
+| Record the C1 r17 deviation: a conflicting vote without f+1 other supporters is refused (Algorithm 1 counts all messages); liveness argument in vote-conflicts design-note §5 | vote-conflicts (design-note §6) | spec-map | F-19; C1 r17; RAT-80 |
 
 ## Change history
+- 2026-12-11 — vote-conflicts `ready` (goal r3, issued under the mandate; design review PASS; contract review round 2 PASS; C1 r17 per Q-089; RAT-70..RAT-80); carried checks vote-conflicts → retransmission, byzantine-nodes, spec-map (RAT-80); no sequence or dependency change.
 - 2026-12-11 — mempool `done` (candidate f7f91f3, code review round 2 PASS, full regression pass); carried check mempool → client-api (protect consensus frames from a `Tx` burst, RISK-28, RAT-69); no sequence or dependency change.
 - 2026-12-11 — mempool `ready` (goal r4, issued under the mandate; contract review round 3 PASS; RAT-59..RAT-68); carried checks mempool → mass-runner (lossy client-transaction workload) and → client-api, readme (`SubmitTx` results, A-03 limit text) (RAT-68); no sequence or dependency change.
 - 2026-12-11 — kv-app `done` (candidate d5f34fb9d6, code fca660a; code review round 2 PASS; full regression pass; RISK-26 closed; ratification OQ-50, deferred to the release by Q-088); no sequence or dependency change.

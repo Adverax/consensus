@@ -1,6 +1,6 @@
 # Threat model: consensus
 
-Status: draft revision 9 (after design review 7)
+Status: draft revision 10 (revision 9 after design review 7; revision 10: T-04, T-05, T-09 mitigation text after C1 r17, task vote-conflicts, RAT-71)
 Date: 2026-12-09
 Profile revision / architecture baseline: r2 / `proven/architecture/skeleton.md`, ADR-0001..ADR-0008 (proposed)
 Security level and lists: OWASP ASVS not applicable (Q-022). STRIDE items below replace it. Applicable OWASP API Security Top 10 items: API4 (resource consumption, limited to decoder bounds; NG-06) and API8 (misconfiguration of the bind address).
@@ -35,12 +35,12 @@ Security level and lists: OWASP ASVS not applicable (Q-022). STRIDE items below 
 | T-01 | TB-1 | spoofing | Message claims validator i with a bad signature or an unknown index | ed25519 check with the genesis key; reject unknown index (C2 ingress) | Unit tests; S-F4 sim: the honest core gets no input from bad messages | open |
 | T-02 | TB-1 | tampering | Bits change in transit | Signature covers all fields (C3) | Property test: each single-bit flip of sign bytes or signature fails verification | open |
 | T-03 | TB-1 | spoofing/tampering | Replay of a signature as a different kind or chain | Domain string, kind and chain ID in C3 | Unit test: replay as a different kind or chain is rejected | open |
-| T-04 | TB-1 | tampering | Replay of old or duplicate messages | Lower heights discarded; one vote per validator per (H, R, type) | Property test: a duplicate input gives the same actions as one input | open |
-| T-05 | TB-1 | tampering/repudiation | Equivocation by a Byzantine validator | Core counts the first vote only; detector makes Evidence | S-F2 sim; vote set unit tests | open |
+| T-04 | TB-1 | tampering | Replay of old or duplicate messages | Lower heights discarded; one stored vote per validator per (H, R, type, value); an identical input again gives no action (C1 r17 inv. 4 (a)) | Property test: a duplicate input gives the same actions as one input | open |
+| T-05 | TB-1 | tampering/repudiation | Equivocation by a Byzantine validator | Core stores a second vote of a validator with another value only when f+1 other validators vote for that value; the vote counts only for its value, and each count counts a validator once; storage ≤ 1 + ⌊(n−1)/(f+1)⌋ votes per validator per (H, R, kind) (C1 r17 inv. 4); safety from quorum intersection (≥ 1 honest validator in two quorums); detector makes Evidence | S-F2 sim; vote set unit tests (vote-conflicts AC-01..AC-08); the RISK-24 schedule decides (vote-conflicts AC-06) | open |
 | T-06 | TB-5 | repudiation | Validator denies its double vote | Evidence verifiable offline (C7) | CLI test: real Evidence passes | open |
 | T-07 | TB-5 | spoofing/tampering | Forged Evidence frames an honest validator | Verifier needs two valid signatures, same validator/H/R/kind, different decoded values | Negative CLI cases; fuzz Evidence decoder | open |
 | T-08 | TB-1/2/3/5 | denial of service | Malformed input: large length prefix, truncated data, trailing bytes | Size check before allocation; strict canonical decode; no panic | Fuzz target per decoder; property: decode(encode(x)) = x, unique canonical encoding | open |
-| T-09 | TB-1 | denial of service | Messages with very high round or height | Retransmission sends votes of others only for rounds ≤ the own round. The h+1 buffer keeps ≤ 1 per (validator, R, kind) and ≤ M rounds per validator. Height ≥ h+2 only triggers sync; one attempt at a time; consensus continues. Core memory for future rounds of the current height: residual under NG-06. | Unit tests for the ingress rule and buffer limits; sim with a vote at h+10^9 | open |
+| T-09 | TB-1 | denial of service | Messages with very high round or height | Retransmission sends votes of others only for rounds ≤ the own round. The h+1 buffer keeps ≤ 1 per (validator, R, kind) and ≤ M rounds per validator. Height ≥ h+2 only triggers sync; one attempt at a time; consensus continues. Core memory for future rounds of the current height: residual under NG-06; per (validator, R, kind) at most 1 + ⌊(n−1)/(f+1)⌋ stored votes (C1 r17 inv. 4 (d)). | Unit tests for the ingress rule and buffer limits; sim with a vote at h+10^9 | open |
 | T-10 | TB-1 | tampering | Proposer sends different blocks (S-F1) | Algorithm 1 locks | S-F1 sim with Agreement invariant | open |
 | T-11 | TB-1 | tampering | Invalid block proposal | `Valid()`: header fields, PrevHash, `VerifyCommit` of LastCommit for block H−1, TxsHash, StateHash after execution, application rules | Unit tests per field; sim with an invalid-proposal variant | open |
 | T-12 | TB-2 | spoofing/tampering | Forged sync block, also a mixed-round certificate (DRV-01) | `VerifyCommit` (C10: same H, R and hash; distinct ascending indexes; 2f+1); PrevHash link; `Valid()` | Negative unit tests (2f signatures, duplicate signer, non-validator, wrong height, mixed rounds, wrong hash); DRV-01 trace replay in the sim; fuzz BlockResponse; a block whose hash differs from `commit.blockHash`; a body that differs from the header hashes (R2-02) | open |
@@ -76,3 +76,4 @@ Security level and lists: OWASP ASVS not applicable (Q-022). STRIDE items below 
 - 2026-12-09 — revision 7: T-14 and T-15 for atomic file replacement (Q-046).
 - 2026-12-09 — revision 8 after design review 6: T-14 (W5), T-15 (test-double core, pinned subsets, case g).
 - 2026-12-09 — revision 9 after design review 7: T-14 (W7), T-15 (W6, step 0), T-16 wording.
+- 2026-12-11 — revision 10: T-04, T-05, T-09 mitigation text after C1 r17 (owner Q-089; RISK-24); task vote-conflicts; accepted (mandate) RAT-71, pending ratification.
