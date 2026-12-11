@@ -52,9 +52,9 @@ Code review round 1 on a4fd09b: PASS (0 blocker, 0 major; minor CC-R1-01 and CC-
 Interface contracts: A-01 form only (`chain.VerifyCommit`), accepted under the mandate (RAT-45); `contracts.md` unchanged (C.diff-frozen). No ADR (no important decision).
 
 ## Checkpoints and recovery
-Contract records committed on `main` in the issue session. Delivery: code candidate a4fd09b, check records 6cf3773 and later `proven:` commits on `factory/chain-commit`. Registers updated: requirements (F-03, F-06 partial; chain-commit rows verified), risks (RISK-23, RISK-26 reviewed), owner queue OQ-47 (ratification RAT-45..RAT-49, deferred to the release by Q-088).
+Contract records committed on `main` in the issue session. Delivery: code candidate a4fd09b, check records 6cf3773 and later `proven:` commits on `factory/chain-commit`. Merged into local `main` by the integrator: merge commit 8fe31a8 (no conflict; code on `main` = candidate a4fd09b). Smoke set on `main` (SMOKE.build, SMOKE.vet, SMOKE.sim42a, SMOKE.sim42b, SMOKE.demo) exit 0 each; sim42 digest e251557a…756a8a equals C.sim42; records commit 9f64cc3. Registers updated: requirements (F-03, F-06 partial; chain-commit rows verified), risks (RISK-23, RISK-26 reviewed), owner queue OQ-47 (ratification RAT-45..RAT-49, deferred to the release by Q-088).
 
 ## Blockers and next action
-No blocker. Next: the `proven:integrator` merges `factory/chain-commit` into `main` and runs the smoke set; then the driver selects kv-app (carried check RAT-49, RISK-26). M3 continues without a checkpoint stop (Q-088); ratification of RAT-45..RAT-49 waits for the release batch (OQ-47, Q-088).
+No blocker. Merge and smoke set done. Next: the driver selects kv-app (carried check RAT-49, RISK-26). M3 continues without a checkpoint stop (Q-088); ratification of RAT-45..RAT-49 waits for the release batch (OQ-47, Q-088).
 
 Resume: `/proven:deliver chain-commit` from a new Opus session in the specified checkout.
