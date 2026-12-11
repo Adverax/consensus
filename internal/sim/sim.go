@@ -65,6 +65,7 @@ import (
 	"hash"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/adverax/consensus/internal/app"
@@ -98,6 +99,19 @@ type Config struct {
 	TargetHeight types.Height // each node must commit this height
 	Faults       Faults       // the zero value is no fault
 	Observer     func(Observation)
+	// Workload is an optional list of client transactions (task mempool, A-05),
+	// for tests. Without it, a run and its digest are the same as before.
+	Workload []ClientTx
+}
+
+// ClientTx is one client transaction of a workload: the sim calls SubmitTx of
+// validator Node at the first event after which the Height() of that validator
+// is Height or more (Height 0: after Start). Each submission adds one digest
+// record (kind recSubmit: the time, the node and the transaction hash).
+type ClientTx struct {
+	Node   int
+	Height types.Height
+	Tx     []byte
 }
 
 // Result is the outcome of one run.
@@ -132,6 +146,7 @@ const (
 	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
 	recCrash       byte = 0x40 // crash: the crash type
 	recRestart     byte = 0x41 // restart
+	recSubmit      byte = 0x50 // workload submission: the transaction hash
 	recFinal       byte = 0xFF
 )
 
@@ -188,6 +203,7 @@ type sim struct {
 	vs     types.ValidatorSet
 	keys   [nodes]ed25519.PrivateKey
 	events int
+	work   []ClientTx // the workload submissions that did not occur yet, in list order
 	obs    func(Observation)
 	// onRecord is a test hook: it sees each digest record before it is hashed.
 	onRecord func(kind byte, node int, data []byte)
@@ -263,7 +279,14 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		return nil, res
 	}
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
-	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent}
+	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
+		work: slices.Clone(cfg.Workload)}
+	for _, w := range s.work {
+		if w.Node < 0 || w.Node >= nodes {
+			res.Failure, res.Detail = "usage", fmt.Sprintf("workload: node %d", w.Node)
+			return nil, res
+		}
+	}
 	var keys [nodes]ed25519.PrivateKey
 	s.vs, keys = validators(cfg.Seed)
 	s.keys = keys
@@ -292,6 +315,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		if c.RestartAt != 0 {
 			s.schedule(c.RestartAt, event{kind: evRestart, node: c.Node})
 		}
+	}
+	if err := s.submitDue(); err != nil {
+		return fail("usage", err.Error())
 	}
 	limit := cfg.Faults.TimeLimit
 	for !s.reached(cfg.TargetHeight) {
@@ -333,6 +359,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		if err != nil {
 			return fail(InvNodeAlive, fmt.Sprintf("node %d: %v", e.node, err))
 		}
+		if err := s.submitDue(); err != nil {
+			return fail("usage", err.Error())
+		}
 	}
 	// Agreement by block hash (the full invariants belong to a later task).
 	for h := types.Height(1); h <= cfg.TargetHeight; h++ {
@@ -344,6 +373,26 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		}
 	}
 	return s, s.finish(res)
+}
+
+// submitDue submits the workload transactions whose trigger height is reached,
+// in list order. A SubmitTx error is a fault of the workload (a test bug) or a
+// stopped node, and ends the run.
+func (s *sim) submitDue() error {
+	kept := s.work[:0]
+	for _, w := range s.work {
+		if s.nodes[w.Node].Height() < w.Height {
+			kept = append(kept, w)
+			continue
+		}
+		h, err := s.nodes[w.Node].SubmitTx(w.Tx)
+		if err != nil {
+			return fmt.Errorf("workload: SubmitTx at node %d: %w", w.Node, err)
+		}
+		s.record(recSubmit, w.Node, h[:])
+	}
+	s.work = kept
+	return nil
 }
 
 func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
