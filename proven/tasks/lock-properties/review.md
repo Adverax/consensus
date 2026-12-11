@@ -104,3 +104,21 @@ Trace: Items 2, 3 and 4 hold. AC-04 (a) traced for each proposer rotation: worst
 Residual risks and unverified checks: RISK-09, RISK-21, RISK-23, RISK-24 (owner, OQ-44). Delivery checks: the LP-C-22 schedule as a fixed AC-03 safety test (no progress required); AC-04 (a) with X = proposer(h, 1) decides in round 2.
 
 Contract status: r6 = r5 plus the LP-C-25 remedy only (no requirement, AC selection, constraint or assumption selection changed); `ready` under the issue rule (input contract 5.4 item 6).
+
+## Code review (delivery)
+
+### Round 1
+Reviewer: new `proven:reviewer` (Opus by definition; model confirmation pending (driver)). Candidate a77bc6c0c18edbe4781e38c9ed765b3ff70f5dfc (tree 14e6b730f438e64672b12e6556391d791d13e9b1), base 8db0add. Inputs: goal r7, contracts r15 C1/C2, threat model T-04/T-05/T-10, ADR-0002/0003, consensus-core goal r4, `evidence/review-package/`, `evidence.json` and logs, `evidence/mutants/`, `explanation.md`. Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 4 minor, 3 notes).
+
+| ID | Severity | Requirement | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|---|
+| LP-R1-01 | major | R-06, AC-05 | `internal/sim/lockprops_sim_test.go:17-27, 39-51` | 60 runs give 4 commits in total and all end `liveness`; runs stall in the first 2–2 window, so the later partitions and GST probably never occur; the Agreement check covers about one height; the non-vacuity count is trivially true | Change the delegated fault parameters (for example the 1–3 partition first, or the first 2–2 after height 1); log the last virtual time and the number of runs that reach each partition start and GST; assert that one or more runs reach GST | open → repair round 1 |
+| LP-R1-02 | minor | AC-06 | `evidence/mutants/*.log` | Mutant logs show line numbers of a different `lockprops_sim_test.go` version than the candidate; no identity recorded | Run M1–M6 and the unmutated run again on the new candidate, with the identity in the logs | open → repair round 1 |
+| LP-R1-03 | minor | C-03 | `lockprops_sched_test.go:44,48`; `lockprops_seq_test.go:275` | Printed repeat commands put the custom flag before the package path; probably do not repeat the seed | Print `go test ./internal/consensus -run … -lp.sched=N`; run the printed commands as evidence | open → repair round 1 |
+| LP-R1-04 | minor | R-03, A-02 | `lockprops_sched_test.go:87-101` | The adversary fires only scheduled timeouts; A-02 permits a `TimeoutIn` of the current height, round and step at any step | Coordinator decision: follow the A-02 text; add an unscheduled current-step timeout as an adversary choice | open → repair round 1 |
+| LP-R1-05 | minor | AC-07 | `explanation.md:8`; `lockprops_oracle_test.go:10, 39` | Note says three tests use the oracle (AC-04 also does); comment cites goal r6; a self-contradicting comment | Correct the texts | open → repair round 1 |
+| LP-R1-06 | note | AC-03, T-05 | `lockprops_net_test.go:261-266` | The equivocation count also counts Byzantine messages that no honest core accepted | Coordinator decision: add a stricter logged count (decision after two honest cores accepted different Byzantine messages of one (h, r, kind)) and require ≥ 1 | open → repair round 1 |
+| LP-R1-07 | note | goal r7 | `goal.md` change history | Reviewer checked r6 (e) independently: not possible; r7 keeps the meaning; not material | none | closed (agrees with RAT-44) |
+| LP-R1-08 | note | LP oracle | `lockprops_oracle_test.go:132,141` | `accept` does not check round ≤ `MaxRound`; not reachable (`MaxRound` = 2³¹−1) | none | closed (not reachable) |
+
+Contract review delivery checks (round 4 and 5 residuals) added to repair round 1: the LP-C-22 schedule as a fixed AC-03 safety test (no progress required); AC-04 (a) with X = proposer(h, 1) decides in round 2.
