@@ -83,6 +83,31 @@ func TestByteLimit(t *testing.T) {
 	}
 }
 
+// The pool fills to exactly MaxBytes (accepted), and one more byte is refused.
+func TestByteLimitExactBoundary(t *testing.T) {
+	p := New()
+	const size = 1095
+	n := 0
+	for ; (n+1)*size <= MaxBytes; n++ {
+		if _, res := p.Add(append(bytes.Repeat([]byte{'x'}, size-8), fmt.Appendf(nil, "%08d", n)...)); res != Added {
+			t.Fatalf("Add #%d = %v", n, res)
+		}
+	}
+	rest := MaxBytes - p.Bytes()
+	if rest <= 1 || n+1 >= MaxCount {
+		t.Fatalf("fixture: rest %d, count %d", rest, n)
+	}
+	if _, res := p.Add(bytes.Repeat([]byte{'y'}, rest)); res != Added || p.Bytes() != MaxBytes {
+		t.Fatalf("exact fill: result %v, %d bytes, want Added and %d", res, p.Bytes(), MaxBytes)
+	}
+	if _, res := p.Add([]byte("z")); res != Full {
+		t.Fatalf("1 byte over MaxBytes = %v, want Full", res)
+	}
+	if p.Bytes() != MaxBytes {
+		t.Fatalf("%d bytes after the refusal", p.Bytes())
+	}
+}
+
 func TestRemoveKeepsTheOrder(t *testing.T) {
 	p := New()
 	for i := range 6 {

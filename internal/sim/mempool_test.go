@@ -73,10 +73,20 @@ func mpRun(t *testing.T, seed uint64) (sign string, digest [32]byte) {
 	t.Helper()
 	faults, work, byTx := mpSetup(seed)
 	submitted := map[int][]types.Hash{}
-	s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: mpTarget, Faults: faults, Workload: work},
+	// Before a node applies height h (its Decide record), its application holds
+	// the state of heights 1..h-1: the test reads StateHash() of each validator
+	// at each height step, also when one event commits more than one height.
+	var sm *sim
+	before := map[[2]int]types.Hash{} // (node, h-1) -> StateHash() before height h
+	s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: mpTarget, Faults: faults, Workload: work,
+		onNew: func(s *sim) { sm = s }},
 		func(kind byte, node int, data []byte) {
-			if kind == recSubmit {
+			switch kind {
+			case recSubmit:
 				submitted[node] = append(submitted[node], types.Hash(data))
+			case recDecide:
+				h := int(binary.BigEndian.Uint64(data[:8]))
+				before[[2]int{node, h - 1}] = sm.apps[node].StateHash()
 			}
 		})
 	if res.Failure != "" {
@@ -121,16 +131,31 @@ func mpRun(t *testing.T, seed uint64) (sign string, digest [32]byte) {
 	}
 	// The StateHash of each block and the final state of each node equal the reference hash of the chain.
 	kv := map[string]string{}
-	for h := types.Height(1); h <= mpTarget; h++ {
-		ref, _, _ := s.stores[0].Load(h)
-		for _, tx := range ref.Txs {
-			kv[byTx[string(tx)][0]] = byTx[string(tx)][1]
+	steps := 0
+	for h := types.Height(0); h <= mpTarget; h++ {
+		if h > 0 {
+			ref, _, _ := s.stores[0].Load(h)
+			for _, tx := range ref.Txs {
+				kv[byTx[string(tx)][0]] = byTx[string(tx)][1]
+			}
 		}
 		for i := range s.stores {
+			if got, ok := before[[2]int{i, int(h)}]; ok {
+				steps++
+				if got != refHash(kv) {
+					t.Fatalf("seed %d: node %d StateHash() %x after height %d, want %x", seed, i, got, h, refHash(kv))
+				}
+			}
+			if h == 0 {
+				continue
+			}
 			if b, _, _ := s.stores[i].Load(h); b.Header.StateHash != refHash(kv) {
 				t.Fatalf("seed %d: node %d height %d: StateHash %x, want %x", seed, i, h, b.Header.StateHash, refHash(kv))
 			}
 		}
+	}
+	if steps < nodes*int(mpTarget) { // heights 0..mpTarget-1 at each node are read before the next Apply
+		t.Fatalf("seed %d: %d StateHash() reads, want at least %d", seed, steps, nodes*int(mpTarget))
 	}
 	for i := range s.apps {
 		top := s.nodes[i].Height()

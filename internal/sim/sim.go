@@ -102,6 +102,10 @@ type Config struct {
 	// Workload is an optional list of client transactions (task mempool, A-05),
 	// for tests. Without it, a run and its digest are the same as before.
 	Workload []ClientTx
+
+	// onNew is a hook for in-package tests: it gets the sim before the first
+	// event, so an Observer or a record callback can read the applications.
+	onNew func(*sim)
 }
 
 // ClientTx is one client transaction of a workload: the sim calls SubmitTx of
@@ -281,6 +285,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
 		work: slices.Clone(cfg.Workload)}
+	if cfg.onNew != nil {
+		cfg.onNew(s)
+	}
 	for _, w := range s.work {
 		if w.Node < 0 || w.Node >= nodes {
 			res.Failure, res.Detail = "usage", fmt.Sprintf("workload: node %d", w.Node)

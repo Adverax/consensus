@@ -156,7 +156,6 @@ type mpRig struct {
 	tm    *fakeTimers
 	store *chain.MemStore
 	log   *capLog
-	rec   *recCore
 	self  int
 }
 
@@ -185,8 +184,6 @@ func newMP(t *testing.T, o mpOpts) *mpRig {
 		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
 		Deps{Net: net, Timers: r.tm, Clock: fixedClock{}, WAL: o.wal, Store: r.store, App: o.app,
 			Signer: o.signer, Log: slog.New(r.log)})
-	r.rec = &recCore{inner: r.n.core}
-	r.n.core = r.rec
 	for i := range o.blocks {
 		if err := r.store.Append(o.tc.blocks[i], o.tc.commits[i]); err != nil {
 			t.Fatal(err)
@@ -863,6 +860,7 @@ func TestMP_AC09_FourNodesCommitTheSubmittedTransactions(t *testing.T) {
 // pool is empty and the window has the transactions of blocks 21..120.
 func TestMP_AC12_StartRebuildsTheWindow(t *testing.T) {
 	t1, t2 := kvSet("t1", "1"), kvSet("t2", "2")
+	t20, t21 := kvSet("t20", "20"), kvSet("t21", "21") // blocks 20 (outside) and 21 (inside the window 21..120)
 	specs := make([]kvSpec, 120)
 	model := kvModel{}
 	for i := range specs {
@@ -871,6 +869,10 @@ func TestMP_AC12_StartRebuildsTheWindow(t *testing.T) {
 			specs[i].txs, model["t1"] = [][]byte{t1}, "1"
 		case 115:
 			specs[i].txs, model["t2"] = [][]byte{t2}, "2"
+		case 20:
+			specs[i].txs, model["t20"] = [][]byte{t20}, "20"
+		case 21:
+			specs[i].txs, model["t21"] = [][]byte{t21}, "21"
 		}
 		specs[i].state = kvModel{}
 		for k, v := range model {
@@ -896,6 +898,18 @@ func TestMP_AC12_StartRebuildsTheWindow(t *testing.T) {
 	}
 	if h, err := r.n.SubmitTx(t2); h != txHash(t2) || !errors.Is(err, ErrAlreadyCommitted) {
 		t.Fatalf("SubmitTx(t2) = %x, %v; want its hash and ErrAlreadyCommitted", h, err)
+	}
+	// Window edge: block 21 is the oldest block in the window, block 20 is outside.
+	if h, err := r.n.SubmitTx(t21); h != txHash(t21) || !errors.Is(err, ErrAlreadyCommitted) {
+		t.Fatalf("SubmitTx(t21) = %x, %v; want its hash and ErrAlreadyCommitted", h, err)
+	}
+	r.relay(t, t21)
+	if got := r.pending(); !sameTxs(got, [][]byte{t1}) {
+		t.Fatalf("pool %x, want [t1] (t21 is in block 21, in the window)", got)
+	}
+	r.relay(t, t20)
+	if got := r.pending(); !sameTxs(got, [][]byte{t1, t20}) {
+		t.Fatalf("pool %x, want [t1 t20] (block 20 is older than the window)", got)
 	}
 	if r.net.total() != 0 {
 		t.Fatalf("%d frames, want none", r.net.total())

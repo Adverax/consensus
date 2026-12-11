@@ -123,7 +123,8 @@ type Deps struct {
 	Log    *slog.Logger // injected: no package-level default logger
 }
 
-// ErrStopped is returned after a fail-stop error (a WAL or store error).
+// ErrStopped is returned after a fail-stop error (a WAL, store or App error;
+// mempool A-02: an App error when the empty proposal list also fails).
 var ErrStopped = errors.New("node: stopped")
 
 // Results of SubmitTx (task mempool). Match them with errors.Is.
