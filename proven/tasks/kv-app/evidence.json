@@ -27,18 +27,6 @@
       "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
     },
     {
-      "id": "tmp.demo",
-      "kind": "check",
-      "command": "make demo-smoke",
-      "manifest": "sha256:dfef265213c45d012d244f547dd91cdff4df44187302c48f603a79c9b53031e4",
-      "exit": 0,
-      "log": "proven/tasks/kv-app/evidence/tmp.demo.log",
-      "at": "2026-12-11T17:10:28.442Z",
-      "duration_ms": 7758,
-      "recorder": "proven-check",
-      "log_sha256": "07b27d524d105b4e8ab369c60dd8ecadfb3391762502404f04b9e48937d99caf"
-    },
-    {
       "id": "C.c04",
       "kind": "check",
       "command": "diff bin/kvapp-c04/base.txt bin/kvapp-c04/cand.txt",
@@ -213,5 +201,9 @@
   "contract": {
     "revision": 4,
     "approval": "mandate r10"
+  },
+  "candidate": {
+    "commit": "cd066c76cd2e19c94f2c91a81283e940230621b9",
+    "tree": "cc1750121cf40865792cedd6aaecf90802d6208f"
   }
 }

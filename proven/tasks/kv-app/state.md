@@ -12,8 +12,8 @@ Contract: `goal.md` revision 4, ready; approval: mandate r10, issue rule, contra
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r16 (C2 App port r16 per Q-094, RAT-50; C1, C3, C4, C10 unchanged; C6); threat model r9 (T-11, T-21); skeleton.md §Proposed task sequence row 7; ADR-0002, ADR-0003 r2, ADR-0004 r4, ADR-0006 r6; `proven/plan.md` §Carried checks (RAT-49, RAT-58)
 Base commit: f6cdeec (`main` at delivery start; code outside `proven/` = chain-commit candidate a4fd09b, `git diff --stat a4fd09b f6cdeec -- . ':!proven'` is empty; recorded with `proven-check set --base`)
-Candidate: none
-Machine record: `evidence.json` (base f6cdeec, contract 4, approval "mandate r10")
+Candidate: cd066c76cd (code = ad77bca; cd066c7 adds only `proven/` evidence; recorded with `proven-check set --candidate current`)
+Machine record: `evidence.json` (base f6cdeec, contract 4, approval "mandate r10"; stray item `tmp.demo` of an uncommitted tree dropped, its log stays)
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/kv-app` from `main` f6cdeec
 Protected pre-existing changes: `proven/factory/` driver records (not task paths; untracked `proven/factory/sessions/8f5bf947-….json` belongs to the driver)
@@ -45,6 +45,8 @@ Sequential: one worker. Reason: the node tests (AC-07..AC-11) need the key-value
 
 ## Evidence
 Baseline: the full regression run of chain-commit on a4fd09b (`proven/tasks/chain-commit/evidence.json`, REG.* items, 2026-12-11) has the same executable inputs as base f6cdeec (empty diff outside `proven/`); tools unchanged in this clone. Without CI: last `make vuln` and e2e runs are from that run (< 1 day). Baseline items in this record: to be run by the integrator (`BASE`, `BASE.check`).
+
+Integrator #1 result (2026-12-11): code commits 40c5a4b, fcec67b, 033c011, ad77bca; evidence commit cd066c7. 12 files, +1401/−15 (mostly tests). Recorded items (exit 0): BASE, BASE.check (on 33a380d = base code); C.race, C.check, C.kvtime (app 4.5 s, node 1.4 s under `-race`, limit 60 s), C.simtime (8.0 s, limit 120 s), C.sim42a, C.sim42b, C.simfull, C.demo, C.c04 + C.c04-lists (AC-10 c: 1031 digests each — seed 42, seeds 1..1000, 30 fault seeds — equal, SHA-256 9373ff08…b1b4), C.mutants (M1..M11 each caught), C.fuzz-tx (30 s), C.vuln, C.secrets. C-02: no existing test changed (`Stub.Execute` gives the stub hash). AC-14 stub search is a Go test in `internal/archtest` (inside C.race). Reported deviations for review: AC-12 uses a crash/restart schedule with a constant 10 ms delay (the sim-faults schedule ends in liveness without sync); `GetValue` logs and leaves a zero StateHash if `Execute` fails (unreachable with empty lists; mempool carried check); sim keeps `apps` per node for the tests.
 
 ## Review and minimality
 Contract review: round 1 FAIL on r2 (3 major), round 2 PASS on r3; r4 = round 2 minor remedies (`review.md`). Code review: not started.
