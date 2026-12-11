@@ -57,6 +57,7 @@ Worktrees `bin/c04-base` and `bin/c04-cand` (gitignored `bin/`) stay; their remo
 
 ## Checkpoints and recovery
 Durable records: `goal.md` r4, `review.md`, `design-note.md`, this file, `evidence.json`; branch `factory/kv-app`.
+Merged into local `main` by integrator #3: merge commit 83147d2 (`--no-ff`; code equal to the candidate, empty diff outside `proven/`). Smoke set on 83147d2, all exit 0: `go build ./...`, `go vet ./...`, the S-F lock-property tests (`go test -race -count=1 -run 'TestLP_AC0' ./internal/consensus/`), determinism pair `cmd/sim -seed 42` ×2 (digest 15cc4dcf…; the change from the chain-commit digest e251557a… is the StateHash value change of C-04, shown equal to the base build by C.c04), `make demo-smoke`. Not pushed.
 
 ## Blockers and next action
 None. Next: merge `factory/kv-app` into `main` and run the smoke set (`proven:integrator`); then the driver selects mempool.
