@@ -37,16 +37,6 @@ func voteFrameOf(t testing.TB, sv types.SignedVote) []byte {
 	return f
 }
 
-// frameType is the type of a frame.
-func frameType(t testing.TB, f []byte) types.FrameType {
-	t.Helper()
-	typ, _, err := types.DecodeFrame(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return typ
-}
-
 // tick delivers one RetransmitTick and returns the frames that it broadcast.
 func tick(t testing.TB, n *Node, net *fakeNet) [][]byte {
 	t.Helper()
