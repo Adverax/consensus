@@ -250,6 +250,66 @@
       "duration_ms": 9427,
       "recorder": "proven-check",
       "log_sha256": "b666b74430527691794422fb694305f6035122ea631f4723da3504a63f348ae6"
+    },
+    {
+      "id": "SMOKE.demo",
+      "kind": "check",
+      "command": "make demo-smoke",
+      "commit": "d844c855afe47479fc5bb4bbd116618ea1403969",
+      "exit": 0,
+      "log": "proven/tasks/consensus-core/evidence/SMOKE.demo.log",
+      "at": "2026-12-11T11:12:11.028Z",
+      "duration_ms": 6278,
+      "recorder": "proven-check",
+      "log_sha256": "fe2e1e39c6f706320834f9640447eb43089db849e857222d2428e8fb98c374b0"
+    },
+    {
+      "id": "SMOKE.build",
+      "kind": "check",
+      "command": "go build ./...",
+      "commit": "d844c855afe47479fc5bb4bbd116618ea1403969",
+      "exit": 0,
+      "log": "proven/tasks/consensus-core/evidence/SMOKE.build.log",
+      "at": "2026-12-11T11:12:19.716Z",
+      "duration_ms": 317,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "SMOKE.vet",
+      "kind": "check",
+      "command": "go vet ./...",
+      "commit": "d844c855afe47479fc5bb4bbd116618ea1403969",
+      "exit": 0,
+      "log": "proven/tasks/consensus-core/evidence/SMOKE.vet.log",
+      "at": "2026-12-11T11:12:20.331Z",
+      "duration_ms": 118,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "SMOKE.sim42a",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "d844c855afe47479fc5bb4bbd116618ea1403969",
+      "exit": 0,
+      "log": "proven/tasks/consensus-core/evidence/SMOKE.sim42a.log",
+      "at": "2026-12-11T11:12:21.096Z",
+      "duration_ms": 424,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
+    },
+    {
+      "id": "SMOKE.sim42b",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "d844c855afe47479fc5bb4bbd116618ea1403969",
+      "exit": 0,
+      "log": "proven/tasks/consensus-core/evidence/SMOKE.sim42b.log",
+      "at": "2026-12-11T11:12:21.798Z",
+      "duration_ms": 242,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
     }
   ],
   "base": {
