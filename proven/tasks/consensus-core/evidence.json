@@ -183,8 +183,8 @@
     "approval": "mandate r7"
   },
   "candidate": {
-    "commit": "cc9cb27265fa1af52c7a4098347b8360c1005618",
-    "tree": "478472dc277944f260238d5872ce4a2165f10156"
+    "commit": "2a2ad219c87c2b255fb78c5d24e684d1eba0988f",
+    "tree": "f1b83f744c236ec73c86d2fb162455b7f1db639a"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",

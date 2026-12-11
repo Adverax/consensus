@@ -10,7 +10,8 @@ Contract: `goal.md` revision 4, approval/source mandate r7, issue rule, contract
 Project profile revision / architecture baseline: r9 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r15 (sha256 df05a9d3…b8e9; ratified Q-078); threat model r9 (sha256 4d1aa15f…645b); skeleton.md §Proposed task sequence row 4, §Test strategy; ADR-0002 r4, ADR-0003 r2; plan §Carried checks (RAT-12 row)
 Base commit: 906e990a199e2fe89fab032ffc78699471143998 (`main` at delivery start; code outside `proven/` = 4fdff55)
-Candidate: cc9cb27265fa1af52c7a4098347b8360c1005618 (commit cc9cb27, branch `factory/consensus-core`; code = base + 1253b92 + eb4a13a + cc9cb27; later commits 9f4c400, 257bdf4 and the records commits change only `proven/`)
+Candidate: 2a2ad21 (branch `factory/consensus-core`; code = base + 1253b92 + eb4a13a + cc9cb27 + 2a2ad21; 2a2ad21 adds only `internal/sim/risk21_test.go` (CR1-01); the other commits after cc9cb27 change only `proven/`)
+Previous candidate: cc9cb27 (session 2)
 Machine record: `evidence.json` (candidate cc9cb27 set in session 2; items of candidate eb4a13a dropped: C.test, C.check, C.demo (covered by REG.test-race, REG.static and the demo-smoke step), C.seed1328081 (diagnostic, CR1-01), PRE.ac16-base-runtime (fail-before evidence, CR1-02); their logs stay)
 Candidate identity exclusions: only `proven/`
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/consensus-core` (from `main` 906e990; `main` 1b81d29 merged in 257bdf4 and `main` d89f1f8 merged in ae4160c, `proven/` only)
