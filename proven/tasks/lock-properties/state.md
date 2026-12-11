@@ -1,6 +1,7 @@
 # Task state: lock-properties
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session, 2026-12-11)
 Previous status: ready (issue session, 2026-12-11)
 Previous status: planned (plan, factory readiness)
 Last updated: 2026-12-11 (delivery session, `/proven:deliver lock-properties --factory`)

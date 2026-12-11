@@ -219,7 +219,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 2 | message-validation | Message validation and wire v1 | done |
 | 3 | sim-faults | Simulation faults, GST, sim disk, crash hooks | done |
 | 4 | consensus-core | Consensus core: Algorithm 1, locks, timeouts, rotation | done |
-| 5 | lock-properties | Lock properties and adversarial schedules | in-progress |
+| 5 | lock-properties | Lock properties and adversarial schedules | done |
 | 6 | chain-commit | Chain and commit certificates | planned |
 | 7 | kv-app | Key-value application | planned |
 | 8 | mempool | Mempool | planned |
