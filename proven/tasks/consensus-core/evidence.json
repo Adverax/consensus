@@ -51,66 +51,6 @@
       "log_sha256": "d00823b8be6546318ac9797e827bbb5f053813e7f1fa526c0a252843632c5dac"
     },
     {
-      "id": "C.test",
-      "kind": "check",
-      "command": "go test -race -count=1 ./...",
-      "commit": "eb4a13a23eccdde0b8b68d0f4f364ec8facc5a98",
-      "exit": 0,
-      "log": "proven/tasks/consensus-core/evidence/C.test.log",
-      "at": "2026-12-11T09:45:38.555Z",
-      "duration_ms": 36686,
-      "recorder": "proven-check",
-      "log_sha256": "004cd59acf3e26fcb31b5aada7373d73c7279f739bebc26e036201491032b4f3"
-    },
-    {
-      "id": "C.check",
-      "kind": "check",
-      "command": "make check",
-      "commit": "eb4a13a23eccdde0b8b68d0f4f364ec8facc5a98",
-      "exit": 0,
-      "log": "proven/tasks/consensus-core/evidence/C.check.log",
-      "at": "2026-12-11T09:46:19.673Z",
-      "duration_ms": 616,
-      "recorder": "proven-check",
-      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
-    },
-    {
-      "id": "C.seed1328081",
-      "kind": "check",
-      "command": "go run -buildvcs=true ./cmd/sim -seed 1328081",
-      "commit": "eb4a13a23eccdde0b8b68d0f4f364ec8facc5a98",
-      "exit": 1,
-      "log": "proven/tasks/consensus-core/evidence/C.seed1328081.log",
-      "at": "2026-12-11T09:46:46.943Z",
-      "duration_ms": 5275,
-      "recorder": "proven-check",
-      "log_sha256": "6f32c9f38fdbe9ba8c458b2e192f9d3480833fc8f7d2bbe193fa80b17de6a989"
-    },
-    {
-      "id": "C.demo",
-      "kind": "check",
-      "command": "make demo-smoke",
-      "commit": "eb4a13a23eccdde0b8b68d0f4f364ec8facc5a98",
-      "exit": 0,
-      "log": "proven/tasks/consensus-core/evidence/C.demo.log",
-      "at": "2026-12-11T09:47:04.405Z",
-      "duration_ms": 9090,
-      "recorder": "proven-check",
-      "log_sha256": "7cf471f95cc5ebf33fc124512cb7f85bae2994fc0d0317b1dcc4ffec8a4ca808"
-    },
-    {
-      "id": "PRE.ac16-base-runtime",
-      "kind": "check",
-      "command": "go test -race -count=3 -v -run TestAC16 ./internal/runtime/",
-      "manifest": "sha256:defb0098ce666dab346fb0cf4b8c3de53d7b27f3d292019fb7880eb1d8b9ff1e",
-      "exit": 1,
-      "log": "proven/tasks/consensus-core/evidence/PRE.ac16-base-runtime.log",
-      "at": "2026-12-11T09:58:06.428Z",
-      "duration_ms": 31620,
-      "recorder": "proven-check",
-      "log_sha256": "a4150726f149988b4d9dd09e5fb00e662d7e83c3c35cbc8c86cb997f3ee7e35e"
-    },
-    {
       "id": "C.ac16",
       "kind": "check",
       "command": "go test -race -count=3 -v -run TestAC16 ./internal/runtime/",
@@ -243,8 +183,8 @@
     "approval": "mandate r7"
   },
   "candidate": {
-    "commit": "eb4a13a23eccdde0b8b68d0f4f364ec8facc5a98",
-    "tree": "a0f7861be535ab77500531540555f0df8faf6540"
+    "commit": "cc9cb27265fa1af52c7a4098347b8360c1005618",
+    "tree": "478472dc277944f260238d5872ce4a2165f10156"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",
