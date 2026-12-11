@@ -10,7 +10,7 @@ Test names start with the line numbers of Algorithm 1. Each named test exists an
 |---|---|---|
 | 11–21 | `rules.go` `startRound`; `consensus.go` `Proposer`, `Config.timeout` | `TestL11to21_AC01a_ProposerRotation`, `TestL11to21_AC01b_StartRoundBySkip`, `TestL11to21_StartRound`, `TestInv9_AC02_TimeoutOfEachStepAndRound` |
 | 22–27 | `rules.go` `prevoteRule` (`validRound` = −1) | `TestL22to27_AC03_PrevoteRule`, `TestL26_InvalidProposalGivesNilPrevote` |
-| 28–33 | `rules.go` `prevoteRule` (0 ≤ `validRound` < round) | `TestL28to33_AC04_PrevoteRuleWithValidRound`, `TestL28to33_AC04c_RestoredLockAtValidRound` |
+| 28–33 | `rules.go` `prevoteRule` (0 ≤ `validRound` < round) | `TestL28to33_AC04_PrevoteRuleWithValidRound` (sub-cases `i_2f1_prevotes_in_vr_not_all_for_v` and `j_2f1_prevotes_in_vr_all_for_w`: 2f+1 prevotes in the valid round that are not all for the proposed block give no action), `TestL28to33_AC04c_RestoredLockAtValidRound` |
 | 34–35 | `rules.go` `prevoteTimeoutRule` | `TestL34to35_AC05_PrevoteTimeout`, `TestL36_TwoFPrevotesGiveNoPrecommit` |
 | 36–43 | `rules.go` `lockRule` | `TestL36to43_AC06_LockRule`, `TestL36_LockAndPrecommit` |
 | 44–46 | `rules.go` `nilPrecommitRule` | `TestL44to46_AC07_NilPrecommit` |

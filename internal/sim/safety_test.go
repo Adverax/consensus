@@ -206,8 +206,9 @@ func TestAC15a_AgreementWithDelaysCrashAndRestart(t *testing.T) {
 	if nilPrecommits == 0 {
 		t.Error("vacuous: no nil precommit is sent")
 	}
-	t.Logf("over %d seeds: %d heights committed in round >= 1, %d nil precommit sends (one per receiver), %d locks on the committed block set in a round that did not commit (RISK-09 diagnostic)",
-		len(seeds), lateHeights, nilPrecommits, lockedOffRound)
+	t.Logf("over %d seeds: %d heights committed in round >= 1; %d distinct nil-precommit frames (one per validator, height and round, rounds 0..%d; each frame is counted once, not once per receiver); "+
+		"at least %d locks on the committed block set in a round other than the commit round (lower bound: counts distinct precommit frames for the committed block only; a lock on a block that never commits is not seen) (RISK-09 diagnostic)",
+		len(seeds), lateHeights, nilPrecommits, maxScanRound, lockedOffRound)
 }
 
 func TestAC15b_PartitionGivesNoCommitAndNilPrevotes(t *testing.T) {

@@ -124,6 +124,24 @@ func TestL28to33_AC04_PrevoteRuleWithValidRound(t *testing.T) {
 		c.wantVotes("proposal", c.prop(1, 0, bv))
 		c.wantState("after", StepPrevote, 1)
 	})
+	t.Run("i_2f1_prevotes_in_vr_not_all_for_v", func(t *testing.T) {
+		c := newCore(t, 3)
+		c.toRound(1)
+		mustNone(t, "prevote for v", c.prevote(0, 0, valOf(bv)))
+		mustNone(t, "prevote for w", c.prevote(0, 1, valOf(bw)))
+		mustNone(t, "prevote for nil", c.prevote(0, 2, nilV))
+		mustNone(t, "proposal", c.prop(1, 0, bv)) // 2f+1 prevotes in vr, but only one for id(v)
+		c.wantState("after", StepPropose, 1)
+		c.wantNoLocks("after")
+	})
+	t.Run("j_2f1_prevotes_in_vr_all_for_w", func(t *testing.T) {
+		c := newCore(t, 3)
+		c.toRound(1)
+		early(c, 0, bw)
+		mustNone(t, "proposal", c.prop(1, 0, bv)) // 2f+1 prevotes in vr, all for id(w) != id(v)
+		c.wantState("after", StepPropose, 1)
+		c.wantNoLocks("after")
+	})
 }
 
 // AC-05: lines 34-35 and 47-48, "for the first time".
