@@ -76,9 +76,9 @@ Baseline failures: none (BASE, BASE.check, BASE.sim42 exit 0). Not run: none of 
 Contract review rounds 1–5 in `review.md` §Contract review (round 5 PASS on r5). Code review rounds 1–3 in `review.md` §Code review: round 1 CHANGES_REQUIRED (1 major), round 2 CHANGES_REQUIRED (1 major), round 3 PASS on 6ca5207. Open notes: LP-R3-01 (text only, not changed). Minimality: only test files, corpus files, the C-04 hook and the note; no core change; no dependency.
 
 ## Checkpoints and recovery
-Contract records committed on `main` (8db0add). Delivery branch `factory/lock-properties` created at 8db0add.
+Contract records committed on `main` (8db0add). Delivery branch `factory/lock-properties` created at 8db0add. Done records 538ece1 on the branch. Merged into local `main` by the integrator: merge commit 1dbef56 (no conflict; code on `main` = candidate 6ca5207). Smoke set on `main` (SMOKE.build, SMOKE.vet, SMOKE.sim42a/b digest e251557a…756a8a, SMOKE.demo): all exit 0, commit 2ae65a3; the named sim scenarios S-F1..S-F6 do not exist yet (byzantine-nodes). `proven-check project` PASS (3 warn, old tasks before the check baseline); done gate PASS on `main`. Not pushed. The branch `factory/lock-properties` is kept.
 
 ## Blockers and next action
-No blocker. Next: done gate, merge into `main` by the integrator, smoke set on `main`. Owner items at the M2 checkpoint: OQ-43, OQ-44, OQ-45 (RAT-37..RAT-44).
+No blocker. Next: the M2 checkpoint (factory stops; owner core review of consensus-core and lock-properties, Q-065). Owner items at the M2 checkpoint: OQ-43, OQ-44, OQ-45 (RAT-37..RAT-44).
 
 Resume: `/proven:deliver lock-properties --factory` (driver) or `/proven:deliver lock-properties` from a new Opus session in the specified checkout.
