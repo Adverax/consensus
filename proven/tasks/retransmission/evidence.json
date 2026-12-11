@@ -250,6 +250,18 @@
       "duration_ms": 7597,
       "recorder": "proven-check",
       "log_sha256": "203163c7554cbe0f7ee9f8f58bd4124bc892438701b85107c56e05aa68c3c077"
+    },
+    {
+      "id": "C.ac08x50",
+      "kind": "check",
+      "command": "go test -race -count=50 -run TestRT_AC08_RuntimeRetransmitsOverTCP ./internal/runtime/",
+      "commit": "da5f0cb673f0b25f0ef77c2e20d47887f88f0f67",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.ac08x50.log",
+      "at": "2026-12-11T23:26:16.142Z",
+      "duration_ms": 63341,
+      "recorder": "proven-check",
+      "log_sha256": "021eac6f948e1b941659ad464bbaf5b5c34b5ae5f702d1552557f2d658ce2991"
     }
   ],
   "base": {
