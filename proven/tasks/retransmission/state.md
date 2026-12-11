@@ -14,7 +14,9 @@ Contract: `goal.md` revision 5, ready; approval: mandate r10, issue rule, contra
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r17 (C2 §Retransmission, C1 `KnownVotes`, inv. 4; no change); ADR-0007 r4 (L1, L2); threat model r10 (T-04, T-09); skeleton.md §Test strategy "Liveness non-vacuity"; `proven/plan.md` §Carried checks (vote-conflicts → retransmission, RAT-80 (1))
 Base commit for delivery: e38a52d (code outside `proven/` = vote-conflicts merge 9654dc1)
-Candidate: none
+Candidate: a254fe2 (code commits 54b8b5d, 5d837fe, a254fe2; evidence commit 97b84ce)
+Integrator round 1 (proven:integrator, model pending (driver)): changed paths `internal/node/{node.go,node_test.go,ingress_test.go,retransmit_test.go,retransmit_split_test.go}`, `internal/sim/{sim.go,retransmit_test.go,forkcheck_test.go}`, `internal/runtime/{runtime.go (comment only),retransmit_test.go}`. Worktree `bin/rt-base` (detached e38a52d, temporary, clean). Results (all exit 0, `evidence.json`): BASE, BASE.c05, BASE.quick, BASE.full on e38a52d; C.race, C.check, C.c05, C.quick, C.full, C.diff, C.contracts, C.fuzz on a254fe2. C-05: 22 seeds, no fork at base or candidate. AC-09 (`evidence/ac09.md`): quick 2.84 s → 2.78 s, full 2.27 s → 2.12 s, events equal (ratio 1.000). AC-12: M1..M7 killed (`evidence/mutants.md`). AC-10: `evidence/ac10-changed-tests.md`. Added test time about 10 s (C-05 6.7 s). Note: `internal/sim` race time about 78 s → 173 s (existing time-limited runs now process ticks).
+Next: full regression run (`proven-check regress retransmission`, foreground, factory rule), then review gate and independent review.
 Dependencies: sim-faults, consensus-core, vote-conflicts — all `done`
 Linked risks: RISK-12 (AC-09 measures), RISK-24 (AC-07 node-level check), RISK-29 (likelihood medium; C-05 fork check → `blocked`), RISK-21 (no change; block-sync), RISK-28 (no change; client-api)
 Open questions: none. Parked by: none.

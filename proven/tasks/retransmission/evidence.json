@@ -153,5 +153,9 @@
   "contract": {
     "revision": 5,
     "approval": "mandate r10, issue rule, contract review round 4"
+  },
+  "candidate": {
+    "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+    "tree": "6de2ddd77fb687b82dc82b36e22764378fb33774"
   }
 }
