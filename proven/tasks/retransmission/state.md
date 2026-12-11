@@ -1,9 +1,13 @@
 # Task state: retransmission
 
-Status: ready
-Previous status: planned (plan; M4 after vote-conflicts)
-Last updated: 2026-12-11 (factory issue session, `/proven:elicit retransmission --factory`)
-Branch: none yet (issue session on `main` at e38a52d)
+Status: in-progress
+Previous status: ready (issue session); planned (plan; M4 after vote-conflicts)
+Last updated: 2026-12-11 (factory delivery session, `/proven:deliver retransmission --factory`)
+Branch: `factory/retransmission` from `main` 560b841 (code = e38a52d; 560b841 adds only `proven/` records)
+Model confirmation: this session `pending (driver)`. Previous session (issue, driver record `proven/factory/sessions/fd6a0292-4328-465e-a9d4-36f05a3fe244.json`): coordinator ok, all subagents ok (opus reviewers).
+Design: no architect session. The contract fixes the design (A-01..A-08, §Interface contracts); the internal Go names are delegated to the implementer. The current architecture is sufficient (ADR-0002 one node code path, ADR-0007 r4 L1/L2); no new ADR. Interface contract: no external boundary changes (goal §Interface contracts); internal Go interfaces are mandate decisions RAT-82, RAT-83.
+Work plan: sequential, one `proven:integrator` in this checkout (owner of all code paths: `internal/node`, `internal/sim`, `internal/runtime`). Temporary base worktree `bin/rt-base` at e38a52d (baseline run, C-05 base evidence, AC-09 base measurement; never committed). Reason for no parallel work: one node change that the sim, runtime and test work all depend on.
+Machine record: `evidence.json` base e38a52d, contract 5.
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
 Contract: `goal.md` revision 5, ready; approval: mandate r10, issue rule, contract review round 4 (PASS on r4; r5 = r4 plus the round 4 minor remedies only); `review.md`. The owner approved the mandate, not this contract.

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "retransmission",
+  "evidence": [],
+  "base": {
+    "commit": "e38a52da04ca5c94bd0858009e61e70385343504"
+  },
+  "contract": {
+    "revision": 5,
+    "approval": "mandate r10, issue rule, contract review round 4"
+  }
+}

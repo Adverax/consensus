@@ -19,7 +19,7 @@ Parked by: `OQ-` IDs, or `-`.
 | kv-app | M3 | F-07; S-05 | chain-commit | done | - |
 | mempool | M3 | F-08; S-05 | kv-app | done | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | done | - |
-| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | ready | - |
+| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | in-progress | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | planned | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | planned | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | planned | - |

@@ -224,7 +224,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 7 | kv-app | Key-value application | done |
 | 8 | mempool | Mempool | done |
 | 9a | vote-conflicts | Conflicting votes count for the quorum of their value (C1 revision, RISK-24, owner Q-089) | done |
-| 9 | retransmission | Retransmission | ready |
+| 9 | retransmission | Retransmission | in-progress |
 | 10 | wal-signguard | WAL and sign guard | planned |
 | 11 | evidence | Equivocation detection and Evidence | planned |
 | 12 | tcp-transport | TCP transport | planned |
