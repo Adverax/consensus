@@ -3,9 +3,9 @@
   "plugin_version": "3.15.0",
   "session": "elicit",
   "task": "kv-app",
-  "status": "parked",
+  "status": "ready",
   "candidate": null,
-  "owner_queue": ["OQ-48"],
-  "ratification": [],
-  "reason": "The key-value task needs a new read-only operation of the application port, which the frozen node contract C2 does not name; only the owner can change a frozen contract."
+  "owner_queue": [],
+  "ratification": ["RAT-50", "RAT-51", "RAT-52", "RAT-53", "RAT-54", "RAT-55", "RAT-56", "RAT-57", "RAT-58"],
+  "reason": "The key-value task contract is issued under the mandate with the node contract change that the owner approved; the independent review passed."
 }

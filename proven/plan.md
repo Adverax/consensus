@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-11, kv-app issue session (parked, OQ-48)
+Last updated: 2026-12-11, kv-app issue session (ready, goal r4)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -16,7 +16,7 @@ Parked by: `OQ-` IDs, or `-`.
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | done | - |
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | done | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | done | - |
-| kv-app | M3 | F-07; S-05 | chain-commit | planned | - |
+| kv-app | M3 | F-07; S-05 | chain-commit | ready | - |
 | mempool | M3 | F-08; S-05 | kv-app | planned | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | planned | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | planned | - |
@@ -42,12 +42,16 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | T-01 / S-F4 simulation check: a Byzantine validator sends messages with bad signatures; the honest core gets no input from them and the honest state does not change | message-validation (goal r4, non-goals) | byzantine-nodes | threat model T-01; profile S-F4; RAT-17 |
 | T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
 | The C2 revision with read-only `App.Execute(block)` and `App.Get(key)` (the behavior change of the frozen C2 is approved by the owner, Q-094); `Valid` and `GetValue` use `Execute` (C10) | kv-app (OQ-48) | kv-app; `Get` used by client-api | C2, C10, RISK-26 |
+| `GetValue` with transactions: the proposer puts only transactions that `App.Execute` accepts into the block, so `Execute` of the proposed block gives no error (C2 r16 item 3 gives no error path for `GetValue`); no panic and no zero StateHash; the A-01 limit of 1000 transactions per block | kv-app (goal r4, review KV-CR-05) | mempool | C2 r16 item 3; kv-app/A-01; RAT-58 |
+| T-11 simulation check: a Byzantine proposer sends blocks with a wrong StateHash and with an invalid transaction; the honest nodes prevote nil, commit no such block, and keep equal state hashes | kv-app (goal r4, review KV-CR-09) | byzantine-nodes | threat model T-11 ("sim with an invalid-proposal variant"); RAT-58 |
+| The final MaxFrameSize holds the largest block that kv-app/A-01 permits (1000 transactions of up to 1095 bytes each, about 1.1 MB, plus header and LastCommit) | kv-app (goal r4, review KV-CR-24) | tcp-transport | C4; kv-app/A-01; RAT-58 |
 | The RISK-24 schedule (`TestLP_AC03c_ConflictingByzantinePrevoteSafety`, lock-properties) must decide after the C1 revision (the behavior change of the frozen C1 inv. 4 is approved by the owner, Q-089; the contract details stay in the delegated authority); Agreement and the lock lemma still hold; the design gets an independent design review before code | lock-properties (RISK-24, owner Q-089) | vote-conflicts | RISK-24, C1 inv. 4 |
 | The runtime `-block-interval` pause (the node does not read frames for the interval after a commit) does not break rounds once timeout handlers change state | walking skeleton (RAT-12, owner note at ratification Q-078) | consensus-core | RAT-12, C1 inv. 9 (taken: consensus-core goal r4 R-12, AC-16, A-07, RAT-34) |
 | `Valid` executes the block transactions and compares the block StateHash with the application state hash after the execution (C10 "execute before propose; `Valid` executes again and compares"); chain-commit kept the compare with the stub state hash (A-02). If the execution needs a change of the C2 `App` port text, park it (frozen contract; RISK-26) | chain-commit (goal r4, A-02) | kv-app | C10 `Valid`; chain-commit/A-02; RAT-46, RAT-49; RISK-26 |
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
 
 ## Change history
+- 2026-12-11 — kv-app `ready` (goal r4, issued under the mandate; contract review round 2 PASS; C2 r16 per Q-094; RAT-50..RAT-58); carried checks kv-app → mempool, byzantine-nodes, tcp-transport (RAT-58); no sequence or dependency change.
 - 2026-12-11 — OQ-48 answered (Q-094): kv-app `planned` again; its contract is issued again with the C2 revision (`App.Execute`, `App.Get`) approved by the owner.
 - 2026-12-11 — kv-app `parked` (OQ-48): the carried check RAT-49 shows that the C10 execution needs an `App` operation that the frozen C2 text does not name (RISK-26 occurred; mandate stop condition); goal r1 draft. mempool, block-sync, invariants and client-api depend on kv-app (directly or through mempool); the next tasks that can start are in M4 (vote-conflicts, then wal-signguard; retransmission after vote-conflicts). No sequence or dependency change.
 - 2026-12-11 — chain-commit `done` (candidate a4fd09b, code review round 1 PASS, full regression pass; ratification OQ-47, deferred to the release by Q-088); no sequence or dependency change.

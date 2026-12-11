@@ -1,6 +1,6 @@
 # Shared interface contracts (v1)
 
-Status: accepted — revision 15 = revision 14 plus the new section "C11. Disk port (revision 15)"; no change of C1–C10; coordinator under the factory mandate (profile r6), task sim-faults (goal r5, C-06), design by `proven:architect`, RAT-27 (first written as RAT-26; renumbered for an ID collision with `main`), 2026-12-10, pending owner ratification. Revision 14: accepted (mandate) — revision 13 plus the exact body layouts of `Tx`, `BlockRequest` and `BlockResponse` (section "Body layouts (revision 14)"); coordinator under the factory mandate (profile r5), task message-validation, RAT-13..RAT-16, 2026-12-10, pending owner ratification. Revision 13: accepted (delegated) — revision 12 (RAT-11, pending ratification) plus two clarifications found in slice S3 (section "Clarifications (revision 13)"); coordinator under the standing delegation (Q-024), RAT-12, 2026-12-10, pending owner ratification; revisions 12–15 ratified by the owner (Q-078, 2026-12-11)
+Status: accepted — revision 16 = revision 15 plus the C2 `App` port change of section "C2 App port (revision 16)": two read-only operations `App.Execute(block)` and `App.Get(key)`; the behavior change of the frozen C2 is approved by the owner (Q-094, answer to OQ-48; RISK-26); the exact text and Go form are accepted (mandate) by the coordinator under the factory mandate (profile r10), task kv-app (goal r4), RAT-50, 2026-12-11, pending owner ratification; no other change of C1–C11. Revision 15: accepted — revision 14 plus the new section "C11. Disk port (revision 15)"; no change of C1–C10; coordinator under the factory mandate (profile r6), task sim-faults (goal r5, C-06), design by `proven:architect`, RAT-27 (first written as RAT-26; renumbered for an ID collision with `main`), 2026-12-10, pending owner ratification. Revision 14: accepted (mandate) — revision 13 plus the exact body layouts of `Tx`, `BlockRequest` and `BlockResponse` (section "Body layouts (revision 14)"); coordinator under the factory mandate (profile r5), task message-validation, RAT-13..RAT-16, 2026-12-10, pending owner ratification. Revision 13: accepted (delegated) — revision 12 (RAT-11, pending ratification) plus two clarifications found in slice S3 (section "Clarifications (revision 13)"); coordinator under the standing delegation (Q-024), RAT-12, 2026-12-10, pending owner ratification; revisions 12–15 ratified by the owner (Q-078, 2026-12-11)
 Date: 2026-12-09
 Profile revision: r2 (approved); the commit certificate wording "same height and round" goes into r3 (pending owner approval, OQ-29); this contract is accepted only together with r3. Related ADRs: ADR-0002, ADR-0004, ADR-0007 (revision 4), ADR-0005 (revision 9), ADR-0006 (revision 6), ADR-0008 (revision 2), ADR-0003 (revision 2).
 Rule: this file is the one authority for the contracts below. The walking skeleton freezes C1, C2, C3, C4 and C10. Later tasks give exact field lists in their contracts.
@@ -57,9 +57,24 @@ Invariants:
 | `Clock.Now()` | For logs only. Virtual time in the sim. |
 | `WAL.Persist(intent)`, `Load(h)`, `Segments()`, `CleanTemps()`, `DropBelow(h)` | C5. `Persist` writes all of segment `intent.H` (the recorded intents of H, which include this intent as the last one) (R6-05) by atomic file replacement (C5 `WriteAtomic`). The intent is durable only when `Persist` returns nil. Each write makes a new file; no write goes into a file that was already written. Fault model: process crashes and power loss are covered, if the disk and the OS honor fsync and directory fsync and do not falsely report success for a directory fsync after an earlier directory fsync error; the sim disk model gives the evidence, not real hardware (RISK-16). An error of `Persist`, `Load`, `CleanTemps` or `Segments` stops the node (fail-stop). A `DropBelow` error is logged and the node continues (restart step 3 ignores old segments). |
 | `BlockStore.Append(block, commit)`, `Height()`, `LastHash()`, `Load(h)`, `CleanTemps()` | `Append` writes `blocks/<H>.blk` by the C5 atomic procedure; durable when it returns nil. Any error stops the node. |
-| `App.Apply(block)`, `App.StateHash()` | In memory. Rebuilt from the block store at start. |
+| `App.Apply(block)`, `App.StateHash()`, `App.Execute(block)`, `App.Get(key)` | In memory. Rebuilt from the block store at start. `Execute` and `Get` do not change the state (revision 16; see "C2 App port (revision 16)"). |
 | `Signer.Sign(signBytes)` | ed25519 is deterministic: the same bytes give the same signature. |
 | Node methods `Start`, `OnMessage(from, conn, frame)`, `OnTimer`, `SubmitTx`, `Query` | One goroutine only. Each call pushes to the input queue Q, then processes Q until it is empty. `from` is the peer index for frames on an outbound connection that the node dialed, and `unknown` for frames on an inbound connection; `conn` identifies the connection for a reply. The sim gives the same values (R2-01). |
+
+### C2 App port (revision 16; owner Q-094; task kv-app)
+```go
+type App interface {
+	Apply(b types.Block) error                 // commit path step 3; restart step 2 (replay)
+	StateHash() types.Hash                     // state hash of the current state
+	Execute(b types.Block) (types.Hash, error) // no state change
+	Get(key []byte) (value []byte, ok bool)    // no state change
+}
+```
+1. `Execute(b)` returns the state hash after the transactions of `b`, in list order, on the current state, or an error if `b` is invalid for the application (the kv-app task gives the application rules). It does not change the state. It is deterministic: the same state and the same block give the same result.
+2. If `Execute(b)` returns `(h, nil)`, then after `Apply(b)` returns nil, `StateHash()` = h.
+3. `GetValue` sets the StateHash of the proposed block to the hash that `Execute` gives for the block with its transaction list (`Execute` does not read the StateHash field). `Valid(b)` is false if `Execute(b)` returns an error or if b.StateHash ≠ the hash that `Execute(b)` returns (C10 StateHash: "execute before propose; `Valid` executes again and compares").
+4. `Get(key)` returns the value of `key` in the current state and `ok` = true, or `ok` = false if the state has no such key. It does not change the state. The node calls it only on its goroutine, through `Query` (C6 `GET /kv/{key}`).
+5. Not changed: the commit path, the restart steps, the sync acceptance rules, the earlier rules of `Apply` and `StateHash` (item 2 only relates `Execute` to them), C1, C3, C4, C10.
 
 Current height (after `Start`): h = `BlockStore.Height()+1` = `core.Height()`.
 
