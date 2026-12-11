@@ -180,7 +180,7 @@ type Machine struct {
 	precommitTimeoutSet bool
 
 	proposals map[types.Round]*proposalEntry
-	votes     map[voteKey]types.SignedVote
+	votes     map[voteKey][]types.SignedVote // in store order
 
 	// Round skip (lines 55-56): the distinct validators with a stored message
 	// of each round, and the highest round that has f+1 of them.
@@ -252,19 +252,23 @@ func Proposer(vs types.ValidatorSet, h types.Height, r types.Round) types.Valida
 	return types.ValidatorIndex((uint64(h-1)%n + uint64(r)%n) % n)
 }
 
-// KnownVotes returns the votes of the current height, rounds 0..current round,
-// own votes and nil votes included, in order of round, kind and validator index.
+// KnownVotes returns the stored votes of the current height, rounds 0..current
+// round, with the stored conflicting votes, own votes and nil votes included, in
+// order of round, kind, validator index, then store order (C1 inv. 4).
 func (m *Machine) KnownVotes() []types.SignedVote {
-	var out []types.SignedVote
-	for k, v := range m.votes {
+	keys := make([]voteKey, 0, len(m.votes))
+	for k := range m.votes {
 		if k.round <= m.round {
-			out = append(out, v)
+			keys = append(keys, k)
 		}
 	}
-	slices.SortFunc(out, func(a, b types.SignedVote) int {
-		x, y := a.Vote, b.Vote
-		return cmp.Or(cmp.Compare(x.Round, y.Round), cmp.Compare(x.Kind, y.Kind), cmp.Compare(x.Validator, y.Validator))
+	slices.SortFunc(keys, func(a, b voteKey) int {
+		return cmp.Or(cmp.Compare(a.round, b.round), cmp.Compare(a.kind, b.kind), cmp.Compare(a.validator, b.validator))
 	})
+	var out []types.SignedVote
+	for _, k := range keys {
+		out = append(out, m.votes[k]...)
+	}
 	return out
 }
 
@@ -315,7 +319,7 @@ func (m *Machine) resetHeight(h types.Height) {
 	m.h, m.decided = h, false
 	m.lockRuleRun, m.prevoteTimeoutSet, m.precommitTimeoutSet = false, false, false
 	m.proposals = map[types.Round]*proposalEntry{}
-	m.votes = map[voteKey]types.SignedVote{}
+	m.votes = map[voteKey][]types.SignedVote{}
 	m.senders = map[roundValidator]struct{}{}
 	m.senderCount = map[types.Round]int{}
 	m.skipTo = types.NoRound
@@ -341,7 +345,11 @@ func (m *Machine) acceptProposal(in ProposalIn) bool {
 	return true
 }
 
-// acceptVote keeps the first vote of each validator per (round, kind): C1 inv. 4.
+// acceptVote stores a vote by (round, kind, validator, value): C1 inv. 4. A
+// vote with the identity of a stored vote is a duplicate, whatever its signature
+// bytes. A conflicting vote (the validator has a stored vote of the same round
+// and kind for another value) is stored only if f+1 other validators already
+// have a stored vote for its value; this bounds the stored votes of a validator.
 func (m *Machine) acceptVote(sv types.SignedVote) bool {
 	v := sv.Vote
 	if m.h == 0 || m.decided || v.Height != m.h || v.Round < 0 || v.Round > types.MaxRound ||
@@ -349,10 +357,17 @@ func (m *Machine) acceptVote(sv types.SignedVote) bool {
 		return false
 	}
 	key := voteKey{v.Round, v.Kind, v.Validator}
-	if _, dup := m.votes[key]; dup {
+	stored := m.votes[key]
+	for _, s := range stored {
+		if s.Vote.Value == v.Value {
+			return false
+		}
+	}
+	// The sender has no stored vote for this value, so the count is of others.
+	if len(stored) > 0 && m.count(v.Round, v.Kind, v.Value) < m.vs.F()+1 {
 		return false
 	}
-	m.votes[key] = sv
+	m.votes[key] = append(stored, sv)
 	m.noteSender(v.Round, v.Validator)
 	return true
 }
@@ -371,22 +386,35 @@ func (m *Machine) noteSender(r types.Round, v types.ValidatorIndex) {
 	}
 }
 
-// count returns the number of votes of a kind in round r for the value.
+// voteFor returns the stored vote of validator i of a kind in round r for the
+// value.
+func (m *Machine) voteFor(r types.Round, kind types.Kind, i int, val types.Value) (types.SignedVote, bool) {
+	for _, v := range m.votes[voteKey{r, kind, types.ValidatorIndex(i)}] {
+		if v.Vote.Value == val {
+			return v, true
+		}
+	}
+	return types.SignedVote{}, false
+}
+
+// count returns the number of different validators with a stored vote of a kind
+// in round r for the value.
 func (m *Machine) count(r types.Round, kind types.Kind, val types.Value) int {
 	n := 0
 	for i := 0; i < m.vs.N(); i++ {
-		if v, ok := m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok && v.Vote.Value == val {
+		if _, ok := m.voteFor(r, kind, i, val); ok {
 			n++
 		}
 	}
 	return n
 }
 
-// countAny returns the number of votes of a kind in round r for any value.
+// countAny returns the number of different validators with a stored vote of a
+// kind in round r.
 func (m *Machine) countAny(r types.Round, kind types.Kind) int {
 	n := 0
 	for i := 0; i < m.vs.N(); i++ {
-		if _, ok := m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok {
+		if len(m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]) > 0 {
 			n++
 		}
 	}

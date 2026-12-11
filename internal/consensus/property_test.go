@@ -130,7 +130,7 @@ func TestInv1_AC12a_Property(t *testing.T) {
 			}
 			kv := a.KnownVotes()
 			for j, v := range kv {
-				if v.Vote.Round > a.round || v.Vote.Height != a.Height() || (j > 0 && !voteBefore(kv[j-1].Vote, v.Vote)) {
+				if v.Vote.Round > a.round || v.Vote.Height != a.Height() || (j > 0 && !voteOrdered(kv[j-1].Vote, v.Vote)) {
 					t.Logf("seed %d step %d: KnownVotes order or range", s, i)
 					return false
 				}
@@ -148,33 +148,65 @@ func TestInv1_AC12a_Property(t *testing.T) {
 	}
 }
 
-func voteBefore(a, b types.Vote) bool {
+// voteOrdered is the C1 r17 order of KnownVotes: (round, kind, validator) does not decrease; two votes with the
+// same key are two stored votes of one validator, so their values differ (the store order is not checked here).
+func voteOrdered(a, b types.Vote) bool {
 	if a.Round != b.Round {
 		return a.Round < b.Round
 	}
 	if a.Kind != b.Kind {
 		return a.Kind < b.Kind
 	}
-	return a.Validator < b.Validator
+	if a.Validator != b.Validator {
+		return a.Validator < b.Validator
+	}
+	return a.Value != b.Value
 }
 
-// AC-12 (b): only the first vote of a validator in (round, kind) counts (T-05).
+// AC-12 (b), C1 r17 inv. 4: a conflicting vote of a validator in (round, kind) is stored only with f+1 = 2 other
+// validators that have a stored vote for its value (T-05). n = 4, core 3. Old form (C1 r16): only the first vote
+// counted and the second vote of validator 0 gave no action (design-note section 7, item 1).
 func TestInv4_AC12b_FirstVoteCountsOnly(t *testing.T) {
+	x, y := valOf(bv), valOf(bw)
 	for _, kind := range []types.Kind{types.KindPrevote, types.KindPrecommit} {
 		c := newCore(t, 3)
-		x, y := valOf(bv), valOf(bw)
 		c.prop(0, types.NoRound, bv)
 		c.vote(kind, 0, 0, y) // validator 0 votes for w first
-		c.vote(kind, 0, 1, x)
-		c.vote(kind, 0, 2, x) // 2 votes for v
+		c.vote(kind, 0, 1, x) // 1 other validator votes for v
 		before := c.m.snapshot()
-		mustNone(t, "second vote of validator 0 (would be the 3rd for v)", c.vote(kind, 0, 0, x))
-		mustNone(t, "second vote of validator 0 (nil)", c.vote(kind, 0, 0, nilV))
+		mustNone(t, "conflicting vote of validator 0 with 1 other supporter (f)", c.vote(kind, 0, 0, x))
 		if !reflect.DeepEqual(before, c.m.snapshot()) {
 			t.Errorf("kind %d: the state changed", kind)
 		}
-		if kv := c.m.KnownVotes(); len(kv) != 3 {
-			t.Errorf("kind %d: %d votes known, want 3", kind, len(kv))
+		if kv := c.m.KnownVotes(); len(kv) != 2 {
+			t.Errorf("kind %d: %d votes known, want 2 (the refused vote is not kept)", kind, len(kv))
+		}
+		c.vote(kind, 0, 2, x) // 2 other validators have a stored vote for v (f+1)
+		before = c.m.snapshot()
+		acts := c.vote(kind, 0, 0, x) // now stored; 3 different validators for v
+		if kind == types.KindPrevote {
+			c.wantVotes("prevote x of validator 0 with support 2", acts, precom(0, x))
+			c.wantLocks("lock v", 0, &bv, 0, &bv)
+		} else {
+			d := decidesOf(acts)
+			if len(d) != 1 {
+				t.Fatalf("precommit v of validator 0 with support 2: want Decide, got %+v", acts)
+			}
+			checkCommit(t, d[0], 0, bv, []types.ValidatorIndex{0, 1, 2})
+		}
+		if kind == types.KindPrevote && reflect.DeepEqual(before, c.m.snapshot()) {
+			t.Errorf("kind %d: the stored conflicting vote did not change the state", kind)
+		}
+		if kv := c.m.KnownVotes(); len(kv) != 4 {
+			t.Errorf("kind %d: %d votes known, want 4 (3 first votes, 1 conflicting vote)", kind, len(kv))
+		}
+		if kind == types.KindPrevote {
+			// The nil vote has no supporter: refused, no state change.
+			before = c.m.snapshot()
+			mustNone(t, "nil vote of validator 0 (no supporter)", c.vote(kind, 0, 0, nilV))
+			if !reflect.DeepEqual(before, c.m.snapshot()) || len(c.m.KnownVotes()) != 4 {
+				t.Errorf("kind %d: the nil vote changed the state", kind)
+			}
 		}
 	}
 }

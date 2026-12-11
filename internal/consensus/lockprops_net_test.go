@@ -99,9 +99,10 @@ type lpNet struct {
 	decRound1     int // decisions in a round >= 1
 	decAfterEquiv int // decisions after the Byzantine validator sent two different proposals or votes for one (h, r, kind)
 
-	// accByz are the values of the Byzantine validator that honest cores accepted (kept, by the oracle model of
-	// the accepted input) for (height, round, kind). Two values for one key: two honest cores accepted different
-	// Byzantine messages of one (h, r, kind) (LP-R1-06, T-05).
+	// accFirst is the first kept value of the Byzantine validator at each honest core for (core, height, round, kind).
+	// accByz are the distinct first values per (height, round, kind). Two values for one key: two honest cores kept
+	// different first Byzantine messages of one (h, r, kind) (LP-R1-06, T-05).
+	accFirst        map[[4]int32]types.Value
 	accByz          map[[3]int32][]types.Value
 	accEquivocated  map[types.Height]bool
 	decAfterAccEqui int // decisions at a height after two honest cores accepted different Byzantine messages of one (h, r, kind)
@@ -118,26 +119,36 @@ func newLPNet(t *testing.T, byz int, maxH types.Height, counts *lpCounts) *lpNet
 	n := &lpNet{t: t, vs: validators(4), nodes: map[int]*lpNode{}, byz: byz, maxH: maxH,
 		own: map[int][]ProposalIn{}, sent: map[lpSend]types.Value{}, seen: map[[2]int32][]types.Value{}, blocks: lpBlocks{},
 		byzVals: map[[3]int32][]types.Value{}, equivocated: map[types.Height]bool{},
-		accByz: map[[3]int32][]types.Value{}, accEquivocated: map[types.Height]bool{}}
+		accFirst: map[[4]int32]types.Value{}, accByz: map[[3]int32][]types.Value{}, accEquivocated: map[types.Height]bool{}}
 	for i := 0; i < 4; i++ {
 		if i == byz {
 			continue
 		}
 		m, _ := New(lpCfg, n.vs, types.ValidatorIndex(i), lpPorts{i}, nil)
 		o := newLPOracle(n.vs, types.ValidatorIndex(i), counts)
-		o.onAccept = n.accepted
+		o.onAccept = func(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value) {
+			n.accepted(i, h, r, kind, from, val)
+		}
 		n.nodes[i] = &lpNode{m: m, o: o}
 		n.ids = append(n.ids, i)
 	}
 	return n
 }
 
-// accepted is the oracle callback for a kept proposal or vote. It records the values of the Byzantine validator.
-func (n *lpNet) accepted(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value) {
+// accepted is the oracle callback of the honest core `core` for a kept proposal or vote. It records the FIRST
+// kept value of the Byzantine validator at each core for (height, round, kind). After C1 r17 a core can also
+// keep a conflicting Byzantine vote; that does not count here (design-note section 7, item 5): the setup and the
+// non-vacuity count need two cores with different first values.
+func (n *lpNet) accepted(core int, h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value) {
 	if int(from) != n.byz {
 		return
 	}
 	k := [3]int32{int32(h), int32(r), int32(kind)}
+	fk := [4]int32{int32(core), int32(h), int32(r), int32(kind)}
+	if _, seen := n.accFirst[fk]; seen {
+		return
+	}
+	n.accFirst[fk] = val
 	if !slices.Contains(n.accByz[k], val) {
 		n.accByz[k] = append(n.accByz[k], val)
 		if len(n.accByz[k]) >= 2 {

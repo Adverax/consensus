@@ -156,32 +156,13 @@ func TestLP_AC04a_SplitProposal(t *testing.T) {
 	}
 }
 
-// settleSafety is "All messages arrive" of AC-04 for a schedule that needs no progress: the loop
-// delivers the held messages, and up to maxFire times it retransmits (C2), delivers and fires the earliest
-// timeout. It stops when all honest cores decided height h. It does not fail if they did not.
-func (n *lpNet) settleSafety(h types.Height, maxFire int) {
-	n.t.Helper()
-	n.flush(lpAll)
-	for i := 0; i < maxFire && !n.decided(h) && n.err == nil; i++ {
-		n.retransmit()
-		n.flush(lpAll)
-		if n.decided(h) || !n.fireEarliest() {
-			break
-		}
-		n.flush(lpAll)
-	}
-	n.must()
-	if err := n.endCheck(); err != nil {
-		n.t.Fatal(err)
-	}
-}
-
-// LP-C-22 (contract review round 4): a safety schedule. The Byzantine proposer of (1, 0) sends v to core 1 (X)
+// LP-C-22 (contract review round 4) and RISK-24: the Byzantine proposer of (1, 0) sends v to core 1 (X)
 // and w to cores 2 and 3 (Y, Z); its prevote id(v) to X and its prevote id(w) to Y and Z; nil precommits.
-// X keeps the prevote id(v) and drops the relayed prevote id(w) (C1 inv. 4), so X can never hold 2f+1 prevotes
-// id(w) of round 0. Then all messages arrive with the C2 retransmission. The schedule oracles hold (Agreement,
-// no honest equivocation, the lock lemma, LP-1..LP-7). No progress is required (RISK-24); the test logs
-// whether the honest cores decide.
+// X keeps the prevote id(v) first. After C1 r17 inv. 4, X stores the relayed prevote id(w) as a conflicting
+// vote once f+1 = 2 other validators have a prevote id(w) at X, so X can hold 3 prevotes id(w) of round 0.
+// Then all messages arrive with the C2 retransmission (settle). The schedule oracles hold (Agreement, no honest
+// equivocation, the lock lemma, LP-1..LP-7), and the three honest cores decide w in round 2 (design-note
+// section 5). AC-06 of vote-conflicts.
 func TestLP_AC03c_ConflictingByzantinePrevoteSafety(t *testing.T) {
 	var counts lpCounts
 	n := newLPNet(t, 0, 1, &counts)
@@ -192,12 +173,37 @@ func TestLP_AC03c_ConflictingByzantinePrevoteSafety(t *testing.T) {
 	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, v.val), 1)
 	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, w.val), 2, 3)
 	n.byzSendAll(lpVoteIn(types.KindPrecommit, 1, 0, 0, types.Value{}), 1, 2, 3)
-	n.settleSafety(1, 400)
-	t.Logf("LP-C-22 schedule: all honest cores decided: %v; decisions %v; highest round %d; lock rounds of cores 1, 2, 3: %d %d %d; Byzantine messages kept differently by two cores: %v",
-		n.decided(1), lpRounds(n.decs), n.maxRound(),
-		n.nodes[1].m.lockedRound, n.nodes[2].m.lockedRound, n.nodes[3].m.lockedRound, n.accEquivocated[1])
+	// Setup check, as a compare of first votes (design-note section 7, item 5): the first stored Byzantine
+	// prevote of round 0 is id(v) at core 1 and id(w) at cores 2 and 3.
+	first := func(core int) types.Value {
+		return n.accFirst[[4]int32{int32(core), 1, 0, int32(types.KindPrevote)}]
+	}
+	if first(1) != v.val || first(2) != w.val || first(3) != w.val {
+		t.Fatalf("setup: first Byzantine prevotes of round 0 at cores 1, 2, 3 are %s %s %s, want id(v) id(w) id(w)",
+			lpShort(first(1)), lpShort(first(2)), lpShort(first(3)))
+	}
 	if !n.accEquivocated[1] {
-		t.Error("the schedule does not make two honest cores keep different Byzantine votes (setup wrong)")
+		t.Fatal("the schedule does not make two honest cores keep different first Byzantine votes (setup wrong)")
+	}
+	rh := n.settle(1)
+	n.wantDecisionIn(1, rh)
+	if len(n.decs) != 3 {
+		t.Fatalf("%d decisions, want 3", len(n.decs))
+	}
+	for _, d := range n.decs {
+		if d.hash != w.val.Hash || d.r != 2 {
+			t.Errorf("core %d decided %x in round %d, want block w in round 2", d.core, d.hash[:4], d.r)
+		}
+	}
+	// After the decisions the cores stay at height 1: core 1 keeps both Byzantine prevotes of round 0.
+	got := map[types.Value]bool{}
+	for _, sv := range n.nodes[1].m.KnownVotes() {
+		if x := sv.Vote; x.Validator == 0 && x.Round == 0 && x.Kind == types.KindPrevote {
+			got[x.Value] = true
+		}
+	}
+	if !got[v.val] || !got[w.val] || len(got) != 2 {
+		t.Errorf("KnownVotes of core 1 holds the Byzantine prevotes %v, want id(v) and id(w)", got)
 	}
 }
 
