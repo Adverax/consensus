@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "kv-app",
+  "evidence": [],
+  "base": {
+    "commit": "f6cdeec3ccfca3461545bb2009b4a8dd9b7a7e31"
+  },
+  "contract": {
+    "revision": 4,
+    "approval": "mandate r10"
+  }
+}
