@@ -1,0 +1,101 @@
+M1 Valid compares with StateHash() in place of Execute (internal/node/node.go, ports.Valid)
+-	state, err := p.n.d.App.Execute(b)
++	state, err := p.n.d.App.StateHash(), error(nil)
+Result: caught (on fca660a).
+FAIL TestKV_AC08_ValidExecutesTheBlock/a_valid_block
+FAIL TestKV_AC09_ThreeNodesAgree
+M2 Execute changes the state (internal/app/kv.go, KV.Execute)
+ 		return types.Hash{}, err
+ 	}
++	k.m = m
+ 	return stateHash(m), nil
+Result: caught (on fca660a).
+FAIL TestAC04_ExecuteDeterministicAndPure (internal/app)
+FAIL TestKV_AC08_ValidExecutesTheBlock/a_valid_block, b_wrong_StateHash (internal/node)
+M3 an invalid transaction is skipped, not rejected: literal skip (internal/app/kv.go, KV.next; A-06 text)
+-	txs := make([]Tx, len(b.Txs))
+-	for i, raw := range b.Txs {
+-		var err error
+-		if txs[i], err = DecodeTx(raw); err != nil {
+-			return nil, err
++	txs := make([]Tx, 0, len(b.Txs))
++	for _, raw := range b.Txs {
++		t, err := DecodeTx(raw)
++		if err != nil {
++			continue
+ 		}
++		txs = append(txs, t)
+ 	}
+Result: caught (on fca660a).
+FAIL TestAC03_ExecuteLists (15 invalid-list cases: trailing byte, key 65, op 2, truncated, empty tx at positions 1..3) (internal/app)
+FAIL TestAC06_ExecuteThenApply (internal/app)
+FAIL TestKV_AC11c_ReplayFailureStopsTheStart (internal/node)
+FAIL TestKV_AC08_ValidExecutesTheBlock/c''_trailing_byte, c''_key_of_65_bytes, c''_op_0x02 (StateHash of the state without the invalid transaction) (internal/node)
+M4 the state hash uses map order, not sorted keys (internal/app/kv.go, stateHash)
+-	for _, key := range slices.Sorted(maps.Keys(m)) {
++	_ = slices.Sorted[string]   // only to keep the import
++	for key := range m {
+Result: caught (on fca660a).
+FAIL TestAC03_ExecuteLists, TestAC04_ExecuteDeterministicAndPure, TestAC05_StateHash/c_order_of_the_transactions, TestAC06_ExecuteThenApply (internal/app)
+FAIL TestKV_AC08_ValidExecutesTheBlock (a; c x3; c' x3; c'' trailing and op 0x02; d' zero StateHash), TestKV_AC09_ThreeNodesAgree (internal/node)
+M5 Start does not replay (internal/node/node.go, Node.Start)
+-	for i := types.Height(1); i <= h; i++ {
++	for i := types.Height(1); i <= 0; i++ {
+Result: caught (on fca660a).
+FAIL TestKV_AC07b_AC11b_ReplayThenPropose, TestKV_AC11c_ReplayFailureStopsTheStart, TestKV_AC08_ValidExecutesTheBlock (internal/node)
+M6 the decoder accepts trailing bytes (internal/app/tx.go, DecodeTx)
+-	if !validKey(key) || vl > MaxValueLen || uint32(len(value)) != vl {
++	if !validKey(key) || vl > MaxValueLen || uint32(len(value)) < vl {
+ 		return Tx{}, ErrInvalidTx
+ 	}
++	value = value[:vl]
+Result: caught (on fca660a).
+FAIL TestAC01_DecodeTable, TestAC02_RoundTripAndBitFlips, FuzzDecodeTx (seed#27, seed#28), TestAC03_ExecuteLists, TestAC06_ExecuteThenApply (internal/app)
+FAIL TestKV_AC08_ValidExecutesTheBlock/c_trailing_byte, TestKV_AC11c_ReplayFailureStopsTheStart (internal/node)
+M7 the limit check permits 1001 transactions (internal/app/kv.go, KV.next)
+-	if len(b.Txs) > MaxTxsPerBlock {
++	if len(b.Txs) > MaxTxsPerBlock+1 {
+Result: caught (on fca660a).
+FAIL TestAC03_ExecuteLists/1001_transactions (internal/app)
+FAIL TestKV_AC08_ValidExecutesTheBlock/d_1001_transactions, d'_1001_transactions,_reference_StateHash_after_all (internal/node)
+M8 Get gives the internal slice (no copy) (internal/app/kv.go, KV.Get)
+-	return append([]byte{}, v...), true
++	return v, true
+Result: caught (on fca660a).
+FAIL TestAC06_ExecuteThenApply (internal/app)
+M9 GetValue uses StateHash() in place of Execute (internal/node/node.go, ports.GetValue)
+-	if b.Header.StateHash, err = p.n.d.App.Execute(b); err != nil {
++	if b.Header.StateHash, err = p.n.d.App.StateHash(), error(nil); err != nil {
+Result: caught (on fca660a).
+FAIL TestKV_AC07a_ProposalCarriesTheExecuteHash (internal/node)
+M10 Apply does not check the block (A-07) (internal/app/kv.go, KV.Apply): an invalid block gives nil and no change
+-	m, err := k.next(b)
+-	if err != nil {
+-		return err
+-	}
+-	k.m = m
+-	return nil
++	if m, _ := k.next(b); m != nil {
++		k.m = m
++	}
++	return nil
+Result: caught (on fca660a).
+FAIL TestAC03_ExecuteLists, TestAC06_ExecuteThenApply (internal/app)
+FAIL TestKV_AC11c_ReplayFailureStopsTheStart (internal/node)
+M11 the replay ignores an Apply error (A-03) (internal/node/node.go, Node.Start)
+ 		if err := n.d.App.Apply(b); err != nil {
+-			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
++			n.d.Log.Warn("ignored", "err", err)
+ 		}
+Result: caught (on fca660a).
+FAIL TestKV_AC11c_ReplayFailureStopsTheStart (internal/node)
+M12 Valid ignores the Execute error (internal/node/node.go, ports.Valid) (KV-R1-01)
+-	state, err := p.n.d.App.Execute(b)
+-	return err == nil && chain.CheckBlock(b, p.expect(p.n.Height()+1, state)) == nil
++	state, _ := p.n.d.App.Execute(b)
++	return chain.CheckBlock(b, p.expect(p.n.Height()+1, state)) == nil
+Result: caught (on fca660a).
+FAIL TestKV_AC08_ValidExecutesTheBlock/c'_trailing_byte,_zero_StateHash
+FAIL TestKV_AC08_ValidExecutesTheBlock/c'_key_of_65_bytes,_zero_StateHash
+FAIL TestKV_AC08_ValidExecutesTheBlock/c'_op_0x02,_zero_StateHash
+FAIL TestKV_AC08_ValidExecutesTheBlock/d'_1001_transactions,_zero_StateHash

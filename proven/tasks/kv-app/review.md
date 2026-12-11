@@ -42,3 +42,30 @@ Reviewer: new `proven:reviewer` (Opus), factory issue session, 2026-12-11. Verdi
 | KV-CR-24 | note | No carried check gives the largest A-01 block to tcp-transport (MaxFrameSize). | Carried check kv-app → tcp-transport (`plan.md`, RAT-58). |
 
 r4 contains only these remedies; no new requirement, AC or assumption beyond them. Contract status: `ready` (input contract 5.4 item 6).
+
+## Code review round 1 (final review of candidate cd066c76cd, code ad77bca)
+Reviewer: new `proven:reviewer` (Opus; model confirmation pending (driver)), read-only, 2026-12-11. Inputs: goal r4, contracts.md r16, ADR-0002/0003/0004/0006, threat model r9 T-11/T-21, `review-evidence.md`, `review-diff.patch` (base f6cdeec → ad77bca), evidence logs. The long checks (full regression REG.*, all 9 steps pass on 7e08bb4, same code) ran in the foreground before the review (factory mode).
+Verdict: CHANGES_REQUIRED (0 blocker, 1 major). Minimality: minimal; no dead code, no new dependency, no later-task behavior; C-01 and C-02 hold.
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| KV-R1-01 | major | R-05 / T-11 / AC-08 (c), (d): the invalid blocks carry a non-zero StateHash, and `KV.Execute` gives a zero hash with its error; a `Valid` that ignores the `Execute` error still prevotes nil, so no test fails when the T-11 application-rule check is removed. | Accepted. Remedy: AC-08 cases with a zero StateHash and with the "skip the invalid transaction" hash; record a mutant "Valid ignores the Execute error" that the tests catch. |
+| KV-R1-02 | minor | AC-10 (c) / C-04: the base-build patch and the generator command of the base digest list are not in the evidence. | Accepted. Remedy: make the base list again with a recorded patch, base commit and command. |
+| KV-R1-03 | minor | AC-12: one fixed hand-made crash/restart schedule for all 20 seeds. | Accepted. Remedy: crash and restart times vary per seed, after ≥ 3 committed heights. |
+| KV-R1-04 | note | AC-10 (b): `StateHash()` of the app checked only at the end, not after each height. | Accepted as cheap remedy: check after each decide if the sim has a decide hook; else keep (equivalent while blocks are empty). |
+| KV-R1-05 | note | AC-05 (c): the two orders can be equal. | Accepted: ≥ 2 keys and a reversed second order. |
+| KV-R1-06 | note | Mutant M3 replaces the invalid transaction, not a literal skip. | Accepted: run the literal-skip M3 again and record it. |
+| KV-R1-07 | note | `GetValue` proposes a zero StateHash on an `Execute` error. | No change: unreachable with empty lists; carried check to mempool (`plan.md`, RAT-58). |
+| KV-R1-08 | note | `Valid` clones and hashes the full state before `CheckBlock`; `publish` hashes per loop. | No change in this task: NG-07 accepts O(state) for the small v1 state; recheck when blocks carry transactions (mempool). |
+| KV-R1-09 | note | REG.test-race shows `(cached)` for 6 unrelated packages. | No change: C.race ran with `-count=1`. |
+
+## Code review round 2 (candidate d5f34fb9d6, code fca660a)
+Reviewer: new `proven:reviewer` (Opus; model confirmation pending (driver)), read-only, 2026-12-11. Inputs: goal r4, contracts.md r16, round 1 table, `review-diff.patch`, `review-diff-r2.patch` (ad77bca → fca660a, tests only), evidence logs. Full regression REG.* (9 steps) passed on fca660a before the review (factory mode).
+Verdict: PASS (0 blocker, 0 major). Minimality: minimal; one duplicate test case (KV-R2-02).
+Round 1 status: KV-R1-01 closed (c′, d′ fail with M12; c″ fail with literal-skip M3); KV-R1-03 closed (crash after k = 3..5 heights, per-seed offsets; seed 12 keeps the old schedule); KV-R1-05, KV-R1-06 closed; KV-R1-04 see KV-R2-03; KV-R1-02 see KV-R2-01; KV-R1-07..09 no change.
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| KV-R2-01 | minor | C-04 provenance: the worktree commits, the candidate worktree content, the generator commands and the reason for the changed list SHA-256 are not recorded. | Closed by coordinator inspection (read-only Git, 2026-12-11): `bin/c04-base` HEAD f6cdeec3cc, status: `M internal/app/stub.go`, `A internal/sim/zz_c04gen_test.go` (= `C.c04-base-patch`); `bin/c04-cand` HEAD fca660ab08, status: only `?? internal/sim/zz_c04gen_test.go`, no tracked diff. Commands in `runs.jsonl`: `go test -count=1 -run '^TestC04Gen$' ./internal/sim -args -c04out=…/bin/kvapp-c04/base2.txt` (and `cand2.txt`). The round 1 lists (SHA-256 9373ff08…) came from a generator that is not recorded; they are superseded, and only the round 2 lists (b438801f…, both) are evidence. |
+| KV-R2-02 | note | AC-08 case "d′ reference StateHash after all" repeats case d. | No change: harmless; a removal would change the candidate after the full regression run. |
+| KV-R2-03 | note | AC-10 (b) "the `StateHash()` of each node after each height" is checked only at the end of the run. | Closed with reasoning: the A-01 operation set has only `set` (no delete), so the key set of a state only grows; an empty final state therefore means an empty state after each height, i.e. the A-02 empty-state hash after each height; the per-height block StateHash check covers the blocks. This holds while blocks are empty (this task). No carried check: mempool AC will check states with transactions directly. |

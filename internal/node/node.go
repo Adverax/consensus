@@ -78,10 +78,12 @@ type BlockStore interface {
 	Load(h types.Height) (types.Block, types.Commit, bool)
 }
 
-// App is the replicated state machine.
+// App is the replicated state machine (C2 revision 16).
 type App interface {
-	Apply(b types.Block) error
-	StateHash() types.Hash
+	Apply(b types.Block) error                 // commit path step 3; restart step 2 (replay)
+	StateHash() types.Hash                     // state hash of the current state
+	Execute(b types.Block) (types.Hash, error) // no state change
+	Get(key []byte) (value []byte, ok bool)    // no state change
 }
 
 // Signer signs sign bytes with the validator key (ed25519, deterministic).
@@ -170,11 +172,23 @@ func (n *Node) Height() types.Height {
 	return h
 }
 
-// Start begins the node at the height after the last committed block.
+// Start begins the node at the height after the last committed block. It first
+// replays the stored blocks 1..B into the App (C2 restart step 2). An Apply
+// error or a missing block stops the node before it sends a frame; the replay
+// does not compare the StateHash (kv-app A-03).
 func (n *Node) Start() error {
 	h, err := n.d.Store.Height()
 	if err != nil {
 		return n.fail("block store height", err)
+	}
+	for i := types.Height(1); i <= h; i++ {
+		b, _, ok := n.d.Store.Load(i)
+		if !ok {
+			return n.fail("replay", fmt.Errorf("block %d is not in the store", i))
+		}
+		if err := n.d.App.Apply(b); err != nil {
+			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
+		}
 	}
 	n.q = append(n.q, consensus.StartHeight{H: h + 1})
 	return n.drain()
@@ -465,26 +479,34 @@ func (n *Node) replay(h types.Height) []consensus.Input {
 // ports are the synchronous services that the core calls.
 type ports struct{ n *Node }
 
-func (p ports) expect(h types.Height) chain.Expect {
-	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash(),
+func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
+	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: state,
 		Validators: p.n.cfg.Validators}
 }
 
 // GetValue builds the block of height h on top of the stored chain: no
-// transactions in the skeleton.
+// transactions until the mempool task. Its StateHash is the hash that
+// App.Execute gives for the block (C10: execute before propose).
 func (p ports) GetValue(h types.Height) types.Block {
 	b := types.Block{Header: types.Header{
 		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
-		TxsHash: types.TxsHash(nil), StateHash: p.n.d.App.StateHash(),
+		TxsHash: types.TxsHash(nil),
 	}}
 	if h > 1 {
 		_, c, _ := p.n.d.Store.Load(h - 1)
 		b.LastCommit = c
 		b.Header.LastCommitHash, _ = c.Hash()
 	}
+	var err error
+	if b.Header.StateHash, err = p.n.d.App.Execute(b); err != nil { // the block is then invalid for Valid
+		p.n.d.Log.Error("own block does not execute", "event", "execute_failed", "node", p.n.cfg.Self, "height", h, "err", err)
+	}
 	return b
 }
 
+// Valid is the chain check of C10 where the expected StateHash is the hash that
+// App.Execute gives for b; a block that Execute rejects is not valid.
 func (p ports) Valid(b types.Block) bool {
-	return chain.CheckBlock(b, p.expect(p.n.Height()+1)) == nil
+	state, err := p.n.d.App.Execute(b)
+	return err == nil && chain.CheckBlock(b, p.expect(p.n.Height()+1, state)) == nil
 }

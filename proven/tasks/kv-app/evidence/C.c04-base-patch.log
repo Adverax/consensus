@@ -1,0 +1,69 @@
+diff --git a/internal/app/stub.go b/internal/app/stub.go
+index c6e93dc..7b1b107 100644
+--- a/internal/app/stub.go
++++ b/internal/app/stub.go
+@@ -2,7 +2,11 @@
+ // with a fixed state hash; the kv-app task replaces it.
+ package app
+ 
+-import "github.com/adverax/consensus/internal/types"
++import (
++	"crypto/sha256"
++
++	"github.com/adverax/consensus/internal/types"
++)
+ 
+ // Stub applies nothing and always has the same state hash (task constraint C-03).
+ type Stub struct{}
+@@ -10,5 +14,7 @@ type Stub struct{}
+ // Apply accepts every block.
+ func (Stub) Apply(types.Block) error { return nil }
+ 
+-// StateHash is a fixed value.
+-func (Stub) StateHash() types.Hash { return types.HashBytes([]byte("consensus.app.stub")) }
++// StateHash is a fixed value. TEMPORARY C-04 base change: the A-02 empty-state hash.
++func (Stub) StateHash() types.Hash {
++	return types.Hash(sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0)))
++}
+diff --git a/internal/sim/zz_c04gen_test.go b/internal/sim/zz_c04gen_test.go
+new file mode 100644
+index 0000000..d88f2b5
+--- /dev/null
++++ b/internal/sim/zz_c04gen_test.go
+@@ -0,0 +1,36 @@
++package sim
++
++// TEMPORARY C-04 digest generator (never committed). With -c04out=<file> it
++// writes one line per run: seed 42, the full-mode seeds 1..1000 and the 30
++// seeds of the AC-06 fault configuration. Each line is the label, the digest
++// and the failure of the run.
++
++import (
++	"flag"
++	"fmt"
++	"os"
++	"strings"
++	"testing"
++)
++
++var c04out = flag.String("c04out", "", "file for the digest list")
++
++func TestC04Gen(t *testing.T) {
++	if *c04out == "" {
++		t.Skip("no -c04out")
++	}
++	var b strings.Builder
++	line := func(label string, r Result) {
++		fmt.Fprintf(&b, "%s %x %s\n", label, r.Digest, r.Failure)
++	}
++	line("seed42", Run(Config{Seed: 42, Scenario: ScenarioHappy, TargetHeight: 10}))
++	for s := uint64(1); s <= 1000; s++ {
++		line(fmt.Sprintf("full %d", s), Run(Config{Seed: s, Scenario: ScenarioHappy, TargetHeight: 10}))
++	}
++	for s := uint64(1); s <= 30; s++ {
++		line(fmt.Sprintf("fault %d", s), Run(Config{Seed: s, Scenario: ScenarioHappy, TargetHeight: 10, Faults: allFaults()}))
++	}
++	if err := os.WriteFile(*c04out, []byte(b.String()), 0o644); err != nil {
++		t.Fatal(err)
++	}
++}

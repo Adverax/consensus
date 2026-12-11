@@ -1,0 +1,116 @@
+diff --git a/internal/app/kv_test.go b/internal/app/kv_test.go
+index 6e06ca9..69e6cde 100644
+--- a/internal/app/kv_test.go
++++ b/internal/app/kv_test.go
+@@ -211,14 +211,19 @@ func TestAC05_StateHash(t *testing.T) {
+ 		prop := func(seed int64) bool {
+ 			rng := rand.New(rand.NewSource(seed))
+ 			kvs := map[string]string{}
+-			for range 1 + rng.Intn(10) {
++			want := 2 + rng.Intn(9) // at least 2 distinct keys
++			for len(kvs) < want {
+ 				tx := randTx(rng, 0)
+ 				kvs[string(tx.Key)] = string(tx.Value)
+ 			}
+ 			keys := slices.Collect(maps.Keys(kvs))
+ 			var hs []types.Hash
+-			for range 2 {
+-				rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
++			for pass := range 2 {
++				if pass == 0 {
++					rng.Shuffle(len(keys), func(i, j int) { keys[i], keys[j] = keys[j], keys[i] })
++				} else {
++					slices.Reverse(keys) // the second order is the reverse of the first, so the two differ
++				}
+ 				var txs [][]byte
+ 				for _, k := range keys {
+ 					txs = append(txs, set(k, kvs[k]))
+diff --git a/internal/node/kvapp_test.go b/internal/node/kvapp_test.go
+index 34cf722..0f04be2 100644
+--- a/internal/node/kvapp_test.go
++++ b/internal/node/kvapp_test.go
+@@ -303,6 +303,23 @@ func TestKV_AC08_ValidExecutesTheBlock(t *testing.T) {
+ 		many, manyState[k] = append(many, kvSet(k, "v")), "v"
+ 	}
+ 	bad := func(tx []byte) types.Block { return on([][]byte{txs[0], tx, txs[2]}, m3) }
++	// The state where the invalid transaction is skipped (a reference
++	// computation): a node that ignores the error of the execution would
++	// compare this hash, or the zero hash that the execution gives with its error.
++	_, skipped := kvTxs(m2, "a", "x", "f", "z")
++	badWith := func(tx []byte, h types.Hash) types.Block {
++		b := bad(tx)
++		b.Header.StateHash = h
++		return b
++	}
++	manyWith := func(h types.Hash) types.Block {
++		b := on(many, manyState)
++		b.Header.StateHash = h
++		return b
++	}
++	trailing := append(kvSet("e", "y"), 0)
++	key65 := kvEnc(1, bytes.Repeat([]byte("k"), 65), nil)
++	op2 := kvEnc(2, []byte("e"), nil)
+ 	cases := []struct {
+ 		name  string
+ 		block types.Block
+@@ -310,10 +327,18 @@ func TestKV_AC08_ValidExecutesTheBlock(t *testing.T) {
+ 	}{
+ 		{"a valid block", valid, true},
+ 		{"b wrong StateHash", wrongState, false},
+-		{"c trailing byte", bad(append(kvSet("e", "y"), 0)), false},
+-		{"c key of 65 bytes", bad(kvEnc(1, bytes.Repeat([]byte("k"), 65), nil)), false},
+-		{"c op 0x02", bad(kvEnc(2, []byte("e"), nil)), false},
++		{"c trailing byte", bad(trailing), false},
++		{"c key of 65 bytes", bad(key65), false},
++		{"c op 0x02", bad(op2), false},
++		{"c' trailing byte, zero StateHash", badWith(trailing, types.Hash{}), false},
++		{"c' key of 65 bytes, zero StateHash", badWith(key65, types.Hash{}), false},
++		{"c' op 0x02, zero StateHash", badWith(op2, types.Hash{}), false},
++		{"c'' trailing byte, StateHash of the state without it", badWith(trailing, kvRef(skipped)), false},
++		{"c'' key of 65 bytes, StateHash of the state without it", badWith(key65, kvRef(skipped)), false},
++		{"c'' op 0x02, StateHash of the state without it", badWith(op2, kvRef(skipped)), false},
+ 		{"d 1001 transactions", on(many, manyState), false},
++		{"d' 1001 transactions, zero StateHash", manyWith(types.Hash{}), false},
++		{"d' 1001 transactions, reference StateHash after all", manyWith(kvRef(manyState)), false},
+ 	}
+ 	for _, c := range cases {
+ 		t.Run(c.name, func(t *testing.T) {
+diff --git a/internal/sim/kvapp_test.go b/internal/sim/kvapp_test.go
+index 14fe4b1..574cfc4 100644
+--- a/internal/sim/kvapp_test.go
++++ b/internal/sim/kvapp_test.go
+@@ -51,14 +51,19 @@ func TestKV_AC10b_EmptyStateHashInHappyRuns(t *testing.T) {
+ 
+ // kvRestartFaults: every message takes 10 ms, so a height takes 30 ms (the
+ // proposal arrives 10 ms after the commit of the height before). Node 2 has
+-// committed heights 1..3 at 90 ms; it crashes at 95 ms and restarts at 96 ms,
+-// before the proposal of height 4 arrives at 100 ms. The skeleton has no block
+-// sync, so a node that loses a message of its height cannot catch up; this
+-// timing loses none.
+-func kvRestartFaults() Faults {
++// committed k heights at 30k ms. The crash and the restart times depend on the
++// seed: k = 3..5 heights, the crash 1..8 ms after the commit of height k, and
++// the restart 1 ms or more later, but before the proposal of height k+1 arrives
++// (at 30k+10 ms). The skeleton has no block sync, so a node that loses a
++// message of its height cannot catch up; these timings lose none.
++func kvRestartFaults(seed uint64) Faults {
++	k := time.Duration(3 + seed%3)
++	crash := 1 + seed*5%8 // 1..8 ms after the commit
++	down := 1 + seed*3%(9-crash)
++	at := 30*k*ms + time.Duration(crash)*ms
+ 	return Faults{
+ 		Delay: Delay{Min: 10 * ms, Max: 10 * ms}, TimeLimit: 10 * time.Second,
+-		Crashes: []Crash{{Node: 2, At: 95 * ms, Type: CrashProcess, RestartAt: 96 * ms}},
++		Crashes: []Crash{{Node: 2, At: at, Type: CrashProcess, RestartAt: at + time.Duration(down)*ms}},
+ 	}
+ }
+ 
+@@ -72,7 +77,7 @@ func TestKV_AC12_RestartAfterCommits(t *testing.T) {
+ 	for seed := uint64(1); seed <= 20; seed++ {
+ 		decides := map[int]int{}
+ 		before := -1
+-		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: kvRestartFaults()}, func(kind byte, node int, _ []byte) {
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: kvRestartFaults(seed)}, func(kind byte, node int, _ []byte) {
+ 			switch {
+ 			case kind == recDecide:
+ 				decides[node]++

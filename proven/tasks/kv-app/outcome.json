@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "kv-app",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
+  "status": "done",
+  "candidate": "d5f34fb9d6",
+  "owner_queue": ["OQ-50", "OQ-51"],
   "ratification": ["RAT-50", "RAT-51", "RAT-52", "RAT-53", "RAT-54", "RAT-55", "RAT-56", "RAT-57", "RAT-58"],
-  "reason": "The key-value task contract is issued under the mandate with the node contract change that the owner approved; the independent review passed."
+  "reason": "The key-value application is built, all its checks and the full regression run pass, and the independent review passed in round 2."
 }
