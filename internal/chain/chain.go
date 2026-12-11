@@ -1,6 +1,5 @@
-// Package chain holds the block store and the block checks. The walking
-// skeleton has an in-memory store and a minimal check; the chain-commit task
-// adds VerifyCommit and the full Valid rules, the storage task adds files.
+// Package chain holds the block store and the block checks: VerifyCommit and
+// the Valid rules of C10 (CheckBlock). The storage task adds block files.
 package chain
 
 import (
@@ -13,17 +12,47 @@ import (
 // ErrInvalidBlock is wrapped by the errors of CheckBlock.
 var ErrInvalidBlock = errors.New("chain: invalid block")
 
-// Expect holds what a block at the next height must match.
-type Expect struct {
-	ChainID   string
-	Height    types.Height
-	PrevHash  types.Hash // hash of block Height-1, or the genesis hash at height 1
-	StateHash types.Hash // application state hash after the transactions
+// VerifyCommit is the C10 VerifyCommit. It is true only if c.Height = h,
+// c.BlockHash = blockHash, c.Round is in 0..MaxRound, the entry indexes are
+// strictly ascending and each is in the set, the count is at least 2f+1, and
+// each signature is valid with the key of its index over the C3 precommit sign
+// bytes (chainID, kind 3, h, c.Round, Value = blockHash, index). It is pure
+// and does not panic.
+func VerifyCommit(vs types.ValidatorSet, chainID string, h types.Height, blockHash types.Hash, c types.Commit) bool {
+	if c.Height != h || c.BlockHash != blockHash || c.Round < 0 || c.Round > types.MaxRound ||
+		len(c.Sigs) < vs.Quorum() {
+		return false
+	}
+	for i, s := range c.Sigs { // the cheap checks come before the signatures
+		if int(s.Validator) >= vs.N() || (i > 0 && s.Validator <= c.Sigs[i-1].Validator) {
+			return false
+		}
+	}
+	for _, s := range c.Sigs {
+		key, _ := vs.Key(s.Validator)
+		sb, err := types.Vote{Kind: types.KindPrecommit, Height: h, Round: c.Round,
+			Value: types.ValueOf(blockHash), Validator: s.Validator}.SignBytes(chainID)
+		if err != nil || !types.VerifySig(key, sb, s.Sig) {
+			return false
+		}
+	}
+	return true
 }
 
-// CheckBlock is the minimal Valid of the skeleton: the header fields, and the
-// body bound to the header (TxsHash, LastCommitHash). It does not verify the
-// signatures of LastCommit (chain-commit task).
+// Expect holds what a block at the next height must match.
+type Expect struct {
+	ChainID    string
+	Height     types.Height
+	PrevHash   types.Hash // hash of block Height-1, or the genesis hash at height 1
+	StateHash  types.Hash // application state hash after the transactions
+	Validators types.ValidatorSet
+}
+
+// CheckBlock is the Valid of C10 for the next height: the header fields, the
+// body bound to the header (TxsHash, LastCommitHash), and at height 2 and
+// above VerifyCommit of LastCommit for the previous block. The StateHash is
+// compared with the application state hash (kv-app executes the transactions
+// first).
 func CheckBlock(b types.Block, e Expect) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalidBlock, what) }
 	h := b.Header
@@ -51,6 +80,9 @@ func CheckBlock(b types.Block, e Expect) error {
 	}
 	if b.LastCommit.Height != e.Height-1 || b.LastCommit.BlockHash != e.PrevHash {
 		return bad("last commit does not match the previous block")
+	}
+	if !VerifyCommit(e.Validators, e.ChainID, e.Height-1, e.PrevHash, b.LastCommit) {
+		return bad("last commit certificate")
 	}
 	return nil
 }
