@@ -1,0 +1,24 @@
+// Command simdigest prints one digest line per seed (seed 42, then 1..1000 of
+// -mode full) for the AC-12 compare. Local helper in an ignored directory.
+package main
+
+import (
+	"fmt"
+
+	"github.com/adverax/consensus/internal/sim"
+	"github.com/adverax/consensus/internal/sim/runner"
+	"github.com/adverax/consensus/internal/types"
+)
+
+const targetHeight types.Height = 10
+
+func main() {
+	cfg := sim.Config{Scenario: sim.ScenarioHappy, TargetHeight: targetHeight}
+	c := cfg
+	c.Seed = 42
+	r := sim.Run(c)
+	fmt.Printf("single seed=%d failure=%q heights=%v events=%d digest=%x\n", r.Seed, r.Failure, r.Heights, r.Events, r.Digest)
+	for _, r := range runner.Run(1, 1000, cfg) {
+		fmt.Printf("full seed=%d failure=%q heights=%v events=%d digest=%x\n", r.Seed, r.Failure, r.Heights, r.Events, r.Digest)
+	}
+}

@@ -1,0 +1,7 @@
+--- FAIL: TestVC_AC01e_Line34 (0.00s)
+    voteconflicts_test.go:149: input 4: timeoutPrevote scheduled with at most 4 different validators
+--- FAIL: TestVC_AC01f_Line47 (0.00s)
+    voteconflicts_test.go:166: input 4: timeoutPrecommit scheduled with at most 4 different validators
+FAIL
+FAIL	github.com/adverax/consensus/internal/consensus	28.385s
+FAIL

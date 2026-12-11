@@ -1,0 +1,9 @@
+--- FAIL: TestVC_AC01e_Line34 (0.00s)
+    voteconflicts_test.go:153: 4 stored votes, want 5
+--- FAIL: TestVC_AC02c_StoreConditionN7 (0.00s)
+    voteconflicts_test.go:227: after 3 supporters: [{true [221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}], want g and x
+--- FAIL: TestVC_AC03b_BoundN7 (0.01s)
+    voteconflicts_test.go:263: stored votes of validator 0: [{true [191 98 239 249 235 54 20 127 20 135 170 233 191 4 219 102 104 189 100 187 74 255 66 74 171 142 66 142 151 243 17 192]}], want g, x, y
+FAIL
+FAIL	github.com/adverax/consensus/internal/consensus	28.547s
+FAIL

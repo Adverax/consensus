@@ -1,0 +1,15 @@
+diff --git a/internal/consensus/consensus.go b/internal/consensus/consensus.go
+index f48d6af..42ea1b2 100644
+--- a/internal/consensus/consensus.go
++++ b/internal/consensus/consensus.go
+@@ -414,9 +414,7 @@ func (m *Machine) count(r types.Round, kind types.Kind, val types.Value) int {
+ func (m *Machine) countAny(r types.Round, kind types.Kind) int {
+ 	n := 0
+ 	for i := 0; i < m.vs.N(); i++ {
+-		if len(m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]) > 0 {
+-			n++
+-		}
++		n += len(m.votes[voteKey{r, kind, types.ValidatorIndex(i)}])
+ 	}
+ 	return n
+ }

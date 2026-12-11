@@ -1,0 +1,45 @@
+--- FAIL: TestLP_AC03c_ConflictingByzantinePrevoteSafety (96.52s)
+    lockprops_named_test.go:192: no decision of height 1 after 2000 timeouts (highest round 266)
+--- FAIL: TestInv4_AC12b_FirstVoteCountsOnly (0.00s)
+    property_test.go:188: prevote x of validator 0 with support 2: want 1 sends [{kind:3 r:0 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}}], got []
+--- FAIL: TestVC_AC01a_Line36 (0.00s)
+    voteconflicts_test.go:71: conflicting prevote x: want 1 sends [{kind:3 r:0 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}}], got []
+--- FAIL: TestVC_AC01b_Line49 (0.00s)
+    voteconflicts_test.go:88: want Decide x, got []
+--- FAIL: TestVC_AC01c_Line44 (0.00s)
+    voteconflicts_test.go:107: conflicting nil prevote: want 1 sends [{kind:3 r:0 val:{Present:false Hash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}], got []
+--- FAIL: TestVC_AC01d_Line28 (0.00s)
+    voteconflicts_test.go:127: proposal with valid round 0: want 1 sends [{kind:2 r:1 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}}], got []
+--- FAIL: TestVC_AC01e_Line34 (0.00s)
+    voteconflicts_test.go:153: 4 stored votes, want 5
+--- FAIL: TestVC_AC02ab_StoreCondition (0.00s)
+    voteconflicts_test.go:206: (b) stored votes of validator 0: [{true [221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}], want g and x
+--- FAIL: TestVC_AC02c_StoreConditionN7 (0.00s)
+    voteconflicts_test.go:227: after 3 supporters: [{true [221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}], want g and x
+--- FAIL: TestVC_AC03a_BoundN4 (0.00s)
+    voteconflicts_test.go:244: stored votes of validator 0: [{true [221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}], want g and x (2 = 1 + floor(3/2))
+--- FAIL: TestVC_AC03b_BoundN7 (0.01s)
+    voteconflicts_test.go:263: stored votes of validator 0: [{true [191 98 239 249 235 54 20 127 20 135 170 233 191 4 219 102 104 189 100 187 74 255 66 74 171 142 66 142 151 243 17 192]}], want g, x, y
+--- FAIL: TestVC_AC03c_BoundProperty (2.87s)
+    voteconflicts_test.go:410: largest number of stored votes of one validator in one key: n = 4: 1, n = 7: 1
+    voteconflicts_test.go:412: non-vacuity: no sequence stored a conflicting vote ([1 1])
+    voteconflicts_test.go:452: FuzzCoreSequence generator: largest number of stored votes of one validator in one key: 1
+    voteconflicts_test.go:454: non-vacuity: no FuzzCoreSequence input stored a conflicting vote (1)
+--- FAIL: TestVC_AC04a_DuplicateIdentity (0.00s)
+    voteconflicts_test.go:469: setup: stored votes of validator 0: [{true [221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}]
+--- FAIL: TestVC_AC05_KnownVotesOrder (0.01s)
+    voteconflicts_test.go:552: KnownVotes
+         got [{r:0 kind:2 from:0 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}} {r:0 kind:2 from:1 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:0 kind:2 from:2 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:0 kind:2 from:3 val:{Present:false Hash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}} {r:0 kind:3 from:2 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}} {r:0 kind:3 from:3 val:{Present:false Hash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}} {r:1 kind:2 from:1 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}} {r:1 kind:2 from:2 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:1 kind:2 from:3 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:1 kind:3 from:3 val:{Present:false Hash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}]
+        want [{r:0 kind:2 from:0 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}} {r:0 kind:2 from:0 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:0 kind:2 from:1 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:0 kind:2 from:2 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:0 kind:2 from:3 val:{Present:false Hash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}} {r:0 kind:3 from:2 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}} {r:0 kind:3 from:3 val:{Present:false Hash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}} {r:1 kind:2 from:1 val:{Present:true Hash:[225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}} {r:1 kind:2 from:1 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:1 kind:2 from:2 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:1 kind:2 from:3 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}} {r:1 kind:3 from:3 val:{Present:false Hash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}]
+--- FAIL: TestVC_AC08_CountsOnlyForOwnValue (0.00s)
+    voteconflicts_test.go:571: core B: want 1 sends [{kind:3 r:0 val:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]}}], got []
+--- FAIL: TestVC_AC07_RetransmissionCarriesConflictingVote (0.00s)
+    voteconflicts_test.go:617: core 2: stored Byzantine prevotes of round 0: [{true [225 132 135 49 65 221 31 135 80 103 232 224 176 172 24 113 96 117 55 154 226 90 92 167 146 236 19 73 32 48 45 197]}], want id(v) first, then id(w)
+--- FAIL: TestVC_AC09a_TwinCoresWithConflictingVotes (4.68s)
+    voteconflicts_test.go:644: 1000 sequences; largest number of stored votes of one validator in one key: 1
+    voteconflicts_test.go:646: non-vacuity: no sequence stored a conflicting vote
+--- FAIL: TestVC_AC10b_VerifyCommitOfRisk24 (97.94s)
+    voteconflicts_test.go:596: no decision of height 1 after 2000 timeouts (highest round 266)
+FAIL
+FAIL	github.com/adverax/consensus/internal/consensus	223.048s
+FAIL

@@ -1,0 +1,28 @@
+diff --git a/internal/consensus/consensus.go b/internal/consensus/consensus.go
+index f48d6af..6d896d1 100644
+--- a/internal/consensus/consensus.go
++++ b/internal/consensus/consensus.go
+@@ -186,6 +186,7 @@ type Machine struct {
+ 	// of each round, and the highest round that has f+1 of them.
+ 	senders     map[roundValidator]struct{}
+ 	senderCount map[types.Round]int
++	pend        []types.SignedVote
+ 	skipTo      types.Round
+ }
+ 
+@@ -269,6 +270,7 @@ func (m *Machine) KnownVotes() []types.SignedVote {
+ 	for _, k := range keys {
+ 		out = append(out, m.votes[k]...)
+ 	}
++	out = append(out, m.pend...)
+ 	return out
+ }
+ 
+@@ -365,6 +367,7 @@ func (m *Machine) acceptVote(sv types.SignedVote) bool {
+ 	}
+ 	// The sender has no stored vote for this value, so the count is of others.
+ 	if len(stored) > 0 && m.count(v.Round, v.Kind, v.Value) < m.vs.F()+1 {
++		m.pend = append(m.pend, sv)
+ 		return false
+ 	}
+ 	m.votes[key] = append(stored, sv)

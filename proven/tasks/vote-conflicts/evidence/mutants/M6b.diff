@@ -1,0 +1,13 @@
+diff --git a/internal/consensus/rules.go b/internal/consensus/rules.go
+index 51d6118..7898cf7 100644
+--- a/internal/consensus/rules.go
++++ b/internal/consensus/rules.go
+@@ -171,7 +171,7 @@ func (m *Machine) decideRule(acts []Action) ([]Action, bool) {
+ 		}
+ 		c := types.Commit{Height: m.h, Round: r, BlockHash: e.hash}
+ 		for i := 0; i < m.vs.N(); i++ {
+-			if v, ok := m.voteFor(r, types.KindPrecommit, i, val); ok {
++			for _, v := range m.votes[voteKey{r, types.KindPrecommit, types.ValidatorIndex(i)}] {
+ 				c.Sigs = append(c.Sigs, types.CommitSig{Validator: v.Vote.Validator, Sig: v.Sig})
+ 			}
+ 		}

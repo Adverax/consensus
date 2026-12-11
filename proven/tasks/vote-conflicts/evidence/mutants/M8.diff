@@ -1,0 +1,15 @@
+diff --git a/internal/consensus/consensus.go b/internal/consensus/consensus.go
+index f48d6af..f2b322f 100644
+--- a/internal/consensus/consensus.go
++++ b/internal/consensus/consensus.go
+@@ -267,7 +267,9 @@ func (m *Machine) KnownVotes() []types.SignedVote {
+ 	})
+ 	var out []types.SignedVote
+ 	for _, k := range keys {
+-		out = append(out, m.votes[k]...)
++		vs := slices.Clone(m.votes[k])
++		slices.SortFunc(vs, func(a, b types.SignedVote) int { return slices.Compare(a.Vote.Value.Hash[:], b.Vote.Value.Hash[:]) })
++		out = append(out, vs...)
+ 	}
+ 	return out
+ }
