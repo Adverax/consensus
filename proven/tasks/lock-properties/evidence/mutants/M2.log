@@ -1,0 +1,49 @@
+=== RUN   TestLP_AC04a_SplitProposal
+    lockprops_named_test.go:142: highest round at the heal 0, decisions: [core 2 round 2 core 1 round 2 core 3 round 2]
+--- PASS: TestLP_AC04a_SplitProposal (0.00s)
+=== RUN   TestLP_AC04b_ForkAgainstLock
+--- PASS: TestLP_AC04b_ForkAgainstLock (0.00s)
+=== RUN   TestLP_AC04c_LockReleased
+--- PASS: TestLP_AC04c_LockReleased (0.00s)
+=== RUN   TestLP_AC04d_LockMoves
+--- PASS: TestLP_AC04d_LockMoves (0.00s)
+=== RUN   TestLP_AC04e_ValidValueCarried
+--- PASS: TestLP_AC04e_ValidValueCarried (0.00s)
+=== RUN   TestLP_AC04f_HiddenLock
+    lockprops_named_test.go:392: highest round at the heal 1, decisions: [core 1 round 2 core 2 round 2 core 0 round 2 core 3 round 2]
+--- PASS: TestLP_AC04f_HiddenLock (0.00s)
+=== RUN   TestLP_AC03_RandomSchedules
+    lockprops_sched_test.go:172: AC-03: seeds 1..1000, up to 600 steps each; repeat one: go test -run TestLP_AC03 -lp.sched=<seed> ./internal/consensus
+    lockprops_sched_test.go:179: seed 168 step 213: core 2: LP-4: prevote id(w) of round 7, valid round 2, against the lock (5, true); repeat: go test -run TestLP_AC03 -lp.sched=168 ./internal/consensus
+--- FAIL: TestLP_AC03_RandomSchedules (0.06s)
+=== RUN   TestLP_AC03b_SameSeedSameSteps
+--- PASS: TestLP_AC03b_SameSeedSameSteps (0.01s)
+=== RUN   TestLP_AC01_LocalLockProperties
+    lockprops_seq_test.go:275: AC-01: testing/quick, 1000 sequences, master seed 20261211; repeat: go test -run TestLP_AC01 -lp.seed 20261211 ./internal/consensus
+    lockprops_seq_test.go:279: sequence seed 10994236081666891330: validator 3, input 132 {H:5 R:6 Step:3}: LP-4: prevote id(w) of round 7, valid round 0, against the lock (6, true)
+    lockprops_seq_test.go:285: #104: failed on input 0x98935f7760899e42
+--- FAIL: TestLP_AC01_LocalLockProperties (0.01s)
+=== RUN   TestLP_AC02_CorpusFiresLockRules
+--- PASS: TestLP_AC02_CorpusFiresLockRules (0.01s)
+=== RUN   FuzzCoreSequence
+=== RUN   FuzzCoreSequence/line29-101
+=== RUN   FuzzCoreSequence/lockmoved-26
+=== RUN   FuzzCoreSequence/lockset-1
+=== RUN   FuzzCoreSequence/newheight-1
+=== RUN   FuzzCoreSequence/nillock-3
+--- PASS: FuzzCoreSequence (0.01s)
+    --- PASS: FuzzCoreSequence/line29-101 (0.00s)
+    --- PASS: FuzzCoreSequence/lockmoved-26 (0.00s)
+    --- PASS: FuzzCoreSequence/lockset-1 (0.00s)
+    --- PASS: FuzzCoreSequence/newheight-1 (0.00s)
+    --- PASS: FuzzCoreSequence/nillock-3 (0.01s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/consensus	0.345s
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement
+    lockprops_sim_test.go:144: 60 seeds, 29ms: 4 commits, 60 runs ended with liveness; votes with a lock at a round that no node commits: 59 (distinct node/height/round locks 58, in 30 seeds); lock changes to a different block within one height (diagnostic): 0
+--- PASS: TestLP_AC05_SimPartitionsKeepAgreement (0.03s)
+=== RUN   TestLP_AC05_RepeatedSeedAndHookDigest
+--- PASS: TestLP_AC05_RepeatedSeedAndHookDigest (0.00s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	0.260s
+FAIL

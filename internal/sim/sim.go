@@ -190,6 +190,30 @@ type sim struct {
 	obs    func(Observation)
 	// onRecord is a test hook: it sees each digest record before it is hashed.
 	onRecord func(kind byte, node int, data []byte)
+	// onIntent is a test hook: it sees each intent (with its Snap) when a node persists it.
+	// It is nil by default and only an in-package test sets it (runSimHook). It changes
+	// no event, no digest and no output.
+	onIntent func(node int, in wal.Intent)
+}
+
+// hookWAL gives each persisted intent to the test hook, then persists it.
+type hookWAL struct {
+	*wal.Mem
+	self int
+	hook func(node int, in wal.Intent)
+}
+
+func (w hookWAL) Persist(in wal.Intent) error {
+	w.hook(w.self, in)
+	return w.Mem.Persist(in)
+}
+
+// walOf is the WAL of node i, wrapped only when the test hook is set.
+func (s *sim) walOf(i int) node.WAL {
+	if s.onIntent == nil {
+		return s.wals[i]
+	}
+	return hookWAL{Mem: s.wals[i], self: i, hook: s.onIntent}
 }
 
 // Run executes one seed to the target height, or to the first failure.
@@ -216,12 +240,17 @@ func (s *sim) build(i int) *node.Node {
 			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 		}},
-		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.wals[i],
+		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
 			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
 }
 
 // runSim is run that also gives the sim (tests only).
 func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, Result) {
+	return runSimHook(cfg, onRecord, nil)
+}
+
+// runSimHook is runSim with an optional observer of the persisted intents (tests only).
+func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onIntent func(node int, in wal.Intent)) (*sim, Result) {
 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
 	if cfg.Scenario != ScenarioHappy {
 		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
@@ -232,7 +261,7 @@ func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, 
 		return nil, res
 	}
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
-	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer}
+	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent}
 	var keys [nodes]ed25519.PrivateKey
 	s.vs, keys = validators(cfg.Seed)
 	s.keys = keys

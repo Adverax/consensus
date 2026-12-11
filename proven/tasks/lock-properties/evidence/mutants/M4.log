@@ -1,0 +1,67 @@
+=== RUN   TestLP_AC04a_SplitProposal
+    lockprops_named_test.go:133: core 3: LP-5: precommit of round 0, lockedRound after the call -1
+--- FAIL: TestLP_AC04a_SplitProposal (0.00s)
+=== RUN   TestLP_AC04b_ForkAgainstLock
+    lockprops_named_test.go:157: core 0: LP-5: precommit of round 0, lockedRound after the call -1
+--- FAIL: TestLP_AC04b_ForkAgainstLock (0.00s)
+=== RUN   TestLP_AC04c_LockReleased
+    lockprops_named_test.go:257: core 3: LP-5: precommit of round 0, lockedRound after the call -1
+--- FAIL: TestLP_AC04c_LockReleased (0.00s)
+=== RUN   TestLP_AC04d_LockMoves
+    lockprops_named_test.go:295: core 3: LP-5: precommit of round 0, lockedRound after the call -1
+--- FAIL: TestLP_AC04d_LockMoves (0.00s)
+=== RUN   TestLP_AC04e_ValidValueCarried
+    lockprops_named_test.go:327: core 0: lock round -1 (block set false), want round 0
+--- FAIL: TestLP_AC04e_ValidValueCarried (0.00s)
+=== RUN   TestLP_AC04f_HiddenLock
+    lockprops_named_test.go:371: core 1: lock round -1 (block set false), want round 0
+--- FAIL: TestLP_AC04f_HiddenLock (0.00s)
+=== RUN   TestLP_AC03_RandomSchedules
+    lockprops_sched_test.go:172: AC-03: seeds 1..1000, up to 600 steps each; repeat one: go test -run TestLP_AC03 -lp.sched=<seed> ./internal/consensus
+    lockprops_sched_test.go:179: seed 1 step 147: core 3: LP-5: precommit of round 6, lockedRound after the call -1; repeat: go test -run TestLP_AC03 -lp.sched=1 ./internal/consensus
+--- FAIL: TestLP_AC03_RandomSchedules (0.00s)
+=== RUN   TestLP_AC03b_SameSeedSameSteps
+    lockprops_sched_test.go:205: seed 1: seed 1 step 147: core 3: LP-5: precommit of round 6, lockedRound after the call -1; repeat: go test -run TestLP_AC03 -lp.sched=1 ./internal/consensus seed 1 step 147: core 3: LP-5: precommit of round 6, lockedRound after the call -1; repeat: go test -run TestLP_AC03 -lp.sched=1 ./internal/consensus
+--- FAIL: TestLP_AC03b_SameSeedSameSteps (0.00s)
+=== RUN   TestLP_AC01_LocalLockProperties
+    lockprops_seq_test.go:275: AC-01: testing/quick, 1000 sequences, master seed 20261211; repeat: go test -run TestLP_AC01 -lp.seed 20261211 ./internal/consensus
+    lockprops_seq_test.go:279: sequence seed 8973764237263648394: validator 3, input 149 {Proposal:{Proposal:{Height:6 Round:0 ValidRound:-1 Value:[28 61 43 84 248 73 178 141 185 153 25 193 164 251 163 123 212 4 252 243 241 51 11 205 12 80 145 147 13 246 106 184] Validator:1} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Block:{Header:{ChainID:test-chain Height:6 PrevHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] TxsHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] LastCommitHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] StateHash:[1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Txs:[] LastCommit:{Height:0 Round:0 BlockHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] Sigs:[]}}}: LP-5: precommit of round 0, lockedRound after the call -1
+    lockprops_seq_test.go:285: #3: failed on input 0x7c8937075c34368a
+--- FAIL: TestLP_AC01_LocalLockProperties (0.00s)
+=== RUN   TestLP_AC02_CorpusFiresLockRules
+    lockprops_seq_test.go:355: lockset-1: validator 2, input 268 {Proposal:{Proposal:{Height:15 Round:2 ValidRound:0 Value:[71 138 164 178 138 251 178 60 254 78 84 36 15 64 69 38 35 157 225 161 43 28 186 132 239 246 168 97 105 63 177 48] Validator:0} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Block:{Header:{ChainID:test-chain Height:15 PrevHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] TxsHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] LastCommitHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] StateHash:[1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Txs:[] LastCommit:{Height:0 Round:0 BlockHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] Sigs:[]}}}: LP-5: precommit of round 2, lockedRound after the call -1
+    lockprops_seq_test.go:358: lockset-1: the entry does not reach its rule: lock set 0, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 14
+    lockprops_seq_test.go:355: lockmoved-26: validator 2, input 56 {Vote:{Vote:{Kind:2 Height:7 Round:0 Value:{Present:true Hash:[177 0 166 92 219 135 202 14 104 55 145 240 223 60 64 54 136 62 248 20 178 127 155 121 232 174 176 210 251 89 138 172]} Validator:1} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-5: precommit of round 0, lockedRound after the call -1
+    lockprops_seq_test.go:358: lockmoved-26: the entry does not reach its rule: lock set 0, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 6
+    lockprops_seq_test.go:355: line29-101: validator 3, input 18 {Vote:{Vote:{Kind:2 Height:1 Round:1 Value:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]} Validator:0} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-5: precommit of round 1, lockedRound after the call -1
+    lockprops_seq_test.go:358: line29-101: the entry does not reach its rule: lock set 0, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 0
+    lockprops_seq_test.go:355: nillock-3: validator 0, input 239 {Proposal:{Proposal:{Height:5 Round:0 ValidRound:-1 Value:[44 124 246 4 250 114 168 1 204 229 223 56 179 37 172 168 130 204 234 16 131 155 153 65 12 251 183 246 18 64 144 140] Validator:0} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Block:{Header:{ChainID:test-chain Height:5 PrevHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] TxsHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] LastCommitHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] StateHash:[2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Txs:[] LastCommit:{Height:0 Round:0 BlockHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] Sigs:[]}}}: LP-5: precommit of round 0, lockedRound after the call -1
+    lockprops_seq_test.go:358: nillock-3: the entry does not reach its rule: lock set 0, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 4
+--- FAIL: TestLP_AC02_CorpusFiresLockRules (0.02s)
+=== RUN   FuzzCoreSequence
+=== RUN   FuzzCoreSequence/line29-101
+    lockprops_seq_test.go:299: validator 3, input 18 {Vote:{Vote:{Kind:2 Height:1 Round:1 Value:{Present:true Hash:[221 145 35 186 73 162 215 204 250 169 174 23 89 175 5 161 252 59 89 15 212 130 241 57 237 120 161 206 114 247 80 121]} Validator:0} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-5: precommit of round 1, lockedRound after the call -1
+=== RUN   FuzzCoreSequence/lockmoved-26
+    lockprops_seq_test.go:299: validator 2, input 56 {Vote:{Vote:{Kind:2 Height:7 Round:0 Value:{Present:true Hash:[177 0 166 92 219 135 202 14 104 55 145 240 223 60 64 54 136 62 248 20 178 127 155 121 232 174 176 210 251 89 138 172]} Validator:1} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]}}: LP-5: precommit of round 0, lockedRound after the call -1
+=== RUN   FuzzCoreSequence/lockset-1
+    lockprops_seq_test.go:299: validator 2, input 268 {Proposal:{Proposal:{Height:15 Round:2 ValidRound:0 Value:[71 138 164 178 138 251 178 60 254 78 84 36 15 64 69 38 35 157 225 161 43 28 186 132 239 246 168 97 105 63 177 48] Validator:0} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Block:{Header:{ChainID:test-chain Height:15 PrevHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] TxsHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] LastCommitHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] StateHash:[1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Txs:[] LastCommit:{Height:0 Round:0 BlockHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] Sigs:[]}}}: LP-5: precommit of round 2, lockedRound after the call -1
+=== RUN   FuzzCoreSequence/newheight-1
+=== RUN   FuzzCoreSequence/nillock-3
+    lockprops_seq_test.go:299: validator 0, input 239 {Proposal:{Proposal:{Height:5 Round:0 ValidRound:-1 Value:[44 124 246 4 250 114 168 1 204 229 223 56 179 37 172 168 130 204 234 16 131 155 153 65 12 251 183 246 18 64 144 140] Validator:0} Sig:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Block:{Header:{ChainID:test-chain Height:5 PrevHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] TxsHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] LastCommitHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] StateHash:[2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]} Txs:[] LastCommit:{Height:0 Round:0 BlockHash:[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0] Sigs:[]}}}: LP-5: precommit of round 0, lockedRound after the call -1
+--- FAIL: FuzzCoreSequence (0.01s)
+    --- FAIL: FuzzCoreSequence/line29-101 (0.00s)
+    --- FAIL: FuzzCoreSequence/lockmoved-26 (0.00s)
+    --- FAIL: FuzzCoreSequence/lockset-1 (0.00s)
+    --- PASS: FuzzCoreSequence/newheight-1 (0.00s)
+    --- FAIL: FuzzCoreSequence/nillock-3 (0.01s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/consensus	0.260s
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement
+    lockprops_sim_test.go:142: vacuous: no vote has a lock at a round that no node commits at that height
+    lockprops_sim_test.go:144: 60 seeds, 41ms: 4 commits, 60 runs ended with liveness; votes with a lock at a round that no node commits: 0 (distinct node/height/round locks 0, in 0 seeds); lock changes to a different block within one height (diagnostic): 0
+--- FAIL: TestLP_AC05_SimPartitionsKeepAgreement (0.04s)
+=== RUN   TestLP_AC05_RepeatedSeedAndHookDigest
+--- PASS: TestLP_AC05_RepeatedSeedAndHookDigest (0.00s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.263s
+FAIL

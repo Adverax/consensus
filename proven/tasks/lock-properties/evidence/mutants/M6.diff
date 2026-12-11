@@ -1,0 +1,13 @@
+diff --git a/internal/consensus/consensus.go b/internal/consensus/consensus.go
+index 451fa9f..4f51057 100644
+--- a/internal/consensus/consensus.go
++++ b/internal/consensus/consensus.go
+@@ -305,8 +305,6 @@ func (m *Machine) startHeight(h types.Height) bool {
+ 	}
+ 	m.resetHeight(h)
+ 	m.round = 0
+-	m.lockedRound, m.lockedBlock = types.NoRound, nil
+-	m.validRound, m.validBlock = types.NoRound, nil
+ 	return true
+ }
+ 

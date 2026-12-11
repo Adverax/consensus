@@ -204,73 +204,106 @@ func TestLP_AC04b_ForkAgainstLock(t *testing.T) {
 	}
 }
 
-// lpLockedOnV brings the single honest core 3 of (c) and (d) to a lock on v at round 0 and to round 1.
-// The cores 0, 1 and 2 are not run: their messages are inputs of core 3.
-func lpLockedOnV(t *testing.T, n *lpNet, v lpBlock) {
-	t.Helper()
-	n.call(3, StartHeight{H: 1})
-	n.call(3, lpPropIn(1, 0, 0, types.NoRound, v))
-	for from := 0; from < 3; from++ {
-		n.call(3, lpVoteIn(types.KindPrevote, 1, 0, from, v.val))
-	}
-	n.must()
-	n.wantLock(3, 0, v)
-	n.call(3, lpVoteIn(types.KindPrecommit, 1, 0, 0, types.Value{}))
-	n.call(3, lpVoteIn(types.KindPrecommit, 1, 0, 1, types.Value{}))
-	n.fire(3, 0, StepPrecommit)
-	if n.nodes[3].m.round != 1 {
-		t.Fatalf("core 3 is in round %d, want 1", n.nodes[3].m.round)
+// lpPropRound is a predicate for the held messages: a proposal of round r.
+func lpPropRound(r types.Round) func(lpMsg) bool {
+	return func(m lpMsg) bool {
+		p, ok := m.proposal()
+		return ok && p.Round == r
 	}
 }
 
-// AC-04 (c): a lock that a proposal with a valid round releases (line 29). Core A = 3
-// is locked on v at round 0. In round 1, 2f+1 prevotes id(w) occur, and A does not
-// lock w (it is at step precommit). In round 2, a proposal of w with valid round 1 arrives: A prevotes id(w).
+// lpLockedOnV is the common start of (c) and (d): three honest Machines (0, 1, 3)
+// and Byzantine validator 2 (proposer(1, 2)). Core A = 3 locks v (the block of
+// core 0) at round 0, with the prevote id(v) of validator 2. Cores 0 and 1 do not
+// lock. No core decides. All honest cores go to round 1 by their timeouts. Core 1
+// is proposer(1, 1): it proposes its own block w (valid round -1), which waits in held.
+func lpLockedOnV(t *testing.T, n *lpNet, v lpBlock) {
+	t.Helper()
+	n.start()                                                    // core 0 proposes v
+	n.flush(lpAnd(lpProposalMsg, lpTo(3)))                       // A prevotes v; core 1 gets no proposal
+	n.fire(1, 0, StepPropose)                                    // core 1: prevote nil
+	n.flush(lpVote(types.KindPrevote, 0))                        // prevotes of 0, 1, 3 reach all honest cores: no quorum for v
+	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 2, v.val), 3) // A: 2f+1 prevotes id(v): lock
+	n.wantLock(3, 0, v)
+	n.fire(0, 0, StepPrevote) // nil precommit
+	n.fire(1, 0, StepPrevote) // nil precommit
+	n.flush(lpVote(types.KindPrecommit, 0))
+	for _, c := range []int{0, 1, 3} {
+		n.fire(c, 0, StepPrecommit) // round 1
+	}
+	n.wantNoDecision()
+	for _, c := range []int{0, 1, 3} {
+		if n.nodes[c].m.round != 1 {
+			t.Fatalf("core %d is in round %d, want 1", c, n.nodes[c].m.round)
+		}
+	}
+	n.wantLock(3, 0, v)
+	for _, c := range []int{0, 1} {
+		if n.nodes[c].m.lockedRound != types.NoRound {
+			t.Fatalf("core %d locked in round 0", c)
+		}
+	}
+}
+
+// AC-04 (c): a lock that a proposal with a valid round releases (line 29). Three
+// honest Machines (0, 1, 3), Byzantine validator 2. Core A = 3 is locked on v at
+// round 0. In round 1, 2f+1 prevotes id(w) occur (cores 0 and 1 and validator 2), and A
+// does not lock w (it is at step precommit after its prevote timeout). In round 2,
+// the Byzantine proposer sends w with valid round 1 to A at step propose: A prevotes id(w).
 func TestLP_AC04c_LockReleased(t *testing.T) {
 	var counts lpCounts
-	n := newLPNet(t, -1, 1, &counts) // only core 3 runs
-	v, w := n.blocks.get(1, 1), n.blocks.get(1, 2)
+	n := newLPNet(t, 2, 1, &counts)
+	v, w := n.blocks.get(1, 0x10), n.blocks.get(1, 0x11)
 	lpLockedOnV(t, n, v)
-	n.call(3, lpPropIn(1, 1, 1, types.NoRound, w))
+	n.flush(lpPropRound(1))                            // cores 0 and 1 prevote w; A is locked on v
 	n.wantSent(3, 1, types.KindPrevote, types.Value{}) // line 23: locked on v
-	n.call(3, lpVoteIn(types.KindPrevote, 1, 1, 0, w.val))
-	n.call(3, lpVoteIn(types.KindPrevote, 1, 1, 1, w.val))
-	n.fire(3, 1, StepPrevote) // precommit nil, step precommit
-	n.call(3, lpVoteIn(types.KindPrevote, 1, 1, 2, w.val))
-	n.must()
-	n.wantLock(3, 0, v) // not locked on w
+	n.wantSent(0, 1, types.KindPrevote, w.val)
+	n.wantSent(1, 1, types.KindPrevote, w.val)
+	n.flush(lpVote(types.KindPrevote, 1))
+	n.fire(3, 1, StepPrevote)                                    // precommit nil, step precommit
+	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 1, 2, w.val), 3) // 2f+1 prevotes id(w) at step precommit
+	n.wantLock(3, 0, v)                                          // not locked on w
 	if m := n.nodes[3].m; m.validRound != 1 {
 		t.Fatalf("validRound %d, want 1", m.validRound)
 	}
-	n.call(3, lpVoteIn(types.KindPrecommit, 1, 1, 0, types.Value{}))
-	n.call(3, lpVoteIn(types.KindPrecommit, 1, 1, 1, types.Value{}))
-	n.fire(3, 1, StepPrecommit)
-	n.call(3, lpPropIn(1, 2, 2, 1, w))
-	n.must()
+	n.fire(0, 1, StepPrevote) // nil precommit
+	n.fire(1, 1, StepPrevote) // nil precommit
+	n.flush(lpVote(types.KindPrecommit, 1))
+	n.fire(3, 1, StepPrecommit) // A: round 2, step propose
+	if m := n.nodes[3].m; m.round != 2 || m.step != StepPropose {
+		t.Fatalf("core 3: round %d, step %d, want round 2 at step propose", m.round, m.step)
+	}
+	n.byzSendAll(lpPropIn(1, 2, 2, 1, w), 3)
 	n.wantSent(3, 2, types.KindPrevote, w.val)
 	n.wantLock(3, 0, v)
+	if err := n.endCheck(); err != nil {
+		t.Fatal(err)
+	}
 	if counts.line29 == 0 || counts.nilLock == 0 {
 		t.Errorf("the schedule did not reach line 23 and line 29: %v", counts)
 	}
 }
 
-// AC-04 (d): a lock moves to a higher round (lines 36-43). Core A = 3 is locked on v at
-// round 0. In round 1 a valid proposal of w and 2f+1 prevotes id(w) arrive at step prevote.
+// AC-04 (d): a lock moves to a higher round (lines 36-43). Three honest Machines
+// (0, 1, 3), Byzantine validator 2. Core A = 3 is locked on v at round 0. In round 1
+// the valid proposal of w (from core 1) and 2f+1 prevotes id(w) (cores 0 and 1 and
+// validator 2) reach A at step prevote.
 func TestLP_AC04d_LockMoves(t *testing.T) {
 	var counts lpCounts
-	n := newLPNet(t, -1, 1, &counts)
-	v, w := n.blocks.get(1, 1), n.blocks.get(1, 2)
+	n := newLPNet(t, 2, 1, &counts)
+	v, w := n.blocks.get(1, 0x10), n.blocks.get(1, 0x11)
 	lpLockedOnV(t, n, v)
-	n.call(3, lpPropIn(1, 1, 1, types.NoRound, w))
+	n.flush(lpPropRound(1))
 	n.wantSent(3, 1, types.KindPrevote, types.Value{}) // step prevote
-	for from := 0; from < 3; from++ {
-		n.call(3, lpVoteIn(types.KindPrevote, 1, 1, from, w.val))
-	}
-	n.must()
+	n.flush(lpVote(types.KindPrevote, 1))
+	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 1, 2, w.val), 3)
 	n.wantLock(3, 1, w)
 	n.wantSent(3, 1, types.KindPrecommit, w.val)
 	if counts.lockMoved != 1 {
 		t.Errorf("lock moves %d, want 1", counts.lockMoved)
+	}
+	if err := n.endCheck(); err != nil {
+		t.Fatal(err)
 	}
 }
 
