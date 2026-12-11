@@ -240,12 +240,12 @@
     "tree": "559b82a218acc0c7195e004bf07f188159fd30d6"
   },
   "review": {
-    "verdict": "INSUFFICIENT_EVIDENCE",
+    "verdict": "PASS",
     "commit": "f7f91f38ea29f8346a0784df7a70d08ecd2e66ea",
-    "round": 1,
+    "round": 2,
     "open": {
       "blocker": 0,
-      "major": 1
+      "major": 0
     }
   }
 }

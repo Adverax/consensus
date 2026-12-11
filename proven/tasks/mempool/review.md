@@ -73,4 +73,14 @@ Verdicts: general review INSUFFICIENT_EVIDENCE (0 blocker, 1 major, 3 minor, 4 n
 | MP-SEC-06 | note | No byte-limit test at exactly `MaxBytes`. | Repaired: `TestByteLimitExactBoundary`. |
 | MP-SEC-07 | note | `Remove` hashes all pending transactions again at each commit. | Not changed: bounded cost (≤ 4 MiB SHA-256 per commit), no NFR target; optional later improvement. |
 
-Security areas judged not applicable by the security reviewer: injection, role/tenant authorization matrix, SSRF, LLM, path traversal and upload, cryptography and sessions, CSRF/CORS/headers (HTTP is client-api), ASVS (Q-022).
+### Round 2 — candidate f7f91f3 (tree 559b82a2), 2026-12-11
+Reviewer: new `proven:reviewer` (Opus), read-only tools. Inputs: round 1 findings and dispositions (to verify, not to trust), `review-diff-r2.patch` (1641944..f7f91f3, sha256 0b9718c3…e60b), `review-diff-full-r2.patch` (233aef7..f7f91f3, sha256 9e980da1…1f18), `review-evidence-r2.md`, `evidence/mutants/`. Full regression REG.* passed on f7f91f3 before the review.
+Verdict: PASS (0 blocker, 0 major, 0 minor, 3 notes). All round 1 dispositions verified (MP-CODE-01: 17 real mutants from the f7f91f3 file versions, real failing outputs; MP-CODE-02: `onNew` hook has no effect when not set, per-height check non-vacuous; MP-CODE-03: t21/t20 at node level, M17 killed; MP-CODE-04 accepted; RISK-27, RISK-28 deferral acceptable). Fresh pass over the full diff: no new defect. Coordinator identity check after the review: `git diff --stat f7f91f3 HEAD -- . ':!proven'` empty.
+
+| ID | Severity | Finding (short) | Disposition |
+|---|---|---|---|
+| MP-CODE-09 | note | Mutant runs cover `./internal/mempool ./internal/node` only, without `-race`. | No change: each mutant already fails ≥ 1 test; scope recorded in `evidence/mutants/index.txt`. |
+| MP-CODE-10 | note | `onNew` is test-only code in a production file (7 lines, existing hook pattern). | Accepted by the reviewer; no change. |
+| MP-CODE-11 | note | The RISK-28 mitigation is not in the carried-checks table of the plan. | Done: carried-check row to client-api in `proven/plan.md`, RAT-69, Q-100. |
+
+Security areas judged not applicable by the round 1 security reviewer: injection, role/tenant authorization matrix, SSRF, LLM, path traversal and upload, cryptography and sessions, CSRF/CORS/headers (HTTP is client-api), ASVS (Q-022).
