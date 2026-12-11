@@ -1,0 +1,12 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 712523d..ccb93af 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -265,7 +265,6 @@ func (n *Node) OnTimer(ev TimerEvent) error {
+ 	case ConsensusTimeout:
+ 		n.q = append(n.q, t.In)
+ 	case RetransmitTick:
+-		n.scheduleTick()
+ 		n.retransmit()
+ 	}
+ 	return n.drain()

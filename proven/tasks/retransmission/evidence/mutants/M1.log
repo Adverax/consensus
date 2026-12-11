@@ -1,0 +1,33 @@
+--- FAIL: TestRT_AC02_TickScheduling (0.00s)
+    --- FAIL: TestRT_AC02_TickScheduling/a:_P_set (0.00s)
+        retransmit_test.go:121: tick 1: scheduled [{}] [200ms]
+    retransmit_test.go:149: b: P = 0s: the next tick is [500ms]
+    retransmit_test.go:149: b: P = -1s: the next tick is [500ms]
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.390s
+--- FAIL: TestRT_AC05_EventualDeliveryAfterGST (0.03s)
+    retransmit_test.go:65: seed 1: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 2: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 3: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 4: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 5: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 6: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 7: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 42: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 1000: with retransmission: liveness: heights [0 0 0 0] after 7 events
+    retransmit_test.go:65: seed 1099511627776: with retransmission: liveness: heights [0 0 0 0] after 7 events
+--- FAIL: TestRT_AC06_ProgressAfterPartitionHeal (0.07s)
+    retransmit_test.go:72: seed 1: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 2: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 3: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 4: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 5: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 6: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 7: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 42: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 1000: with retransmission: liveness: heights [0 0 0 0] after 17 events
+    retransmit_test.go:72: seed 1099511627776: with retransmission: liveness: heights [0 0 0 0] after 17 events
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.395s
+ok  	github.com/adverax/consensus/internal/runtime	2.557s
+FAIL

@@ -1,0 +1,16 @@
+--- FAIL: TestRT_AC07_Risk24SplitDecidesAtNodeLevel (18.73s)
+    retransmit_split_test.go:271: no decision at all three honest nodes in 3m0s of virtual time
+--- FAIL: TestRT_AC01_TickSendsOwnProposalsThenKnownVotes (0.00s)
+    retransmit_test.go:79: tick sent 3 frames, want 2 proposals and 3 votes
+--- FAIL: TestRT_AC02_TickScheduling (0.00s)
+    --- FAIL: TestRT_AC02_TickScheduling/a:_P_set (0.00s)
+        retransmit_test.go:118: tick 1 sent 0 frames, want the 1 known vote
+--- FAIL: TestRT_AC03_NoRelayOfForeignProposalOrOutOfRangeVotes (0.01s)
+    retransmit_test.go:213: the tick sent 1 votes, KnownVotes() has 2
+--- FAIL: TestRT_AC04a_NoOwnProposalAfterCommit (0.01s)
+    retransmit_test.go:253: the tick sent 0 votes, KnownVotes() has 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	18.998s
+ok  	github.com/adverax/consensus/internal/sim	6.135s
+ok  	github.com/adverax/consensus/internal/runtime	2.500s
+FAIL

@@ -1,0 +1,7 @@
+--- FAIL: TestRT_AC03_NoRelayOfForeignProposalOrOutOfRangeVotes (0.01s)
+    retransmit_test.go:213: the tick sent 3 votes, KnownVotes() has 2
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.531s
+ok  	github.com/adverax/consensus/internal/sim	9.023s
+ok  	github.com/adverax/consensus/internal/runtime	2.483s
+FAIL

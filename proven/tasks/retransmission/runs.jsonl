@@ -1,0 +1,15 @@
+{"at":"2026-12-11T21:59:37.737Z","id":"BASE","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":78922,"commit":"e38a52da04ca5c94bd0858009e61e70385343504"}
+{"at":"2026-12-11T22:01:09.784Z","id":"BASE.c05","kind":"baseline","command":"go test -race -count=1 -run TestRT_C05 -v ./internal/sim/","exit":0,"duration_ms":2615,"manifest":"sha256:fb2e3ed15b83c83e03f2e4a9823437f1d44e46163447cb5a6433a0d02df0d39c"}
+{"at":"2026-12-11T22:01:15.208Z","id":"BASE.quick","kind":"baseline","command":"go run -race ./cmd/sim -mode quick -base 1","exit":0,"duration_ms":2842,"commit":"e38a52da04ca5c94bd0858009e61e70385343504"}
+{"at":"2026-12-11T22:01:20.280Z","id":"BASE.full","kind":"baseline","command":"make sim-full","exit":0,"duration_ms":2269,"commit":"e38a52da04ca5c94bd0858009e61e70385343504"}
+{"at":"2026-12-11T22:15:30.324Z","id":"C.race","kind":"check","command":"go test -race -count=1 ./...","exit":0,"duration_ms":173020,"commit":"54b8b5dfc927b01946543e964b3f4c0237abbcbf"}
+{"at":"2026-12-11T22:18:27.378Z","id":"C.check","kind":"check","command":"make check","exit":2,"duration_ms":691,"commit":"54b8b5dfc927b01946543e964b3f4c0237abbcbf"}
+{"at":"2026-12-11T22:18:28.323Z","id":"C.c05","kind":"check","command":"go test -race -count=1 -run TestRT_C05_TwoRestartForkCheck -v ./internal/sim/","exit":0,"duration_ms":8170,"commit":"54b8b5dfc927b01946543e964b3f4c0237abbcbf"}
+{"at":"2026-12-11T22:23:57.088Z","id":"C.race","kind":"check","command":"go test -race -count=1 ./...","exit":0,"duration_ms":173812,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}
+{"at":"2026-12-11T22:26:53.082Z","id":"C.check","kind":"check","command":"make check","exit":0,"duration_ms":893,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}
+{"at":"2026-12-11T22:26:54.164Z","id":"C.c05","kind":"check","command":"go test -race -count=1 -run TestRT_C05_TwoRestartForkCheck -v ./internal/sim/","exit":0,"duration_ms":8014,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}
+{"at":"2026-12-11T22:27:04.862Z","id":"C.quick","kind":"check","command":"go run -race ./cmd/sim -mode quick -base 1","exit":0,"duration_ms":2780,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}
+{"at":"2026-12-11T22:27:11.045Z","id":"C.full","kind":"check","command":"make sim-full","exit":0,"duration_ms":2116,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}
+{"at":"2026-12-11T22:27:13.357Z","id":"C.diff","kind":"check","command":"git diff --exit-code --stat e38a52d HEAD -- . ':!proven' ':!internal/node' ':!internal/sim' ':!internal/runtime'","exit":0,"duration_ms":10,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}
+{"at":"2026-12-11T22:27:13.544Z","id":"C.contracts","kind":"check","command":"git diff --exit-code e38a52d HEAD -- proven/architecture/contracts.md internal/consensus","exit":0,"duration_ms":9,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}
+{"at":"2026-12-11T22:27:15.775Z","id":"C.fuzz","kind":"check","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":460302,"commit":"a254fe281668a3b93e218a6eec42e4167f5e91db"}

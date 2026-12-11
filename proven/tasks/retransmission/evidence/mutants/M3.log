@@ -1,0 +1,13 @@
+--- FAIL: TestRT_AC07_Risk24SplitDecidesAtNodeLevel (0.04s)
+    retransmit_split_test.go:287: setup: node 1 did not propose in round 1
+    retransmit_split_test.go:296: node 1 decided in round 0, want 2 <= r <= 8
+    retransmit_split_test.go:296: node 2 decided in round 0, want 2 <= r <= 8
+    retransmit_split_test.go:296: node 3 decided in round 0, want 2 <= r <= 8
+    retransmit_split_test.go:303: node 1 broadcast its prevote id(w) 1 times without both prevotes of validator 0 in KnownVotes()
+--- FAIL: TestRT_AC03_NoRelayOfForeignProposalOrOutOfRangeVotes (0.01s)
+    retransmit_test.go:210: the tick relayed 1 proposals
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.295s
+ok  	github.com/adverax/consensus/internal/sim	9.467s
+ok  	github.com/adverax/consensus/internal/runtime	2.476s
+FAIL

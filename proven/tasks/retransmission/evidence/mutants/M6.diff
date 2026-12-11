@@ -1,0 +1,13 @@
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 73e24ad..4d78abc 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -357,7 +357,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
+ 				continue
+ 			}
+-			if _, tick := e.timer.(node.RetransmitTick); tick && s.noRetransmit {
++			if _, tick := e.timer.(node.RetransmitTick); tick && s.noRetransmit && false {
+ 				continue // test option: retransmission off
+ 			}
+ 			s.observe(Observation{Kind: ObsFire, At: s.now, Node: e.node, Timer: e.timer})

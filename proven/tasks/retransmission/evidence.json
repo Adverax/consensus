@@ -1,7 +1,152 @@
 {
   "schema": 1,
   "task": "retransmission",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "e38a52da04ca5c94bd0858009e61e70385343504",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/BASE.log",
+      "at": "2026-12-11T21:59:37.737Z",
+      "duration_ms": 78922,
+      "recorder": "proven-check",
+      "log_sha256": "924609ea994f1f3a045aae8a05728058cc8a45960736cf4eab4d3c76335dc519"
+    },
+    {
+      "id": "BASE.c05",
+      "kind": "baseline",
+      "command": "go test -race -count=1 -run TestRT_C05 -v ./internal/sim/",
+      "manifest": "sha256:fb2e3ed15b83c83e03f2e4a9823437f1d44e46163447cb5a6433a0d02df0d39c",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/BASE.c05.log",
+      "at": "2026-12-11T22:01:09.784Z",
+      "duration_ms": 2615,
+      "recorder": "proven-check",
+      "log_sha256": "6007f08aa20e712ce8f96b831ffdb323fb658d3cce770378d0cb03dd4886c862"
+    },
+    {
+      "id": "BASE.quick",
+      "kind": "baseline",
+      "command": "go run -race ./cmd/sim -mode quick -base 1",
+      "commit": "e38a52da04ca5c94bd0858009e61e70385343504",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/BASE.quick.log",
+      "at": "2026-12-11T22:01:15.208Z",
+      "duration_ms": 2842,
+      "recorder": "proven-check",
+      "log_sha256": "7fc0c973f696e6d8eb8fda098fdb27c6a8e379cf2839cd19aea5025ca966c628"
+    },
+    {
+      "id": "BASE.full",
+      "kind": "baseline",
+      "command": "make sim-full",
+      "commit": "e38a52da04ca5c94bd0858009e61e70385343504",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/BASE.full.log",
+      "at": "2026-12-11T22:01:20.280Z",
+      "duration_ms": 2269,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "C.race",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.race.log",
+      "at": "2026-12-11T22:23:57.088Z",
+      "duration_ms": 173812,
+      "recorder": "proven-check",
+      "log_sha256": "daa83b6baf25e7a7c0a168d8000c78a6b0a89f184f9db584399335e0b1bc170b"
+    },
+    {
+      "id": "C.check",
+      "kind": "check",
+      "command": "make check",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.check.log",
+      "at": "2026-12-11T22:26:53.082Z",
+      "duration_ms": 893,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "C.c05",
+      "kind": "check",
+      "command": "go test -race -count=1 -run TestRT_C05_TwoRestartForkCheck -v ./internal/sim/",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.c05.log",
+      "at": "2026-12-11T22:26:54.164Z",
+      "duration_ms": 8014,
+      "recorder": "proven-check",
+      "log_sha256": "261492615f29640909979299824e86ab9fd56dfd155f31dd857305260b4cb8d8"
+    },
+    {
+      "id": "C.quick",
+      "kind": "check",
+      "command": "go run -race ./cmd/sim -mode quick -base 1",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.quick.log",
+      "at": "2026-12-11T22:27:04.862Z",
+      "duration_ms": 2780,
+      "recorder": "proven-check",
+      "log_sha256": "7fc0c973f696e6d8eb8fda098fdb27c6a8e379cf2839cd19aea5025ca966c628"
+    },
+    {
+      "id": "C.full",
+      "kind": "check",
+      "command": "make sim-full",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.full.log",
+      "at": "2026-12-11T22:27:11.045Z",
+      "duration_ms": 2116,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "C.diff",
+      "kind": "check",
+      "command": "git diff --exit-code --stat e38a52d HEAD -- . ':!proven' ':!internal/node' ':!internal/sim' ':!internal/runtime'",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.diff.log",
+      "at": "2026-12-11T22:27:13.357Z",
+      "duration_ms": 10,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "C.contracts",
+      "kind": "check",
+      "command": "git diff --exit-code e38a52d HEAD -- proven/architecture/contracts.md internal/consensus",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.contracts.log",
+      "at": "2026-12-11T22:27:13.544Z",
+      "duration_ms": 9,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "C.fuzz",
+      "kind": "check",
+      "command": "make fuzz FUZZTIME=30s",
+      "commit": "a254fe281668a3b93e218a6eec42e4167f5e91db",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/C.fuzz.log",
+      "at": "2026-12-11T22:27:15.775Z",
+      "duration_ms": 460302,
+      "recorder": "proven-check",
+      "log_sha256": "7cfde817eabfe0c6de14006c107a1b37f5c5945e40446969394934d57588b850"
+    }
+  ],
   "base": {
     "commit": "e38a52da04ca5c94bd0858009e61e70385343504"
   },

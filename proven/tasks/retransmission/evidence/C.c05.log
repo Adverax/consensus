@@ -1,0 +1,26 @@
+=== RUN   TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:24: C05 seed=1 failure="liveness" heights=[1 1 0 0] events=566 fork=false
+    forkcheck_test.go:24: C05 seed=2 failure="liveness" heights=[1 1 0 0] events=571 fork=false
+    forkcheck_test.go:24: C05 seed=3 failure="liveness" heights=[2 0 3 3] events=1378 fork=false
+    forkcheck_test.go:24: C05 seed=4 failure="liveness" heights=[6 3 7 7] events=1143 fork=false
+    forkcheck_test.go:24: C05 seed=5 failure="liveness" heights=[1 1 0 0] events=571 fork=false
+    forkcheck_test.go:24: C05 seed=6 failure="liveness" heights=[1 1 0 0] events=566 fork=false
+    forkcheck_test.go:24: C05 seed=7 failure="liveness" heights=[1 1 0 0] events=569 fork=false
+    forkcheck_test.go:24: C05 seed=42 failure="liveness" heights=[6 6 0 5] events=784 fork=false
+    forkcheck_test.go:24: C05 seed=1000 failure="" heights=[10 10 10 10] events=506 fork=false
+    forkcheck_test.go:24: C05 seed=1099511627776 failure="liveness" heights=[7 7 7 0] events=1548 fork=false
+    forkcheck_test.go:24: C05 seed=100 failure="liveness" heights=[2 1 2 0] events=741 fork=false
+    forkcheck_test.go:24: C05 seed=101 failure="liveness" heights=[1 1 0 0] events=573 fork=false
+    forkcheck_test.go:24: C05 seed=102 failure="liveness" heights=[2 1 0 2] events=659 fork=false
+    forkcheck_test.go:24: C05 seed=103 failure="liveness" heights=[1 1 0 0] events=559 fork=false
+    forkcheck_test.go:24: C05 seed=104 failure="liveness" heights=[1 1 0 0] events=570 fork=false
+    forkcheck_test.go:24: C05 seed=105 failure="liveness" heights=[5 7 7 6] events=941 fork=false
+    forkcheck_test.go:24: C05 seed=106 failure="liveness" heights=[4 0 5 5] events=1407 fork=false
+    forkcheck_test.go:24: C05 seed=107 failure="liveness" heights=[12 13 9 13] events=1342 fork=false
+    forkcheck_test.go:24: C05 seed=108 failure="liveness" heights=[5 5 0 4] events=841 fork=false
+    forkcheck_test.go:24: C05 seed=109 failure="liveness" heights=[13 12 0 13] events=967 fork=false
+    forkcheck_test.go:24: C05 seed=110 failure="liveness" heights=[1 1 0 0] events=557 fork=false
+    forkcheck_test.go:24: C05 seed=111 failure="liveness" heights=[4 4 0 3] events=812 fork=false
+--- PASS: TestRT_C05_TwoRestartForkCheck (6.64s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	7.853s
