@@ -1,0 +1,353 @@
+=== RUN   TestL11to21_StartRound
+--- PASS: TestL11to21_StartRound (0.00s)
+=== RUN   TestInv9_TimeoutGrowsWithRound
+--- PASS: TestInv9_TimeoutGrowsWithRound (0.00s)
+=== RUN   TestL22to27_PrevoteValidProposal
+--- PASS: TestL22to27_PrevoteValidProposal (0.00s)
+=== RUN   TestL26_InvalidProposalGivesNilPrevote
+--- PASS: TestL26_InvalidProposalGivesNilPrevote (0.00s)
+=== RUN   TestL22_ProposalFromNonProposerIgnored
+--- PASS: TestL22_ProposalFromNonProposerIgnored (0.00s)
+=== RUN   TestProposalChecksBlockBinding
+--- PASS: TestProposalChecksBlockBinding (0.00s)
+=== RUN   TestL36_LockAndPrecommit
+--- PASS: TestL36_LockAndPrecommit (0.00s)
+=== RUN   TestL36_TwoFPrevotesGiveNoPrecommit
+--- PASS: TestL36_TwoFPrevotesGiveNoPrecommit (0.00s)
+=== RUN   TestInv4_DuplicateVoteCountsOnce
+--- PASS: TestInv4_DuplicateVoteCountsOnce (0.00s)
+=== RUN   TestL36_PrevotesBeforeProposalShareSnapshot
+--- PASS: TestL36_PrevotesBeforeProposalShareSnapshot (0.00s)
+=== RUN   TestL49_Decide
+--- PASS: TestL49_Decide (0.00s)
+=== RUN   TestL49_DecideWhenProposalComesLast
+--- PASS: TestL49_DecideWhenProposalComesLast (0.00s)
+=== RUN   TestL49_TwoFPrecommitsDoNotDecide
+--- PASS: TestL49_TwoFPrecommitsDoNotDecide (0.00s)
+=== RUN   TestInv10_WrongHeightGivesNoAction
+--- PASS: TestInv10_WrongHeightGivesNoAction (0.00s)
+=== RUN   TestInv7and11_StartHeight
+--- PASS: TestInv7and11_StartHeight (0.00s)
+=== RUN   TestProperty_SameInputsSameActions
+--- PASS: TestProperty_SameInputsSameActions (0.02s)
+=== RUN   TestL36to43_AC06_LockRule
+=== RUN   TestL36to43_AC06_LockRule/a_at_step_prevote
+=== RUN   TestL36to43_AC06_LockRule/b_at_step_precommit
+=== RUN   TestL36to43_AC06_LockRule/c_at_step_propose
+=== RUN   TestL36to43_AC06_LockRule/d_a_later_round
+=== RUN   TestL36to43_AC06_LockRule/e_invalid_proposal
+--- PASS: TestL36to43_AC06_LockRule (0.00s)
+    --- PASS: TestL36to43_AC06_LockRule/a_at_step_prevote (0.00s)
+    --- PASS: TestL36to43_AC06_LockRule/b_at_step_precommit (0.00s)
+    --- PASS: TestL36to43_AC06_LockRule/c_at_step_propose (0.00s)
+    --- PASS: TestL36to43_AC06_LockRule/d_a_later_round (0.00s)
+    --- PASS: TestL36to43_AC06_LockRule/e_invalid_proposal (0.00s)
+=== RUN   TestL44to46_AC07_NilPrecommit
+=== RUN   TestL44to46_AC07_NilPrecommit/a_at_step_prevote
+=== RUN   TestL44to46_AC07_NilPrecommit/b_at_step_propose
+=== RUN   TestL44to46_AC07_NilPrecommit/c_at_step_precommit
+=== RUN   TestL44to46_AC07_NilPrecommit/d_2f_nil_and_one_value
+--- PASS: TestL44to46_AC07_NilPrecommit (0.00s)
+    --- PASS: TestL44to46_AC07_NilPrecommit/a_at_step_prevote (0.00s)
+    --- PASS: TestL44to46_AC07_NilPrecommit/b_at_step_propose (0.00s)
+    --- PASS: TestL44to46_AC07_NilPrecommit/c_at_step_precommit (0.00s)
+    --- PASS: TestL44to46_AC07_NilPrecommit/d_2f_nil_and_one_value (0.00s)
+=== RUN   TestL49to54_AC08_Decide
+=== RUN   TestL49to54_AC08_Decide/a_lower_round
+=== RUN   TestL49to54_AC08_Decide/a_current_round
+=== RUN   TestL49to54_AC08_Decide/a_higher_round
+=== RUN   TestL49to54_AC08_Decide/b_precommits_before_the_proposal
+=== RUN   TestL49to54_AC08_Decide/c_invalid_proposal
+=== RUN   TestL49to54_AC08_Decide/d_after_the_decision
+--- PASS: TestL49to54_AC08_Decide (0.00s)
+    --- PASS: TestL49to54_AC08_Decide/a_lower_round (0.00s)
+    --- PASS: TestL49to54_AC08_Decide/a_current_round (0.00s)
+    --- PASS: TestL49to54_AC08_Decide/a_higher_round (0.00s)
+    --- PASS: TestL49to54_AC08_Decide/b_precommits_before_the_proposal (0.00s)
+    --- PASS: TestL49to54_AC08_Decide/c_invalid_proposal (0.00s)
+    --- PASS: TestL49to54_AC08_Decide/d_after_the_decision (0.00s)
+=== RUN   TestL57to67_AC14_SilentValidator
+--- PASS: TestL57to67_AC14_SilentValidator (0.00s)
+=== RUN   TestL22to27_AC03_PrevoteRule
+=== RUN   TestL22to27_AC03_PrevoteRule/a_valid_no_lock
+=== RUN   TestL22to27_AC03_PrevoteRule/b_valid_locked_on_the_same_block
+=== RUN   TestL22to27_AC03_PrevoteRule/c_valid_locked_on_another_block
+=== RUN   TestL22to27_AC03_PrevoteRule/d_invalid_no_lock
+--- PASS: TestL22to27_AC03_PrevoteRule (0.00s)
+    --- PASS: TestL22to27_AC03_PrevoteRule/a_valid_no_lock (0.00s)
+    --- PASS: TestL22to27_AC03_PrevoteRule/b_valid_locked_on_the_same_block (0.00s)
+    --- PASS: TestL22to27_AC03_PrevoteRule/c_valid_locked_on_another_block (0.00s)
+    --- PASS: TestL22to27_AC03_PrevoteRule/d_invalid_no_lock (0.00s)
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/a_no_lock
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/b_locked_on_v_at_a_round_above_vr
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/c_locked_on_w_at_a_round_below_vr
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/d_locked_on_w_at_a_round_above_vr
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/e_invalid
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/f_only_2f_prevotes
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/g_prevotes_after_the_proposal
+=== RUN   TestL28to33_AC04_PrevoteRuleWithValidRound/h_proposal_at_step_prevote
+--- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/a_no_lock (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/b_locked_on_v_at_a_round_above_vr (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/c_locked_on_w_at_a_round_below_vr (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/d_locked_on_w_at_a_round_above_vr (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/e_invalid (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/f_only_2f_prevotes (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/g_prevotes_after_the_proposal (0.00s)
+    --- PASS: TestL28to33_AC04_PrevoteRuleWithValidRound/h_proposal_at_step_prevote (0.00s)
+=== RUN   TestL34to35_AC05_PrevoteTimeout
+=== RUN   TestL34to35_AC05_PrevoteTimeout/a_at_step_prevote
+=== RUN   TestL34to35_AC05_PrevoteTimeout/b_at_step_propose
+=== RUN   TestL34to35_AC05_PrevoteTimeout/d_lower_round
+--- PASS: TestL34to35_AC05_PrevoteTimeout (0.00s)
+    --- PASS: TestL34to35_AC05_PrevoteTimeout/a_at_step_prevote (0.00s)
+    --- PASS: TestL34to35_AC05_PrevoteTimeout/b_at_step_propose (0.00s)
+    --- PASS: TestL34to35_AC05_PrevoteTimeout/d_lower_round (0.00s)
+=== RUN   TestL47to48_AC05_PrecommitTimeout
+--- PASS: TestL47to48_AC05_PrecommitTimeout (0.00s)
+=== RUN   TestInv1_AC12a_Property
+    property_test.go:80: testing/quick seed 20261211, 1000 sequences
+    property_test.go:145: decisions 450, highest round 7
+--- PASS: TestInv1_AC12a_Property (1.18s)
+=== RUN   TestInv4_AC12b_FirstVoteCountsOnly
+--- PASS: TestInv4_AC12b_FirstVoteCountsOnly (0.00s)
+=== RUN   TestInv4_AC12c_InvalidInputs
+--- PASS: TestInv4_AC12c_InvalidInputs (0.00s)
+=== RUN   TestInv5_AC12d_SendsShareSnap
+--- PASS: TestInv5_AC12d_SendsShareSnap (0.00s)
+=== RUN   TestInv12_AC12e_KnownVotes
+--- PASS: TestInv12_AC12e_KnownVotes (0.00s)
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/no_lock,_no_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/valid_value_only
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/lock_and_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/lock_below_the_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/no_lock,_no_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/valid_value_only
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/lock_and_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/lock_below_the_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/no_lock,_no_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/valid_value_only
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/lock_and_valid_value
+=== RUN   TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/lock_below_the_valid_value
+--- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/no_lock,_no_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/valid_value_only (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/lock_and_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step1/lock_below_the_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/no_lock,_no_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/valid_value_only (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/lock_and_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step2/lock_below_the_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/no_lock,_no_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/valid_value_only (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/lock_and_valid_value (0.00s)
+    --- PASS: TestInv7and8_AC11_RestoreSchedulesOneTimeout/step3/lock_below_the_valid_value (0.00s)
+=== RUN   TestL22to27_AC11_RestoredLockGivesNilPrevote
+--- PASS: TestL22to27_AC11_RestoredLockGivesNilPrevote (0.00s)
+=== RUN   TestL28to33_AC04c_RestoredLockAtValidRound
+--- PASS: TestL28to33_AC04c_RestoredLockAtValidRound (0.00s)
+=== RUN   TestInv7_AC11_NewNil
+--- PASS: TestInv7_AC11_NewNil (0.00s)
+=== RUN   TestInv7_AC11_BrokenSnapshotPanics
+--- PASS: TestInv7_AC11_BrokenSnapshotPanics (0.00s)
+=== RUN   TestL11to21_AC01a_ProposerRotation
+--- PASS: TestL11to21_AC01a_ProposerRotation (0.00s)
+=== RUN   TestL11to21_AC01b_StartRoundBySkip
+=== RUN   TestL11to21_AC01b_StartRoundBySkip/non-proposer,_no_valid_value
+=== RUN   TestL11to21_AC01b_StartRoundBySkip/proposer,_no_valid_value
+=== RUN   TestL11to21_AC01b_StartRoundBySkip/proposer,_valid_value_of_round_0
+=== RUN   TestL11to21_AC01b_StartRoundBySkip/non-proposer,_valid_value_of_round_0
+--- PASS: TestL11to21_AC01b_StartRoundBySkip (0.00s)
+    --- PASS: TestL11to21_AC01b_StartRoundBySkip/non-proposer,_no_valid_value (0.00s)
+    --- PASS: TestL11to21_AC01b_StartRoundBySkip/proposer,_no_valid_value (0.00s)
+    --- PASS: TestL11to21_AC01b_StartRoundBySkip/proposer,_valid_value_of_round_0 (0.00s)
+    --- PASS: TestL11to21_AC01b_StartRoundBySkip/non-proposer,_valid_value_of_round_0 (0.00s)
+=== RUN   TestInv9_AC02_TimeoutOfEachStepAndRound
+--- PASS: TestInv9_AC02_TimeoutOfEachStepAndRound (0.00s)
+=== RUN   TestInv9_AC02_TimeoutOverflowSaturates
+--- PASS: TestInv9_AC02_TimeoutOverflowSaturates (0.00s)
+=== RUN   TestL57to67_AC09_TimeoutHandlers
+=== RUN   TestL57to67_AC09_TimeoutHandlers/a_propose_timeout_at_propose
+=== RUN   TestL57to67_AC09_TimeoutHandlers/b_propose_timeout_at_other_steps
+=== RUN   TestL57to67_AC09_TimeoutHandlers/c_prevote_timeout_at_prevote
+=== RUN   TestL57to67_AC09_TimeoutHandlers/d_prevote_timeout_at_other_steps
+=== RUN   TestL57to67_AC09_TimeoutHandlers/e_precommit_timeout_at_each_step
+=== RUN   TestL57to67_AC09_TimeoutHandlers/f_timeouts_that_do_not_match
+=== RUN   TestL57to67_AC09_TimeoutHandlers/h_precommit_timeout_at_MaxRound
+--- PASS: TestL57to67_AC09_TimeoutHandlers (0.00s)
+    --- PASS: TestL57to67_AC09_TimeoutHandlers/a_propose_timeout_at_propose (0.00s)
+    --- PASS: TestL57to67_AC09_TimeoutHandlers/b_propose_timeout_at_other_steps (0.00s)
+    --- PASS: TestL57to67_AC09_TimeoutHandlers/c_prevote_timeout_at_prevote (0.00s)
+    --- PASS: TestL57to67_AC09_TimeoutHandlers/d_prevote_timeout_at_other_steps (0.00s)
+    --- PASS: TestL57to67_AC09_TimeoutHandlers/e_precommit_timeout_at_each_step (0.00s)
+    --- PASS: TestL57to67_AC09_TimeoutHandlers/f_timeouts_that_do_not_match (0.00s)
+    --- PASS: TestL57to67_AC09_TimeoutHandlers/h_precommit_timeout_at_MaxRound (0.00s)
+=== RUN   TestL55to56_AC10_RoundSkip
+=== RUN   TestL55to56_AC10_RoundSkip/a_f+1_validators_of_a_higher_round
+=== RUN   TestL55to56_AC10_RoundSkip/b_one_validator_only
+=== RUN   TestL55to56_AC10_RoundSkip/c_lower_round
+=== RUN   TestL55to56_AC10_RoundSkip/d_proposal_stored_before_the_skip
+=== RUN   TestL55to56_AC10_RoundSkip/e_proposal_from_a_non_proposer
+=== RUN   TestL55to56_AC10_RoundSkip/f_MaxRound
+--- PASS: TestL55to56_AC10_RoundSkip (0.00s)
+    --- PASS: TestL55to56_AC10_RoundSkip/a_f+1_validators_of_a_higher_round (0.00s)
+    --- PASS: TestL55to56_AC10_RoundSkip/b_one_validator_only (0.00s)
+    --- PASS: TestL55to56_AC10_RoundSkip/c_lower_round (0.00s)
+    --- PASS: TestL55to56_AC10_RoundSkip/d_proposal_stored_before_the_skip (0.00s)
+    --- PASS: TestL55to56_AC10_RoundSkip/e_proposal_from_a_non_proposer (0.00s)
+    --- PASS: TestL55to56_AC10_RoundSkip/f_MaxRound (0.00s)
+PASS
+ok  	github.com/adverax/consensus/internal/consensus	1.338s
+=== RUN   TestWriteAtomicBoundaries
+--- PASS: TestWriteAtomicBoundaries (0.00s)
+=== RUN   TestWriteAtomicMutantsAreFound
+    disk_enum_test.go:223: W3 write in place leftover false: found at boundary 1 PC plan map[] torn {Form:0 K:0}: "", <nil>
+    disk_enum_test.go:223: W3 write in place leftover true: found at boundary 1 PC plan map[] torn {Form:0 K:0}: "", <nil>
+    disk_enum_test.go:223: W2 no temp Sync leftover false: found at boundary 5 PL plan map[d:[1]] torn {Form:2 K:0}: "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", <nil>
+    disk_enum_test.go:223: W2 no temp Sync leftover true: found at boundary 5 PL plan map[d:[2]] torn {Form:2 K:0}: "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", <nil>
+--- PASS: TestWriteAtomicMutantsAreFound (0.00s)
+=== RUN   TestDiskPortSemantics
+--- PASS: TestDiskPortSemantics (0.00s)
+=== RUN   TestDiskProcessCrashKeepsCurrentState
+--- PASS: TestDiskProcessCrashKeepsCurrentState (0.00s)
+=== RUN   TestDiskPowerLossAfterDurableSequence
+--- PASS: TestDiskPowerLossAfterDurableSequence (0.00s)
+=== RUN   TestDiskPowerLossTornForms
+--- PASS: TestDiskPowerLossTornForms (0.00s)
+=== RUN   TestDiskArrangements
+--- PASS: TestDiskArrangements (0.00s)
+=== RUN   TestDiskDeterministic
+--- PASS: TestDiskDeterministic (0.00s)
+=== RUN   TestDiskDirectoriesAreSeparate
+--- PASS: TestDiskDirectoriesAreSeparate (0.00s)
+=== RUN   TestDiskFsyncErrorMode
+--- PASS: TestDiskFsyncErrorMode (0.00s)
+=== RUN   TestDiskFaultInjection
+--- PASS: TestDiskFaultInjection (0.00s)
+=== RUN   TestDiskFaultInjectionWrite
+--- PASS: TestDiskFaultInjectionWrite (0.00s)
+=== RUN   TestDiskFaultSelectsOnlyItsCall
+--- PASS: TestDiskFaultSelectsOnlyItsCall (0.00s)
+=== RUN   TestDiskCorruption
+--- PASS: TestDiskCorruption (0.00s)
+=== RUN   TestDiskCloneIsDeep
+--- PASS: TestDiskCloneIsDeep (0.00s)
+=== RUN   TestDiskSortedListing
+--- PASS: TestDiskSortedListing (0.00s)
+=== RUN   TestDiskTornPartIsTheWrittenBytes
+--- PASS: TestDiskTornPartIsTheWrittenBytes (0.00s)
+=== RUN   TestDiskFsyncErrorThenRewrite
+--- PASS: TestDiskFsyncErrorThenRewrite (0.00s)
+=== RUN   TestDiskFaultNumberAndOpMustMatch
+--- PASS: TestDiskFaultNumberAndOpMustMatch (0.00s)
+=== RUN   TestDiskDeleteSurvivesPowerLoss
+--- PASS: TestDiskDeleteSurvivesPowerLoss (0.00s)
+=== RUN   TestDiskSeededDirectoryChoiceCoverage
+--- PASS: TestDiskSeededDirectoryChoiceCoverage (0.00s)
+=== RUN   TestDiskProcessCrashAfterTruncateAndFailedSync
+--- PASS: TestDiskProcessCrashAfterTruncateAndFailedSync (0.00s)
+=== RUN   TestDiskWriteFaultByNumber
+--- PASS: TestDiskWriteFaultByNumber (0.00s)
+=== RUN   TestDiskTruncationDurableAfterSync
+--- PASS: TestDiskTruncationDurableAfterSync (0.00s)
+=== RUN   TestAC01_NetworkDelayBounds
+--- PASS: TestAC01_NetworkDelayBounds (0.00s)
+=== RUN   TestAC02_NetworkReorders
+--- PASS: TestAC02_NetworkReorders (0.00s)
+=== RUN   TestAC03_NetworkLoss
+--- PASS: TestAC03_NetworkLoss (0.00s)
+=== RUN   TestAC04a_NetworkPartition
+--- PASS: TestAC04a_NetworkPartition (0.00s)
+=== RUN   TestAC04b_PartitionBlocksCommit
+--- PASS: TestAC04b_PartitionBlocksCommit (0.01s)
+=== RUN   TestAC04c_InvalidConfigRefused
+--- PASS: TestAC04c_InvalidConfigRefused (0.00s)
+=== RUN   TestAC05_TimeLimit
+--- PASS: TestAC05_TimeLimit (0.03s)
+=== RUN   TestAC06_FaultRunDeterminism
+--- PASS: TestAC06_FaultRunDeterminism (0.03s)
+=== RUN   TestAC07_CrashRestart
+--- PASS: TestAC07_CrashRestart (0.42s)
+=== RUN   TestAC08_CrashDigest
+--- PASS: TestAC08_CrashDigest (1.03s)
+=== RUN   TestAC07_CrashDoesNotChangeEarlierLossReasons
+--- PASS: TestAC07_CrashDoesNotChangeEarlierLossReasons (0.00s)
+=== RUN   TestAC07_CrashKeepsRecordsOfPartitionedRun
+--- PASS: TestAC07_CrashKeepsRecordsOfPartitionedRun (0.01s)
+=== RUN   TestAC05_TimeLimitBoundary
+--- PASS: TestAC05_TimeLimitBoundary (0.00s)
+=== RUN   TestAC07_CrashBeforeSameTimeEvents
+--- PASS: TestAC07_CrashBeforeSameTimeEvents (0.00s)
+=== RUN   TestAC04c_NaNOverflowAndTouchingRefused
+--- PASS: TestAC04c_NaNOverflowAndTouchingRefused (0.00s)
+=== RUN   TestAC13_OneSilentValidatorKeepsProgress
+    safety_test.go:126: seed 1: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 2: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 3: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 4: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 5: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 6: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 7: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 42: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 1000: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 1099511627776: commit rounds at the heights of proposer 3: [1 1]
+--- PASS: TestAC13_OneSilentValidatorKeepsProgress (0.11s)
+=== RUN   TestAC15a_AgreementWithDelaysCrashAndRestart
+    safety_test.go:209: over 10 seeds: 20 heights committed in round >= 1, 73 nil precommit sends (one per receiver), 0 locks on the committed block set in a round that did not commit (RISK-09 diagnostic)
+--- PASS: TestAC15a_AgreementWithDelaysCrashAndRestart (0.41s)
+=== RUN   TestAC15b_PartitionGivesNoCommitAndNilPrevotes
+--- PASS: TestAC15b_PartitionGivesNoCommitAndNilPrevotes (0.00s)
+=== RUN   TestSmokeSeed42
+    sim_test.go:26: seed 42: 267 events, digest e251557a1284266bef11137f4a94a4a639ce275e522968de83a80f8319756a8a
+--- PASS: TestSmokeSeed42 (0.01s)
+=== RUN   TestDeterminismPair
+--- PASS: TestDeterminismPair (0.06s)
+=== RUN   TestUnknownScenario
+--- PASS: TestUnknownScenario (0.00s)
+=== RUN   TestDigestRecordsActions
+--- PASS: TestDigestRecordsActions (0.00s)
+=== RUN   TestRunRecordsActions
+    sim_test.go:134: records: propose 11 vote 81 other 0 schedule 33 fire 0 decide 40
+--- PASS: TestRunRecordsActions (0.01s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	2.323s
+=== RUN   TestGenesisValidation
+--- PASS: TestGenesisValidation (0.00s)
+=== RUN   TestLoadKey
+--- PASS: TestLoadKey (0.00s)
+=== RUN   TestInProcessCluster
+--- PASS: TestInProcessCluster (0.01s)
+=== RUN   TestStartBarrier
+--- PASS: TestStartBarrier (0.63s)
+=== RUN   TestBlockInterval
+--- PASS: TestBlockInterval (0.31s)
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 2: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 3: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 4: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 5: commit rounds [0 0 0 0]
+=== RUN   TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause
+    runtime_test.go:490: height 1: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 2: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 3: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 4: commit rounds [0 0 0 0]
+    runtime_test.go:490: height 5: commit rounds [0 0 0 0]
+--- PASS: TestAC16_BlockIntervalKeepsRoundZero (4.02s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/a_pause_1s (4.01s)
+    --- PASS: TestAC16_BlockIntervalKeepsRoundZero/b_control_no_pause (0.01s)
+=== RUN   FuzzParseGenesis
+=== RUN   FuzzParseGenesis/seed#0
+=== RUN   FuzzParseGenesis/seed#1
+--- PASS: FuzzParseGenesis (0.00s)
+    --- PASS: FuzzParseGenesis/seed#0 (0.00s)
+    --- PASS: FuzzParseGenesis/seed#1 (0.00s)
+=== RUN   FuzzParseKey
+=== RUN   FuzzParseKey/seed#0
+--- PASS: FuzzParseKey (0.00s)
+    --- PASS: FuzzParseKey/seed#0 (0.00s)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	5.242s
