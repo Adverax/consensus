@@ -40,8 +40,10 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | T-09 simulation check: a vote at height h+10^9 from a Byzantine sender gives no core input and no buffer entry, and the honest nodes keep their progress | message-validation (goal r3, non-goals) | byzantine-nodes | threat model T-09; RAT-17 |
 | T-01 / S-F4 simulation check: a Byzantine validator sends messages with bad signatures; the honest core gets no input from them and the honest state does not change | message-validation (goal r4, non-goals) | byzantine-nodes | threat model T-01; profile S-F4; RAT-17 |
 | T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
+| The runtime `-block-interval` pause (the node does not read frames for the interval after a commit) does not break rounds once timeout handlers change state | walking skeleton (RAT-12, owner note at ratification Q-078) | consensus-core | RAT-12, C1 inv. 9 |
 
 ## Change history
+- 2026-12-11 — checkpoint M1 answered (Q-078); carried check for consensus-core (block-interval pause); no status change (M1 done, M2 planned).
 - 2026-12-11 — sim-faults `done` (candidate 4fdff55, last review round 2 PASS, full regression pass; contracts r15 §C11 RAT-27; ratification row in the owner queue).
 - 2026-12-10 — sim-faults `ready` (goal r5, issued under the mandate; RAT-18..RAT-25); S-06 added to its row as a reference (the contract cites S-06 through R-04); no scope, sequence or dependency change.
 - 2026-12-10 — message-validation `done` (candidate 943ee54, last review PASS, full regression pass; ratification OQ-40).
