@@ -1,8 +1,8 @@
 # Project profile
 
 Status: approved
-Revision: 9
-Approval/source: r9 = r8 with the fuzz times of the security baseline and the regression step `fuzz` (30 s per target in tasks; 5 min per target at checkpoints), approved by the owner (Q-083, 2026-12-11). r8 = r7 with the run budget 1000 USD, approved by the owner (Q-081, 2026-12-11). r7 = r6 plus a more exact wording of the factory session practice line (no material change; ratification RAT-26, pending). r6 = r5 plus `gofmt` in the Bash row and the factory session practice line of the mandate, approved by the owner (Q-073, 2026-12-10). r5 = r4 with one change, the run environment line of the factory mandate, as the owner selected it in Q-069 (2026-12-10); owner decision Q-069. r4 approved by the owner, Q-068 (OQ-39, 2026-12-10; sha256 8983eed1e7c70b8e3af511f1a859f3e689777f06be899583dfb12d158066d44d before this status change). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
+Revision: 10
+Approval/source: r10 = r9 with: milestones M3..M7 `continue`; no owner core review (Q-088); new task vote-conflicts (C1 revision, owner Q-089); approved by the owner in the same answers (2026-12-11). r9 = r8 with the fuzz times of the security baseline and the regression step `fuzz` (30 s per target in tasks; 5 min per target at checkpoints), approved by the owner (Q-083, 2026-12-11). r8 = r7 with the run budget 1000 USD, approved by the owner (Q-081, 2026-12-11). r7 = r6 plus a more exact wording of the factory session practice line (no material change; ratification RAT-26, pending). r6 = r5 plus `gofmt` in the Bash row and the factory session practice line of the mandate, approved by the owner (Q-073, 2026-12-10). r5 = r4 with one change, the run environment line of the factory mandate, as the owner selected it in Q-069 (2026-12-10); owner decision Q-069. r4 approved by the owner, Q-068 (OQ-39, 2026-12-10; sha256 8983eed1e7c70b8e3af511f1a859f3e689777f06be899583dfb12d158066d44d before this status change). Last approved revision: r3 — Q-051 (OQ-29, 2026-12-09; sha256 37678424c02b73a1dd8b4e29f50f1e0838a39bab156b8f24525650953dde5ee6 before its status change); copy with the later task-sequence and architecture-reference updates: `proven/history/project-r3.md` (sha256 3af26376969af61a157a79611c43523bb405a5a78ea8db116d5d5738509fd67e). r3 stays the authority until r4 is approved. Earlier: r2 — `proven/history/project-r2.md` (Q-035); r1 — Q-032.
 
 ## Owner communication
 Language of the conversation: Russian. Language of the documents: English (documents in `proven/`). Public repository documents (README, design doc, code comments, logs): English (Q-007).
@@ -175,7 +175,7 @@ Brand and style: not applicable. Frontend performance: not applicable. SEO and c
 Data: test keys, synthetic transactions, key-value state. No personal data in the source. License of the public repository: Apache-2.0 (Q-016). The public repository contains `proven/` and `docs/source/` (Q-017). Legal check: not done; an agent analysis is not legal advice.
 
 ## Budget and schedule
-Schedule estimate (TZ §10): about 5–5.5 weeks; with F-20, F-21, F-22 and F-19, about 6–7 weeks at human pace (coordinator estimate). Deadline: none. Money limit for agents: none. Quality is more important than speed (Q-018). Owner time (Q-019 as changed by Q-065): one review checkpoint for consensus-core and lock-properties after the core milestone; wal-signguard and evidence reviewed at the end, guided by the coordinator; each core task adds a short explanation note (Algorithm 1 lines, decisions, tests); the owner writes the design doc (F-17).
+Schedule estimate (TZ §10): about 5–5.5 weeks; with F-20, F-21, F-22 and F-19, about 6–7 weeks at human pace (coordinator estimate). Deadline: none. Money limit for agents: none. Quality is more important than speed (Q-018). Owner time (Q-088, replaces Q-019 and Q-065): no owner review of the core tasks; the coordinator still writes the explanation notes; the owner writes the design doc (F-17); ratification batches wait until the release.
 
 ## Authoritative sources
 | Path and section (repository-relative) | Revision/status | Authority / purpose |
@@ -223,6 +223,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 6 | chain-commit | Chain and commit certificates | planned |
 | 7 | kv-app | Key-value application | planned |
 | 8 | mempool | Mempool | planned |
+| 9a | vote-conflicts | Conflicting votes count for the quorum of their value (C1 revision, RISK-24, owner Q-089) | planned |
 | 9 | retransmission | Retransmission | planned |
 | 10 | wal-signguard | WAL and sign guard | planned |
 | 11 | evidence | Equivocation detection and Evidence | planned |
@@ -311,12 +312,12 @@ Scope and milestones:
 |---|---|---|
 | M1 | F-04, F-10 (message-validation, sim-faults) | stop |
 | M2 | F-01, F-02 (consensus-core, lock-properties) | stop |
-| M3 | F-03, F-06, F-07, F-08 (chain-commit, kv-app, mempool) | stop |
-| M4 | F-22, F-09 (retransmission, wal-signguard) | stop |
-| M5 | F-05, F-11, F-20 (evidence, tcp-transport, block-sync) | stop |
-| M6 | F-13, F-12, F-14, F-21, F-15 (invariants, byzantine-nodes, mass-runner, client-api, demo) | stop |
-| M7 | F-19, F-16 (spec-map, readme) | stop |
-Stop after named tasks: none (M2 ends with the owner core review checkpoint, Q-065)
+| M3 | F-03, F-06, F-07, F-08 (chain-commit, kv-app, mempool) | continue |
+| M4 | F-01, F-22, F-09 (vote-conflicts, retransmission, wal-signguard) | continue |
+| M5 | F-05, F-11, F-20 (evidence, tcp-transport, block-sync) | continue |
+| M6 | F-13, F-12, F-14, F-21, F-15 (invariants, byzantine-nodes, mass-runner, client-api, demo) | continue |
+| M7 | F-19, F-16 (spec-map, readme) | continue |
+Stop after named tasks: none (after M2 the factory continues without milestone stops; owner Q-088)
 Issue rule: on
 Delegated technical authority: the default classes of input contract section 5.2 — ADRs that are easy to change back and change no requirement, budget or accepted decision; interface contracts that change no approved requirement; plus the standing delegation of the working boundaries (versions, pins and thresholds in the limits of the approved NFRs and the security baseline; SAAM weights and scenarios). Screens: not applicable (no user interface).
 Reserved for the owner: stack and hosting ADRs, risk acceptance, threshold deviations, waivers, spend, new requirements, changes of scope, personal data and legal obligations; new third-party dependencies (PC-13); a change of a frozen contract (C1, C2, C3, C4, C10) that changes behavior; F-17 design doc (the owner writes it, outside the factory); a push or any publication.
@@ -343,6 +344,7 @@ None. Stages 1 and 2 are complete; stage 3 is not applicable; the walking skelet
 Owner actions outside the profile: approve the redacted TZ before the first public push (OQ-23).
 Risk register: `proven/risks.md`. Open high-impact risks with agreed reduce responses: RISK-01, RISK-09, RISK-10, RISK-13, RISK-14, RISK-15 (RISK-18 closed by the walking skeleton). RISK-16 residual accepted by the owner (Q-053).
 ## Change history
+- r10 — after checkpoint M2: milestones M3..M7 continue without stops; the owner core review is cancelled and residual RISK-05 accepted (Q-088); RISK-24 response = C1 revision, new task `vote-conflicts` in M4 before retransmission (Q-089). r9 sha256 before this change: 24de42c14cb95fdeb833cfe0688ecacaa2f9fff412ccc388822ef3f062a3932b.
 - r9 — fuzzing: 30 s per target in task regression runs (step `fuzz` replaces `fuzz-long`); 5 min per target at each factory checkpoint outside the factory (owner Q-083). Reason: a factory session cannot wait for a run of more than 10 minutes (Claude Code blocks foreground `sleep`; the driver denies `Monitor`); 13 targets × 5 min = 65 min. Practice line: run checks in the foreground (no background waits). Check baseline set to the last commit before r9 (c2cf62e69f). r8 sha256 before this change: b7f3ee8e88e5834100ce35ff4b21001ee9e37453e42902bd84666a4bab6278e1.
 - r8 — factory mandate budget: run 1000 USD (was 400), session 40 USD unchanged (owner Q-081). r7 sha256 before this change: 5abf4895be23f7556f8fab329544daa2d8f5cd3388b449879a2893ee791f2ee5.
 - r7 — factory session practice line: the exact wait command, and the end-of-session steps (outcome file, back to `main`), after the stop of run 2 (no material change; RAT-26). r6 sha256 before this change: a01a583785e3d6f63930ea0b2fb0d0bd2cb6b2d03bcd19577ec0b786833c8b18.

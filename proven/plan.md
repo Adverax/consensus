@@ -1,7 +1,7 @@
 # Factory plan
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
-Mandate: `proven/project.md` revision 9 (mandate approved Q-068; run environment Q-069; permitted actions Q-073)
+Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
 Last updated: 2026-12-11, lock-properties delivery session (done)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
@@ -18,7 +18,8 @@ Parked by: `OQ-` IDs, or `-`.
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | planned | - |
 | kv-app | M3 | F-07; S-05 | chain-commit | planned | - |
 | mempool | M3 | F-08; S-05 | kv-app | planned | - |
-| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core | planned | - |
+| vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | planned | - |
+| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | planned | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | planned | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | planned | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | planned | - |
@@ -40,10 +41,12 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | T-09 simulation check: a vote at height h+10^9 from a Byzantine sender gives no core input and no buffer entry, and the honest nodes keep their progress | message-validation (goal r3, non-goals) | byzantine-nodes | threat model T-09; RAT-17 |
 | T-01 / S-F4 simulation check: a Byzantine validator sends messages with bad signatures; the honest core gets no input from them and the honest state does not change | message-validation (goal r4, non-goals) | byzantine-nodes | threat model T-01; profile S-F4; RAT-17 |
 | T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
+| The RISK-24 schedule (`TestLP_AC03c_ConflictingByzantinePrevoteSafety`, lock-properties) must decide after the C1 revision (the behavior change of the frozen C1 inv. 4 is approved by the owner, Q-089; the contract details stay in the delegated authority); Agreement and the lock lemma still hold; the design gets an independent design review before code | lock-properties (RISK-24, owner Q-089) | vote-conflicts | RISK-24, C1 inv. 4 |
 | The runtime `-block-interval` pause (the node does not read frames for the interval after a commit) does not break rounds once timeout handlers change state | walking skeleton (RAT-12, owner note at ratification Q-078) | consensus-core | RAT-12, C1 inv. 9 (taken: consensus-core goal r4 R-12, AC-16, A-07, RAT-34) |
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
 
 ## Change history
+- 2026-12-11 — checkpoint M2 answered: M3..M7 continue (Q-088); new task vote-conflicts in M4 before retransmission (Q-089; RISK-24); retransmission depends on it.
 - 2026-12-11 — lock-properties `done` (candidate 6ca5207, code review round 3 PASS, full regression pass; goal r7 without material change, RAT-44; ratification OQ-45; RISK-25 new); M2 complete, checkpoint `stop` (owner core review, Q-065); no sequence or dependency change.
 - 2026-12-11 — lock-properties `ready` (goal r6, issued under the mandate; contract review round 5 PASS; RAT-37..RAT-43); RISK-24 found in the contract review (owner question OQ-44, before the retransmission contract; it does not park lock-properties); no sequence or dependency change.
 - 2026-12-11 — consensus-core `done` (candidate ddc37bd, last review round 3 PASS, full regression pass with profile r9 steps; RISK-22 closed; ratification OQ-43 for RAT-28..RAT-36); no sequence or dependency change.
