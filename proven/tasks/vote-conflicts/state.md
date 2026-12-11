@@ -82,5 +82,7 @@ Environment: macOS (darwin), local Go toolchain, Docker Desktop for the Linux st
 
 - 2026-12-11 — code review round 1 CHANGES_REQUIRED (VC-R1-01 major: AC-10 (b) re-signed the Commit). Integrator repairs: candidate 7300076 (test files only), mutant run with raw diffs and logs, BASE.time, helper copy; checks again exit 0; full regression exit 0; code review round 2 PASS.
 
+- 2026-12-11 — merged into local `main` (merge 9654dc1, `--no-ff`; `git diff --stat 7300076 9654dc1 -- . ':!proven'` empty). Smoke set on 9654dc1, `proven:integrator`: `go build ./...` 0; `go vet ./...` 0; `go test -race -count=1 -run TestLP_AC0 ./internal/consensus/` 0 (the sim has no S-F1..S-F6 flags; the same stand-in as the kv-app and mempool merges); `go run -buildvcs=true ./cmd/sim -seed 42` twice, equal digests 15cc4dcf…489c; `make demo-smoke` 0. Log `bin/vc-merge-smoke.log` (git-ignored).
+
 ## Next
-Merge `factory/vote-conflicts` into local `main` and run the smoke set (`proven:integrator`). Then the driver selects the next task (retransmission or wal-signguard, M4).
+The driver selects the next task (retransmission or wal-signguard, M4).
