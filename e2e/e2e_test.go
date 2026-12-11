@@ -7,6 +7,8 @@ package e2e
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -95,6 +97,7 @@ type status struct {
 	ValidatorIndex int    `json:"validator_index"`
 	Height         uint64 `json:"height"`
 	LastBlockHash  string `json:"last_block_hash"`
+	StateHash      string `json:"state_hash"`
 }
 
 func getStatus(addr string) (status, error) {
@@ -289,6 +292,19 @@ func TestDemoSmoke(t *testing.T) {
 	}
 	if c := crashed(); c != "" {
 		t.Fatal(c)
+	}
+	// kv-app AC-14: no block has a transaction, so each node shows the A-02
+	// hash of the empty state (written here by hand): SHA-256 of
+	// "consensus.kvs.v1" and the u32 count 0.
+	emptyState := sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0))
+	for i, a := range httpAddrs {
+		st, err := getStatus(a)
+		if err != nil {
+			t.Fatalf("node %d: %v", i, err)
+		}
+		if want := hex.EncodeToString(emptyState[:]); st.StateHash != want {
+			t.Errorf("node %d: state_hash %s, want the empty-state hash %s", i, st.StateHash, want)
+		}
 	}
 	for i, p := range procs {
 		p.stop()

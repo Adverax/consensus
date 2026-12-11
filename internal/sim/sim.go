@@ -182,6 +182,7 @@ type sim struct {
 	digest hash.Hash
 	nodes  [nodes]*node.Node
 	stores [nodes]*chain.MemStore
+	apps   [nodes]*app.KV // the application of each node instance (a restart builds a new one)
 	wals   [nodes]*wal.Mem
 	inst   [nodes]uint64 // node instance; a crash starts a new one
 	vs     types.ValidatorSet
@@ -234,6 +235,7 @@ func (s *sim) observe(o Observation) {
 
 // build makes a node instance on the stores of node i (a restart uses the same stores).
 func (s *sim) build(i int) *node.Node {
+	s.apps[i] = app.NewKV()
 	return node.New(
 		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
 			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
@@ -241,7 +243,7 @@ func (s *sim) build(i int) *node.Node {
 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 		}},
 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
-			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.NewKV(), Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
 }
 
 // runSim is run that also gives the sim (tests only).
