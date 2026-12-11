@@ -140,6 +140,65 @@ func TestLP_AC04a_SplitProposal(t *testing.T) {
 	rh := n.settle(1)
 	n.wantDecisionIn(1, rh)
 	t.Logf("highest round at the heal %d, decisions: %v", rh, lpRounds(n.decs))
+	// The worst case of the contract review (rounds 4 and 5): the core X that gets v (core 1) is
+	// proposer(1, 1), so that the proposer of round 1 holds a proposal that differs from the block w
+	// that the other two cores locked. All three honest cores decide in round 2.
+	if Proposer(n.vs, 1, 1) != 1 {
+		t.Fatalf("the core that gets v is not proposer(1, 1) (the proposer is %d)", Proposer(n.vs, 1, 1))
+	}
+	if len(n.decs) != 3 {
+		t.Fatalf("%d decisions, want 3", len(n.decs))
+	}
+	for _, d := range n.decs {
+		if d.r != 2 {
+			t.Fatalf("core %d decided in round %d, want round 2", d.core, d.r)
+		}
+	}
+}
+
+// settleSafety is "All messages arrive" of AC-04 for a schedule that needs no progress: the loop
+// delivers the held messages, and up to maxFire times it retransmits (C2), delivers and fires the earliest
+// timeout. It stops when all honest cores decided height h. It does not fail if they did not.
+func (n *lpNet) settleSafety(h types.Height, maxFire int) {
+	n.t.Helper()
+	n.flush(lpAll)
+	for i := 0; i < maxFire && !n.decided(h) && n.err == nil; i++ {
+		n.retransmit()
+		n.flush(lpAll)
+		if n.decided(h) || !n.fireEarliest() {
+			break
+		}
+		n.flush(lpAll)
+	}
+	n.must()
+	if err := n.endCheck(); err != nil {
+		n.t.Fatal(err)
+	}
+}
+
+// LP-C-22 (contract review round 4): a safety schedule. The Byzantine proposer of (1, 0) sends v to core 1 (X)
+// and w to cores 2 and 3 (Y, Z); its prevote id(v) to X and its prevote id(w) to Y and Z; nil precommits.
+// X keeps the prevote id(v) and drops the relayed prevote id(w) (C1 inv. 4), so X can never hold 2f+1 prevotes
+// id(w) of round 0. Then all messages arrive with the C2 retransmission. The schedule oracles hold (Agreement,
+// no honest equivocation, the lock lemma, LP-1..LP-7). No progress is required (RISK-24); the test logs
+// whether the honest cores decide.
+func TestLP_AC03c_ConflictingByzantinePrevoteSafety(t *testing.T) {
+	var counts lpCounts
+	n := newLPNet(t, 0, 1, &counts)
+	v, w := n.blocks.get(1, 1), n.blocks.get(1, 2)
+	n.start()
+	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, v), 1)
+	n.byzSendAll(lpPropIn(1, 0, 0, types.NoRound, w), 2, 3)
+	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, v.val), 1)
+	n.byzSendAll(lpVoteIn(types.KindPrevote, 1, 0, 0, w.val), 2, 3)
+	n.byzSendAll(lpVoteIn(types.KindPrecommit, 1, 0, 0, types.Value{}), 1, 2, 3)
+	n.settleSafety(1, 400)
+	t.Logf("LP-C-22 schedule: all honest cores decided: %v; decisions %v; highest round %d; lock rounds of cores 1, 2, 3: %d %d %d; Byzantine messages kept differently by two cores: %v",
+		n.decided(1), lpRounds(n.decs), n.maxRound(),
+		n.nodes[1].m.lockedRound, n.nodes[2].m.lockedRound, n.nodes[3].m.lockedRound, n.accEquivocated[1])
+	if !n.accEquivocated[1] {
+		t.Error("the schedule does not make two honest cores keep different Byzantine votes (setup wrong)")
+	}
 }
 
 // AC-04 (b): fork attempt against a lock (line 23). Byzantine validator 1 is

@@ -24,8 +24,10 @@ const (
 
 type lpAdv struct {
 	rng                   *rand.Rand
+	rngEarly              *rand.Rand // its own stream: the other choices keep their sequence
 	byz                   int
 	pByz, pTimeout, pDrop int  // percent of the steps
+	pEarly                int  // percent of the steps that first give an unscheduled timeout (A-02)
 	fifo                  bool // deliver mostly the oldest held message
 }
 
@@ -37,20 +39,40 @@ func runSchedule(t *testing.T, seed uint64, counts *lpCounts) *lpNet {
 	adv := &lpAdv{rng: rng, byz: byz,
 		pByz: []int{5, 15, 30}[rng.IntN(3)], pTimeout: []int{3, 10, 25}[rng.IntN(3)], pDrop: []int{0, 3, 10}[rng.IntN(3)],
 		fifo: rng.IntN(2) == 0}
+	adv.rngEarly = rand.New(rand.NewPCG(seed, 31))
+	adv.pEarly = []int{0, 5, 15}[adv.rngEarly.IntN(3)]
 	n.start()
 	for step := 1; step <= lpSchedSteps && n.err == nil && !n.decided(n.maxH); step++ {
 		adv.step(n)
 		if n.err != nil {
-			n.err = fmt.Errorf("seed %d step %d: %w; repeat: go test -run TestLP_AC03 -lp.sched=%d ./internal/consensus", seed, step, n.err, seed)
+			n.err = fmt.Errorf("seed %d step %d: %w; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=%d", seed, step, n.err, seed)
 		}
 	}
 	if err := n.endCheck(); err != nil && n.err == nil {
-		n.err = fmt.Errorf("seed %d, end of the schedule: %w; repeat: go test -run TestLP_AC03 -lp.sched=%d ./internal/consensus", seed, err, seed)
+		n.err = fmt.Errorf("seed %d, end of the schedule: %w; repeat: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=%d", seed, err, seed)
 	}
 	return n
 }
 
+// early gives an honest core a timeout of its current height, round and step that
+// the core did not schedule for that time (any step; A-02: timing is not a safety
+// assumption). The core fires it as a timeout that comes early, or ignores it.
+func (a *lpAdv) early(n *lpNet) {
+	c := n.ids[a.rngEarly.IntN(len(n.ids))]
+	m := n.nodes[c].m
+	in := TimeoutIn{H: m.Height(), R: m.round, Step: StepPropose + Step(a.rngEarly.IntN(3))}
+	k := len(n.steps)
+	n.call(c, in)
+	n.earlyTimeouts++
+	if len(n.steps) > k && len(n.steps[k].acts) > 0 {
+		n.earlyActed++
+	}
+}
+
 func (a *lpAdv) step(n *lpNet) {
+	if a.pEarly > 0 && a.rngEarly.IntN(100) < a.pEarly && n.err == nil {
+		a.early(n)
+	}
 	switch x := a.rng.IntN(100); {
 	case x < a.pByz:
 		a.byzMessage(n)
@@ -169,9 +191,9 @@ func TestLP_AC03_RandomSchedules(t *testing.T) {
 	if *lpSched > 0 {
 		first, last = uint64(*lpSched), uint64(*lpSched)
 	}
-	t.Logf("AC-03: seeds %d..%d, up to %d steps each; repeat one: go test -run TestLP_AC03 -lp.sched=<seed> ./internal/consensus", first, last, lpSchedSteps)
+	t.Logf("AC-03: seeds %d..%d, up to %d steps each; repeat one: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=<seed>", first, last, lpSchedSteps)
 	var counts lpCounts
-	var decRound1, decAfterEquiv, decisions int
+	var decRound1, decAfterEquiv, decAfterAccEqui, decisions, early, earlyActed int
 	var byz [4]int
 	for seed := first; seed <= last; seed++ {
 		n := runSchedule(t, seed, &counts)
@@ -180,15 +202,27 @@ func TestLP_AC03_RandomSchedules(t *testing.T) {
 		}
 		decRound1 += n.decRound1
 		decAfterEquiv += n.decAfterEquiv
+		decAfterAccEqui += n.decAfterAccEqui
+		early += n.earlyTimeouts
+		earlyActed += n.earlyActed
 		decisions += len(n.decs)
 		byz[seed%4]++
 	}
-	t.Logf("AC-03 counts: %v, decisions %d, in a round >= 1 %d, after a Byzantine equivocation %d, Byzantine index %v", counts, decisions, decRound1, decAfterEquiv, byz)
+	t.Logf("AC-03 counts: %v, decisions %d, in a round >= 1 %d, after the Byzantine validator sent an equivocation %d, "+
+		"after two honest cores accepted different Byzantine messages of one (h, r, kind) %d, "+
+		"unscheduled timeouts given %d (the core acted after %d), Byzantine index %v",
+		counts, decisions, decRound1, decAfterEquiv, decAfterAccEqui, early, earlyActed, byz)
 	if *lpSched > 0 {
 		return
 	}
 	if counts.lockSet == 0 || counts.lockMoved == 0 || counts.nilLock == 0 || counts.line29 == 0 || decRound1 == 0 || decAfterEquiv == 0 {
 		t.Errorf("non-vacuity: a count is 0")
+	}
+	if decAfterAccEqui == 0 {
+		t.Errorf("non-vacuity: no decision after two honest cores accepted different Byzantine messages of one (h, r, kind)")
+	}
+	if early == 0 || earlyActed == 0 {
+		t.Errorf("non-vacuity: no unscheduled timeout (%d), or no core acted after one (%d)", early, earlyActed)
 	}
 	for i, c := range byz {
 		if c == 0 {

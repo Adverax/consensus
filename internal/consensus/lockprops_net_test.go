@@ -99,6 +99,16 @@ type lpNet struct {
 	decRound1     int // decisions in a round >= 1
 	decAfterEquiv int // decisions after the Byzantine validator sent two different proposals or votes for one (h, r, kind)
 
+	// accByz are the values of the Byzantine validator that honest cores accepted (kept, by the oracle model of
+	// the accepted input) for (height, round, kind). Two values for one key: two honest cores accepted different
+	// Byzantine messages of one (h, r, kind) (LP-R1-06, T-05).
+	accByz          map[[3]int32][]types.Value
+	accEquivocated  map[types.Height]bool
+	decAfterAccEqui int // decisions at a height after two honest cores accepted different Byzantine messages of one (h, r, kind)
+
+	earlyTimeouts int // unscheduled timeouts that the adversary gave (A-02)
+	earlyActed    int // of them, the timeouts after which the core acted
+
 	err error
 }
 
@@ -107,16 +117,33 @@ type lpNet struct {
 func newLPNet(t *testing.T, byz int, maxH types.Height, counts *lpCounts) *lpNet {
 	n := &lpNet{t: t, vs: validators(4), nodes: map[int]*lpNode{}, byz: byz, maxH: maxH,
 		own: map[int][]ProposalIn{}, sent: map[lpSend]types.Value{}, seen: map[[2]int32][]types.Value{}, blocks: lpBlocks{},
-		byzVals: map[[3]int32][]types.Value{}, equivocated: map[types.Height]bool{}}
+		byzVals: map[[3]int32][]types.Value{}, equivocated: map[types.Height]bool{},
+		accByz: map[[3]int32][]types.Value{}, accEquivocated: map[types.Height]bool{}}
 	for i := 0; i < 4; i++ {
 		if i == byz {
 			continue
 		}
 		m, _ := New(lpCfg, n.vs, types.ValidatorIndex(i), lpPorts{i}, nil)
-		n.nodes[i] = &lpNode{m: m, o: newLPOracle(n.vs, types.ValidatorIndex(i), counts)}
+		o := newLPOracle(n.vs, types.ValidatorIndex(i), counts)
+		o.onAccept = n.accepted
+		n.nodes[i] = &lpNode{m: m, o: o}
 		n.ids = append(n.ids, i)
 	}
 	return n
+}
+
+// accepted is the oracle callback for a kept proposal or vote. It records the values of the Byzantine validator.
+func (n *lpNet) accepted(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value) {
+	if int(from) != n.byz {
+		return
+	}
+	k := [3]int32{int32(h), int32(r), int32(kind)}
+	if !slices.Contains(n.accByz[k], val) {
+		n.accByz[k] = append(n.accByz[k], val)
+		if len(n.accByz[k]) >= 2 {
+			n.accEquivocated[h] = true
+		}
+	}
 }
 
 func (n *lpNet) start() {
@@ -216,6 +243,9 @@ func (n *lpNet) decide(d lpDecision) {
 	}
 	if n.equivocated[d.h] {
 		n.decAfterEquiv++
+	}
+	if n.accEquivocated[d.h] {
+		n.decAfterAccEqui++
 	}
 	n.decs = append(n.decs, d)
 	if err := lemma(n.sends, []lpDecision{d}); err != nil {

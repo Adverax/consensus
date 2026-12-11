@@ -14,18 +14,21 @@ import (
 // Byzantine node, n = 4.
 //
 // Parameters (A-04, recorded here):
-//   - 60 fixed seeds (below), target height 3, time limit 40 s of virtual time;
-//   - delay before GST in [1 ms, 1.5 s], loss rate 0.03 before GST, no loss after GST;
-//   - GST = 12 s, delta = 20 ms;
-//   - partitions before GST, each ends before the next starts: 2-2 {0,1}|{2,3} in
-//     [1 s, 3 s); 1-3 {0}|{1,2,3} in [4 s, 6 s); 2-2 {0,2}|{1,3} in [7 s, 9 s); 1-3
-//     {3}|{0,1,2} in [10 s, 11.5 s).
+//   - 60 fixed seeds (below), target height 6, time limit 40 s of virtual time;
+//   - delay before GST in [1 ms, 1.5 s], loss rate 0.005 before GST, no loss after GST;
+//   - GST = 8 s, delta = 20 ms;
+//   - partitions before GST, each ends before the next starts and each is short, so
+//     that a run does not stall at the first one (review LP-R1-01): 1-3 {0}|{1,2,3}
+//     in [1 s, 1.5 s) (the group of 3 keeps a quorum); 2-2 {0,1}|{2,3} in
+//     [3 s, 3.5 s); 1-3 {3}|{0,1,2} in [5 s, 5.5 s).
 //
 // Pass: each height that two nodes commit has the same block hash in them, no node
-// error; a run can end with liveness (no retransmission, RISK-21: a cut partition
-// leaves a node at a step with no timer, so most runs stop at the first partition
-// and few heights commit; the Agreement check then covers few heights). Non-vacuity:
-// the votes with a lock at round r at a height that no node commits in round r.
+// error; a run can end with liveness (no retransmission, RISK-21: a node that
+// misses messages can stay behind; the group of 3 goes on, so the nodes commit many
+// heights). The test logs the number of runs whose last virtual time reaches each
+// partition start and GST, the commits and the liveness ends, and fails if no run
+// reaches GST or if no run reaches one partition start. Non-vacuity: the votes with
+// a lock at round r at a height that no node commits in round r.
 
 var lpSimSeeds = []uint64{
 	1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
@@ -36,18 +39,27 @@ var lpSimSeeds = []uint64{
 	1000, 4242, 31337, 99991, 1 << 20, 1 << 40, 7777, 8888, 123456, 987654,
 }
 
+const lpSimTarget = 6
+
 func lpSimFaults() Faults {
 	return Faults{
-		Delay: Delay{Min: ms, Max: 1500 * ms}, HasGST: true, GST: 12 * time.Second, Delta: 20 * ms,
-		PreLoss:   0.03,
+		Delay: Delay{Min: ms, Max: 1500 * ms}, HasGST: true, GST: 8 * time.Second, Delta: 20 * ms,
+		PreLoss:   0.005,
 		TimeLimit: 40 * time.Second,
 		Partitions: []Partition{
-			{Groups: [][]int{{0, 1}, {2, 3}}, Start: 1 * time.Second, End: 3 * time.Second},
-			{Groups: [][]int{{0}, {1, 2, 3}}, Start: 4 * time.Second, End: 6 * time.Second},
-			{Groups: [][]int{{0, 2}, {1, 3}}, Start: 7 * time.Second, End: 9 * time.Second},
-			{Groups: [][]int{{3}, {0, 1, 2}}, Start: 10 * time.Second, End: 11*time.Second + 500*ms},
+			{Groups: [][]int{{0}, {1, 2, 3}}, Start: 1 * time.Second, End: 1500 * ms},
+			{Groups: [][]int{{0, 1}, {2, 3}}, Start: 3 * time.Second, End: 3500 * ms},
+			{Groups: [][]int{{3}, {0, 1, 2}}, Start: 5 * time.Second, End: 5500 * ms},
 		},
 	}
+}
+
+func partStarts(f Faults) []time.Duration {
+	var out []time.Duration
+	for _, p := range f.Partitions {
+		out = append(out, p.Start)
+	}
+	return out
 }
 
 // lpLockVote is a vote that a node signs with a lock in its snapshot.
@@ -89,7 +101,7 @@ func (r *lpSimRun) intent(node int, in wal.Intent) {
 // lpSimOne runs one seed with the intent hook.
 func lpSimOne(seed uint64) (*sim, Result, *lpSimRun) {
 	r := &lpSimRun{log: newRunLog(), last: map[[2]int]lpLastLock{}}
-	s, res := runSimHook(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: lpSimFaults(), Observer: r.log.observe}, r.log.record, r.intent)
+	s, res := runSimHook(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: lpSimTarget, Faults: lpSimFaults(), Observer: r.log.observe}, r.log.record, r.intent)
 	return s, res, r
 }
 
@@ -108,7 +120,10 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
 		t.Fatalf("%d seeds, want at least 50", len(lpSimSeeds))
 	}
 	start := time.Now()
-	var offRound, offRoundLocks, changes, liveness, decided, nonvacuousSeeds int
+	var offRound, offRoundLocks, changes, liveness, decided, nonvacuousSeeds, reachGST int
+	faults := lpSimFaults()
+	reachPart := make([]int, len(faults.Partitions))
+	maxHeight := 0
 	for _, seed := range lpSimSeeds {
 		s, res, r := lpSimOne(seed)
 		if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
@@ -116,6 +131,20 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
 		}
 		if res.Failure == InvLiveness {
 			liveness++
+		}
+		// The last virtual time of the run (the time of the last event that the run processed).
+		for i, p := range faults.Partitions {
+			if s.now >= p.Start {
+				reachPart[i]++
+			}
+		}
+		if s.now >= faults.GST {
+			reachGST++
+		}
+		for _, h := range res.Heights {
+			if int(h) > maxHeight {
+				maxHeight = int(h)
+			}
 		}
 		agree(t, s) // each height that two nodes commit has the same block hash
 		for _, byHeight := range r.log.commits {
@@ -139,6 +168,16 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
 	if offRound == 0 {
 		t.Error("vacuous: no vote has a lock at a round that no node commits at that height")
 	}
+	if reachGST == 0 {
+		t.Error("no run reaches GST")
+	}
+	for i, n := range reachPart {
+		if n == 0 {
+			t.Errorf("no run reaches the start of partition %d (%v)", i, faults.Partitions[i].Start)
+		}
+	}
+	t.Logf("runs whose last virtual time reaches the start of each partition %v (starts %v) and GST %v: %d (of %d); highest height of a node at the end of a run %d",
+		reachPart, partStarts(faults), faults.GST, reachGST, len(lpSimSeeds), maxHeight)
 	t.Logf("%d seeds, %v: %d commits, %d runs ended with liveness; "+
 		"votes with a lock at a round that no node commits: %d (distinct node/height/round locks %d, in %d seeds); "+
 		"lock changes to a different block within one height (diagnostic): %d",
@@ -153,7 +192,7 @@ func TestLP_AC05_RepeatedSeedAndHookDigest(t *testing.T) {
 	if !reflect.DeepEqual(a, b) {
 		t.Errorf("two runs of seed %d differ: %+v vs %+v", seed, a, b)
 	}
-	_, c := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: lpSimFaults()}, nil)
+	_, c := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: lpSimTarget, Faults: lpSimFaults()}, nil)
 	if a.Digest != c.Digest || a.Events != c.Events {
 		t.Errorf("seed %d: the hook changes the digest or the event count", seed)
 	}

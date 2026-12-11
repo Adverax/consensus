@@ -272,7 +272,7 @@ func runLPSequence(ch chooser, maxInputs int, twins bool, counts *lpCounts) erro
 // AC-01: local lock properties (LP-1..LP-7) under random input sequences.
 func TestLP_AC01_LocalLockProperties(t *testing.T) {
 	seed := *lpSeed
-	t.Logf("AC-01: testing/quick, 1000 sequences, master seed %d; repeat: go test -run TestLP_AC01 -lp.seed %d ./internal/consensus", seed, seed)
+	t.Logf("AC-01: testing/quick, 1000 sequences, master seed %d; repeat: go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=%d", seed, seed)
 	var counts lpCounts
 	prop := func(s uint64) bool {
 		if err := runLPSequence(randChooser{rand.New(rand.NewPCG(s, 17))}, 150, false, &counts); err != nil {

@@ -7,12 +7,15 @@ import (
 	"github.com/adverax/consensus/internal/types"
 )
 
-// Lock properties LP-1..LP-7 of lock-properties (goal r6, section "Acceptance
+// Lock properties LP-1..LP-7 of lock-properties (goal r7, section "Acceptance
 // criteria"). One oracle checks them after each Handle call of an honest core.
 // The oracle counts the votes from the accepted inputs, not from the core state.
 // It reads the core state (the lock and the valid value) before and after each
 // call. AC-01 (testing/quick), AC-02 (FuzzCoreSequence), AC-03 (random
 // schedules) and AC-04 (named schedules) use it.
+//
+// Count of the line-29 prevote (lpCounts.line29): a prevote id(w) over an actual
+// lock, that is 0 <= lockedRound <= vr and lockedValue != w (goal r7, AC-01).
 
 var (
 	lpSeed  = flag.Int64("lp.seed", 20261211, "master seed of the AC-01 property test (testing/quick)")
@@ -36,7 +39,7 @@ type lpCounts struct {
 	lockSet    int // lock -1 -> r
 	lockMoved  int // lock moved to a different block in a higher round
 	nilLock    int // nil prevote because of the lock (line 23 or 29 false)
-	line29     int // prevote id(w) by line 29 with -1 <= lockedRound <= vr and lockedValue != w; lockedRound >= 0
+	line29     int // prevote id(w) by line 29 over a lock: 0 <= lockedRound <= vr and lockedValue != w
 	newHeights int // accepted StartHeight after the first
 }
 
@@ -87,6 +90,10 @@ type lpOracle struct {
 	props   map[types.Round]lpProp  // accepted proposals of the height
 	sent    map[voteKey]bool        // own sends of the height; a proposal has the kind KindProposal
 	hashes  map[*types.Block]types.Value
+
+	// onAccept, if set, sees each kept vote and proposal (the first one for its key) with its value.
+	// A proposal has the kind KindProposal and the proposer as sender.
+	onAccept func(h types.Height, r types.Round, kind types.Kind, from types.ValidatorIndex, val types.Value)
 }
 
 func newLPOracle(vs types.ValidatorSet, self types.ValidatorIndex, counts *lpCounts) *lpOracle {
@@ -135,6 +142,9 @@ func (o *lpOracle) accept(in Input) bool {
 		}
 		if _, dup := o.props[p.Round]; !dup && in.Block.Hash() == p.Value {
 			o.props[p.Round] = lpProp{vr: p.ValidRound, hash: p.Value, valid: lpValid(in.Block)}
+			if o.onAccept != nil {
+				o.onAccept(o.h, p.Round, types.KindProposal, p.Validator, types.ValueOf(p.Value))
+			}
 		}
 	case VoteIn:
 		v := in.Vote.Vote
@@ -144,6 +154,9 @@ func (o *lpOracle) accept(in Input) bool {
 		}
 		if k := (voteKey{v.Round, v.Kind, v.Validator}); !o.has(k) {
 			o.votes[k] = v.Value
+			if o.onAccept != nil {
+				o.onAccept(o.h, v.Round, v.Kind, v.Validator, v.Value)
+			}
 		}
 	}
 	return false

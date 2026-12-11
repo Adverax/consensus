@@ -5,7 +5,7 @@ All tests are in `internal/consensus` (files `lockprops_*_test.go`), except AC-0
 
 ## 1. Properties and Algorithm 1 lines
 
-One oracle checks LP-1..LP-7 after each `Handle` call. It counts the votes from the inputs, not from the core state. Three tests use it: `TestLP_AC01_LocalLockProperties` (`testing/quick`), `FuzzCoreSequence` and `TestLP_AC03_RandomSchedules`.
+One oracle checks LP-1..LP-7 after each `Handle` call. It counts the votes from the inputs, not from the core state. Four groups of tests use it: `TestLP_AC01_LocalLockProperties` (`testing/quick`), `FuzzCoreSequence`, `TestLP_AC03_RandomSchedules` and the named schedules of AC-04 (`TestLP_AC04a..f`, and the safety schedule `TestLP_AC03c_ConflictingByzantinePrevoteSafety`).
 
 | Property | Algorithm 1 lines | Meaning | Test that checks it (mutant that it finds) |
 |---|---|---|---|
@@ -32,6 +32,10 @@ Each schedule runs 3 honest `Machine`s and one Byzantine index (4 honest in (f))
 
 In (a), (e) and (f), "all messages arrive" means: the loop delivers each held message before it fires a timeout. Before each timeout, each honest core sends its own proposals and `KnownVotes()` (F-22 of C2). The decision must come in a round ≤ R_h + 2n (A-04).
 
+In (a), the core that gets block v (core 1) is proposer(1, 1). This is the worst case of the contract review. The test asserts that all three honest cores decide in round 2.
+
+`TestLP_AC03c_ConflictingByzantinePrevoteSafety` is the schedule of finding LP-C-22. The Byzantine validator sends prevote id(v) to core 1 and prevote id(w) to cores 2 and 3. Core 1 keeps the first vote and drops the relayed prevote id(w) (C1 inv. 4). All messages arrive with the C2 retransmission. The schedule oracles hold. The test does not require progress (RISK-24). In the run, no honest core decides in 400 timeouts (highest round 53).
+
 ## 3. Oracles of the random schedules (AC-03)
 
 `TestLP_AC03_RandomSchedules` runs 1000 seeds. `TestLP_AC03b_SameSeedSameSteps` shows that one seed gives the same steps. The oracles run after each step and at the end:
@@ -40,17 +44,21 @@ In (a), (e) and (f), "all messages arrive" means: the loop delivers each held me
 - Lock lemma (A-03): after a decision of v in round r, no honest core sends a precommit id(w), w ≠ v, in a round ≥ r (lines 23, 29, 36–41).
 - LP-1..LP-7 on each honest core.
 
-A failure prints the seed, the step and a repeat command.
+The adversary can also give an honest core a timeout of its current height, round and step that the core did not schedule (A-02, any step). The core fires it early or ignores it. The oracles hold in these cases.
+
+A failure prints the seed, the step and a repeat command, for example `go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=168`. AC-01 prints `go test ./internal/consensus -run 'TestLP_AC01_LocalLockProperties$' -lp.seed=N`. Each printed command was run as printed and repeats the given seed.
 
 ## 4. Counts from real runs
 
 | Test | Counts |
 |---|---|
 | AC-01 (1000 sequences) | lock set 454; lock moved 13; nil prevote because of the lock 186; line-29 prevote over a lock 4 |
-| AC-03 (1000 schedules, Byzantine index 250 times each) | lock set 5021; lock moved 17; nil prevote because of the lock 551; line-29 prevote over a lock 19; decisions 4343, of them in a round ≥ 1 2269, after a Byzantine equivocation 2310 |
-| AC-05 (60 seeds, `TestLP_AC05_SimPartitionsKeepAgreement`) | 59 votes with a lock at a round that no node commits (58 different locks, 30 seeds); lock changes to a different block in one height 0 (diagnostic); 4 commits; 60 runs end with `liveness` |
+| AC-03 (1000 schedules, Byzantine index 250 times each) | lock set 4679; lock moved 17; nil prevote because of the lock 929; line-29 prevote over a lock 24; decisions 3876, of them in a round ≥ 1 2369; after the Byzantine validator sent an equivocation 2231; after two honest cores accepted different Byzantine messages of one (h, r, kind) 1564; unscheduled timeouts given 32264, the core acted after 16135 |
+| AC-05 (60 seeds, `TestLP_AC05_SimPartitionsKeepAgreement`) | 1329 commits; 44 runs end with `liveness`; the last virtual time of a run reaches partition 1 in 60 runs, partition 2 in 59 runs, partition 3 in 52 runs, GST in 23 runs; 93 votes with a lock at a round that no node commits (28 different locks, 18 seeds); lock changes to a different block in one height 0 (diagnostic) |
 
-AC-05 parameters: n = 4, no crash, delay [1 ms, 1.5 s] before GST, loss 0.03 before GST, GST 12 s, Δ = 20 ms, four partitions (2–2, 1–3, 2–2, 1–3, each ends before the next starts), target height 3, time limit 40 s. The sim has no retransmission, so a cut partition stops most runs. Thus few heights commit, and the Agreement check covers few heights. `TestLP_AC05_RepeatedSeedAndHookDigest` shows the same digest for one seed and for a run without the test hook. The corpus of `FuzzCoreSequence` has 5 entries (`TestLP_AC02_CorpusFiresLockRules`).
+The count "after two honest cores accepted different Byzantine messages" is stricter than "after the Byzantine validator sent an equivocation". It counts only messages that the oracle model keeps in at least two honest cores (T-05). The test fails if it is 0. The values of the counts changed from the first candidate because the adversary has the new early-timeout choice.
+
+AC-05 parameters (A-04): n = 4, no crash, no Byzantine node, delay [1 ms, 1.5 s] before GST, loss 0.005 before GST and none after, GST 8 s, Δ = 20 ms, target height 6, time limit 40 s. Three short partitions, each ends before the next starts: 1–3 {0}|{1,2,3} in [1 s, 1.5 s), 2–2 {0,1}|{2,3} in [3 s, 3.5 s), 1–3 {3}|{0,1,2} in [5 s, 5.5 s). The group of 3 keeps a quorum, so the run goes on. The first candidate had four long windows. All its runs stopped in the first window, and it checked Agreement over 4 commits only (review LP-R1-01). The test now fails if no run reaches GST or if no run reaches one partition start. The sim has no retransmission, so a node that misses messages can stay behind and 44 runs end with `liveness`. This is allowed. `TestLP_AC05_RepeatedSeedAndHookDigest` shows the same digest for one seed and for a run without the test hook. The corpus of `FuzzCoreSequence` has 5 entries (`TestLP_AC02_CorpusFiresLockRules`).
 
 ## 5. Mutants (AC-06)
 
