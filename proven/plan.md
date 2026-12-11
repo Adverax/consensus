@@ -14,7 +14,7 @@ Parked by: `OQ-` IDs, or `-`.
 | message-validation | M1 | F-04; S-F4 | walking-skeleton | done | - |
 | sim-faults | M1 | F-10; S-03, S-04, S-06, S-F5, S-F6 | walking-skeleton | done | - |
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | done | - |
-| lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | ready | - |
+| lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | in-progress | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | planned | - |
 | kv-app | M3 | F-07; S-05 | chain-commit | planned | - |
 | mempool | M3 | F-08; S-05 | kv-app | planned | - |

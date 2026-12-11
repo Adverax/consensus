@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "lock-properties",
+  "evidence": [],
+  "base": {
+    "commit": "8db0addd293a51520540d40031317dda321390ba"
+  },
+  "contract": {
+    "revision": 6,
+    "approval": "mandate r9"
+  }
+}
