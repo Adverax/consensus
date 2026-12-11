@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "retransmission",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-81", "RAT-82", "RAT-83", "RAT-84", "RAT-85", "RAT-86", "RAT-87", "RAT-88"],
+  "reason": "The retransmission contract is written from the node contract, passed the fourth independent review, and is ready for delivery."
+}

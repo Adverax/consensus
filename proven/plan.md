@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-11, vote-conflicts issue session (ready)
+Last updated: 2026-12-11, retransmission issue session (ready)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -19,7 +19,7 @@ Parked by: `OQ-` IDs, or `-`.
 | kv-app | M3 | F-07; S-05 | chain-commit | done | - |
 | mempool | M3 | F-08; S-05 | kv-app | done | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | done | - |
-| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | planned | - |
+| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | ready | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | planned | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | planned | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | planned | - |
@@ -52,11 +52,12 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | The HTTP form of each `SubmitTx` result (also `ErrAlreadyCommitted` and `ErrMempoolFull`); the README limit "the same transaction bytes cannot commit again within 100 heights" (no nonce in kv-app/A-01) | mempool (goal r4, A-03; review MP-CR-13) | client-api, readme | C6 `POST /tx`; mempool/A-03; RAT-68 |
 | A burst of accepted `POST /tx` submissions must not make consensus frames drop: `Tx` broadcasts share the per-peer send queue (4096 frames) with proposals and votes, and the pool takes up to 5000 transactions; a rate limit or a separate or lower-priority queue for `Tx` frames, with a burst test against one slow peer | mempool (delivery, code review MP-SEC-04, MP-CODE-11) | client-api | RISK-28; T-31; RAT-69 |
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
-| Node-level check that the RISK-24 split (one Byzantine validator sends different prevotes of one round to different honest nodes) decides with the real retransmission; the node relays `KnownVotes` with the stored conflicting votes (C1 r17) | vote-conflicts (goal r3, non-goals; design-note §6) | retransmission | RISK-24; C1 r17; RAT-80 |
+| Node-level check that the RISK-24 split (one Byzantine validator sends different prevotes of one round to different honest nodes) decides with the real retransmission; the node relays `KnownVotes` with the stored conflicting votes (C1 r17) | vote-conflicts (goal r3, non-goals; design-note §6) | retransmission | RISK-24; C1 r17; RAT-80 (taken: retransmission goal r5 R-08, AC-07) |
 | S-F2 double-vote node with split delivery: honest nodes make progress after GST and Agreement holds; runs that combine a restart and a Byzantine node only after wal-signguard | vote-conflicts (goal r3, non-goals; design-note §8) | byzantine-nodes | S-F2; RISK-29; RAT-80 |
 | Record the C1 r17 deviation: a conflicting vote without f+1 other supporters is refused (Algorithm 1 counts all messages); liveness argument in vote-conflicts design-note §5 | vote-conflicts (design-note §6) | spec-map | F-19; C1 r17; RAT-80 |
 
 ## Change history
+- 2026-12-11 — retransmission `ready` (goal r5, issued under the mandate; contract review round 4 PASS; RAT-81..RAT-88); it takes the carried check vote-conflicts → retransmission (RAT-80 (1)) as R-08 / AC-07; no new carried check; no sequence or dependency change.
 - 2026-12-11 — vote-conflicts `ready` (goal r3, issued under the mandate; design review PASS; contract review round 2 PASS; C1 r17 per Q-089; RAT-70..RAT-80); carried checks vote-conflicts → retransmission, byzantine-nodes, spec-map (RAT-80); no sequence or dependency change.
 - 2026-12-11 — mempool `done` (candidate f7f91f3, code review round 2 PASS, full regression pass); carried check mempool → client-api (protect consensus frames from a `Tx` burst, RISK-28, RAT-69); no sequence or dependency change.
 - 2026-12-11 — mempool `ready` (goal r4, issued under the mandate; contract review round 3 PASS; RAT-59..RAT-68); carried checks mempool → mass-runner (lossy client-transaction workload) and → client-api, readme (`SubmitTx` results, A-03 limit text) (RAT-68); no sequence or dependency change.
