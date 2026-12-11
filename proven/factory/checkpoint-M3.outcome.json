@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "release",
+  "task": "M3",
+  "status": "done",
+  "candidate": "94b50cdd7b4dc7a54ffa75152b6fee903e6b0627",
+  "owner_queue": ["OQ-49"],
+  "ratification": ["RAT-28", "RAT-29", "RAT-30", "RAT-31", "RAT-32", "RAT-33", "RAT-34", "RAT-35", "RAT-36", "RAT-37", "RAT-38", "RAT-39", "RAT-40", "RAT-41", "RAT-42", "RAT-43", "RAT-44", "RAT-45", "RAT-46", "RAT-47", "RAT-48", "RAT-49"],
+  "reason": "M3 checkpoint: no staging exists (NG-07), so nothing was deployed; the local stack starts with `make demo`; the trunk code equals the merge 8fe31a8, where the smoke set passed (build, vet, sim seed 42 twice with equal digests, demo-smoke); the 22 pending ratification rows are batched in OQ-49 (deferred to the release by Q-088, replaces OQ-46 and OQ-47); M3 is not complete: kv-app stays parked on OQ-48 and mempool waits for it."
+}
