@@ -1,0 +1,9 @@
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=7
+    lockprops_sim_test.go:212: seed 7: last virtual time 6.272191621s, 3 commits, result "liveness"; repeat: go test ./internal/sim -run 'TestLP_AC05_SimPartitionsKeepAgreement$' -lp.simseed=7 -v
+=== NAME  TestLP_AC05_SimPartitionsKeepAgreement
+    lockprops_sim_test.go:217: -lp.simseed=7: one seed; the set-level assertions (non-vacuity count, reach of GST and of the partition starts) need many seeds and are skipped
+--- PASS: TestLP_AC05_SimPartitionsKeepAgreement (0.00s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=7 (0.00s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	0.258s

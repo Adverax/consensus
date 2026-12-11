@@ -1,6 +1,6 @@
 === RUN   TestLP_AC03_RandomSchedules
-    lockprops_sched_test.go:194: AC-03: seeds 168..168, up to 600 steps each; repeat one: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=<seed>
-    lockprops_sched_test.go:211: AC-03 counts: lock set 6, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 3, decisions 5, in a round >= 1 3, after the Byzantine validator sent an equivocation 3, after two honest cores accepted different Byzantine messages of one (h, r, kind) 3, unscheduled timeouts given 33 (the core acted after 6), Byzantine index [1 0 0 0]
+    lockprops_sched_test.go:197: AC-03: seeds 168..168, up to 600 steps each; repeat one: go test ./internal/consensus -run 'TestLP_AC03_RandomSchedules$' -lp.sched=<seed>
+    lockprops_sched_test.go:214: AC-03 counts: lock set 6, lock moved 0, nil prevote because of the lock 0, line-29 prevote over a lock 0, new heights 3, decisions 5, in a round >= 1 3, after the Byzantine validator sent an equivocation 3, after two honest cores accepted different Byzantine messages of one (h, r, kind) 3, unscheduled timeouts given 33 (the core acted after 6), Byzantine index [1 0 0 0]
 --- PASS: TestLP_AC03_RandomSchedules (0.00s)
 PASS
-ok  	github.com/adverax/consensus/internal/consensus	0.260s
+ok  	github.com/adverax/consensus/internal/consensus	0.235s
