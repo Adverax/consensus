@@ -1,0 +1,2930 @@
+diff --git a/internal/consensus/consensus.go b/internal/consensus/consensus.go
+index 9b4ee27..451fa9f 100644
+--- a/internal/consensus/consensus.go
++++ b/internal/consensus/consensus.go
+@@ -2,15 +2,15 @@
+ // no goroutines, no clock and no I/O: the same input sequence gives the same
+ // action sequence (C1 inv. 1).
+ //
+-// Walking-skeleton scope (task requirement R-04): Algorithm 1 of Buchman,
+-// Kwon, Milosevic (arXiv:1807.04938) lines 11-21 (StartRound), 22-27 (prevote
+-// for a proposal with validRound = -1), 36-43 (lock and precommit) and 49-54
+-// (decide). The other rules (line 26 nil prevote, 28-33, 34-35, 44-46, 47-48,
+-// 55-56, 57-67 timeout handlers) belong to later tasks (consensus-core,
+-// lock-properties) and are not implemented: a TimeoutIn changes no state.
++// It does all rules of Algorithm 1 of Buchman, Kwon, Milosevic
++// (arXiv:1807.04938), lines 11-67. The rules are in rules.go, one function for
++// each rule with its line numbers. The fixed rule order is in the comment of
++// run.
+ package consensus
+ 
+ import (
++	"cmp"
++	"math"
+ 	"slices"
+ 	"time"
+ 
+@@ -34,6 +34,10 @@ type Config struct {
+ 	PrecommitBase, PrecommitDelta time.Duration
+ }
+ 
++const maxDuration = time.Duration(math.MaxInt64)
++
++// timeout is base + r*delta of the step. If the sum does not fit in a
++// time.Duration, it is the largest time.Duration (A-04).
+ func (c Config) timeout(s Step, r types.Round) time.Duration {
+ 	base, delta := c.ProposeBase, c.ProposeDelta
+ 	switch s {
+@@ -42,6 +46,13 @@ func (c Config) timeout(s Step, r types.Round) time.Duration {
+ 	case StepPrecommit:
+ 		base, delta = c.PrecommitBase, c.PrecommitDelta
+ 	}
++	base = max(base, 0)
++	if r <= 0 || delta <= 0 {
++		return base
++	}
++	if time.Duration(r) > (maxDuration-base)/delta {
++		return maxDuration
++	}
+ 	return base + time.Duration(r)*delta
+ }
+ 
+@@ -133,6 +144,11 @@ type voteKey struct {
+ 	validator types.ValidatorIndex
+ }
+ 
++type roundValidator struct {
++	round     types.Round
++	validator types.ValidatorIndex
++}
++
+ type proposalEntry struct {
+ 	sp         types.SignedProposal
+ 	block      types.Block
+@@ -157,44 +173,98 @@ type Machine struct {
+ 	lockedBlock *types.Block
+ 	validRound  types.Round
+ 	validBlock  *types.Block
+-	lockRuleRun bool // line 36 "for the first time" in the current round
++
++	// "For the first time" flags of the current round (lines 34, 36, 47).
++	lockRuleRun         bool
++	prevoteTimeoutSet   bool
++	precommitTimeoutSet bool
+ 
+ 	proposals map[types.Round]*proposalEntry
+ 	votes     map[voteKey]types.SignedVote
++
++	// Round skip (lines 55-56): the distinct validators with a stored message
++	// of each round, and the highest round that has f+1 of them.
++	senders     map[roundValidator]struct{}
++	senderCount map[types.Round]int
++	skipTo      types.Round
+ }
+ 
+-// New makes a core with no height: Height() is 0 until the first StartHeight
+-// (C1 inv. 7). Restore from a snapshot belongs to the wal-signguard task; a
+-// non-nil restored panics (a programmer error, never input).
++// New makes a core. New(nil) has no height: Height() is 0 until the first
++// StartHeight and there is no action (C1 inv. 7). New(restored) sets the state
++// from the snapshot, never calls GetValue and returns one ScheduleTimeout for
++// the restored step (C1 inv. 7, 8). A snapshot that breaks a rule of
++// checkSnapshot is a programmer error and panics (A-01).
+ func New(cfg Config, vs types.ValidatorSet, self types.ValidatorIndex, p Ports, restored *Snapshot) (*Machine, []Action) {
+-	if restored != nil {
+-		panic("consensus: restore is not implemented in the walking skeleton")
++	m := &Machine{cfg: cfg, vs: vs, self: self, ports: p, lockedRound: types.NoRound, validRound: types.NoRound, skipTo: types.NoRound}
++	if restored == nil {
++		return m, nil
++	}
++	if rule := checkSnapshot(restored); rule != "" {
++		panic("consensus: invalid snapshot: " + rule)
++	}
++	m.resetHeight(restored.H)
++	m.round, m.step = restored.R, restored.Step
++	m.lockedRound, m.validRound = restored.LockedRound, restored.ValidRound
++	if restored.LockedBlock != nil {
++		b := *restored.LockedBlock
++		m.lockedBlock = &b
++	}
++	if restored.ValidBlock != nil {
++		b := *restored.ValidBlock
++		m.validBlock = &b
++	}
++	return m, []Action{ScheduleTimeout{H: m.h, R: m.round, Step: m.step, Delay: cfg.timeout(m.step, m.round)}}
++}
++
++// checkSnapshot returns the broken snapshot rule of A-01, or "".
++func checkSnapshot(s *Snapshot) string {
++	switch {
++	case s.H < 1:
++		return "H must be at least 1"
++	case s.R < 0 || s.R > types.MaxRound:
++		return "R must be in 0..MaxRound"
++	case s.Step < StepPropose || s.Step > StepPrecommit:
++		return "Step must be propose, prevote or precommit"
++	case s.LockedRound < types.NoRound || (s.LockedRound == types.NoRound) != (s.LockedBlock == nil):
++		return "LockedRound is -1 if and only if LockedBlock is nil"
++	case s.ValidRound < types.NoRound || (s.ValidRound == types.NoRound) != (s.ValidBlock == nil):
++		return "ValidRound is -1 if and only if ValidBlock is nil"
++	case s.LockedRound > s.R || s.ValidRound > s.R:
++		return "LockedRound and ValidRound must not be above R"
++	case s.LockedRound >= 0 && s.ValidRound < s.LockedRound:
++		return "ValidRound must be at least LockedRound when the core is locked"
++	case s.LockedBlock != nil && s.LockedBlock.Header.Height != s.H:
++		return "LockedBlock must have height H"
++	case s.ValidBlock != nil && s.ValidBlock.Header.Height != s.H:
++		return "ValidBlock must have height H"
+ 	}
+-	return &Machine{cfg: cfg, vs: vs, self: self, ports: p, lockedRound: types.NoRound, validRound: types.NoRound}, nil
++	return ""
+ }
+ 
+ // Height is the current height, 0 before the first StartHeight.
+ func (m *Machine) Height() types.Height { return m.h }
+ 
+ // Proposer is proposer(h, r): validators take turns by height and round,
+-// index = (h-1 + r) mod n. Height 1, round 0 has validator 0.
++// index = (h-1 + r) mod n. Height 1, round 0 has validator 0. The sum is
++// made modulo n, so it does not overflow.
+ func Proposer(vs types.ValidatorSet, h types.Height, r types.Round) types.ValidatorIndex {
+-	return types.ValidatorIndex((uint64(h-1) + uint64(r)) % uint64(vs.N()))
++	n := uint64(vs.N())
++	return types.ValidatorIndex((uint64(h-1)%n + uint64(r)%n) % n)
+ }
+ 
+ // KnownVotes returns the votes of the current height, rounds 0..current round,
+-// own votes included, in order of round, kind and validator index.
++// own votes and nil votes included, in order of round, kind and validator index.
+ func (m *Machine) KnownVotes() []types.SignedVote {
+ 	var out []types.SignedVote
+-	for r := types.Round(0); r <= m.round && m.h != 0; r++ {
+-		for _, kind := range []types.Kind{types.KindPrevote, types.KindPrecommit} {
+-			for i := 0; i < m.vs.N(); i++ {
+-				if v, ok := m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok {
+-					out = append(out, v)
+-				}
+-			}
++	for k, v := range m.votes {
++		if k.round <= m.round {
++			out = append(out, v)
+ 		}
+ 	}
++	slices.SortFunc(out, func(a, b types.SignedVote) int {
++		x, y := a.Vote, b.Vote
++		return cmp.Or(cmp.Compare(x.Round, y.Round), cmp.Compare(x.Kind, y.Kind), cmp.Compare(x.Validator, y.Validator))
++	})
+ 	return out
+ }
+ 
+@@ -215,7 +285,12 @@ func (m *Machine) Handle(in Input) []Action {
+ 		if !m.acceptVote(in.Vote) {
+ 			return nil
+ 		}
+-	default: // TimeoutIn: the timeout handlers are not in this task
++	case TimeoutIn:
++		var ok bool
++		if acts, ok = m.onTimeout(in); !ok {
++			return nil
++		}
++	default:
+ 		return nil
+ 	}
+ 	acts = m.run(acts)
+@@ -228,34 +303,26 @@ func (m *Machine) startHeight(h types.Height) bool {
+ 	if (m.h == 0 && h < 1) || (m.h != 0 && h != m.h+1) {
+ 		return false
+ 	}
+-	m.h, m.round, m.decided = h, 0, false
++	m.resetHeight(h)
++	m.round = 0
+ 	m.lockedRound, m.lockedBlock = types.NoRound, nil
+ 	m.validRound, m.validBlock = types.NoRound, nil
+-	m.proposals = map[types.Round]*proposalEntry{}
+-	m.votes = map[voteKey]types.SignedVote{}
+ 	return true
+ }
+ 
+-// startRound is Algorithm 1, lines 11-21.
+-func (m *Machine) startRound(r types.Round, acts []Action) []Action {
+-	m.round, m.step, m.lockRuleRun = r, StepPropose, false // lines 12-13
+-	if Proposer(m.vs, m.h, r) == m.self {                  // line 14
+-		var block types.Block
+-		if m.validBlock != nil { // lines 15-16
+-			block = *m.validBlock
+-		} else {
+-			block = m.ports.GetValue(m.h) // line 18
+-		}
+-		return append(acts, SendProposal{ // line 19
+-			Proposal: types.Proposal{Height: m.h, Round: r, ValidRound: m.validRound, Value: block.Hash(), Validator: m.self},
+-			Block:    block,
+-		})
+-	}
+-	return append(acts, ScheduleTimeout{H: m.h, R: r, Step: StepPropose, Delay: m.cfg.timeout(StepPropose, r)}) // line 21
++// resetHeight clears the state of the height that is not a lock.
++func (m *Machine) resetHeight(h types.Height) {
++	m.h, m.decided = h, false
++	m.lockRuleRun, m.prevoteTimeoutSet, m.precommitTimeoutSet = false, false, false
++	m.proposals = map[types.Round]*proposalEntry{}
++	m.votes = map[voteKey]types.SignedVote{}
++	m.senders = map[roundValidator]struct{}{}
++	m.senderCount = map[types.Round]int{}
++	m.skipTo = types.NoRound
+ }
+ 
+ // acceptProposal keeps the first proposal of proposer(H, R) for each round
+-// (C1 inv. 3, 4, 10). Anything else gives no action.
++// (C1 inv. 3, 4, 10, 12). Anything else gives no action.
+ func (m *Machine) acceptProposal(in ProposalIn) bool {
+ 	p := in.Proposal.Proposal
+ 	if m.h == 0 || m.decided || p.Height != m.h || p.Round < 0 || p.Round > types.MaxRound ||
+@@ -270,6 +337,7 @@ func (m *Machine) acceptProposal(in ProposalIn) bool {
+ 		return false
+ 	}
+ 	m.proposals[p.Round] = &proposalEntry{sp: in.Proposal, block: in.Block, hash: hash}
++	m.noteSender(p.Round, p.Validator)
+ 	return true
+ }
+ 
+@@ -285,9 +353,24 @@ func (m *Machine) acceptVote(sv types.SignedVote) bool {
+ 		return false
+ 	}
+ 	m.votes[key] = sv
++	m.noteSender(v.Round, v.Validator)
+ 	return true
+ }
+ 
++// noteSender counts a validator once for a round, whatever the number and the
++// kind of its stored messages (A-05), and keeps the highest round with f+1.
++func (m *Machine) noteSender(r types.Round, v types.ValidatorIndex) {
++	k := roundValidator{r, v}
++	if _, seen := m.senders[k]; seen {
++		return
++	}
++	m.senders[k] = struct{}{}
++	m.senderCount[r]++
++	if m.senderCount[r] >= m.vs.F()+1 {
++		m.skipTo = max(m.skipTo, r)
++	}
++}
++
+ // count returns the number of votes of a kind in round r for the value.
+ func (m *Machine) count(r types.Round, kind types.Kind, val types.Value) int {
+ 	n := 0
+@@ -299,94 +382,22 @@ func (m *Machine) count(r types.Round, kind types.Kind, val types.Value) int {
+ 	return n
+ }
+ 
+-func (m *Machine) isValid(e *proposalEntry) bool {
+-	if !e.validKnown {
+-		e.valid, e.validKnown = m.ports.Valid(e.block), true
+-	}
+-	return e.valid
+-}
+-
+-// run applies the rules until none fires.
+-func (m *Machine) run(acts []Action) []Action {
+-	for !m.decided {
+-		var fired bool
+-		if acts, fired = m.prevoteRule(acts); fired {
+-			continue
+-		}
+-		if acts, fired = m.lockRule(acts); fired {
+-			continue
+-		}
+-		if acts, fired = m.decideRule(acts); fired {
+-			continue
++// countAny returns the number of votes of a kind in round r for any value.
++func (m *Machine) countAny(r types.Round, kind types.Kind) int {
++	n := 0
++	for i := 0; i < m.vs.N(); i++ {
++		if _, ok := m.votes[voteKey{r, kind, types.ValidatorIndex(i)}]; ok {
++			n++
+ 		}
+-		break
+-	}
+-	return acts
+-}
+-
+-// prevoteRule is lines 22-27 for validRound = -1, with a valid proposal that
+-// does not conflict with the lock. The nil prevote of line 26 for an
+-// invalid or conflicting proposal is not in this task: the step stays propose.
+-func (m *Machine) prevoteRule(acts []Action) ([]Action, bool) {
+-	e := m.proposals[m.round]
+-	if m.step != StepPropose || e == nil || e.sp.Proposal.ValidRound != types.NoRound { // line 22
+-		return acts, false
+-	}
+-	if !m.isValid(e) || (m.lockedRound != types.NoRound && m.lockedBlock.Hash() != e.hash) { // line 23
+-		return acts, false
+ 	}
+-	m.step = StepPrevote                           // line 27
+-	return append(acts, SendVote{Vote: types.Vote{ // line 24
+-		Kind: types.KindPrevote, Height: m.h, Round: m.round, Value: types.ValueOf(e.hash), Validator: m.self,
+-	}}), true
+-}
+-
+-// lockRule is lines 36-43: a valid proposal and 2f+1 prevotes for it, once per
+-// round, at step prevote or later.
+-func (m *Machine) lockRule(acts []Action) ([]Action, bool) {
+-	e := m.proposals[m.round]
+-	if e == nil || m.lockRuleRun || m.step < StepPrevote || !m.isValid(e) ||
+-		m.count(m.round, types.KindPrevote, types.ValueOf(e.hash)) < m.vs.Quorum() { // line 36
+-		return acts, false
+-	}
+-	m.lockRuleRun = true
+-	block := e.block
+-	if m.step == StepPrevote { // line 37
+-		m.lockedBlock, m.lockedRound = &block, m.round // lines 38-39
+-		m.step = StepPrecommit                         // line 41
+-		acts = append(acts, SendVote{Vote: types.Vote{ // line 40
+-			Kind: types.KindPrecommit, Height: m.h, Round: m.round, Value: types.ValueOf(e.hash), Validator: m.self,
+-		}})
+-	}
+-	m.validBlock, m.validRound = &block, m.round // lines 42-43
+-	return acts, true
++	return n
+ }
+ 
+-// decideRule is lines 49-54: a valid proposal of round r and 2f+1 precommits
+-// for it in round r. The commit holds the precommits of round r for the block,
+-// in ascending validator order (C10).
+-func (m *Machine) decideRule(acts []Action) ([]Action, bool) {
+-	rounds := make([]types.Round, 0, len(m.proposals))
+-	for r := range m.proposals {
+-		rounds = append(rounds, r)
+-	}
+-	slices.Sort(rounds)
+-	for _, r := range rounds {
+-		e := m.proposals[r]
+-		val := types.ValueOf(e.hash)
+-		if m.count(r, types.KindPrecommit, val) < m.vs.Quorum() || !m.isValid(e) { // lines 49-50
+-			continue
+-		}
+-		c := types.Commit{Height: m.h, Round: r, BlockHash: e.hash}
+-		for i := 0; i < m.vs.N(); i++ {
+-			if v, ok := m.votes[voteKey{r, types.KindPrecommit, types.ValidatorIndex(i)}]; ok && v.Vote.Value == val {
+-				c.Sigs = append(c.Sigs, types.CommitSig{Validator: v.Vote.Validator, Sig: v.Sig})
+-			}
+-		}
+-		m.decided = true // lines 51-54: no action for this height until StartHeight(H+1)
+-		return append(acts, Decide{H: m.h, R: r, Block: e.block, Commit: c}), true
++func (m *Machine) isValid(e *proposalEntry) bool {
++	if !e.validKnown {
++		e.valid, e.validKnown = m.ports.Valid(e.block), true
+ 	}
+-	return acts, false
++	return e.valid
+ }
+ 
+ func (m *Machine) snapshot() Snapshot {
+diff --git a/internal/consensus/consensus_test.go b/internal/consensus/consensus_test.go
+index ab4d65b..7f7830f 100644
+--- a/internal/consensus/consensus_test.go
++++ b/internal/consensus/consensus_test.go
+@@ -126,11 +126,17 @@ func TestL22to27_PrevoteValidProposal(t *testing.T) {
+ 	mustNone(t, "duplicate proposal", m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0))))
+ }
+ 
+-func TestL23_InvalidProposalGivesNoPrevote(t *testing.T) {
++// C-06: the walking skeleton gave no prevote for an invalid proposal (step stayed
++// propose). Line 26 gives a nil prevote and line 27 moves to step prevote.
++func TestL26_InvalidProposalGivesNilPrevote(t *testing.T) {
+ 	m, p := newMachine(t, 1)
+ 	m.Handle(StartHeight{H: 1})
+ 	p.invalid = true
+-	mustNone(t, "invalid proposal", m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0))))
++	acts := m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0)))
++	sv, ok := acts[0].(SendVote)
++	if len(acts) != 1 || !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != (types.Value{}) || sv.Snap.Step != StepPrevote {
++		t.Fatalf("invalid proposal: want one nil prevote, got %+v", acts)
++	}
+ }
+ 
+ func TestL22_ProposalFromNonProposerIgnored(t *testing.T) { // T-28, C1 inv. 3
+@@ -179,7 +185,12 @@ func TestL36_TwoFPrevotesGiveNoPrecommit(t *testing.T) {
+ 	m.Handle(voteIn(t, types.KindPrevote, 1, 0, 1, types.ValueOf(hash1())))
+ 	mustNone(t, "2 of 4 prevotes", m.Handle(voteIn(t, types.KindPrevote, 1, 0, 0, types.ValueOf(hash1()))))
+ 	// A prevote for another value or nil does not count for this value (line 36).
+-	mustNone(t, "prevote for another block", m.Handle(voteIn(t, types.KindPrevote, 1, 0, 2, types.ValueOf(blockAt(1, 9).Hash()))))
++	// C-06: the third prevote (any value) now schedules timeoutPrevote for the
++	// first time (lines 34-35); the walking skeleton gave no action. It gives no precommit.
++	acts := m.Handle(voteIn(t, types.KindPrevote, 1, 0, 2, types.ValueOf(blockAt(1, 9).Hash())))
++	if len(acts) != 1 || acts[0] != (ScheduleTimeout{H: 1, R: 0, Step: StepPrevote}) {
++		t.Fatalf("prevote for another block: want only the timeoutPrevote, got %+v", acts)
++	}
+ 	mustNone(t, "nil prevote", m.Handle(voteIn(t, types.KindPrevote, 1, 0, 3, types.Value{})))
+ }
+ 
+@@ -250,9 +261,14 @@ func TestL49_DecideWhenProposalComesLast(t *testing.T) {
+ 	m, _ := newMachine(t, 2)
+ 	m.Handle(StartHeight{H: 1})
+ 	val := types.ValueOf(hash1())
+-	for _, from := range []int{0, 1, 3} {
++	for _, from := range []int{0, 1} {
+ 		mustNone(t, "precommit", m.Handle(voteIn(t, types.KindPrecommit, 1, 0, from, val)))
+ 	}
++	// C-06: the third precommit (any value) now schedules timeoutPrecommit for
++	// the first time (lines 47-48); the walking skeleton gave no action.
++	if a := m.Handle(voteIn(t, types.KindPrecommit, 1, 0, 3, val)); len(a) != 1 || a[0] != (ScheduleTimeout{H: 1, R: 0, Step: StepPrecommit}) {
++		t.Fatalf("third precommit: want only the timeoutPrecommit, got %+v", a)
++	}
+ 	acts := m.Handle(proposalIn(t, 1, 0, 0, blockAt(1, 0)))
+ 	last, ok := acts[len(acts)-1].(Decide)
+ 	if !ok || last.Commit.Round != 0 || len(last.Commit.Sigs) != 3 {
+diff --git a/internal/consensus/helpers_test.go b/internal/consensus/helpers_test.go
+new file mode 100644
+index 0000000..c8ead4a
+--- /dev/null
++++ b/internal/consensus/helpers_test.go
+@@ -0,0 +1,259 @@
++package consensus
++
++import (
++	"reflect"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// Helpers of the Algorithm 1 rule tests (consensus-core). A "core unit" is one
++// Machine of n = 4 (f = 1, quorum 3), height 1, driven with Handle only: no
++// network and no timers (PC-06).
++
++// cfg3 has a different base and delta for each step.
++var cfg3 = Config{
++	ProposeBase: 100 * time.Millisecond, ProposeDelta: 10 * time.Millisecond,
++	PrevoteBase: 200 * time.Millisecond, PrevoteDelta: 20 * time.Millisecond,
++	PrecommitBase: 300 * time.Millisecond, PrecommitDelta: 30 * time.Millisecond,
++}
++
++var (
++	bv   = blockAt(1, 1) // block "v"
++	bw   = blockAt(1, 2) // block "w"
++	bx   = blockAt(1, 3)
++	nilV = types.Value{}
++)
++
++func valOf(b types.Block) types.Value { return types.ValueOf(b.Hash()) }
++
++func blkp(b types.Block) *types.Block { return &b }
++
++// recPorts records the calls; Valid is false for the blocks in bad.
++type recPorts struct {
++	getValue, valid int
++	bad             map[types.Hash]bool
++}
++
++func (p *recPorts) GetValue(h types.Height) types.Block { p.getValue++; return blockAt(h, 0) }
++
++func (p *recPorts) Valid(b types.Block) bool { p.valid++; return !p.bad[b.Hash()] }
++
++func (p *recPorts) markBad(b types.Block) {
++	if p.bad == nil {
++		p.bad = map[types.Hash]bool{}
++	}
++	p.bad[b.Hash()] = true
++}
++
++// tc is a core unit for height 1.
++type tc struct {
++	t     *testing.T
++	m     *Machine
++	p     *recPorts
++	self  int
++	start []Action
++}
++
++func newCoreCfg(t *testing.T, c Config, self int) *tc {
++	t.Helper()
++	p := &recPorts{}
++	m, acts := New(c, validators(4), types.ValidatorIndex(self), p, nil)
++	if len(acts) != 0 || m.Height() != 0 {
++		t.Fatalf("New(nil): %v, height %d", acts, m.Height())
++	}
++	x := &tc{t: t, m: m, p: p, self: self}
++	x.start = m.Handle(StartHeight{H: 1})
++	return x
++}
++
++func newCore(t *testing.T, self int) *tc { t.Helper(); return newCoreCfg(t, cfg3, self) }
++
++func proposerOf(r types.Round) int { return int(Proposer(validators(4), 1, r)) }
++
++func signedProposal(t *testing.T, h types.Height, r types.Round, from int, vr types.Round, b types.Block) ProposalIn {
++	t.Helper()
++	sp, err := types.SignProposal(key(from), chain, types.Proposal{Height: h, Round: r, ValidRound: vr, Value: b.Hash(), Validator: types.ValidatorIndex(from)})
++	if err != nil {
++		t.Fatal(err)
++	}
++	return ProposalIn{Proposal: sp, Block: b}
++}
++
++// prop gives the proposal of proposer(1, r) with the valid round vr.
++func (c *tc) prop(r, vr types.Round, b types.Block) []Action {
++	c.t.Helper()
++	return c.m.Handle(signedProposal(c.t, 1, r, proposerOf(r), vr, b))
++}
++
++func (c *tc) vote(kind types.Kind, r types.Round, from int, val types.Value) []Action {
++	c.t.Helper()
++	return c.m.Handle(voteIn(c.t, kind, 1, r, from, val))
++}
++
++func (c *tc) prevote(r types.Round, from int, val types.Value) []Action {
++	c.t.Helper()
++	return c.vote(types.KindPrevote, r, from, val)
++}
++
++func (c *tc) precommit(r types.Round, from int, val types.Value) []Action {
++	c.t.Helper()
++	return c.vote(types.KindPrecommit, r, from, val)
++}
++
++func (c *tc) timeout(r types.Round, s Step) []Action {
++	return c.m.Handle(TimeoutIn{H: 1, R: r, Step: s})
++}
++
++// toRound gives timeoutPrecommit until the core is in round r (line 65-67).
++func (c *tc) toRound(r types.Round) {
++	c.t.Helper()
++	for c.m.round < r {
++		if acts := c.timeout(c.m.round, StepPrecommit); len(acts) == 0 {
++			c.t.Fatalf("no round change at round %d", c.m.round)
++		}
++	}
++}
++
++// voters returns the validators that give 2f+1 = 3 votes: self first, then the lowest others.
++func (c *tc) voters() []int {
++	out := []int{c.self}
++	for i := 0; len(out) < 3; i++ {
++		if i != c.self {
++			out = append(out, i)
++		}
++	}
++	return out
++}
++
++// lockIn drives the core, at step propose of round r with a valid proposal of
++// block b, to the lock on b at round r (lines 22-27, 36-43).
++func (c *tc) lockIn(r types.Round, b types.Block) {
++	c.t.Helper()
++	c.prop(r, types.NoRound, b)
++	for _, from := range c.voters() {
++		c.prevote(r, from, valOf(b))
++	}
++	if c.m.lockedRound != r || c.m.lockedBlock == nil || c.m.lockedBlock.Hash() != b.Hash() {
++		c.t.Fatalf("lockIn(%d): lock is %d", r, c.m.lockedRound)
++	}
++}
++
++// feedMixed gives the votes of validators 0, 1, 2 for v, w and nil. The first
++// two calls give no action; it returns the actions of the third.
++func (c *tc) feedMixed(kind types.Kind, r types.Round) []Action {
++	c.t.Helper()
++	for i, val := range []types.Value{valOf(bv), valOf(bw), nilV} {
++		acts := c.vote(kind, r, i, val)
++		if i < 2 && len(acts) != 0 {
++			c.t.Fatalf("mixed vote %d: want no action, got %+v", i, acts)
++		}
++		if i == 2 {
++			return acts
++		}
++	}
++	return nil
++}
++
++func sendsOf(acts []Action) []Action {
++	var out []Action
++	for _, a := range acts {
++		switch a.(type) {
++		case SendProposal, SendVote, Decide:
++			out = append(out, a)
++		}
++	}
++	return out
++}
++
++func timersOf(acts []Action) []ScheduleTimeout {
++	var out []ScheduleTimeout
++	for _, a := range acts {
++		if s, ok := a.(ScheduleTimeout); ok {
++			out = append(out, s)
++		}
++	}
++	return out
++}
++
++func decidesOf(acts []Action) []Decide {
++	var out []Decide
++	for _, a := range acts {
++		if d, ok := a.(Decide); ok {
++			out = append(out, d)
++		}
++	}
++	return out
++}
++
++// wv is an expected own vote.
++type wv struct {
++	kind types.Kind
++	r    types.Round
++	val  types.Value
++}
++
++func pre(r types.Round, val types.Value) wv    { return wv{types.KindPrevote, r, val} }
++func precom(r types.Round, val types.Value) wv { return wv{types.KindPrecommit, r, val} }
++
++// wantVotes checks that the sends are exactly the own votes in want, in order,
++// and that each carries the snapshot after the call (C1 inv. 5).
++func (c *tc) wantVotes(what string, acts []Action, want ...wv) {
++	c.t.Helper()
++	got := sendsOf(acts)
++	if len(got) != len(want) {
++		c.t.Fatalf("%s: want %d sends %+v, got %+v", what, len(want), want, got)
++	}
++	snap := c.m.snapshot()
++	for i, g := range got {
++		s, ok := g.(SendVote)
++		if !ok || s.Vote.Kind != want[i].kind || s.Vote.Round != want[i].r || s.Vote.Value != want[i].val ||
++			s.Vote.Height != 1 || int(s.Vote.Validator) != c.self {
++			c.t.Fatalf("%s: send %d: want %+v, got %+v", what, i, want[i], g)
++		}
++		if !reflect.DeepEqual(s.Snap, snap) {
++			c.t.Fatalf("%s: send %d: Snap %+v is not the state after the call %+v", what, i, s.Snap, snap)
++		}
++	}
++}
++
++func (c *tc) wantState(what string, step Step, r types.Round) {
++	c.t.Helper()
++	if c.m.step != step || c.m.round != r {
++		c.t.Fatalf("%s: step %d round %d, want step %d round %d", what, c.m.step, c.m.round, step, r)
++	}
++}
++
++// wantLocks checks the lock and the valid value; a nil block means "none".
++func (c *tc) wantLocks(what string, lr types.Round, lb *types.Block, vr types.Round, vb *types.Block) {
++	c.t.Helper()
++	same := func(a, b *types.Block) bool { return (a == nil) == (b == nil) && (a == nil || a.Hash() == b.Hash()) }
++	if c.m.lockedRound != lr || !same(c.m.lockedBlock, lb) || c.m.validRound != vr || !same(c.m.validBlock, vb) {
++		c.t.Fatalf("%s: lock (%d, %v) valid (%d, %v), want lock (%d, %v) valid (%d, %v)",
++			what, c.m.lockedRound, c.m.lockedBlock != nil, c.m.validRound, c.m.validBlock != nil, lr, lb != nil, vr, vb != nil)
++	}
++}
++
++func (c *tc) wantNoLocks(what string) {
++	c.t.Helper()
++	c.wantLocks(what, types.NoRound, nil, types.NoRound, nil)
++}
++
++// checkCommit checks a Decide: the block, the round and the precommits (ascending validators, valid signatures).
++func checkCommit(t *testing.T, d Decide, r types.Round, b types.Block, voters []types.ValidatorIndex) {
++	t.Helper()
++	if d.H != 1 || d.R != r || d.Block.Hash() != b.Hash() || d.Commit.Height != 1 || d.Commit.Round != r ||
++		d.Commit.BlockHash != b.Hash() || len(d.Commit.Sigs) != len(voters) {
++		t.Fatalf("decide %+v, want round %d voters %v", d, r, voters)
++	}
++	for i, s := range d.Commit.Sigs {
++		sb, err := types.Vote{Kind: types.KindPrecommit, Height: 1, Round: r, Value: valOf(b), Validator: s.Validator}.SignBytes(chain)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if s.Validator != voters[i] || !types.VerifySig(validators(4).Keys[s.Validator], sb, s.Sig) {
++			t.Fatalf("commit entry %d: %+v", i, s)
++		}
++	}
++}
+diff --git a/internal/consensus/lock_test.go b/internal/consensus/lock_test.go
+new file mode 100644
+index 0000000..3b9a94e
+--- /dev/null
++++ b/internal/consensus/lock_test.go
+@@ -0,0 +1,229 @@
++package consensus
++
++import (
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// AC-06: lines 36-43, lock and valid value.
++func TestL36to43_AC06_LockRule(t *testing.T) {
++	v := valOf(bv)
++	t.Run("a_at_step_prevote", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.wantVotes("proposal", c.prop(0, types.NoRound, bv), pre(0, v))
++		mustNone(t, "prevote 0", c.prevote(0, 0, v))
++		mustNone(t, "prevote 1", c.prevote(0, 1, v))
++		c.wantVotes("prevote 2", c.prevote(0, 2, v), precom(0, v)) // once, with the new lock in Snap
++		c.wantState("after", StepPrecommit, 0)
++		c.wantLocks("after", 0, blkp(bv), 0, blkp(bv))
++		mustNone(t, "4th prevote", c.prevote(0, 3, v))
++	})
++	t.Run("b_at_step_precommit", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.prop(0, types.NoRound, bv)
++		c.wantVotes("timeoutPrevote", c.timeout(0, StepPrevote), precom(0, nilV)) // line 61
++		mustNone(t, "prevote 0", c.prevote(0, 0, v))
++		mustNone(t, "prevote 1", c.prevote(0, 1, v))
++		c.wantVotes("prevote 2", c.prevote(0, 2, v)) // no precommit
++		c.wantState("after", StepPrecommit, 0)
++		c.wantLocks("after", types.NoRound, nil, 0, blkp(bv)) // only the valid value
++	})
++	t.Run("c_at_step_propose", func(t *testing.T) {
++		// The prevotes come first: the rule does not fire at step propose.
++		c := newCore(t, 3)
++		for _, from := range []int{0, 1, 2} {
++			mustNone(t, "prevote", c.prevote(0, from, v))
++		}
++		c.wantState("before the proposal", StepPropose, 0)
++		c.wantNoLocks("before the proposal")
++		// The proposal gives the own prevote, then the rule fires as in (a).
++		c.wantVotes("proposal", c.prop(0, types.NoRound, bv), pre(0, v), precom(0, v))
++		c.wantState("after", StepPrecommit, 0)
++		c.wantLocks("after", 0, blkp(bv), 0, blkp(bv))
++
++		// The step changes by the timeout first: the rule fires at step prevote.
++		c = newCore(t, 3)
++		for _, from := range []int{0, 1, 2} {
++			mustNone(t, "prevote", c.prevote(0, from, v))
++		}
++		c.wantVotes("timeoutPropose", c.timeout(0, StepPropose), pre(0, nilV))
++		c.wantNoLocks("no proposal yet")
++		c.wantVotes("proposal", c.prop(0, types.NoRound, bv), precom(0, v))
++		c.wantLocks("after", 0, blkp(bv), 0, blkp(bv))
++	})
++	t.Run("d_a_later_round", func(t *testing.T) {
++		// As (a) for round 1 with w: the lock and the valid value move.
++		c := newCore(t, 3)
++		c.lockIn(0, bv)
++		c.toRound(1)
++		c.wantVotes("proposal", c.prop(1, types.NoRound, bw), pre(1, nilV)) // locked on v
++		c.prevote(1, 0, valOf(bw))
++		c.prevote(1, 1, valOf(bw))
++		c.wantVotes("prevote 2", c.prevote(1, 2, valOf(bw)), precom(1, valOf(bw)))
++		c.wantLocks("after", 1, blkp(bw), 1, blkp(bw))
++
++		// As (b) for round 1: only the valid value moves.
++		c = newCore(t, 3)
++		c.lockIn(0, bv)
++		c.toRound(1)
++		c.prop(1, types.NoRound, bw)
++		c.wantVotes("timeoutPrevote", c.timeout(1, StepPrevote), precom(1, nilV))
++		c.prevote(1, 0, valOf(bw))
++		c.prevote(1, 1, valOf(bw))
++		c.wantVotes("prevote 2", c.prevote(1, 2, valOf(bw)))
++		c.wantLocks("after", 0, blkp(bv), 1, blkp(bw))
++	})
++	t.Run("e_invalid_proposal", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.p.markBad(bv)
++		c.wantVotes("proposal", c.prop(0, types.NoRound, bv), pre(0, nilV))
++		for _, from := range []int{0, 1, 2} {
++			c.wantVotes("prevote", c.prevote(0, from, v))
++		}
++		c.wantNoLocks("after")
++	})
++}
++
++// AC-07: lines 44-46, nil precommit.
++func TestL44to46_AC07_NilPrecommit(t *testing.T) {
++	feedNil := func(c *tc, upTo int) []Action {
++		var acts []Action
++		for from := 0; from < upTo; from++ {
++			acts = c.prevote(0, from, nilV)
++		}
++		return acts
++	}
++	t.Run("a_at_step_prevote", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.timeout(0, StepPropose)
++		mustNone(t, "2 nil prevotes", feedNil(c, 2))
++		c.wantVotes("3rd nil prevote", c.prevote(0, 2, nilV), precom(0, nilV))
++		c.wantState("after", StepPrecommit, 0)
++		c.wantNoLocks("after")
++	})
++	t.Run("b_at_step_propose", func(t *testing.T) {
++		c := newCore(t, 3)
++		mustNone(t, "3 nil prevotes at step propose", feedNil(c, 3))
++		c.wantState("before", StepPropose, 0)
++		c.wantVotes("timeoutPropose", c.timeout(0, StepPropose), pre(0, nilV), precom(0, nilV))
++		c.wantState("after", StepPrecommit, 0)
++	})
++	t.Run("c_at_step_precommit", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.timeout(0, StepPropose)
++		c.timeout(0, StepPrevote)
++		c.wantState("before", StepPrecommit, 0)
++		mustNone(t, "3 nil prevotes", feedNil(c, 3))
++	})
++	t.Run("d_2f_nil_and_one_value", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.timeout(0, StepPropose)
++		mustNone(t, "2 nil prevotes", feedNil(c, 2))
++		c.wantVotes("prevote id(v)", c.prevote(0, 2, valOf(bv)))
++		c.wantState("after", StepPrevote, 0)
++	})
++}
++
++// AC-08: lines 49-54, decide in any round.
++func TestL49to54_AC08_Decide(t *testing.T) {
++	v := valOf(bv)
++	want := []types.ValidatorIndex{0, 1, 2}
++	oneDecide := func(t *testing.T, what string, acts []Action) Decide {
++		t.Helper()
++		ds := decidesOf(acts)
++		if len(ds) != 1 {
++			t.Fatalf("%s: want one Decide, got %+v", what, acts)
++		}
++		if _, last := acts[len(acts)-1].(Decide); !last {
++			t.Fatalf("%s: the Decide is not the last action: %+v", what, acts)
++		}
++		return ds[0]
++	}
++	t.Run("a_lower_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.prop(0, types.NoRound, bv)
++		c.precommit(0, 0, v)
++		c.precommit(0, 1, v)
++		c.toRound(1)
++		acts := c.precommit(0, 2, v)
++		if len(sendsOf(acts)) != 1 {
++			t.Fatalf("got %+v", acts)
++		}
++		checkCommit(t, oneDecide(t, "lower", acts), 0, bv, want)
++	})
++	t.Run("a_current_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.lockIn(0, bv) // step precommit
++		mustNone(t, "precommit 0", c.precommit(0, 0, v))
++		mustNone(t, "precommit 1", c.precommit(0, 1, v))
++		acts := c.precommit(0, 2, v)
++		if len(sendsOf(acts)) != 1 {
++			t.Fatalf("got %+v", acts)
++		}
++		checkCommit(t, oneDecide(t, "current", acts), 0, bv, want)
++	})
++	t.Run("a_higher_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.precommit(2, 0, v)
++		c.precommit(2, 1, v) // the skip to round 2
++		c.wantState("skip", StepPropose, 2)
++		c.wantVotes("proposal", c.prop(2, types.NoRound, bv), pre(2, v))
++		acts := c.precommit(2, 2, v)
++		if len(sendsOf(acts)) != 1 {
++			t.Fatalf("got %+v", acts)
++		}
++		checkCommit(t, oneDecide(t, "higher", acts), 2, bv, want)
++
++		// The proposal and 2f precommits first; the round skip and the decision in one call.
++		c = newCore(t, 3)
++		c.m.Handle(signedProposal(t, 1, 2, 2, types.NoRound, bv))
++		c.precommit(2, 2, v) // validator 2 only (proposal and precommit): no skip
++		c.wantState("no skip", StepPropose, 0)
++		acts = c.precommit(2, 0, v) // the second validator: the skip, then the prevote of line 22
++		c.wantVotes("skip", acts, pre(2, v))
++		c.wantState("skip", StepPrevote, 2)
++		acts = c.precommit(2, 1, v)
++		checkCommit(t, oneDecide(t, "after skip", acts), 2, bv, want)
++	})
++	t.Run("b_precommits_before_the_proposal", func(t *testing.T) {
++		c := newCore(t, 3)
++		for _, from := range []int{0, 1, 2} {
++			c.precommit(0, from, v)
++		}
++		acts := c.prop(0, types.NoRound, bv)
++		// Rule order: the decision is checked before the prevote of line 22.
++		if len(sendsOf(acts)) != 1 {
++			t.Fatalf("got %+v", acts)
++		}
++		checkCommit(t, oneDecide(t, "proposal last", acts), 0, bv, want)
++	})
++	t.Run("c_invalid_proposal", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.p.markBad(bv)
++		for _, from := range []int{0, 1, 2} {
++			c.precommit(0, from, v)
++		}
++		acts := c.prop(0, types.NoRound, bv)
++		if len(decidesOf(acts)) != 0 {
++			t.Fatalf("decided on an invalid proposal: %+v", acts)
++		}
++	})
++	t.Run("d_after_the_decision", func(t *testing.T) {
++		c := newCore(t, 3)
++		for _, from := range []int{0, 1, 2} {
++			c.precommit(0, from, v)
++		}
++		oneDecide(t, "decide", c.prop(0, types.NoRound, bv))
++		mustNone(t, "prevote", c.prevote(0, 3, v))
++		mustNone(t, "precommit", c.precommit(0, 3, v))
++		mustNone(t, "proposal of round 1", c.prop(1, types.NoRound, bw))
++		for _, s := range []Step{StepPropose, StepPrevote, StepPrecommit} {
++			mustNone(t, "timeout", c.timeout(0, s))
++		}
++		mustNone(t, "StartHeight(1)", c.m.Handle(StartHeight{H: 1}))
++		if acts := c.m.Handle(StartHeight{H: 2}); len(acts) != 1 || c.m.Height() != 2 {
++			t.Fatalf("StartHeight(2): %+v", acts)
++		}
++	})
++}
+diff --git a/internal/consensus/loop_test.go b/internal/consensus/loop_test.go
+new file mode 100644
+index 0000000..9b94d16
+--- /dev/null
++++ b/internal/consensus/loop_test.go
+@@ -0,0 +1,174 @@
++package consensus
++
++import (
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// AC-14: three cores (validators 0-2 of n = 4) in one test loop, validator 3
++// silent. The loop gives each send to all three cores (the sender too, as the
++// node does), gives each Decide the next StartHeight, and fires the scheduled
++// timeouts in the order of a virtual time when no message waits. No network,
++// no real timers.
++func TestL57to67_AC14_SilentValidator(t *testing.T) {
++	const target = types.Height(8)
++	vs := validators(4)
++	loopCfg := Config{
++		ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
++		PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
++		PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
++	}
++	type delivery struct {
++		to int
++		in Input
++	}
++	type timer struct {
++		at   time.Duration
++		seq  int
++		core int
++		in   TimeoutIn
++	}
++	type fired struct {
++		core    int
++		in      TimeoutIn
++		changed bool
++		round   types.Round
++		step    Step
++		acts    []Action
++	}
++	var (
++		cores     [3]*Machine
++		queue     []delivery
++		timers    []timer
++		now       time.Duration
++		seq       int
++		decisions [3]map[types.Height]Decide
++		timeouts  []fired
++	)
++	for i := range cores {
++		cores[i], _ = New(loopCfg, vs, types.ValidatorIndex(i), &recPorts{}, nil)
++		decisions[i] = map[types.Height]Decide{}
++	}
++	var process func(core int, acts []Action)
++	process = func(core int, acts []Action) {
++		for _, a := range acts {
++			switch a := a.(type) {
++			case SendProposal:
++				sp, err := types.SignProposal(key(core), chain, a.Proposal)
++				if err != nil {
++					t.Fatal(err)
++				}
++				for to := range cores {
++					queue = append(queue, delivery{to, ProposalIn{Proposal: sp, Block: a.Block}})
++				}
++			case SendVote:
++				sv, err := types.SignVote(key(core), chain, a.Vote)
++				if err != nil {
++					t.Fatal(err)
++				}
++				for to := range cores {
++					queue = append(queue, delivery{to, VoteIn{Vote: sv}})
++				}
++			case ScheduleTimeout:
++				seq++
++				timers = append(timers, timer{at: now + a.Delay, seq: seq, core: core, in: TimeoutIn{H: a.H, R: a.R, Step: a.Step}})
++			case Decide:
++				decisions[core][a.H] = a
++				process(core, cores[core].Handle(StartHeight{H: a.H + 1}))
++			}
++		}
++	}
++	done := func() bool {
++		for i := range cores {
++			if _, ok := decisions[i][target]; !ok {
++				return false
++			}
++		}
++		return true
++	}
++	for i := range cores {
++		process(i, cores[i].Handle(StartHeight{H: 1}))
++	}
++	for steps := 0; !done(); steps++ {
++		if steps > 100000 {
++			t.Fatal("no decision of the target height after 100000 steps")
++		}
++		if len(queue) > 0 {
++			d := queue[0]
++			queue = queue[1:]
++			process(d.to, cores[d.to].Handle(d.in))
++			continue
++		}
++		if len(timers) == 0 {
++			t.Fatalf("stuck: no message and no timer; heights %d %d %d", cores[0].Height(), cores[1].Height(), cores[2].Height())
++		}
++		next := 0
++		for i, tm := range timers {
++			if tm.at < timers[next].at || (tm.at == timers[next].at && tm.seq < timers[next].seq) {
++				next = i
++			}
++		}
++		tm := timers[next]
++		timers = append(timers[:next], timers[next+1:]...)
++		now = max(now, tm.at)
++		m := cores[tm.core]
++		before := m.snapshot()
++		acts := m.Handle(tm.in)
++		after := m.snapshot()
++		timeouts = append(timeouts, fired{tm.core, tm.in, before.R != after.R || before.Step != after.Step, after.R, after.Step, acts})
++		process(tm.core, acts)
++	}
++
++	for h := types.Height(1); h <= target; h++ {
++		first := decisions[0][h]
++		for i := range cores {
++			d, ok := decisions[i][h]
++			if !ok {
++				t.Fatalf("core %d did not decide height %d", i, h)
++			}
++			if d.Block.Hash() != first.Block.Hash() {
++				t.Errorf("height %d: core %d decided another block", h, i)
++			}
++			silentProposer := Proposer(vs, h, 0) == 3
++			if silentProposer && d.R < 1 {
++				t.Errorf("height %d: core %d decided in round %d, but validator 3 is proposer(h, 0)", h, i, d.R)
++			}
++			if !silentProposer && d.R != 0 {
++				t.Errorf("height %d: core %d decided in round %d", h, i, d.R)
++			}
++		}
++	}
++	// At the heights where validator 3 is proposer, the timeouts changed the state.
++	for _, h := range []types.Height{4, 8} {
++		if Proposer(vs, h, 0) != 3 {
++			t.Fatalf("test setup: validator 3 is not proposer(%d, 0)", h)
++		}
++		for core := range cores {
++			var nilPrevote bool
++			for _, f := range timeouts {
++				if f.core == core && f.in.H == h && f.in.R == 0 && f.in.Step == StepPropose {
++					var sv SendVote
++					var ok bool
++					if len(f.acts) > 0 {
++						sv, ok = f.acts[0].(SendVote)
++					}
++					nilPrevote = f.changed && f.step == StepPrevote && ok && sv.Vote.Kind == types.KindPrevote && sv.Vote.Value == nilV
++				}
++			}
++			if !nilPrevote {
++				t.Errorf("height %d core %d: timeoutPropose did not give a nil prevote", h, core)
++			}
++		}
++		var startRound1 int
++		for _, f := range timeouts {
++			if f.in.H == h && f.in.R == 0 && f.in.Step == StepPrecommit && f.changed && f.round == 1 && f.step == StepPropose {
++				startRound1++
++			}
++		}
++		if startRound1 == 0 {
++			t.Errorf("height %d: no timeoutPrecommit started round 1", h)
++		}
++	}
++}
+diff --git a/internal/consensus/prevote_test.go b/internal/consensus/prevote_test.go
+new file mode 100644
+index 0000000..75a37b7
+--- /dev/null
++++ b/internal/consensus/prevote_test.go
+@@ -0,0 +1,194 @@
++package consensus
++
++import (
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// AC-03: lines 22-27, proposal with validRound = -1.
++func TestL22to27_AC03_PrevoteRule(t *testing.T) {
++	t.Run("a_valid_no_lock", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.wantVotes("proposal", c.prop(0, types.NoRound, bv), pre(0, valOf(bv))) // lines 24, 27
++		c.wantState("after", StepPrevote, 0)
++		c.wantNoLocks("after")
++		mustNone(t, "e: the same proposal again", c.prop(0, types.NoRound, bv))
++		c.wantNoLocks("after e")
++	})
++	t.Run("b_valid_locked_on_the_same_block", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.lockIn(0, bv)
++		c.toRound(1)
++		c.wantVotes("proposal", c.prop(1, types.NoRound, bv), pre(1, valOf(bv)))
++		c.wantState("after", StepPrevote, 1)
++		c.wantLocks("after", 0, blkp(bv), 0, blkp(bv))
++	})
++	t.Run("c_valid_locked_on_another_block", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.lockIn(0, bw)
++		c.toRound(1)
++		c.wantVotes("proposal", c.prop(1, types.NoRound, bv), pre(1, nilV)) // line 26
++		c.wantState("after", StepPrevote, 1)
++		c.wantLocks("after", 0, blkp(bw), 0, blkp(bw))
++		mustNone(t, "f: a second, different proposal of the same round", c.prop(1, types.NoRound, bx))
++		c.wantState("after f", StepPrevote, 1)
++		c.wantLocks("after f", 0, blkp(bw), 0, blkp(bw))
++	})
++	t.Run("d_invalid_no_lock", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.p.markBad(bv)
++		c.wantVotes("proposal", c.prop(0, types.NoRound, bv), pre(0, nilV)) // line 26
++		c.wantState("after", StepPrevote, 0)
++		c.wantNoLocks("after")
++	})
++}
++
++// AC-04: lines 28-33, proposal with a valid round.
++func TestL28to33_AC04_PrevoteRuleWithValidRound(t *testing.T) {
++	// early gives 2f+1 = 3 prevotes of round r for b from validators 0, 1, 2.
++	early := func(c *tc, r types.Round, b types.Block) {
++		t.Helper()
++		for _, from := range []int{0, 1, 2} {
++			mustNone(t, "prevote", c.prevote(r, from, valOf(b)))
++		}
++	}
++	t.Run("a_no_lock", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		early(c, 0, bv)
++		c.wantVotes("proposal", c.prop(1, 0, bv), pre(1, valOf(bv)))
++		c.wantState("after", StepPrevote, 1)
++		c.wantNoLocks("after")
++	})
++	t.Run("b_locked_on_v_at_a_round_above_vr", func(t *testing.T) {
++		c := newCore(t, 3)
++		early(c, 0, bv)
++		c.toRound(1)
++		c.lockIn(1, bv)
++		c.toRound(2)
++		c.wantVotes("proposal", c.prop(2, 0, bv), pre(2, valOf(bv)))
++		c.wantLocks("after", 1, blkp(bv), 1, blkp(bv))
++	})
++	t.Run("c_locked_on_w_at_a_round_below_vr", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.lockIn(0, bw)
++		c.toRound(2)
++		early(c, 1, bv)
++		c.wantVotes("proposal", c.prop(2, 1, bv), pre(2, valOf(bv))) // lockedRound 0 <= vr 1
++		c.wantState("after", StepPrevote, 2)
++		c.wantLocks("after", 0, blkp(bw), 0, blkp(bw))
++	})
++	t.Run("d_locked_on_w_at_a_round_above_vr", func(t *testing.T) {
++		c := newCore(t, 3)
++		early(c, 0, bv)
++		c.toRound(1)
++		c.lockIn(1, bw)
++		c.toRound(2)
++		c.wantVotes("proposal", c.prop(2, 0, bv), pre(2, nilV)) // line 32: lockedRound 1 > vr 0
++		c.wantState("after", StepPrevote, 2)
++		c.wantLocks("after", 1, blkp(bw), 1, blkp(bw))
++	})
++	t.Run("e_invalid", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.p.markBad(bv)
++		c.toRound(1)
++		early(c, 0, bv)
++		c.wantVotes("proposal", c.prop(1, 0, bv), pre(1, nilV))
++		c.wantState("after", StepPrevote, 1)
++		c.wantNoLocks("after")
++	})
++	t.Run("f_only_2f_prevotes", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		mustNone(t, "prevote", c.prevote(0, 0, valOf(bv)))
++		mustNone(t, "prevote", c.prevote(0, 1, valOf(bv)))
++		mustNone(t, "proposal", c.prop(1, 0, bv))
++		c.wantState("after", StepPropose, 1)
++	})
++	t.Run("g_prevotes_after_the_proposal", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		mustNone(t, "proposal", c.prop(1, 0, bv))
++		mustNone(t, "prevote 0", c.prevote(0, 0, valOf(bv)))
++		mustNone(t, "prevote 1", c.prevote(0, 1, valOf(bv)))
++		c.wantVotes("prevote 2", c.prevote(0, 2, valOf(bv)), pre(1, valOf(bv))) // with the input that completes 2f+1
++		c.wantState("after", StepPrevote, 1)
++	})
++	t.Run("h_proposal_at_step_prevote", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		c.wantVotes("timeoutPropose", c.timeout(1, StepPropose), pre(1, nilV))
++		early(c, 0, bv)
++		c.wantVotes("proposal", c.prop(1, 0, bv))
++		c.wantState("after", StepPrevote, 1)
++	})
++	t.Run("i_2f1_prevotes_in_vr_not_all_for_v", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		mustNone(t, "prevote for v", c.prevote(0, 0, valOf(bv)))
++		mustNone(t, "prevote for w", c.prevote(0, 1, valOf(bw)))
++		mustNone(t, "prevote for nil", c.prevote(0, 2, nilV))
++		mustNone(t, "proposal", c.prop(1, 0, bv)) // 2f+1 prevotes in vr, but only one for id(v)
++		c.wantState("after", StepPropose, 1)
++		c.wantNoLocks("after")
++	})
++	t.Run("j_2f1_prevotes_in_vr_all_for_w", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		early(c, 0, bw)
++		mustNone(t, "proposal", c.prop(1, 0, bv)) // 2f+1 prevotes in vr, all for id(w) != id(v)
++		c.wantState("after", StepPropose, 1)
++		c.wantNoLocks("after")
++	})
++}
++
++// AC-05: lines 34-35 and 47-48, "for the first time".
++func TestL34to35_AC05_PrevoteTimeout(t *testing.T) {
++	want := ScheduleTimeout{H: 1, R: 0, Step: StepPrevote, Delay: 200 * time.Millisecond}
++	t.Run("a_at_step_prevote", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.timeout(0, StepPropose)
++		acts := c.feedMixed(types.KindPrevote, 0)
++		if len(acts) != 1 || acts[0] != want {
++			t.Fatalf("got %+v", acts)
++		}
++		mustNone(t, "4th prevote", c.prevote(0, 3, nilV))
++	})
++	t.Run("b_at_step_propose", func(t *testing.T) {
++		c := newCore(t, 3)
++		mustNone(t, "2f+1 prevotes at step propose", c.feedMixed(types.KindPrevote, 0))
++		acts := c.timeout(0, StepPropose) // the step changes to prevote
++		if ts := timersOf(acts); len(ts) != 1 || ts[0] != want {
++			t.Fatalf("got %+v", acts)
++		}
++		c.wantVotes("timeoutPropose", acts, pre(0, nilV))
++		mustNone(t, "4th prevote", c.prevote(0, 3, nilV))
++	})
++	t.Run("d_lower_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		mustNone(t, "prevotes of round 0", c.feedMixed(types.KindPrevote, 0))
++		mustNone(t, "precommits of round 0", c.feedMixed(types.KindPrecommit, 0))
++	})
++}
++
++func TestL47to48_AC05_PrecommitTimeout(t *testing.T) {
++	want := ScheduleTimeout{H: 1, R: 0, Step: StepPrecommit, Delay: 300 * time.Millisecond}
++	for _, step := range []Step{StepPropose, StepPrevote, StepPrecommit} {
++		c := newCore(t, 3)
++		if step >= StepPrevote {
++			c.timeout(0, StepPropose)
++		}
++		if step >= StepPrecommit {
++			c.timeout(0, StepPrevote)
++		}
++		acts := c.feedMixed(types.KindPrecommit, 0)
++		if len(acts) != 1 || acts[0] != want {
++			t.Fatalf("step %d: got %+v", step, acts)
++		}
++		mustNone(t, "4th precommit", c.precommit(0, 3, nilV))
++		c.wantState("after", step, 0)
++	}
++}
+diff --git a/internal/consensus/property_test.go b/internal/consensus/property_test.go
+new file mode 100644
+index 0000000..08321f4
+--- /dev/null
++++ b/internal/consensus/property_test.go
+@@ -0,0 +1,307 @@
++package consensus
++
++import (
++	"math"
++	mrand "math/rand"
++	"math/rand/v2"
++	"reflect"
++	"slices"
++	"testing"
++	"testing/quick"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// genInput draws an input for a core at height hh (0 before the first
++// StartHeight). It draws rounds 0..5, heights hh-1..hh+1, validators with an
++// index outside the set, unknown kinds and steps, and proposals of the right
++// and the wrong proposer.
++func genInput(r *rand.Rand, vs types.ValidatorSet, m *Machine) Input {
++	hh := int(m.Height())
++	hi := hh
++	if hh == 0 || r.IntN(6) == 0 {
++		hi = max(hh+r.IntN(3)-1, 0)
++	}
++	h := types.Height(hi)
++	round := m.round // the current round most of the time, so that quorums occur
++	if r.IntN(5) < 2 {
++		round = types.Round(r.IntN(3))
++	}
++	if r.IntN(10) == 0 {
++		round = types.Round(r.IntN(6))
++	}
++	tag := byte(0) // two blocks, one of them most of the time
++	if r.IntN(4) == 0 {
++		tag = byte(1 + r.IntN(2))
++	}
++	switch k := r.IntN(20); {
++	case k == 0:
++		return StartHeight{H: types.Height(hh + r.IntN(3))}
++	case k <= 4:
++		from := types.ValidatorIndex(r.IntN(5))
++		if h >= 1 && r.IntN(6) != 0 {
++			from = Proposer(vs, h, round)
++		}
++		b := blockAt(h, tag)
++		p := types.Proposal{Height: h, Round: round, ValidRound: types.NoRound, Value: b.Hash(), Validator: from}
++		if round > 0 && r.IntN(3) == 0 {
++			p.ValidRound = types.Round(r.IntN(int(round)))
++		}
++		if r.IntN(10) == 0 {
++			p.Value = types.Hash{1}
++		}
++		return ProposalIn{Proposal: types.SignedProposal{Proposal: p}, Block: b}
++	case k == 5:
++		rr := round
++		if r.IntN(2) == 0 {
++			rr = m.round // often a timeout that matches
++		}
++		return TimeoutIn{H: h, R: rr, Step: Step(r.IntN(5))}
++	}
++	val := valOf(blockAt(h, tag))
++	if r.IntN(6) == 0 {
++		val = nilV
++	}
++	kind := types.KindPrevote + types.Kind(r.IntN(2))
++	if r.IntN(20) == 0 {
++		kind = types.Kind(r.IntN(5))
++	}
++	return VoteIn{Vote: types.SignedVote{Vote: types.Vote{Kind: kind, Height: h, Round: round, Value: val, Validator: types.ValidatorIndex(r.IntN(5))}}}
++}
++
++// sameState compares the state that an observer can see.
++func sameState(a, b *Machine) bool {
++	return reflect.DeepEqual(a.snapshot(), b.snapshot()) && a.Height() == b.Height() && reflect.DeepEqual(a.KnownVotes(), b.KnownVotes())
++}
++
++// AC-12 (a): C1 inv. 1, 4, 5, 6, 10, 11 and C-02 under random input sequences.
++func TestInv1_AC12a_Property(t *testing.T) {
++	const seed = 20261211
++	t.Logf("testing/quick seed %d, 1000 sequences", seed)
++	vs := validators(4)
++	var decisions, rounds int
++	prop := func(s uint64) bool {
++		r := rand.New(rand.NewPCG(s, 11))
++		self := types.ValidatorIndex(r.IntN(4))
++		mk := func() *Machine {
++			m, _ := New(cfg3, vs, self, &recPorts{}, nil)
++			return m
++		}
++		a, b, d := mk(), mk(), mk() // a and b: same sequence; d: each input two times
++		for i := 0; i < 80; i++ {
++			in := Input(StartHeight{H: 1})
++			if i > 0 {
++				in = genInput(r, vs, a)
++			}
++			x, y := a.Handle(in), b.Handle(in)
++			if !reflect.DeepEqual(x, y) || !sameState(a, b) {
++				t.Logf("seed %d step %d input %+v: %+v vs %+v", s, i, in, x, y)
++				return false
++			}
++			d1, d2 := d.Handle(in), d.Handle(in)
++			if !reflect.DeepEqual(d1, x) || len(d2) != 0 || !sameState(a, d) {
++				t.Logf("seed %d step %d input %+v: one copy %+v, two copies %+v then %+v", s, i, in, x, d1, d2)
++				return false
++			}
++			snap := a.snapshot()
++			for _, act := range x {
++				switch act := act.(type) {
++				case SendVote:
++					if !reflect.DeepEqual(act.Snap, snap) {
++						t.Logf("seed %d step %d: Snap is not the state after the call", s, i)
++						return false
++					}
++				case SendProposal:
++					if !reflect.DeepEqual(act.Snap, snap) {
++						t.Logf("seed %d step %d: Snap is not the state after the call", s, i)
++						return false
++					}
++				case Decide:
++					decisions++
++					if len(act.Commit.Sigs) < vs.Quorum() || act.Commit.BlockHash != act.Block.Hash() || act.Commit.Height != act.H || act.Commit.Round != act.R {
++						t.Logf("bad Decide %+v", act)
++						return false
++					}
++					if !slices.IsSortedFunc(act.Commit.Sigs, func(p, q types.CommitSig) int { return int(p.Validator) - int(q.Validator) }) {
++						t.Logf("commit not in validator order %+v", act.Commit)
++						return false
++					}
++				}
++			}
++			kv := a.KnownVotes()
++			for j, v := range kv {
++				if v.Vote.Round > a.round || v.Vote.Height != a.Height() || (j > 0 && !voteBefore(kv[j-1].Vote, v.Vote)) {
++					t.Logf("seed %d step %d: KnownVotes order or range", s, i)
++					return false
++				}
++			}
++			rounds = max(rounds, int(a.round))
++		}
++		return true
++	}
++	if err := quick.Check(prop, &quick.Config{MaxCount: 1000, Rand: mrand.New(mrand.NewSource(seed))}); err != nil {
++		t.Fatal(err)
++	}
++	t.Logf("decisions %d, highest round %d", decisions, rounds)
++	if decisions == 0 {
++		t.Error("no sequence reached a decision: the generator is too weak")
++	}
++}
++
++func voteBefore(a, b types.Vote) bool {
++	if a.Round != b.Round {
++		return a.Round < b.Round
++	}
++	if a.Kind != b.Kind {
++		return a.Kind < b.Kind
++	}
++	return a.Validator < b.Validator
++}
++
++// AC-12 (b): only the first vote of a validator in (round, kind) counts (T-05).
++func TestInv4_AC12b_FirstVoteCountsOnly(t *testing.T) {
++	for _, kind := range []types.Kind{types.KindPrevote, types.KindPrecommit} {
++		c := newCore(t, 3)
++		x, y := valOf(bv), valOf(bw)
++		c.prop(0, types.NoRound, bv)
++		c.vote(kind, 0, 0, y) // validator 0 votes for w first
++		c.vote(kind, 0, 1, x)
++		c.vote(kind, 0, 2, x) // 2 votes for v
++		before := c.m.snapshot()
++		mustNone(t, "second vote of validator 0 (would be the 3rd for v)", c.vote(kind, 0, 0, x))
++		mustNone(t, "second vote of validator 0 (nil)", c.vote(kind, 0, 0, nilV))
++		if !reflect.DeepEqual(before, c.m.snapshot()) {
++			t.Errorf("kind %d: the state changed", kind)
++		}
++		if kv := c.m.KnownVotes(); len(kv) != 3 {
++			t.Errorf("kind %d: %d votes known, want 3", kind, len(kv))
++		}
++	}
++}
++
++// AC-12 (c): invalid inputs give no action, no panic and no state change.
++func TestInv4_AC12c_InvalidInputs(t *testing.T) {
++	c := newCore(t, 3)
++	c.prevote(0, 0, valOf(bv)) // some stored state
++	raw := func(kind types.Kind, h types.Height, r types.Round, from types.ValidatorIndex) Input {
++		return VoteIn{Vote: types.SignedVote{Vote: types.Vote{Kind: kind, Height: h, Round: r, Value: valOf(bv), Validator: from}}}
++	}
++	rawProp := func(h types.Height, r types.Round, from types.ValidatorIndex, vr types.Round) Input {
++		p := types.Proposal{Height: h, Round: r, ValidRound: vr, Value: bv.Hash(), Validator: from}
++		return ProposalIn{Proposal: types.SignedProposal{Proposal: p}, Block: bv}
++	}
++	for name, in := range map[string]Input{
++		"round -1":                     raw(types.KindPrevote, 1, -1, 0),
++		"round -1 precommit":           raw(types.KindPrecommit, 1, -1, 0),
++		"validator 4":                  raw(types.KindPrevote, 1, 0, 4),
++		"validator 65535":              raw(types.KindPrecommit, 1, 0, math.MaxUint16),
++		"kind 0":                       raw(0, 1, 0, 0),
++		"kind proposal":                raw(types.KindProposal, 1, 0, 0),
++		"kind 4":                       raw(4, 1, 0, 0),
++		"height 0":                     raw(types.KindPrevote, 0, 0, 0),
++		"height 2":                     raw(types.KindPrevote, 2, 0, 0),
++		"proposal round -1":            rawProp(1, -1, 0, -1),
++		"proposal of a non-proposer":   rawProp(1, 0, 1, -1),
++		"proposal valid round = round": rawProp(1, 1, 1, 1),
++		"proposal valid round -2":      rawProp(1, 1, 1, -2),
++		"proposal height 2":            rawProp(2, 0, 1, -1),
++		"timeout step 0":               TimeoutIn{H: 1, R: 0, Step: 0},
++		"timeout step 9":               TimeoutIn{H: 1, R: 0, Step: 9},
++		"timeout height 2":             TimeoutIn{H: 2, R: 0, Step: StepPropose},
++		"StartHeight(1)":               StartHeight{H: 1},
++		"StartHeight(3)":               StartHeight{H: 3},
++		"StartHeight(0)":               StartHeight{H: 0},
++	} {
++		before, votes := c.m.snapshot(), len(c.m.votes)
++		mustNone(t, name, c.m.Handle(in))
++		if !reflect.DeepEqual(before, c.m.snapshot()) || len(c.m.votes) != votes || len(c.m.proposals) != 0 {
++			t.Errorf("%s: the state changed", name)
++		}
++	}
++	mustNone(t, "nil input", c.m.Handle(nil))
++	// A vote of round MaxRound is stored, with no action and no panic.
++	votes := len(c.m.votes)
++	mustNone(t, "vote of round MaxRound", c.m.Handle(raw(types.KindPrevote, 1, types.MaxRound, 0)))
++	if len(c.m.votes) != votes+1 {
++		t.Error("the vote of round MaxRound was not stored")
++	}
++	if kv := c.m.KnownVotes(); len(kv) != 1 || kv[0].Vote.Round != 0 {
++		t.Errorf("a future-round vote is in KnownVotes: %+v", kv)
++	}
++}
++
++// AC-12 (d): all sends of one call carry the same Snap, equal to the state after the call (C1 inv. 5).
++func TestInv5_AC12d_SendsShareSnap(t *testing.T) {
++	multi := func(name string, acts []Action, c *tc) {
++		t.Helper()
++		sends := sendsOf(acts)
++		if len(sends) < 2 {
++			t.Fatalf("%s: want more than one send, got %+v", name, acts)
++		}
++		snap := c.m.snapshot()
++		for _, s := range sends {
++			var got Snapshot
++			switch s := s.(type) {
++			case SendVote:
++				got = s.Snap
++			case SendProposal:
++				got = s.Snap
++			}
++			if !reflect.DeepEqual(got, snap) {
++				t.Errorf("%s: Snap %+v, state after the call %+v", name, got, snap)
++			}
++		}
++	}
++	c := newCore(t, 3)
++	for _, from := range []int{0, 1, 2} {
++		c.prevote(0, from, valOf(bv))
++	}
++	multi("prevote and precommit", c.prop(0, types.NoRound, bv), c)
++
++	c = newCore(t, 3)
++	for _, from := range []int{0, 1, 2} {
++		c.prevote(0, from, nilV)
++	}
++	multi("timeoutPropose with 2f+1 nil prevotes", c.timeout(0, StepPropose), c)
++}
++
++// AC-12 (e): KnownVotes has the votes of rounds 0..current round, own and nil votes
++// included, no future-round vote, in the order round, kind, validator.
++func TestInv12_AC12e_KnownVotes(t *testing.T) {
++	c := newCore(t, 3)
++	c.precommit(0, 3, nilV) // own nil precommit fed back, in no sorted order
++	c.prevote(0, 3, nilV)
++	c.precommit(0, 0, nilV)
++	c.prevote(0, 0, valOf(bv))
++	c.toRound(1)
++	c.prevote(1, 3, nilV)
++	c.prevote(1, 1, nilV)
++	c.prevote(1, 0, nilV) // 2f+1 nil prevotes at step propose
++	c.wantVotes("timeoutPropose", c.timeout(1, StepPropose), pre(1, nilV), precom(1, nilV))
++	c.precommit(1, 3, nilV)
++	c.prevote(3, 2, valOf(bv)) // a future round: stored, not returned
++	type k struct {
++		kind types.Kind
++		r    types.Round
++		from types.ValidatorIndex
++	}
++	want := []k{
++		{types.KindPrevote, 0, 0}, {types.KindPrevote, 0, 3}, {types.KindPrecommit, 0, 0}, {types.KindPrecommit, 0, 3},
++		{types.KindPrevote, 1, 0}, {types.KindPrevote, 1, 1}, {types.KindPrevote, 1, 3}, {types.KindPrecommit, 1, 3},
++	}
++	var got []k
++	for _, v := range c.m.KnownVotes() {
++		got = append(got, k{v.Vote.Kind, v.Vote.Round, v.Vote.Validator})
++	}
++	if !reflect.DeepEqual(got, want) {
++		t.Fatalf("KnownVotes %+v, want %+v", got, want)
++	}
++	for _, v := range c.m.KnownVotes() {
++		if v.Vote.Kind == types.KindPrevote && v.Vote.Round == 0 && v.Vote.Validator == 0 && v.Vote.Value != valOf(bv) {
++			t.Error("value of a vote changed")
++		}
++		if v.Vote.Validator == 3 && v.Vote.Value != nilV {
++			t.Error("a nil vote is not kept as nil")
++		}
++	}
++}
+diff --git a/internal/consensus/restore_test.go b/internal/consensus/restore_test.go
+new file mode 100644
+index 0000000..e45e242
+--- /dev/null
++++ b/internal/consensus/restore_test.go
+@@ -0,0 +1,148 @@
++package consensus
++
++import (
++	"fmt"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++func restoreCore(t *testing.T, self int, s *Snapshot) (*Machine, []Action, *recPorts) {
++	t.Helper()
++	p := &recPorts{}
++	m, acts := New(cfg3, validators(4), types.ValidatorIndex(self), p, s)
++	return m, acts, p
++}
++
++// AC-11 (a), (b): New(restored) and the matching timeout (C1 inv. 7, 8, 13; A-01).
++func TestInv7and8_AC11_RestoreSchedulesOneTimeout(t *testing.T) {
++	const h, r = types.Height(3), types.Round(2)
++	b3 := blockAt(3, 7)
++	locks := []struct {
++		name           string
++		lr, vr         types.Round
++		lock, validVal *types.Block
++	}{
++		{"no lock, no valid value", types.NoRound, types.NoRound, nil, nil},
++		{"valid value only", types.NoRound, 1, nil, &b3},
++		{"lock and valid value", 1, 1, &b3, &b3},
++		{"lock below the valid value", 0, 1, &b3, &b3},
++	}
++	for _, step := range []Step{StepPropose, StepPrevote, StepPrecommit} {
++		for _, k := range locks {
++			t.Run(fmt.Sprintf("step%d/%s", step, k.name), func(t *testing.T) {
++				snap := Snapshot{H: h, R: r, Step: step, LockedRound: k.lr, LockedBlock: k.lock, ValidRound: k.vr, ValidBlock: k.validVal}
++				m, acts, p := restoreCore(t, 3, &snap)
++				want := ScheduleTimeout{H: h, R: r, Step: step, Delay: cfg3.timeout(step, r)}
++				if len(acts) != 1 || acts[0] != want {
++					t.Fatalf("New: %+v, want %+v", acts, want)
++				}
++				if m.Height() != h || p.getValue != 0 || p.valid != 0 {
++					t.Fatalf("height %d, GetValue %d, Valid %d", m.Height(), p.getValue, p.valid)
++				}
++				// (b) the matching timeout.
++				out := m.Handle(TimeoutIn{H: h, R: r, Step: step})
++				switch step {
++				case StepPropose:
++					sv, ok := out[0].(SendVote)
++					if len(out) != 1 || !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != nilV || sv.Snap.Step != StepPrevote {
++						t.Fatalf("timeoutPropose: %+v", out)
++					}
++				case StepPrevote:
++					sv, ok := out[0].(SendVote)
++					if len(out) != 1 || !ok || sv.Vote.Kind != types.KindPrecommit || sv.Vote.Value != nilV || sv.Snap.Step != StepPrecommit {
++						t.Fatalf("timeoutPrevote: %+v", out)
++					}
++				case StepPrecommit:
++					// Validator 3 is not proposer(3, 3): StartRound(r+1) schedules timeoutPropose.
++					if want := (ScheduleTimeout{H: h, R: r + 1, Step: StepPropose, Delay: cfg3.timeout(StepPropose, r+1)}); len(out) != 1 || out[0] != want || m.round != r+1 || m.step != StepPropose {
++						t.Fatalf("timeoutPrecommit: %+v", out)
++					}
++				}
++				if m.lockedRound != k.lr || m.validRound != k.vr {
++					t.Errorf("lock %d valid %d changed", m.lockedRound, m.validRound)
++				}
++				if p.getValue != 0 {
++					t.Errorf("GetValue called %d times", p.getValue)
++				}
++			})
++		}
++	}
++}
++
++// AC-11 (c): the restored lock is used.
++func TestL22to27_AC11_RestoredLockGivesNilPrevote(t *testing.T) {
++	snap := Snapshot{H: 1, R: 1, Step: StepPropose, LockedRound: 0, LockedBlock: blkp(bv), ValidRound: 0, ValidBlock: blkp(bv)}
++	m, _, _ := restoreCore(t, 3, &snap)
++	acts := m.Handle(signedProposal(t, 1, 1, 1, types.NoRound, bw)) // proposer(1, 1) = 1
++	sv, ok := acts[0].(SendVote)
++	if len(acts) != 1 || !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != nilV || sv.Snap.LockedRound != 0 || sv.Snap.Step != StepPrevote {
++		t.Fatalf("got %+v", acts)
++	}
++}
++
++// AC-11 (c): restore with the lock round equal to the valid round of a proposal (lockedRound = vr, w != v), line 29.
++func TestL28to33_AC04c_RestoredLockAtValidRound(t *testing.T) {
++	snap := Snapshot{H: 1, R: 2, Step: StepPropose, LockedRound: 1, LockedBlock: blkp(bw), ValidRound: 1, ValidBlock: blkp(bw)}
++	m, _, _ := restoreCore(t, 3, &snap)
++	for _, from := range []int{0, 1, 2} {
++		mustNone(t, "prevote", m.Handle(voteIn(t, types.KindPrevote, 1, 1, from, valOf(bv))))
++	}
++	acts := m.Handle(signedProposal(t, 1, 2, 2, 1, bv)) // lockedRound 1 = vr 1: the paper prevotes id(v)
++	sv, ok := acts[0].(SendVote)
++	if len(acts) != 1 || !ok || sv.Vote.Value != valOf(bv) {
++		t.Fatalf("got %+v", acts)
++	}
++}
++
++// AC-11 (d).
++func TestInv7_AC11_NewNil(t *testing.T) {
++	m, acts, _ := restoreCore(t, 0, nil)
++	if len(acts) != 0 || m.Height() != 0 {
++		t.Fatalf("New(nil): %+v, height %d", acts, m.Height())
++	}
++}
++
++// AC-11 (e): a snapshot that breaks a rule of A-01 makes New panic with the rule.
++func TestInv7_AC11_BrokenSnapshotPanics(t *testing.T) {
++	good := func() Snapshot {
++		return Snapshot{H: 3, R: 2, Step: StepPrevote, LockedRound: 1, LockedBlock: blkp(blockAt(3, 7)), ValidRound: 1, ValidBlock: blkp(blockAt(3, 7))}
++	}
++	if _, acts, _ := restoreCore(t, 0, ptrSnap(good())); len(acts) != 1 {
++		t.Fatalf("the good snapshot: %+v", acts)
++	}
++	for _, k := range []struct {
++		rule string
++		mod  func(s *Snapshot)
++	}{
++		{"H must be at least 1", func(s *Snapshot) { s.H = 0 }},
++		{"R must be in 0..MaxRound", func(s *Snapshot) { s.R = -1 }},
++		{"Step must be propose, prevote or precommit", func(s *Snapshot) { s.Step = 0 }},
++		{"Step must be propose, prevote or precommit", func(s *Snapshot) { s.Step = 4 }},
++		{"LockedRound is -1 if and only if LockedBlock is nil", func(s *Snapshot) { s.LockedBlock = nil }},
++		{"LockedRound is -1 if and only if LockedBlock is nil", func(s *Snapshot) { s.LockedRound, s.ValidRound, s.ValidBlock = -1, -1, nil }},
++		{"LockedRound is -1 if and only if LockedBlock is nil", func(s *Snapshot) { s.LockedRound = -2 }},
++		{"ValidRound is -1 if and only if ValidBlock is nil", func(s *Snapshot) { s.ValidBlock = nil }},
++		{"ValidRound is -1 if and only if ValidBlock is nil", func(s *Snapshot) { s.LockedRound, s.LockedBlock, s.ValidRound = -1, nil, -1 }},
++		{"LockedRound and ValidRound must not be above R", func(s *Snapshot) { s.LockedRound, s.ValidRound = 3, 3 }},
++		{"LockedRound and ValidRound must not be above R", func(s *Snapshot) { s.ValidRound = 3 }},
++		{"ValidRound must be at least LockedRound", func(s *Snapshot) { s.LockedRound, s.ValidRound = 2, 1 }},
++		{"LockedBlock must have height H", func(s *Snapshot) { s.LockedBlock = blkp(blockAt(4, 7)) }},
++		{"ValidBlock must have height H", func(s *Snapshot) { s.ValidBlock = blkp(blockAt(4, 7)) }},
++	} {
++		s := good()
++		k.mod(&s)
++		func() {
++			defer func() {
++				msg := fmt.Sprint(recover())
++				if !strings.Contains(msg, k.rule) {
++					t.Errorf("snapshot %+v: panic %q, want the rule %q", s, msg, k.rule)
++				}
++			}()
++			restoreCore(t, 0, &s)
++		}()
++	}
++}
++
++func ptrSnap(s Snapshot) *Snapshot { return &s }
+diff --git a/internal/consensus/round_test.go b/internal/consensus/round_test.go
+new file mode 100644
+index 0000000..f5757f2
+--- /dev/null
++++ b/internal/consensus/round_test.go
+@@ -0,0 +1,336 @@
++package consensus
++
++import (
++	"math"
++	"math/big"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// AC-01 (a): proposer(h, r) = (h-1+r) mod n without overflow.
++func TestL11to21_AC01a_ProposerRotation(t *testing.T) {
++	for _, n := range []int{4, 7} {
++		vs := validators(n)
++		check := func(h types.Height, r types.Round) {
++			t.Helper()
++			want := new(big.Int).SetUint64(uint64(h))
++			want.Sub(want, big.NewInt(1)).Add(want, big.NewInt(int64(r))).Mod(want, big.NewInt(int64(n)))
++			if got := Proposer(vs, h, r); int64(got) != want.Int64() {
++				t.Errorf("n=%d h=%d r=%d: got %d, want %d", n, h, r, got, want)
++			}
++		}
++		for h := types.Height(1); h <= 20; h++ {
++			for r := types.Round(0); r <= 20; r++ {
++				check(h, r)
++			}
++		}
++		check(math.MaxUint64, types.MaxRound) // the sum wraps in uint64 if it is not made modulo n
++		check(math.MaxUint64, 0)
++		check(1, types.MaxRound)
++	}
++}
++
++// AC-01 (b): StartRound(r) by a round skip caused by votes only (lines 11-21).
++func TestL11to21_AC01b_StartRoundBySkip(t *testing.T) {
++	skipVotes := func(c *tc, r types.Round) []Action {
++		t.Helper()
++		var others []int
++		for i := 0; i < 4 && len(others) < 2; i++ {
++			if i != c.self {
++				others = append(others, i)
++			}
++		}
++		if acts := c.prevote(r, others[0], nilV); len(acts) != 0 {
++			t.Fatalf("one validator: %+v", acts)
++		}
++		return c.prevote(r, others[1], nilV)
++	}
++	wantProposal := func(t *testing.T, c *tc, acts []Action, b types.Block, vr types.Round) {
++		t.Helper()
++		sp, ok := acts[0].(SendProposal)
++		if len(acts) != 1 || !ok || sp.Proposal != (types.Proposal{Height: 1, Round: 1, ValidRound: vr, Value: b.Hash(), Validator: types.ValidatorIndex(c.self)}) ||
++			sp.Block.Hash() != b.Hash() || sp.Snap.R != 1 || sp.Snap.Step != StepPropose {
++			t.Fatalf("want one proposal of round 1 with valid round %d, got %+v", vr, acts)
++		}
++	}
++	wantTimeout := ScheduleTimeout{H: 1, R: 1, Step: StepPropose, Delay: 110 * time.Millisecond}
++
++	t.Run("non-proposer, no valid value", func(t *testing.T) {
++		c := newCore(t, 3)
++		acts := skipVotes(c, 1)
++		if len(acts) != 1 || acts[0] != wantTimeout {
++			t.Fatalf("got %+v", acts)
++		}
++		c.wantState("after skip", StepPropose, 1)
++	})
++	t.Run("proposer, no valid value", func(t *testing.T) {
++		c := newCore(t, 1)
++		acts := skipVotes(c, 1)
++		wantProposal(t, c, acts, blockAt(1, 0), types.NoRound)
++		if c.p.getValue != 1 {
++			t.Errorf("GetValue calls %d, want 1", c.p.getValue)
++		}
++	})
++	t.Run("proposer, valid value of round 0", func(t *testing.T) {
++		c := newCore(t, 1)
++		c.lockIn(0, bv)
++		acts := skipVotes(c, 1)
++		wantProposal(t, c, acts, bv, 0)
++		if c.p.getValue != 0 {
++			t.Errorf("GetValue was called %d times", c.p.getValue)
++		}
++	})
++	t.Run("non-proposer, valid value of round 0", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.lockIn(0, bv)
++		acts := skipVotes(c, 1)
++		if len(acts) != 1 || acts[0] != wantTimeout {
++			t.Fatalf("got %+v", acts)
++		}
++	})
++}
++
++// AC-02: timeout(step, r) = base + r*delta for each step; the overflow case (A-04).
++func TestInv9_AC02_TimeoutOfEachStepAndRound(t *testing.T) {
++	c := newCore(t, 3)
++	at := func(base, delta time.Duration, r types.Round) time.Duration { return base + time.Duration(r)*delta }
++	var last [4]time.Duration
++	for r := types.Round(0); r <= 5; r++ {
++		var acts []Action
++		if r == 0 {
++			acts = c.start
++		} else {
++			acts = c.timeout(r-1, StepPrecommit)
++		}
++		if proposerOf(r) != 3 { // validator 3 is this core: it proposes in round 3 and schedules no timeoutPropose
++			want := ScheduleTimeout{H: 1, R: r, Step: StepPropose, Delay: at(100*time.Millisecond, 10*time.Millisecond, r)}
++			if len(acts) != 1 || acts[0] != want {
++				t.Fatalf("round %d propose: got %+v, want %+v", r, acts, want)
++			}
++			if r > 0 && want.Delay <= last[StepPropose] {
++				t.Fatalf("propose delay does not increase")
++			}
++			last[StepPropose] = want.Delay
++		}
++		c.timeout(r, StepPropose) // nil prevote, step prevote
++		acts = c.feedMixed(types.KindPrevote, r)
++		want := ScheduleTimeout{H: 1, R: r, Step: StepPrevote, Delay: at(200*time.Millisecond, 20*time.Millisecond, r)}
++		if len(acts) != 1 || acts[0] != want {
++			t.Fatalf("round %d prevote: got %+v, want %+v", r, acts, want)
++		}
++		if r > 0 && want.Delay <= last[StepPrevote] {
++			t.Fatalf("prevote delay does not increase")
++		}
++		last[StepPrevote] = want.Delay
++		acts = c.feedMixed(types.KindPrecommit, r)
++		want = ScheduleTimeout{H: 1, R: r, Step: StepPrecommit, Delay: at(300*time.Millisecond, 30*time.Millisecond, r)}
++		if len(acts) != 1 || acts[0] != want {
++			t.Fatalf("round %d precommit: got %+v, want %+v", r, acts, want)
++		}
++		if r > 0 && want.Delay <= last[StepPrecommit] {
++			t.Fatalf("precommit delay does not increase")
++		}
++		last[StepPrecommit] = want.Delay
++	}
++}
++
++func TestInv9_AC02_TimeoutOverflowSaturates(t *testing.T) {
++	const maxD = time.Duration(math.MaxInt64)
++	ovf := Config{
++		ProposeBase: time.Second, ProposeDelta: 10 * time.Second,
++		PrevoteBase: maxD, PrevoteDelta: 1,
++		PrecommitBase: 5, PrecommitDelta: maxD,
++	}
++	for _, k := range []struct {
++		step Step
++		r    types.Round
++		want time.Duration
++	}{
++		{StepPropose, 3, 31 * time.Second},
++		{StepPropose, types.MaxRound, maxD}, // MaxRound * 10 s does not fit
++		{StepPrevote, 0, maxD},
++		{StepPrevote, 1, maxD},
++		{StepPrecommit, 0, 5},
++		{StepPrecommit, 1, maxD},
++		{StepPrecommit, types.MaxRound, maxD},
++	} {
++		if got := ovf.timeout(k.step, k.r); got != k.want || got < 0 {
++			t.Errorf("timeout(%d, %d) = %v, want %v", k.step, k.r, got, k.want)
++		}
++	}
++	// Through the core: a skip to MaxRound schedules the largest delay.
++	c := newCoreCfg(t, ovf, 0) // validator 0 is not proposer(1, MaxRound) = 3
++	c.prevote(types.MaxRound, 1, nilV)
++	acts := c.prevote(types.MaxRound, 2, nilV)
++	want := ScheduleTimeout{H: 1, R: types.MaxRound, Step: StepPropose, Delay: maxD}
++	if len(acts) != 1 || acts[0] != want {
++		t.Fatalf("got %+v, want %+v", acts, want)
++	}
++}
++
++// AC-09: the timeout handlers change the state (lines 57-67).
++func TestL57to67_AC09_TimeoutHandlers(t *testing.T) {
++	// reach puts a new core of validator self at the step of round 0.
++	reach := func(t *testing.T, self int, step Step) *tc {
++		c := newCore(t, self)
++		if step >= StepPrevote {
++			c.timeout(0, StepPropose)
++		}
++		if step >= StepPrecommit {
++			c.timeout(0, StepPrevote)
++		}
++		c.wantState("reach", step, 0)
++		return c
++	}
++	t.Run("a_propose_timeout_at_propose", func(t *testing.T) { // lines 57-60
++		c := reach(t, 3, StepPropose)
++		c.wantVotes("timeoutPropose", c.timeout(0, StepPropose), pre(0, nilV))
++		c.wantState("after", StepPrevote, 0)
++		mustNone(t, "g: the same timeout again", c.timeout(0, StepPropose))
++	})
++	t.Run("b_propose_timeout_at_other_steps", func(t *testing.T) {
++		for _, step := range []Step{StepPrevote, StepPrecommit} {
++			c := reach(t, 3, step)
++			mustNone(t, "timeoutPropose", c.timeout(0, StepPropose))
++			c.wantState("after", step, 0)
++		}
++	})
++	t.Run("c_prevote_timeout_at_prevote", func(t *testing.T) { // lines 61-64
++		c := reach(t, 3, StepPrevote)
++		c.wantVotes("timeoutPrevote", c.timeout(0, StepPrevote), precom(0, nilV))
++		c.wantState("after", StepPrecommit, 0)
++		c.wantNoLocks("after")
++		mustNone(t, "g: the same timeout again", c.timeout(0, StepPrevote))
++	})
++	t.Run("d_prevote_timeout_at_other_steps", func(t *testing.T) {
++		for _, step := range []Step{StepPropose, StepPrecommit} {
++			c := reach(t, 3, step)
++			mustNone(t, "timeoutPrevote", c.timeout(0, StepPrevote))
++			c.wantState("after", step, 0)
++		}
++	})
++	t.Run("e_precommit_timeout_at_each_step", func(t *testing.T) { // lines 65-67
++		for _, step := range []Step{StepPropose, StepPrevote, StepPrecommit} {
++			c := reach(t, 3, step)
++			acts := c.timeout(0, StepPrecommit)
++			if len(acts) != 1 || acts[0] != (ScheduleTimeout{H: 1, R: 1, Step: StepPropose, Delay: 110 * time.Millisecond}) {
++				t.Fatalf("step %d: got %+v", step, acts)
++			}
++			c.wantState("after", StepPropose, 1)
++			mustNone(t, "g: the same timeout again", c.timeout(0, StepPrecommit))
++
++			p := reach(t, 1, step) // validator 1 is proposer(1, 1)
++			acts = p.timeout(0, StepPrecommit)
++			sp, ok := acts[0].(SendProposal)
++			if len(acts) != 1 || !ok || sp.Proposal.Round != 1 || sp.Proposal.ValidRound != types.NoRound || sp.Snap.R != 1 || sp.Snap.Step != StepPropose {
++				t.Fatalf("proposer, step %d: got %+v", step, acts)
++			}
++		}
++	})
++	t.Run("f_timeouts_that_do_not_match", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(1)
++		for _, in := range []TimeoutIn{
++			{H: 1, R: 0, Step: StepPropose}, {H: 1, R: 2, Step: StepPropose},
++			{H: 1, R: 0, Step: StepPrevote}, {H: 1, R: 2, Step: StepPrevote},
++			{H: 1, R: 0, Step: StepPrecommit}, {H: 1, R: 2, Step: StepPrecommit},
++			{H: 0, R: 1, Step: StepPropose}, {H: 2, R: 1, Step: StepPropose},
++			{H: 0, R: 1, Step: StepPrecommit}, {H: 2, R: 1, Step: StepPrecommit},
++			{H: 1, R: 1, Step: 0}, {H: 1, R: 1, Step: 4}, {H: 1, R: 1, Step: 255},
++		} {
++			mustNone(t, "timeout", c.m.Handle(in))
++			c.wantState("after", StepPropose, 1)
++		}
++	})
++	t.Run("h_precommit_timeout_at_MaxRound", func(t *testing.T) { // A-04
++		c := newCore(t, 0)
++		c.prevote(types.MaxRound, 1, nilV)
++		c.prevote(types.MaxRound, 2, nilV)
++		c.wantState("skip", StepPropose, types.MaxRound)
++		mustNone(t, "timeoutPrecommit at MaxRound", c.timeout(types.MaxRound, StepPrecommit))
++		c.wantState("after", StepPropose, types.MaxRound)
++		// The other handlers still work at MaxRound.
++		c.wantVotes("timeoutPropose", c.timeout(types.MaxRound, StepPropose), pre(types.MaxRound, nilV))
++	})
++}
++
++// AC-10: round skip, lines 55-56 (A-05).
++func TestL55to56_AC10_RoundSkip(t *testing.T) {
++	t.Run("a_f+1_validators_of_a_higher_round", func(t *testing.T) {
++		wantSkip := ScheduleTimeout{H: 1, R: 2, Step: StepPropose, Delay: 120 * time.Millisecond}
++		c := newCore(t, 3)
++		mustNone(t, "prevote", c.prevote(2, 0, nilV))
++		acts := c.precommit(2, 1, nilV) // prevote + precommit
++		if len(acts) != 1 || acts[0] != wantSkip {
++			t.Fatalf("prevote + precommit: %+v", acts)
++		}
++		c.wantState("skip", StepPropose, 2)
++
++		c = newCore(t, 3) // proposal + prevote: the rules of round 2 fire on the stored messages in the same call
++		mustNone(t, "proposal of round 2", c.m.Handle(signedProposal(t, 1, 2, 2, types.NoRound, bv)))
++		acts = c.prevote(2, 0, valOf(bv))
++		if len(acts) != 2 || acts[0] != wantSkip {
++			t.Fatalf("proposal + prevote: %+v", acts)
++		}
++		c.wantVotes("proposal + prevote", acts, pre(2, valOf(bv)))
++		c.wantState("skip", StepPrevote, 2)
++
++		c = newCore(t, 3) // two precommits
++		mustNone(t, "precommit", c.precommit(2, 0, valOf(bv)))
++		acts = c.precommit(2, 1, valOf(bw))
++		if len(acts) != 1 || acts[0] != wantSkip {
++			t.Fatalf("two precommits: %+v", acts)
++		}
++	})
++	t.Run("b_one_validator_only", func(t *testing.T) {
++		c := newCore(t, 3)
++		mustNone(t, "proposal", c.m.Handle(signedProposal(t, 1, 2, 2, types.NoRound, bv))) // validator 2 is proposer(1, 2)
++		mustNone(t, "prevote of the proposer", c.prevote(2, 2, valOf(bv)))
++		mustNone(t, "precommit of the proposer", c.precommit(2, 2, valOf(bv)))
++		c.wantState("after", StepPropose, 0)
++	})
++	t.Run("c_lower_round", func(t *testing.T) {
++		c := newCore(t, 3)
++		c.toRound(2)
++		mustNone(t, "prevote of round 1", c.prevote(1, 0, nilV))
++		mustNone(t, "prevote of round 1", c.prevote(1, 1, nilV))
++		mustNone(t, "precommit of round 0", c.precommit(0, 0, nilV))
++		mustNone(t, "precommit of round 0", c.precommit(0, 1, nilV))
++		c.wantState("after", StepPropose, 2)
++	})
++	t.Run("d_proposal_stored_before_the_skip", func(t *testing.T) {
++		c := newCore(t, 3)
++		mustNone(t, "proposal of round 1", c.m.Handle(signedProposal(t, 1, 1, 1, types.NoRound, bv))) // stored
++		acts := c.prevote(1, 0, valOf(bv))                                                            // the second validator
++		if len(acts) != 2 || acts[0] != (ScheduleTimeout{H: 1, R: 1, Step: StepPropose, Delay: 110 * time.Millisecond}) {
++			t.Fatalf("skip: %+v", acts)
++		}
++		c.wantVotes("skip", acts, pre(1, valOf(bv))) // the prevote of line 22 and no precommit
++		c.wantNoLocks("skip")
++		mustNone(t, "own prevote fed back (2 validators)", c.prevote(1, 3, valOf(bv)))
++		acts = c.prevote(1, 2, valOf(bv)) // 2f+1 = 3 different validators
++		c.wantVotes("lock", acts, precom(1, valOf(bv)))
++		c.wantLocks("lock", 1, blkp(bv), 1, blkp(bv))
++		c.wantState("lock", StepPrecommit, 1)
++	})
++	t.Run("e_proposal_from_a_non_proposer", func(t *testing.T) {
++		c := newCore(t, 3)
++		mustNone(t, "proposal of validator 2 in round 1", c.m.Handle(signedProposal(t, 1, 1, 2, types.NoRound, bv))) // proposer(1, 1) = 1
++		mustNone(t, "prevote of validator 0", c.prevote(1, 0, valOf(bv)))
++		c.wantState("after", StepPropose, 0)
++	})
++	t.Run("f_MaxRound", func(t *testing.T) {
++		c := newCore(t, 0)
++		mustNone(t, "vote 1", c.prevote(types.MaxRound, 1, valOf(bv)))
++		acts := c.precommit(types.MaxRound, 2, valOf(bv))
++		if len(acts) != 1 {
++			t.Fatalf("got %+v", acts)
++		}
++		c.wantState("skip", StepPropose, types.MaxRound)
++		if kv := c.m.KnownVotes(); len(kv) != 2 || kv[0].Vote.Round != types.MaxRound {
++			t.Errorf("the votes of round MaxRound were not stored: %+v", kv)
++		}
++	})
++}
+diff --git a/internal/consensus/rules.go b/internal/consensus/rules.go
+new file mode 100644
+index 0000000..5ca82a0
+--- /dev/null
++++ b/internal/consensus/rules.go
+@@ -0,0 +1,236 @@
++package consensus
++
++import (
++	"slices"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// run applies the rules of Algorithm 1 until none fires. More than one rule can
++// be enabled on one input. The core checks them in this fixed order, and
++// starts again from the first rule after each rule that fired:
++//
++//  1. decide (49-54): a decision ends the height, so no later rule signs;
++//  2. round skip (55-56);
++//  3. prevote for the proposal (22-27, 28-33);
++//  4. lock and precommit (36-43);
++//  5. nil precommit (44-46);
++//  6. schedule timeoutPrevote (34-35);
++//  7. schedule timeoutPrecommit (47-48).
++//
++// Rules 6 and 7 are after rules 4 and 5, so the core does not schedule a
++// timeoutPrevote for a step that rule 4 or 5 has already left (its handler,
++// lines 61-64, would have no effect).
++func (m *Machine) run(acts []Action) []Action {
++	for !m.decided {
++		var fired bool
++		if acts, fired = m.decideRule(acts); fired {
++			continue
++		}
++		if acts, fired = m.skipRule(acts); fired {
++			continue
++		}
++		if acts, fired = m.prevoteRule(acts); fired {
++			continue
++		}
++		if acts, fired = m.lockRule(acts); fired {
++			continue
++		}
++		if acts, fired = m.nilPrecommitRule(acts); fired {
++			continue
++		}
++		if acts, fired = m.prevoteTimeoutRule(acts); fired {
++			continue
++		}
++		if acts, fired = m.precommitTimeoutRule(acts); fired {
++			continue
++		}
++		break
++	}
++	return acts
++}
++
++// vote makes the vote action of this validator for the current round.
++func (m *Machine) vote(kind types.Kind, val types.Value) Action {
++	return SendVote{Vote: types.Vote{Kind: kind, Height: m.h, Round: m.round, Value: val, Validator: m.self}}
++}
++
++// startRound is Algorithm 1, lines 11-21: the proposer sends validValue with
++// validRound if it has a valid value, else GetValue; the others schedule
++// timeoutPropose.
++func (m *Machine) startRound(r types.Round, acts []Action) []Action {
++	m.round, m.step = r, StepPropose // lines 12-13
++	m.lockRuleRun, m.prevoteTimeoutSet, m.precommitTimeoutSet = false, false, false
++	if Proposer(m.vs, m.h, r) == m.self { // line 14
++		var block types.Block
++		if m.validBlock != nil { // lines 15-16
++			block = *m.validBlock
++		} else {
++			block = m.ports.GetValue(m.h) // line 18
++		}
++		return append(acts, SendProposal{ // line 19
++			Proposal: types.Proposal{Height: m.h, Round: r, ValidRound: m.validRound, Value: block.Hash(), Validator: m.self},
++			Block:    block,
++		})
++	}
++	return append(acts, ScheduleTimeout{H: m.h, R: r, Step: StepPropose, Delay: m.cfg.timeout(StepPropose, r)}) // line 21
++}
++
++// prevoteRule is lines 22-27 (proposal with validRound = -1) and lines 28-33
++// (proposal with 0 <= validRound < round and 2f+1 prevotes for it in validRound),
++// at step propose. The prevote is for the block if it is valid and the lock
++// allows it, else nil. The step becomes prevote (lines 27, 33).
++func (m *Machine) prevoteRule(acts []Action) ([]Action, bool) {
++	e := m.proposals[m.round]
++	if m.step != StepPropose || e == nil { // lines 22, 28
++		return acts, false
++	}
++	vr := e.sp.Proposal.ValidRound
++	var lockOK bool
++	if vr == types.NoRound {
++		lockOK = m.lockedRound == types.NoRound || m.lockedBlock.Hash() == e.hash // line 23
++	} else {
++		if m.count(vr, types.KindPrevote, types.ValueOf(e.hash)) < m.vs.Quorum() { // line 28
++			return acts, false
++		}
++		lockOK = m.lockedRound <= vr || m.lockedBlock.Hash() == e.hash // line 29
++	}
++	val := types.Value{} // lines 26, 32: nil
++	if m.isValid(e) && lockOK {
++		val = types.ValueOf(e.hash) // lines 24, 30
++	}
++	m.step = StepPrevote // lines 27, 33
++	return append(acts, m.vote(types.KindPrevote, val)), true
++}
++
++// lockRule is lines 36-43: a valid proposal and 2f+1 prevotes for it in the
++// current round, once per round, at step prevote or later. At step prevote the
++// core locks and precommits; at a later step it only sets the valid value.
++func (m *Machine) lockRule(acts []Action) ([]Action, bool) {
++	e := m.proposals[m.round]
++	if e == nil || m.lockRuleRun || m.step < StepPrevote ||
++		m.count(m.round, types.KindPrevote, types.ValueOf(e.hash)) < m.vs.Quorum() || !m.isValid(e) { // line 36
++		return acts, false
++	}
++	m.lockRuleRun = true
++	block := e.block
++	if m.step == StepPrevote { // line 37
++		m.lockedBlock, m.lockedRound = &block, m.round                          // lines 38-39
++		m.step = StepPrecommit                                                  // line 41
++		acts = append(acts, m.vote(types.KindPrecommit, types.ValueOf(e.hash))) // line 40
++	}
++	m.validBlock, m.validRound = &block, m.round // lines 42-43
++	return acts, true
++}
++
++// nilPrecommitRule is lines 44-46: 2f+1 nil prevotes in the current round at
++// step prevote give a nil precommit and step precommit.
++func (m *Machine) nilPrecommitRule(acts []Action) ([]Action, bool) {
++	if m.step != StepPrevote || m.count(m.round, types.KindPrevote, types.Value{}) < m.vs.Quorum() { // line 44
++		return acts, false
++	}
++	m.step = StepPrecommit                                                // line 46
++	return append(acts, m.vote(types.KindPrecommit, types.Value{})), true // line 45
++}
++
++// prevoteTimeoutRule is lines 34-35: 2f+1 prevotes of any value in the current
++// round at step prevote, for the first time in the round, schedule timeoutPrevote.
++func (m *Machine) prevoteTimeoutRule(acts []Action) ([]Action, bool) {
++	if m.step != StepPrevote || m.prevoteTimeoutSet || m.countAny(m.round, types.KindPrevote) < m.vs.Quorum() { // line 34
++		return acts, false
++	}
++	m.prevoteTimeoutSet = true
++	return append(acts, ScheduleTimeout{H: m.h, R: m.round, Step: StepPrevote, Delay: m.cfg.timeout(StepPrevote, m.round)}), true // line 35
++}
++
++// precommitTimeoutRule is lines 47-48: 2f+1 precommits of any value in the
++// current round, at any step, for the first time in the round, schedule
++// timeoutPrecommit.
++func (m *Machine) precommitTimeoutRule(acts []Action) ([]Action, bool) {
++	if m.precommitTimeoutSet || m.countAny(m.round, types.KindPrecommit) < m.vs.Quorum() { // line 47
++		return acts, false
++	}
++	m.precommitTimeoutSet = true
++	return append(acts, ScheduleTimeout{H: m.h, R: m.round, Step: StepPrecommit, Delay: m.cfg.timeout(StepPrecommit, m.round)}), true // line 48
++}
++
++// decideRule is lines 49-54: a valid proposal of round r (any round of the
++// height) and 2f+1 precommits for it in round r. The commit holds the
++// precommits of round r for the block, in ascending validator order (C10).
++func (m *Machine) decideRule(acts []Action) ([]Action, bool) {
++	rounds := make([]types.Round, 0, len(m.proposals))
++	for r := range m.proposals {
++		rounds = append(rounds, r)
++	}
++	slices.Sort(rounds)
++	for _, r := range rounds {
++		e := m.proposals[r]
++		val := types.ValueOf(e.hash)
++		if m.count(r, types.KindPrecommit, val) < m.vs.Quorum() || !m.isValid(e) { // lines 49-50
++			continue
++		}
++		c := types.Commit{Height: m.h, Round: r, BlockHash: e.hash}
++		for i := 0; i < m.vs.N(); i++ {
++			if v, ok := m.votes[voteKey{r, types.KindPrecommit, types.ValidatorIndex(i)}]; ok && v.Vote.Value == val {
++				c.Sigs = append(c.Sigs, types.CommitSig{Validator: v.Vote.Validator, Sig: v.Sig})
++			}
++		}
++		m.decided = true // lines 51-54: no action for this height until StartHeight(H+1)
++		return append(acts, Decide{H: m.h, R: r, Block: e.block, Commit: c}), true
++	}
++	return acts, false
++}
++
++// skipRule is lines 55-56: stored messages of f+1 different validators with a
++// round above the current round start the highest such round (A-05). The wire
++// carries no round above MaxRound, so the round never goes above it (A-04).
++func (m *Machine) skipRule(acts []Action) ([]Action, bool) {
++	if m.skipTo <= m.round { // line 55
++		return acts, false
++	}
++	return m.startRound(m.skipTo, acts), true // line 56
++}
++
++// onTimeout is lines 57-67. A timeout that does not match the current height,
++// round and step gives no action. It returns the actions and whether the
++// handler changed the state.
++func (m *Machine) onTimeout(t TimeoutIn) ([]Action, bool) {
++	if m.h == 0 || m.decided || t.H != m.h || t.R != m.round {
++		return nil, false
++	}
++	switch t.Step {
++	case StepPropose:
++		return m.onTimeoutPropose()
++	case StepPrevote:
++		return m.onTimeoutPrevote()
++	case StepPrecommit:
++		return m.onTimeoutPrecommit()
++	}
++	return nil, false
++}
++
++// onTimeoutPropose is lines 57-60: prevote nil, step prevote.
++func (m *Machine) onTimeoutPropose() ([]Action, bool) {
++	if m.step != StepPropose { // line 58
++		return nil, false
++	}
++	m.step = StepPrevote                                            // line 60
++	return []Action{m.vote(types.KindPrevote, types.Value{})}, true // line 59
++}
++
++// onTimeoutPrevote is lines 61-64: precommit nil, step precommit.
++func (m *Machine) onTimeoutPrevote() ([]Action, bool) {
++	if m.step != StepPrevote { // line 62
++		return nil, false
++	}
++	m.step = StepPrecommit                                            // line 64
++	return []Action{m.vote(types.KindPrecommit, types.Value{})}, true // line 63
++}
++
++// onTimeoutPrecommit is lines 65-67: start round r+1 (not above MaxRound, A-04).
++func (m *Machine) onTimeoutPrecommit() ([]Action, bool) {
++	if m.round == types.MaxRound {
++		return nil, false
++	}
++	return m.startRound(m.round+1, nil), true // line 67
++}
+diff --git a/internal/node/ingress_test.go b/internal/node/ingress_test.go
+index fc4afd1..45027b4 100644
+--- a/internal/node/ingress_test.go
++++ b/internal/node/ingress_test.go
+@@ -514,8 +514,8 @@ func TestAC06_BadSignaturesDoNotChangeTheState(t *testing.T) {
+ 	valid := []scriptStep{ // node 0 proposes height 1 itself
+ 		{frame: vote(t, 1, types.KindPrevote, 1, 0, v1)}, {frame: vote(t, 2, types.KindPrevote, 1, 0, v1)},
+ 		{frame: vote(t, 1, types.KindPrecommit, 1, 0, v1)}, {frame: vote(t, 2, types.KindPrecommit, 1, 0, v1)},
+-		{timer: true},
+ 		{frame: prop(t, 1, 0, tc.blocks[1])},
++		{timer: true}, // timeoutPropose of height 2 after the prevote: no effect (Algorithm 1 line 58); before the proposal it gives a nil prevote (line 59)
+ 		{frame: vote(t, 2, types.KindPrevote, 2, 0, v2)}, {frame: vote(t, 3, types.KindPrevote, 2, 0, v2)},
+ 		{frame: vote(t, 2, types.KindPrecommit, 2, 0, v2)}, {frame: vote(t, 3, types.KindPrecommit, 2, 0, v2)},
+ 	}
+diff --git a/internal/node/node.go b/internal/node/node.go
+index e7666b9..48012be 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -89,6 +89,10 @@ type Signer interface {
+ 	Sign(signBytes []byte) types.Signature
+ }
+ 
++// BufferRounds is the value of M (C2 step 5, consensus-core A-02) that the
++// runtime and the sim give to Config.BufferRounds.
++const BufferRounds = 4
++
+ // Config is the static configuration of a node.
+ type Config struct {
+ 	ChainID    string
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index c8e234c..022cfe8 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -42,7 +42,10 @@ type Config struct {
+ 	// BlockInterval is the pause after each commit: the loop reads no frames
+ 	// for this time (they wait in the transport). The skeleton has no
+ 	// transactions, so without a pause a node commits thousands of empty
+-	// blocks per second. Zero means no pause.
++	// blocks per second. A timer that the node schedules in the loop pass that
++	// commits, or during the pause, starts its delay at the end of the pause
++	// (RAT-36): so a timeoutPropose cannot fire before the held proposal is
++	// read. Other timers run during the pause. Zero means no pause.
+ 	BlockInterval time.Duration
+ }
+ 
+@@ -54,6 +57,7 @@ type Runtime struct {
+ 	store   *chain.MemStore
+ 	app     app.Stub
+ 	timerCh chan node.TimerEvent
++	pending []pendingTimer  // timers that the node scheduled in this loop pass; only the loop uses it
+ 	done    <-chan struct{} // closed when Run ends
+ 	started atomic.Bool
+ 	snap    atomic.Pointer[snapshot]
+@@ -61,6 +65,11 @@ type Runtime struct {
+ 
+ type snapshot struct{ status api.Status }
+ 
++type pendingTimer struct {
++	d  time.Duration
++	ev node.TimerEvent
++}
++
+ // New builds a runtime. The key must belong to validator Self.
+ func New(cfg Config) (*Runtime, error) {
+ 	g := cfg.Genesis
+@@ -91,7 +100,7 @@ func New(cfg Config) (*Runtime, error) {
+ 		return nil, err
+ 	}
+ 	r.node = node.New(
+-		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: 4},
++		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: node.BufferRounds},
+ 		node.Deps{Net: r.tr, Timers: timers{r}, Clock: wallClock{}, WAL: wal.NewMem(), Store: r.store, App: r.app,
+ 			Signer: signer{cfg.Key}, Log: cfg.Log})
+ 	r.publish()
+@@ -111,6 +120,7 @@ func (r *Runtime) Run(ctx context.Context) error {
+ 	var in <-chan transport.Inbound // nil until the start: a nil channel never fires
+ 	var resume <-chan time.Time     // fires at the end of a pause after a commit
+ 	var committed types.Height
++	var resumeAt time.Time // end of the active pause
+ 	for {
+ 		var err error
+ 		select {
+@@ -139,11 +149,31 @@ func (r *Runtime) Run(ctx context.Context) error {
+ 			committed = h
+ 			if r.cfg.BlockInterval > 0 && in != nil {
+ 				in, resume = nil, time.After(r.cfg.BlockInterval)
++				resumeAt = time.Now().Add(r.cfg.BlockInterval)
+ 			}
+ 		}
++		var rest time.Duration // the rest of the pause, if one is active
++		if resume != nil {
++			rest = max(0, time.Until(resumeAt))
++		}
++		for _, p := range r.pending {
++			r.startTimer(p.d+rest, p.ev)
++		}
++		r.pending = r.pending[:0]
+ 	}
+ }
+ 
++// startTimer posts the event to the loop after d. The time.AfterFunc callback
++// runs on its own goroutine, but it only sends to the loop channel.
++func (r *Runtime) startTimer(d time.Duration, ev node.TimerEvent) {
++	time.AfterFunc(d, func() {
++		select {
++		case r.timerCh <- ev:
++		case <-r.done:
++		}
++	})
++}
++
+ // publish stores the status snapshot. Only the loop (and New) calls it.
+ func (r *Runtime) publish() {
+ 	h := r.node.Height()
+@@ -169,15 +199,11 @@ func (r *Runtime) Diag() Diag {
+ 
+ type timers struct{ r *Runtime }
+ 
+-// After posts the event to the loop after d. The time.AfterFunc callback runs
+-// on its own goroutine, but it only sends to the loop channel.
++// After records the timer. The node calls it on the loop goroutine only; the
++// loop starts the timer at the end of the pass (see Run), so the pause can
++// delay it.
+ func (t timers) After(d time.Duration, ev node.TimerEvent) {
+-	time.AfterFunc(d, func() {
+-		select {
+-		case t.r.timerCh <- ev:
+-		case <-t.r.done:
+-		}
+-	})
++	t.r.pending = append(t.r.pending, pendingTimer{d, ev})
+ }
+ 
+ type wallClock struct{}
+diff --git a/internal/runtime/runtime_test.go b/internal/runtime/runtime_test.go
+index 10d8db7..9db83fb 100644
+--- a/internal/runtime/runtime_test.go
++++ b/internal/runtime/runtime_test.go
+@@ -32,8 +32,9 @@ const (
+ type decisions struct {
+ 	mu  sync.Mutex
+ 	m   map[uint64]string
+-	log bytes.Buffer // every record of the node, as the production JSON handler writes it (T-17)
+-	js  slog.Handler // the production handler over log
++	rm  map[uint64]int // height -> commit round
++	log bytes.Buffer   // every record of the node, as the production JSON handler writes it (T-17)
++	js  slog.Handler   // the production handler over log
+ }
+ 
+ func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
+@@ -51,6 +52,7 @@ func (d *decisions) WithGroup(g string) slog.Handler {
+ }
+ func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
+ 	var h uint64
++	var round int
+ 	var hash string
+ 	d.mu.Lock()
+ 	err := d.js.Handle(ctx, r)
+@@ -65,6 +67,8 @@ func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
+ 		switch a.Key {
+ 		case "height":
+ 			h = uint64(a.Value.Any().(types.Height))
++		case "round":
++			round = int(a.Value.Any().(types.Round))
+ 		case "block_hash":
+ 			hash = a.Value.String()
+ 		}
+@@ -76,11 +80,12 @@ func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
+ 	d.mu.Lock()
+ 	defer d.mu.Unlock()
+ 	d.m[h] = hash
++	d.rm[h] = round
+ 	return nil
+ }
+ 
+ func newDecisions() *decisions {
+-	d := &decisions{m: map[uint64]string{}}
++	d := &decisions{m: map[uint64]string{}, rm: map[uint64]int{}}
+ 	d.js = slog.NewJSONHandler(&d.log, &slog.HandlerOptions{Level: slog.LevelDebug})
+ 	return d
+ }
+@@ -97,6 +102,13 @@ func (d *decisions) at(h uint64) string {
+ 	return d.m[h]
+ }
+ 
++// roundAt is the commit round of height h.
++func (d *decisions) roundAt(h uint64) int {
++	d.mu.Lock()
++	defer d.mu.Unlock()
++	return d.rm[h]
++}
++
+ type testNode struct {
+ 	rt     *Runtime
+ 	dec    *decisions
+@@ -416,3 +428,67 @@ func TestBlockInterval(t *testing.T) {
+ 		t.Fatalf("height 3 after %v, want at least %v", took, 2*c.interval)
+ 	}
+ }
++
++// AC-16 (R-12, A-07): the pause after a commit does not break rounds. With no
++// fault and the timeouts of the genesis (base 1000 ms, delta 500 ms), each of
++// the heights 1..5 is decided in round 0, with the pause (a) and without it
++// (b, the control: without the pause a node can fall behind, RISK-21, so only 3
++// nodes must reach height 5).
++func TestAC16_BlockIntervalKeepsRoundZero(t *testing.T) {
++	const target, limit = 5, 60 * time.Second
++	for _, tc := range []struct {
++		name     string
++		interval time.Duration
++		reach    int
++	}{{"a_pause_1s", time.Second, nodes}, {"b_control_no_pause", 0, 3}} {
++		t.Run(tc.name, func(t *testing.T) {
++			var lns [nodes]net.Listener
++			var addrs [nodes]string
++			for i := range lns {
++				lns[i] = listen(t, "127.0.0.1:0")
++				addrs[i] = lns[i].Addr().String()
++			}
++			c := newCluster(t, addrs)
++			c.interval = tc.interval
++			for i := range lns {
++				c.start(i, lns[i], nil)
++			}
++			reached := func() int {
++				n := 0
++				for _, tn := range c.nodes {
++					if tn.dec.at(target) != "" {
++						n++
++					}
++				}
++				return n
++			}
++			deadline := time.Now().Add(limit)
++			for reached() < tc.reach {
++				if time.Now().After(deadline) {
++					t.Fatalf("only %d nodes reach height %d within %v, want %d%s", reached(), target, limit, tc.reach, c.diag())
++				}
++				time.Sleep(10 * time.Millisecond)
++			}
++			for h := uint64(1); h <= target; h++ {
++				var hash string
++				var rounds []int
++				for i, tn := range c.nodes {
++					got := tn.dec.at(h)
++					if got == "" {
++						continue
++					}
++					if hash == "" {
++						hash = got
++					} else if got != hash {
++						t.Errorf("height %d: node %d decided a different block", h, i)
++					}
++					rounds = append(rounds, tn.dec.roundAt(h))
++					if r := tn.dec.roundAt(h); r != 0 {
++						t.Errorf("height %d: node %d decided in round %d, want 0", h, i, r)
++					}
++				}
++				t.Logf("height %d: commit rounds %v", h, rounds)
++			}
++		})
++	}
++}
+diff --git a/internal/sim/risk21_test.go b/internal/sim/risk21_test.go
+new file mode 100644
+index 0000000..406fd66
+--- /dev/null
++++ b/internal/sim/risk21_test.go
+@@ -0,0 +1,35 @@
++package sim
++
++import (
++	"testing"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// RISK-21 / goal §Verification: a liveness failure of seed 1328081 must come from the h+2 discard (SyncDiscards).
++func TestRisk21Seed1328081LivenessFromSyncDiscard(t *testing.T) {
++	s, r := runSim(Config{Seed: 1328081, Scenario: ScenarioHappy, TargetHeight: target}, nil)
++	if s == nil {
++		t.Fatalf("%s: %s", r.Failure, r.Detail)
++	}
++	var top types.Height
++	for _, h := range r.Heights {
++		top = max(top, h)
++	}
++	for i, n := range s.nodes {
++		t.Logf("node %d: height %d, SyncDiscards %d", i, r.Heights[i], n.SyncDiscards())
++	}
++	t.Logf("failure %q, %d events", r.Failure, r.Events)
++	switch r.Failure {
++	case "":
++		return // block-sync (a later task) removes the cause
++	case InvLiveness:
++		for i, n := range s.nodes {
++			if r.Heights[i] < top && n.SyncDiscards() == 0 {
++				t.Errorf("node %d is behind (height %d < %d) with no sync discard: the cause is not RISK-21", i, r.Heights[i], top)
++			}
++		}
++	default:
++		t.Fatalf("%s: %s", r.Failure, r.Detail)
++	}
++}
+diff --git a/internal/sim/safety_test.go b/internal/sim/safety_test.go
+new file mode 100644
+index 0000000..887c456
+--- /dev/null
++++ b/internal/sim/safety_test.go
+@@ -0,0 +1,243 @@
++package sim
++
++import (
++	"crypto/ed25519"
++	"encoding/binary"
++	"reflect"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// runLog collects what the consensus-core sim tests need from one run: the
++// first send time of each frame (by frame hash) and the commit round of each
++// node at each height.
++type runLog struct {
++	sent     map[[32]byte]time.Duration
++	commits  map[int]map[types.Height]uint32
++	crashes  int
++	restarts int
++}
++
++func newRunLog() *runLog {
++	return &runLog{sent: map[[32]byte]time.Duration{}, commits: map[int]map[types.Height]uint32{}}
++}
++
++func (l *runLog) observe(o Observation) {
++	switch o.Kind {
++	case ObsSend:
++		if _, ok := l.sent[o.Frame]; !ok {
++			l.sent[o.Frame] = o.At
++		}
++	case ObsCrash:
++		l.crashes++
++	case ObsRestart:
++		l.restarts++
++	}
++}
++
++// record reads the Decide records: height (8 bytes), round (4 bytes), block hash, commit.
++func (l *runLog) record(kind byte, n int, data []byte) {
++	if kind != recDecide {
++		return
++	}
++	if l.commits[n] == nil {
++		l.commits[n] = map[types.Height]uint32{}
++	}
++	l.commits[n][types.Height(be64(data))] = binary.BigEndian.Uint32(data[8:12])
++}
++
++// commitRound is the lowest round in which a node committed height h.
++func (l *runLog) commitRound(h types.Height) (uint32, bool) {
++	var best uint32
++	var found bool
++	for _, byHeight := range l.commits {
++		if r, ok := byHeight[h]; ok && (!found || r < best) {
++			best, found = r, true
++		}
++	}
++	return best, found
++}
++
++// voteHash is the hash of the frame that node n sends for the vote. The
++// signature is deterministic, so a test can tell which vote a send carries.
++func voteHash(t *testing.T, keys [nodes]ed25519.PrivateKey, n int, kind types.Kind, h types.Height, r int, val types.Value) [32]byte {
++	t.Helper()
++	sv, err := types.SignVote(keys[n], chainID, types.Vote{Kind: kind, Height: h, Round: types.Round(r), Value: val, Validator: types.ValidatorIndex(n)})
++	if err != nil {
++		t.Fatal(err)
++	}
++	body, err := types.VoteMsg{ChainID: chainID, Vote: sv}.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	frame, err := types.EncodeFrame(types.FrameVote, body)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return [32]byte(sum(frame))
++}
++
++// maxScanRound is the highest round that the tests look for in sends.
++const maxScanRound = 15
++
++func TestAC13_OneSilentValidatorKeepsProgress(t *testing.T) {
++	seeds := []uint64{1, 2, 3, 4, 5, 6, 7, 42, 1000, 1 << 40}
++	f := Faults{TimeLimit: 10 * time.Second, Crashes: []Crash{{Node: 3, At: 0, Type: CrashProcess}}}
++	for _, seed := range seeds {
++		l := newRunLog()
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: f, Observer: l.observe}, l.record)
++		if res.Failure != InvLiveness {
++			t.Fatalf("seed %d: result %q (%s), want liveness at the time limit", seed, res.Failure, res.Detail)
++		}
++		if l.crashes != 1 || l.restarts != 0 {
++			t.Fatalf("seed %d: %d crash and %d restart records", seed, l.crashes, l.restarts)
++		}
++		for i := 0; i < 3; i++ {
++			if top, _ := s.stores[i].Height(); top < 10 {
++				t.Errorf("seed %d: node %d has height %d, want at least 10", seed, i, top)
++			}
++		}
++		var rounds []uint32
++		for h := types.Height(1); h <= 10; h++ {
++			if consensus.Proposer(s.vs, h, 0) != 3 {
++				continue
++			}
++			for i := 0; i < 3; i++ {
++				r, ok := l.commits[i][h]
++				if !ok {
++					t.Errorf("seed %d: node %d did not commit height %d", seed, i, h)
++				} else if r < 1 {
++					t.Errorf("seed %d: node %d commits height %d (proposer 3) in round %d, want at least 1", seed, i, h, r)
++				}
++			}
++			r, _ := l.commitRound(h)
++			rounds = append(rounds, r)
++		}
++		if len(rounds) == 0 {
++			t.Errorf("seed %d: node 3 is proposer of no height in 1..10", seed)
++		}
++		if top, _ := s.stores[3].Height(); top != 0 {
++			t.Errorf("seed %d: the crashed node 3 has height %d", seed, top)
++		}
++		agree(t, s)
++		t.Logf("seed %d: commit rounds at the heights of proposer 3: %v", seed, rounds)
++	}
++}
++
++// faultsAC15a is the configuration of AC-15 (a): delays longer than the
++// timeouts before GST = 5 s, then delta = 20 ms; node 2 crashes and restarts.
++func faultsAC15a() Faults {
++	return Faults{
++		Delay: Delay{Min: ms, Max: 1500 * ms}, HasGST: true, GST: 5 * time.Second, Delta: 20 * ms,
++		TimeLimit: 20 * time.Second,
++		Crashes:   []Crash{{Node: 2, At: 2 * time.Second, Type: CrashProcess, RestartAt: 4 * time.Second}},
++	}
++}
++
++func TestAC15a_AgreementWithDelaysCrashAndRestart(t *testing.T) {
++	seeds := []uint64{1, 2, 3, 4, 5, 6, 7, 42, 1000, 1 << 40}
++	var lateHeights, nilPrecommits, lockedOffRound int
++	for _, seed := range seeds {
++		cfg := Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: faultsAC15a()}
++		var first Result
++		var l *runLog
++		var s *sim
++		for i := 0; i < 2; i++ { // (c): two runs of each seed
++			rl := newRunLog()
++			c := cfg
++			c.Observer = rl.observe
++			si, res := runSim(c, rl.record)
++			if res.Failure != "" && res.Failure != InvLiveness {
++				t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++			}
++			if rl.crashes != 1 || rl.restarts != 1 {
++				t.Fatalf("seed %d: %d crash and %d restart records, want 1 and 1 inside the run", seed, rl.crashes, rl.restarts)
++			}
++			if i == 0 {
++				first, l, s = res, rl, si
++			} else if !reflect.DeepEqual(first, res) {
++				t.Errorf("seed %d: two runs differ: %+v vs %+v", seed, first, res)
++			}
++		}
++		committed := false
++		for _, byHeight := range l.commits {
++			committed = committed || len(byHeight) > 0
++		}
++		if !committed {
++			t.Errorf("seed %d: no node commits any height", seed)
++		}
++		agree(t, s)
++
++		_, keys := validators(seed)
++		for h := types.Height(1); h <= 10; h++ {
++			cr, ok := l.commitRound(h)
++			if ok && cr >= 1 {
++				lateHeights++
++			}
++			var bh types.Hash
++			for i := range s.stores {
++				if top, _ := s.stores[i].Height(); top >= h {
++					bh = s.blockHash(i, h)
++					break
++				}
++			}
++			for r := 0; r <= maxScanRound; r++ {
++				for n := 0; n < nodes; n++ {
++					if _, sent := l.sent[voteHash(t, keys, n, types.KindPrecommit, h, r, types.Value{})]; sent {
++						nilPrecommits++
++					}
++					// A precommit for the committed block in a round other than the commit round is a lock
++					// that was set in a round that did not commit (lower bound: blocks that never commit are not seen).
++					if ok && uint32(r) != cr && bh != (types.Hash{}) {
++						if _, sent := l.sent[voteHash(t, keys, n, types.KindPrecommit, h, r, types.ValueOf(bh))]; sent {
++							lockedOffRound++
++						}
++					}
++				}
++			}
++		}
++	}
++	if lateHeights == 0 {
++		t.Error("vacuous: no height is committed in round 1 or higher")
++	}
++	if nilPrecommits == 0 {
++		t.Error("vacuous: no nil precommit is sent")
++	}
++	t.Logf("over %d seeds: %d heights committed in round >= 1; %d distinct nil-precommit frames (one per validator, height and round, rounds 0..%d; each frame is counted once, not once per receiver); "+
++		"at least %d locks on the committed block set in a round other than the commit round (lower bound: counts distinct precommit frames for the committed block only; a lock on a block that never commits is not seen) (RISK-09 diagnostic)",
++		len(seeds), lateHeights, nilPrecommits, maxScanRound, lockedOffRound)
++}
++
++func TestAC15b_PartitionGivesNoCommitAndNilPrevotes(t *testing.T) {
++	seeds := []uint64{1, 2, 3, 4, 5, 6, 7, 42, 1000, 1 << 40}
++	f := Faults{HasGST: true, GST: 5 * time.Second, Delta: 20 * ms, TimeLimit: 5 * time.Second,
++		Partitions: []Partition{{Groups: halves, Start: 0, End: 5 * time.Second}}}
++	for _, seed := range seeds {
++		l := newRunLog()
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: l.observe}, l.record)
++		if res.Failure != InvLiveness {
++			t.Fatalf("seed %d: result %q (%s), want liveness", seed, res.Failure, res.Detail)
++		}
++		if len(l.commits) != 0 {
++			t.Errorf("seed %d: a node commits during the partition: %v", seed, l.commits)
++		}
++		for i := range s.stores {
++			if top, _ := s.stores[i].Height(); top != 0 {
++				t.Errorf("seed %d: node %d has block store height %d", seed, i, top)
++			}
++		}
++		_, keys := validators(seed)
++		for _, n := range []int{2, 3} {
++			at, ok := l.sent[voteHash(t, keys, n, types.KindPrevote, 1, 0, types.Value{})]
++			if !ok {
++				t.Errorf("seed %d: node %d sends no nil prevote of height 1 round 0", seed, n)
++			} else if at < time.Second {
++				t.Errorf("seed %d: node %d sends its nil prevote at %v, before timeoutPropose (1 s)", seed, n, at)
++			}
++		}
++		agree(t, s)
++	}
++}
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 0ab8015..a2bdb47 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -211,7 +211,7 @@ func (s *sim) observe(o Observation) {
+ // build makes a node instance on the stores of node i (a restart uses the same stores).
+ func (s *sim) build(i int) *node.Node {
+ 	return node.New(
+-		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: 4, Consensus: consensus.Config{
++		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
+ 			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
+ 			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
+ 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,

@@ -2,7 +2,7 @@
 
 Task `consensus-core`, contract revision 4. This note is for the owner review (Q-065). It is not the specification map (F-19).
 The code is in `internal/consensus`. All rule functions are in `rules.go`. The machine, `New`, `Handle` and the vote counts are in `consensus.go`.
-Test names start with the line numbers of Algorithm 1. Each named test exists and passes.
+Test names start with the line numbers of Algorithm 1. Each test that §1 and §4 name exists and passes. §6 also names old tests that the task removed or renamed.
 
 ## 1. Algorithm 1 lines, code and tests
 

@@ -88,3 +88,23 @@ Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 2 minor, 3 notes). No defect foun
 | CR1-04 | note | AC-15 diagnostic wording | `safety_test.go:192-198, 209` | The lock count is a lower bound (only locks on committed blocks); the label "one per receiver" is wrong | Make the log wording exact | open |
 | CR1-05 | note | Checks not run | — | vuln, secrets, test-linux, sim-full, fuzz 5m, compose-smoke not run on the candidate | Run the regression steps in the foreground before the last review | open (planned) |
 | CR1-06 | note | Baseline identity | `evidence.json` BASE* on 32ce2ee | Baseline runs are on 32ce2ee, not 906e990 | `git diff --stat 906e990 32ce2ee -- . ':(exclude)proven'` is empty (coordinator, 2026-12-11): same code | closed |
+
+Round 1 dispositions after round 2 (reviewer round 2, from code and evidence): CR1-01 closed (C.risk21: node 0 at height 3, SyncDiscards 58572; base also fails, pre-existing by goal §Verification; the repair caused CR2-01); CR1-02 closed (PRE log: (a) fails only by the round condition in 3 runs, (b) passes; provenance note CR2-03); CR1-03 closed (sub-cases i and j in `prevote_test.go` kill the `count` → `countAny` mutation); CR1-04 closed; CR1-05 closed (all regression steps ran on 1228ebc, exit 0); CR1-06 closed.
+
+### Round 2 (last review)
+Type: code, last review of the integrated candidate (factory mode: all long checks ran in the foreground before the review)
+Reviewer/profile and confirmed model: new `proven:reviewer` (Opus by definition), agent ad5b0f4e222a97f78; model confirmation pending (driver)
+Contract revision: goal.md r4 (sha256 db3a9564…3526); contracts.md r15 (sha256 df05a9d3…c8b8e9), unchanged by the candidate
+Baseline / candidate identity: base 906e990a199e2fe89fab032ffc78699471143998; candidate 2a2ad219c87c2b255fb78c5d24e684d1eba0988f (evidence on 1228ebc, HEAD f2563da; both differ only in `proven/`)
+Scope and inspected evidence: `evidence/review-r2.diff` (2930 lines, all code changes), `evidence/review-r2-package.md`; source of `consensus.go`, `rules.go`, `runtime.go` 105–214, `runtime_test.go`, `risk21_test.go`, `safety_test.go`; logs PRE.ac16, C.*, BASE.*, REG.*; goal r4, C1 r15, RAT-36, explanation.md, ADR-0002, ADR-0003, T-04, T-05, T-09, T-10
+Gate before the review: `proven-check task consensus-core --gate review` PASS (0 fail, 0 warn)
+Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 1 minor, 4 notes). No defect in the core against Algorithm 1 lines 11–67 or C1 inv. 1–14; none in RAT-36. Minimality: all other code is necessary; `risk21_test.go` is not.
+
+| ID | Severity | Area | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|---|
+| CR2-01 | major | C-04; policy §7 (added code without justification); goal §Verification 113–114 | `internal/sim/risk21_test.go` | C-04 permits new `internal/sim` tests only for AC-13 and AC-15; the goal asks to run the seed and record the result, not for a permanent test. Cost: 293 s under `-race` on macOS, 210 s for the package in test-linux, in each later run | Delete the file; record the result in `state.md`; keep `C.risk21.log` as the diagnostic record (core code unchanged) | accepted by the coordinator (the brief of the CR1-01 repair did not apply C-04); repair: remove the file |
+| CR2-02 | minor | AC-19 evidence (macOS race run) | `evidence/REG.test-race.log` | All packages but `internal/archtest` show `(cached)`; the run that made the cached results is not recorded | Run `go test -race -count=1 ./...` on macOS after the repair and keep the log | accepted; repair: item `C.race-fresh` |
+| CR2-03 | note | Records | `state.md`; `PRE.ac16-base-runtime.log` | State text out of date (SyncDiscards "to be recorded", "not run yet on cc9cb27"); the PRE log has no command or commit line | Update `state.md`; record the PRE provenance | accepted; `state.md` updated in session 3 |
+| CR2-04 | note | AC-15 (a) RISK-09 diagnostic | `internal/sim/safety_test.go` (lockedOffRound) | The diagnostic counts only precommits for blocks that committed later; locks on blocks that never committed are not visible | Optional: count non-nil precommits from `wal.Mem` | known limit, not a pass condition; no change (the adversarial lock schedules stay with lock-properties, RISK-09) |
+| CR2-05 | note | AC-17 wording | `explanation.md:5` | "Each named test exists and passes" includes §6 old names | "Each test that §1 and §4 name …" | fixed (explanation.md line 5) |
+| CR2-06 | note | C-05 | `C.sim42a.log`; explanation §7 | Seed 42 digest did not change; plausible (happy path adds no timer actions) | none | closed (no action) |

@@ -49,18 +49,19 @@ Steps 1 and 2 of session 1 done (commits 1253b92, eb4a13a; repairs cc9cb27). Ses
 | REG.static, REG.vuln, REG.secrets, REG.test-race | regression steps of the profile | 0 | AC-19, security baseline |
 | AC-17 | read `explanation.md` | — | reviewer |
 
-Not run yet on cc9cb27: regression steps test-linux (session 1 run stopped, exit 143, not recorded), sim-full, fuzz-long, demo-smoke, compose-smoke.
+Session 3, candidate 2a2ad21 (records on 1228ebc, commit f2563da): all C.* above, C.risk21, and all nine regression steps of profile r9 (static, vuln, secrets, test-race, test-linux 221 s, sim-full 1000 seeds, fuzz 13 targets × 30 s, demo-smoke, compose-smoke) exit 0. C.ac16: each height 1..5 in round 0 in all 3 runs, (a) and (b). C.sim42a/b digest e251557a…756a8a, equal (and the same as the base: CR2-06). Review round 2 then asked to remove 2a2ad21 (CR2-01): the next candidate repeats the checks.
 
 Diagnostics (not ACs):
-- Seed 1328081 (RISK-21): base FAIL (`BASE.seed1328081`, exit 1); candidate eb4a13a FAIL liveness, heights [3 6896 6896 6896] (`evidence/C.seed1328081.log`). Core code of cc9cb27 = eb4a13a (cc9cb27 changes only tests). Fails on the base too: pre-existing (goal §Verification). `SyncDiscards` of node 0: to be recorded (CR1-01).
+- Seed 1328081 (RISK-21), goal §Verification: base FAIL liveness, heights [3 4 4 4] after 117 events (`BASE.seed1328081`, exit 1). Candidate FAIL liveness, heights [3 6896 6896 6896] after 200000 events (`C.seed1328081.log`, core of eb4a13a = core of cc9cb27 and of the later candidates). The node that stays behind (node 0) has `SyncDiscards` 58572; nodes 1–3 have 0 (`evidence/C.risk21.log`, a test run on 2a2ad21; the test file is removed by the CR2-01 repair, the core code does not change). Result: the failure is the h+2 discard and fails on the base too, thus pre-existing (RISK-21), not a regression. CR1-01 closed.
+- PRE.ac16 provenance (CR2-03): `evidence/PRE.ac16-base-runtime.log` came from session 1: the AC-16 test on the candidate core of eb4a13a with `internal/runtime/runtime.go` of the base 906e990 (record of session 1). The exact command is not recorded (the log has no command line); its form agrees with `go test -v -run TestAC16 ./internal/runtime/` (inferred by the coordinator). The reviewer of round 2 checked the link: the file:line references agree with the candidate test file, and round 1 commits occur only with a core that has timeout handlers.
 
 ## Review and minimality
-Contract review: rounds 1–3 (round 3 PASS). Code review round 1 on eb4a13a: CHANGES_REQUIRED (1 major, 2 minor, 3 notes), `review.md`. Repairs: CR1-01 items dropped (this session), SyncDiscards pending; CR1-02 fail-before log kept; CR1-03 mixed-prevote case added (cc9cb27); CR1-04 wording (cc9cb27); CR1-05 regression steps (this session).
+Contract review: rounds 1–3 (round 3 PASS). Code review round 1 on eb4a13a: CHANGES_REQUIRED (1 major, 2 minor, 3 notes); all closed in round 2. Code review round 2 (last review) on 2a2ad21: CHANGES_REQUIRED (0 blocker, 1 major, 1 minor, 4 notes), `review.md`. CR2-01 (major): remove `internal/sim/risk21_test.go` (C-04; about 5 min more for each race run). CR2-02 (minor): a fresh macOS race run (`C.race-fresh`). CR2-03: this state text. CR2-04: known limit of the AC-15 diagnostic, no change. CR2-05: `explanation.md` line 5 fixed. CR2-06: no action.
 
 ## Checkpoints and recovery
 Branch `factory/consensus-core` at 257bdf4 plus records. No worktree.
 
 ## Blockers and next action
-No blocker. Session 2 stopped while it waited for a background regression run (no outcome file). Session 3 plan: (1) the integrator adds one diagnostic test for CR1-01 (seed 1328081: when the run fails liveness, the node that stays behind has `SyncDiscards` > 0), commits it — a new candidate; (2) the coordinator sets the candidate; (3) the integrator runs the C.* checks and each regression step in the foreground (`--step`); (4) the last review (round 2). Coordinator item outside the contract (CC-C-26): threat-model header vs profile §Security baseline wording.
+No blocker. Session 2 stopped while it waited for a background regression run (no outcome file). Session 3: steps (1)–(4) done (diagnostic test 2a2ad21, checks, review round 2 CHANGES_REQUIRED). Next: (5) the integrator removes `internal/sim/risk21_test.go` (CR2-01) — a new candidate; (6) the coordinator sets it and drops C.risk21; (7) the integrator runs the C.* checks, `C.race-fresh` and the regression steps; (8) review round 3 of the repair, by a new reviewer. Coordinator item outside the contract (CC-C-26): threat-model header vs profile §Security baseline wording.
 
 Resume: `/proven:deliver consensus-core --factory` from a new Opus session in the specified checkout.
