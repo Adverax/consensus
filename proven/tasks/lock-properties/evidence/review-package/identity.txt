@@ -1,0 +1,10 @@
+## git rev-parse a77bc6c a77bc6c^{tree} 8db0add HEAD
+a77bc6c0c18edbe4781e38c9ed765b3ff70f5dfc
+14e6b730f438e64672b12e6556391d791d13e9b1
+8db0addd293a51520540d40031317dda321390ba
+66a8b4ce727eecf951cff14a33125a91580e0f97
+## git diff --stat a77bc6c HEAD -- . ':(exclude)proven' (empty between markers = HEAD code equals candidate)
+## end of stat
+## proven-check task lock-properties --gate review
+proven-check task lock-properties --gate review: PASS (0 fail, 0 warn)
+## gate exit code: 0
