@@ -241,7 +241,7 @@ func (s *sim) build(i int) *node.Node {
 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 		}},
 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
-			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.Stub{}, Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: app.NewKV(), Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
 }
 
 // runSim is run that also gives the sim (tests only).

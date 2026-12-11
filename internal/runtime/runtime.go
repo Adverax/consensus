@@ -55,7 +55,7 @@ type Runtime struct {
 	tr      *transport.Transport
 	node    *node.Node
 	store   *chain.MemStore
-	app     app.Stub
+	app     *app.KV
 	timerCh chan node.TimerEvent
 	pending []pendingTimer  // timers that the node scheduled in this loop pass; only the loop uses it
 	done    <-chan struct{} // closed when Run ends
@@ -93,7 +93,7 @@ func New(cfg Config) (*Runtime, error) {
 			peers = append(peers, transport.Peer{Index: types.ValidatorIndex(v.Index), Addr: v.P2PAddr})
 		}
 	}
-	r := &Runtime{cfg: cfg, store: chain.NewMemStore(gh), timerCh: make(chan node.TimerEvent, 1024)}
+	r := &Runtime{cfg: cfg, store: chain.NewMemStore(gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024)}
 	if r.tr, err = transport.New(transport.Config{
 		Self: cfg.Self, ChainID: g.ChainID, GenesisHash: gh, Peers: peers, Listener: cfg.Listener, Log: cfg.Log,
 	}); err != nil {
