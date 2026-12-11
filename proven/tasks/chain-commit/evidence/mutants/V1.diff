@@ -1,0 +1,10 @@
+diff --git a/internal/chain/chain.go b/internal/chain/chain.go
+--- a/internal/chain/chain.go
++++ b/internal/chain/chain.go
+@@ -19,7 +19,7 @@ var ErrInvalidBlock = errors.New("chain: invalid block")
+ func VerifyCommit(vs types.ValidatorSet, chainID string, h types.Height, blockHash types.Hash, c types.Commit) bool {
+-	if c.Height != h || c.BlockHash != blockHash || c.Round < 0 || c.Round > types.MaxRound ||
++	if c.BlockHash != blockHash || c.Round < 0 || c.Round > types.MaxRound ||
+ 		len(c.Sigs) < vs.Quorum() {
+ 		return false
+ 	}

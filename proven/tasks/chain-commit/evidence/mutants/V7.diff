@@ -1,0 +1,8 @@
+diff --git a/internal/chain/chain.go b/internal/chain/chain.go
+--- a/internal/chain/chain.go
++++ b/internal/chain/chain.go
+@@ -32,7 +32,7 @@ func VerifyCommit(vs types.ValidatorSet, chainID string, h types.Height, blockHash types.Hash, c types.Commit) bool {
+ 		key, _ := vs.Key(s.Validator)
+-		sb, err := types.Vote{Kind: types.KindPrecommit, Height: h, Round: c.Round,
++		sb, err := types.Vote{Kind: types.KindPrecommit, Height: h, Round: 0,
+ 			Value: types.ValueOf(blockHash), Validator: s.Validator}.SignBytes(chainID)

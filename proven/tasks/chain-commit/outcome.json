@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "chain-commit",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
+  "status": "done",
+  "candidate": "a4fd09bbcdfea4c38339df74d4653d3ed0aecc2f",
+  "owner_queue": ["OQ-47"],
   "ratification": ["RAT-45", "RAT-46", "RAT-47", "RAT-48", "RAT-49"],
-  "reason": "The chain-commit contract passed three rounds of independent contract review and is approved under the mandate; no item needs the owner."
+  "reason": "The commit certificate check and the full block check pass all acceptance checks, the full regression run and an independent review; no item needs the owner now."
 }

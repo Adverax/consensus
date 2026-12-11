@@ -11,7 +11,9 @@ import (
 func valid2(t *testing.T) (types.Block, Expect) {
 	t.Helper()
 	prev := types.Hash{0xAA}
-	c := types.Commit{Height: 1, Round: 0, BlockHash: prev}
+	// C-02: the commit holds real signatures now, because CheckBlock verifies them.
+	s := newVSet(4)
+	c := s.commit("c", 1, 0, prev, 0, 1, 2)
 	lch, err := c.Hash()
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +24,7 @@ func valid2(t *testing.T) (types.Block, Expect) {
 		Txs:        txs,
 		LastCommit: c,
 	}
-	return b, Expect{ChainID: "c", Height: 2, PrevHash: prev, StateHash: types.Hash{9}}
+	return b, Expect{ChainID: "c", Height: 2, PrevHash: prev, StateHash: types.Hash{9}, Validators: s.vs}
 }
 
 // relink recomputes LastCommitHash after a change of the commit, so that only

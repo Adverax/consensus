@@ -1,0 +1,292 @@
+=== RUN   TestCheckBlockHeightAbove1
+--- PASS: TestCheckBlockHeightAbove1 (0.00s)
+=== RUN   TestCheckBlockHeight1
+--- PASS: TestCheckBlockHeight1 (0.00s)
+=== RUN   TestCC_AC04_ValidRulesPerField
+--- PASS: TestCC_AC04_ValidRulesPerField (0.02s)
+=== RUN   TestCC_AC04_LastCommitCountIsTheCertificateRule
+--- PASS: TestCC_AC04_LastCommitCountIsTheCertificateRule (0.00s)
+=== RUN   TestCC_AC01_ValidCommitsAreAccepted
+--- PASS: TestCC_AC01_ValidCommitsAreAccepted (0.02s)
+=== RUN   TestCC_AC02_ForgedCommitsAreRefused
+    verifycommit_test.go:300: n=4, f block hash field only: accepted
+    verifycommit_test.go:300: n=7, f block hash field only: accepted
+--- FAIL: TestCC_AC02_ForgedCommitsAreRefused (0.01s)
+=== RUN   TestCC_AC02n_OnlyTheRoundRangeRefuses
+--- PASS: TestCC_AC02n_OnlyTheRoundRangeRefuses (0.00s)
+=== RUN   TestCC_AC02_DegenerateInputsDoNotPanic
+--- PASS: TestCC_AC02_DegenerateInputsDoNotPanic (0.00s)
+=== RUN   TestCC_AC03a_RandomValidCommitsAreAccepted
+    verifycommit_test.go:379: testing/quick seed=1797002059631978000 (repeat with QUICK_SEED=1797002059631978000); a failing input is a generator seed
+    verifycommit_test.go:379: testing/quick seed=1797002059758275000 (repeat with QUICK_SEED=1797002059758275000); a failing input is a generator seed
+--- PASS: TestCC_AC03a_RandomValidCommitsAreAccepted (0.33s)
+=== RUN   TestCC_AC03b_EverySingleBitFlipIsRefused
+    verifycommit_test.go:379: testing/quick seed=1797002059964579000 (repeat with QUICK_SEED=1797002059964579000); a failing input is a generator seed
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 0
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 1
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 2
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 3
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 4
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 5
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 6
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 7
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 8
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 9
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 10
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 11
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 12
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 13
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 14
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 15
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 16
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 17
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 18
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 19
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 20
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 21
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 22
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 23
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 24
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 25
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 26
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 27
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 28
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 29
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 30
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 31
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 32
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 33
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 34
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 35
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 36
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 37
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 38
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 39
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 40
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 41
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 42
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 43
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 44
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 45
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 46
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 47
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 48
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 49
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 50
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 51
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 52
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 53
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 54
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 55
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 56
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 57
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 58
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 59
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 60
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 61
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 62
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 63
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 64
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 65
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 66
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 67
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 68
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 69
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 70
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 71
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 72
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 73
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 74
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 75
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 76
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 77
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 78
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 79
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 80
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 81
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 82
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 83
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 84
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 85
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 86
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 87
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 88
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 89
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 90
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 91
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 92
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 93
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 94
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 95
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 96
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 97
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 98
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 99
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 100
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 101
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 102
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 103
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 104
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 105
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 106
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 107
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 108
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 109
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 110
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 111
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 112
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 113
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 114
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 115
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 116
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 117
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 118
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 119
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 120
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 121
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 122
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 123
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 124
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 125
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 126
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 127
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 128
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 129
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 130
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 131
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 132
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 133
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 134
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 135
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 136
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 137
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 138
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 139
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 140
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 141
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 142
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 143
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 144
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 145
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 146
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 147
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 148
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 149
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 150
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 151
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 152
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 153
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 154
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 155
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 156
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 157
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 158
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 159
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 160
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 161
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 162
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 163
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 164
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 165
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 166
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 167
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 168
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 169
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 170
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 171
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 172
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 173
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 174
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 175
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 176
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 177
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 178
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 179
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 180
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 181
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 182
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 183
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 184
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 185
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 186
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 187
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 188
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 189
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 190
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 191
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 192
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 193
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 194
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 195
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 196
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 197
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 198
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 199
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 200
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 201
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 202
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 203
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 204
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 205
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 206
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 207
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 208
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 209
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 210
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 211
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 212
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 213
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 214
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 215
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 216
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 217
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 218
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 219
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 220
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 221
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 222
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 223
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 224
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 225
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 226
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 227
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 228
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 229
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 230
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 231
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 232
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 233
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 234
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 235
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 236
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 237
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 238
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 239
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 240
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 241
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 242
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 243
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 244
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 245
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 246
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 247
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 248
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 249
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 250
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 251
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 252
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 253
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 254
+    verifycommit_test.go:485: n=4: accepted after a flip of block hash bit 255
+    verifycommit_test.go:475: #1: failed on input 0xfb7ca73c91a0a4e4
+--- FAIL: TestCC_AC03b_EverySingleBitFlipIsRefused (0.10s)
+=== RUN   TestCC_AC03c_MixedGeneratorMatchesTheOracle
+    verifycommit_test.go:379: testing/quick seed=1797002060064130000 (repeat with QUICK_SEED=1797002060064130000); a failing input is a generator seed
+    verifycommit_test.go:635: n=4: VerifyCommit true, oracle false (height 3513864132773727459 round 1536132832 entries 4)
+    verifycommit_test.go:616: #190: failed on input 0x39ce6e53c689a59
+--- FAIL: TestCC_AC03c_MixedGeneratorMatchesTheOracle (0.02s)
+=== RUN   TestCC_AC03_OracleRefusesTheForgeries
+--- PASS: TestCC_AC03_OracleRefusesTheForgeries (0.01s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/chain	0.886s
+FAIL

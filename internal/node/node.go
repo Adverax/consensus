@@ -466,7 +466,8 @@ func (n *Node) replay(h types.Height) []consensus.Input {
 type ports struct{ n *Node }
 
 func (p ports) expect(h types.Height) chain.Expect {
-	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash()}
+	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: p.n.d.App.StateHash(),
+		Validators: p.n.cfg.Validators}
 }
 
 // GetValue builds the block of height h on top of the stored chain: no

@@ -1,7 +1,7 @@
 # Risk register
 
 This register contains uncertainties that can possibly make a requirement, decision, plan or release unsuccessful. It is not a source of approval. Security threats are in the threat model, and this register refers to them by `T-` ID. Missing items in requirements are in the requirements register.
-Last reviewed: 2026-12-11, factory issue session (chain-commit contract; RISK-26 added; RISK-23 reviewed)
+Last reviewed: 2026-12-11, factory delivery session (chain-commit done; RISK-23 and RISK-26 reviewed)
 
 ## Register
 Likelihood and impact: high | medium | low, each with one line that tells why. Do not invent probabilities or scores.
@@ -100,4 +100,5 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-11 | RISK-05 | accepted (residual) | owner Q-088: no owner review of the core tasks. |
 | 2026-12-11 | RISK-24 | response agreed | owner Q-089: C1 revision (count a conflicting vote for the quorum of its value, bounded); task vote-conflicts before retransmission. |
 | 2026-12-11 | RISK-26 | identified; response monitor agreed by the coordinator (changes no requirement, scope or accepted decision) | chain-commit contract (A-02; contract review round 1 residual); trigger: kv-app contract. |
-| 2026-12-11 | RISK-23 | reviewed; chain-commit A-03 added to the affected IDs (AC-03 time budget ≤ 60 s under `-race`, floor → `blocked`) | chain-commit contract review round 2 (CC-C-17, CC-C-18). |
+| 2026-12-11 | RISK-23 | reviewed; status stays open. chain-commit AC-03 runs in about 47 s under `-race` with 6 commits per set for (b), in the 60 s budget, floor not reached. `REG.test-race` 65 s; `sim-full` 2 s, in the NFR-04 limits | chain-commit delivery, candidate a4fd09b (C.ac-tests, REG.*; review CC-R1-01). |
+| 2026-12-11 | RISK-26 | reviewed; no change (monitor; trigger: the kv-app contract) | chain-commit delivery (A-02 kept, AC-04 StateHash case). |

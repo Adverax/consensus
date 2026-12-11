@@ -1,0 +1,10 @@
+diff --git a/internal/chain/chain.go b/internal/chain/chain.go
+--- a/internal/chain/chain.go
++++ b/internal/chain/chain.go
+@@ -24,7 +24,7 @@ func VerifyCommit(vs types.ValidatorSet, chainID string, h types.Height, blockHash types.Hash, c types.Commit) bool {
+ 	for i, s := range c.Sigs { // the cheap checks come before the signatures
+-		if int(s.Validator) >= vs.N() || (i > 0 && s.Validator <= c.Sigs[i-1].Validator) {
++		if int(s.Validator) >= vs.N() || (i < 0 && s.Validator <= c.Sigs[i-1].Validator) {
+ 			return false
+ 		}
+ 	}
