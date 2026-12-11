@@ -17,7 +17,7 @@ Parked by: `OQ-` IDs, or `-`.
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | done | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | done | - |
 | kv-app | M3 | F-07; S-05 | chain-commit | done | - |
-| mempool | M3 | F-08; S-05 | kv-app | in-progress | - |
+| mempool | M3 | F-08; S-05 | kv-app | done | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | planned | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | planned | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | planned | - |
@@ -54,6 +54,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
 
 ## Change history
+- 2026-12-11 — mempool `done` (candidate f7f91f3, code review round 2 PASS, full regression pass); carried check mempool → client-api (protect consensus frames from a `Tx` burst, RISK-28, RAT-69); no sequence or dependency change.
 - 2026-12-11 — mempool `ready` (goal r4, issued under the mandate; contract review round 3 PASS; RAT-59..RAT-68); carried checks mempool → mass-runner (lossy client-transaction workload) and → client-api, readme (`SubmitTx` results, A-03 limit text) (RAT-68); no sequence or dependency change.
 - 2026-12-11 — kv-app `done` (candidate d5f34fb9d6, code fca660a; code review round 2 PASS; full regression pass; RISK-26 closed; ratification OQ-50, deferred to the release by Q-088); no sequence or dependency change.
 - 2026-12-11 — kv-app `ready` (goal r4, issued under the mandate; contract review round 2 PASS; C2 r16 per Q-094; RAT-50..RAT-58); carried checks kv-app → mempool, byzantine-nodes, tcp-transport (RAT-58); no sequence or dependency change.
