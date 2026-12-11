@@ -1,0 +1,15 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/111 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 111/111 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 3713461 (1237772/sec), new interesting: 0 (total: 111)
+fuzz: elapsed: 6s, execs: 7388162 (1224934/sec), new interesting: 1 (total: 112)
+fuzz: elapsed: 9s, execs: 11043478 (1218439/sec), new interesting: 1 (total: 112)
+fuzz: elapsed: 12s, execs: 14614382 (1190045/sec), new interesting: 2 (total: 113)
+fuzz: elapsed: 15s, execs: 18264459 (1216605/sec), new interesting: 2 (total: 113)
+fuzz: elapsed: 18s, execs: 21745721 (1160377/sec), new interesting: 2 (total: 113)
+fuzz: elapsed: 21s, execs: 25308777 (1187963/sec), new interesting: 2 (total: 113)
+fuzz: elapsed: 24s, execs: 28856069 (1182385/sec), new interesting: 2 (total: 113)
+fuzz: elapsed: 27s, execs: 32388323 (1177309/sec), new interesting: 2 (total: 113)
+fuzz: elapsed: 30s, execs: 35901485 (1171175/sec), new interesting: 2 (total: 113)
+fuzz: elapsed: 30s, execs: 35901485 (0/sec), new interesting: 2 (total: 113)
+PASS
+ok  	github.com/adverax/consensus/internal/app	30.425s
