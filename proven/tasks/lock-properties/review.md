@@ -122,3 +122,17 @@ Reviewer: new `proven:reviewer` (Opus by definition; model confirmation pending 
 | LP-R1-08 | note | LP oracle | `lockprops_oracle_test.go:132,141` | `accept` does not check round ≤ `MaxRound`; not reachable (`MaxRound` = 2³¹−1) | none | closed (not reachable) |
 
 Contract review delivery checks (round 4 and 5 residuals) added to repair round 1: the LP-C-22 schedule as a fixed AC-03 safety test (no progress required); AC-04 (a) with X = proposer(h, 1) decides in round 2.
+
+### Round 1 closure (from round 2)
+LP-R1-01..LP-R1-06 closed by the round 2 reviewer (repairs in 7b7689b, mutant evidence on 7b7689b); the LP-C-22 safety schedule (`TestLP_AC03c_ConflictingByzantinePrevoteSafety`) and the AC-04 (a) X = proposer(1, 1) check are done.
+
+### Round 2
+Reviewer: new `proven:reviewer` (Opus by definition; model confirmation pending (driver)). Candidate 9e602becf4a69f97847f258178d47310a7a24b84 (tree f1abb2c44fa45b021046dd02d9d73c62e38648d6; code = 7b7689b). Inputs: as round 1, plus `evidence/review-package-r2/`. Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 1 minor, 3 notes).
+
+| ID | Severity | Requirement | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|---|
+| LP-R2-01 | major | C-03 | `internal/sim/lockprops_sim_test.go:149`; `internal/sim/faults_test.go:228` | An AC-05 Agreement failure (`agree`) does not print the seed or a repeat command | Print the seed with each failure (subtest per seed) and add a repeat flag for one seed | open → repair round 2 |
+| LP-R2-02 | note | A-02 text, AC-07 | `lockprops_sched_test.go:12-17, 57-63`; `explanation.md:47` | The unscheduled timeout has a random kind, not the current step; legal input (line 65 has no step guard), but the texts say "current step" | Correct the comment, the file header and the note | open → repair round 2 |
+| LP-R2-03 | minor | NFR-08 (AC-02 (b) met) | `REG.fuzz.log`; Makefile (outside C-04) | `FuzzCoreSequence` makes progress in about 9 s of 30 s; the Go engine minimizes new inputs (default cap 60 s) | Do not change the Makefile in this task; record the limit in the note and the risk register; later change of `make fuzz` | accepted as a limit: RISK-25 (new), note §limits |
+| LP-R2-04 | note | §4 regression | `REG.test-race.log` | `(cached)` results; C.race (`-count=1`) is the uncached full run on the same code; grouped `--step` runs are permitted | none | closed |
+| LP-R2-05 | note | clarity | `TestLP_AC03c_…` | The name suggests an AC-03 clause (c); it is the LP-C-22 delivery check | Keep; the note explains it | closed (no change) |
