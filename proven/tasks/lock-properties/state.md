@@ -10,8 +10,9 @@ Contract: `goal.md` revision 6, approval/source mandate r9, issue rule, contract
 Project profile revision / architecture baseline: r9 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r15 (C1 frozen; C2 retransmission rule); threat model r9 (T-04, T-05, T-10); skeleton.md §Proposed task sequence row 5, §Test strategy rows Property and Fuzz; ADR-0002 r4, ADR-0003 r2; consensus-core goal r4 (non-goals name this task)
 Base commit: 8db0addd293a51520540d40031317dda321390ba (`main` at delivery start; code outside `proven/` is equal to consensus-core candidate ddc37bd: `git diff --stat ddc37bd 8db0add -- . ':(exclude)proven'` is empty)
-Candidate: none
-Machine record: `evidence.json` (base, contract 6, approval "mandate r9"; written only with `proven-check set` and `proven-check run`)
+Candidate: a77bc6c0c18edbe4781e38c9ed765b3ff70f5dfc (tree 14e6b730f438e64672b12e6556391d791d13e9b1)
+Contract in effect: goal r7 (r6 plus a revision without material change, Q-087, RAT-44 pending)
+Machine record: `evidence.json` (base, contract 7, approval "mandate r9"; written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: none
 Integration checkout/branch: `~/factory/consensus`, branch `factory/lock-properties` (from `main` 8db0add)
 Protected pre-existing changes: `proven/factory/` driver records (not task paths; not staged by this task)
@@ -39,8 +40,15 @@ Sequential, one writer (`proven:integrator`, Sonnet) in the integration checkout
 3. Phase 2 (integrator): AC-05 in `internal/sim` (test + unexported hook), AC-06 mutants (temporary changes, never committed), AC-07 note draft `explanation.md`.
 4. Candidate checks, review gate, Opus review, full regression run (foreground), done gate, merge into `main`, smoke set.
 
+## Work done
+- Baseline on 52eebdf (code = base 8db0add): BASE `go test -race ./...` exit 0, BASE.check `make check` exit 0, BASE.sim42 exit 0, digest e251557a1284266bef11137f4a94a4a639ce275e522968de83a80f8319756a8a (commit 1567560).
+- Phase 1 (integrator, commit b6efc81): AC-01..AC-04 in `internal/consensus` (`lockprops_oracle_test.go`, `lockprops_seq_test.go`, `lockprops_net_test.go`, `lockprops_sched_test.go`, `lockprops_named_test.go`, 5 corpus files). No core defect. Two contract items found: AC-04 (e) setup not possible as written; line-29 count without a lock is vacuous → goal r7 (Q-087, RAT-44, commit 2271c4b).
+- Coordinator decision: AC-04 (c), (d) must run 3 honest machines (term "Schedule"); phase 1 scripted the honest messages.
+- Phase 2 (integrator, commit a77bc6c): AC-04 (c), (d) with 3 honest machines + Byzantine 2; AC-05 `internal/sim/lockprops_sim_test.go` + unexported hook `onIntent`/`hookWAL`/`runSimHook` in `internal/sim/sim.go`; mutants M1–M6 all killed (`evidence/mutants/README.md`); `explanation.md`. Worker checks (not recorded evidence): gofmt, vet, `make check`, `go test -race ./...`, sim42 ×2 digest equal to base, 30 s fuzz, all exit 0.
+- Known limit (AC-05): 60 seeds, all runs end `liveness`, 4 commits in total (no retransmission before F-22); the non-vacuity count is 59 lock votes in rounds that do not commit. Agreement covers few heights; the contract permits a `liveness` end (RISK-21, goal AC-05).
+
 ## Evidence
-None yet.
+Candidate checks: pending.
 
 ## Review and minimality
 Contract review rounds 1–5 in `review.md` §Contract review (round 5 PASS on r5).
