@@ -1,0 +1,249 @@
+=== RUN   TestAC06_FaultRunDeterminism
+--- PASS: TestAC06_FaultRunDeterminism (5.99s)
+=== RUN   TestAC07_CrashRestart
+--- PASS: TestAC07_CrashRestart (11.65s)
+=== RUN   TestRT_C05_TwoRestartForkCheck
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed1
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=1 failure="liveness" heights=[1 1 0 0] events=566 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed2
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=2 failure="liveness" heights=[1 1 0 0] events=571 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed3
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=3 failure="liveness" heights=[2 0 3 3] events=1378 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed4
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=4 failure="liveness" heights=[6 3 7 7] events=1143 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed5
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=5 failure="liveness" heights=[1 1 0 0] events=571 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed6
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=6 failure="liveness" heights=[1 1 0 0] events=566 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed7
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=7 failure="liveness" heights=[1 1 0 0] events=569 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed42
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=42 failure="liveness" heights=[6 6 0 5] events=784 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed1000
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=1000 failure="" heights=[10 10 10 10] events=506 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed1099511627776
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=1099511627776 failure="liveness" heights=[7 7 7 0] events=1548 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed100
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=100 failure="liveness" heights=[2 1 2 0] events=741 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed101
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=101 failure="liveness" heights=[1 1 0 0] events=573 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed102
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=102 failure="liveness" heights=[2 1 0 2] events=659 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed103
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=103 failure="liveness" heights=[1 1 0 0] events=559 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed104
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=104 failure="liveness" heights=[1 1 0 0] events=570 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed105
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=105 failure="liveness" heights=[5 7 7 6] events=941 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed106
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=106 failure="liveness" heights=[4 0 5 5] events=1407 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed107
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=107 failure="liveness" heights=[12 13 9 13] events=1342 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed108
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=108 failure="liveness" heights=[5 5 0 4] events=841 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed109
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=109 failure="liveness" heights=[13 12 0 13] events=967 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed110
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=110 failure="liveness" heights=[1 1 0 0] events=557 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed111
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=111 failure="liveness" heights=[4 4 0 3] events=812 fork=false
+--- PASS: TestRT_C05_TwoRestartForkCheck (6.68s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed1 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed2 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed3 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed4 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed5 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed6 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed7 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed42 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed1000 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed1099511627776 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed100 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed101 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed102 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed103 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed104 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed105 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed106 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed107 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed108 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed109 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed110 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed111 (0.00s)
+=== RUN   TestKV_AC12_RestartAfterCommits
+--- PASS: TestKV_AC12_RestartAfterCommits (3.36s)
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=2
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=3
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=4
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=5
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=6
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=7
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=8
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=9
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=10
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=11
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=12
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=13
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=14
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=15
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=16
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=17
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=18
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=19
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=20
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=21
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=22
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=23
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=24
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=25
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=26
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=27
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=28
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=29
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=30
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=31
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=32
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=33
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=34
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=35
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=36
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=37
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=38
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=39
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=40
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=41
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=42
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=43
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=44
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=45
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=46
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=47
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=48
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=49
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=50
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1000
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=4242
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=31337
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=99991
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1048576
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1099511627776
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=7777
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=8888
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=123456
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=987654
+=== NAME  TestLP_AC05_SimPartitionsKeepAgreement
+    lockprops_sim_test.go:231: runs whose last virtual time reaches the start of each partition [60 60 60] (starts [1s 3s 5s]) and GST 8s: 60 (of 60); highest height of a node at the end of a run 63
+    lockprops_sim_test.go:233: 60 seeds, 32.764s: 2176 commits, 5 runs ended with liveness; votes with a lock at a round that no node commits: 6 (distinct node/height/round locks 4, in 2 seeds); lock changes to a different block within one height (diagnostic): 0
+--- PASS: TestLP_AC05_SimPartitionsKeepAgreement (32.76s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1 (0.44s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=2 (0.41s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=3 (0.40s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=4 (0.27s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=5 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=6 (0.45s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=7 (0.27s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=8 (0.36s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=9 (0.78s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=10 (0.35s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=11 (0.39s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=12 (0.30s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=13 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=14 (0.35s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=15 (2.30s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=16 (0.38s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=17 (0.33s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=18 (0.36s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=19 (0.27s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=20 (0.39s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=21 (0.26s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=22 (0.40s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=23 (0.54s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=24 (0.26s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=25 (0.44s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=26 (0.47s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=27 (0.28s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=28 (0.26s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=29 (2.29s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=30 (0.37s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=31 (0.27s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=32 (0.42s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=33 (0.34s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=34 (0.35s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=35 (0.31s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=36 (0.26s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=37 (0.47s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=38 (0.27s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=39 (2.53s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=40 (0.45s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=41 (0.27s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=42 (0.33s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=43 (0.56s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=44 (2.97s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=45 (0.28s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=46 (0.40s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=47 (0.36s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=48 (0.49s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=49 (0.36s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=50 (0.41s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1000 (0.36s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=4242 (0.35s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=31337 (0.37s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=99991 (0.34s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1048576 (0.40s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1099511627776 (0.34s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=7777 (0.25s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=8888 (0.36s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=123456 (2.27s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=987654 (0.40s)
+=== RUN   TestRT_AC05_EventualDeliveryAfterGST
+--- PASS: TestRT_AC05_EventualDeliveryAfterGST (3.43s)
+=== RUN   TestRT_AC06_ProgressAfterPartitionHeal
+--- PASS: TestRT_AC06_ProgressAfterPartitionHeal (4.27s)
+=== RUN   TestAC13_OneSilentValidatorKeepsProgress
+    safety_test.go:126: seed 1: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 2: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 3: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 4: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 5: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 6: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 7: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 42: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 1000: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:126: seed 1099511627776: commit rounds at the heights of proposer 3: [1 1]
+--- PASS: TestAC13_OneSilentValidatorKeepsProgress (3.50s)
+=== RUN   TestAC15a_AgreementWithDelaysCrashAndRestart
+    safety_test.go:209: over 10 seeds: 12 heights committed in round >= 1; 40 distinct nil-precommit frames (one per validator, height and round, rounds 0..15; each frame is counted once, not once per receiver); at least 0 locks on the committed block set in a round other than the commit round (lower bound: counts distinct precommit frames for the committed block only; a lock on a block that never commits is not seen) (RISK-09 diagnostic)
+--- PASS: TestAC15a_AgreementWithDelaysCrashAndRestart (14.06s)
+=== RUN   TestAC15b_PartitionGivesNoCommitAndNilPrevotes
+--- PASS: TestAC15b_PartitionGivesNoCommitAndNilPrevotes (0.33s)
+=== RUN   TestSmokeSeed42
+    sim_test.go:26: seed 42: 267 events, digest 8f389c50d35ff7005e9ed5e8d07b8ecca285f6f0b7f19064ae8b6a9b855152d7
+--- PASS: TestSmokeSeed42 (0.16s)
+=== RUN   TestDeterminismPair
+--- PASS: TestDeterminismPair (1.34s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	88.778s

@@ -262,6 +262,54 @@
       "duration_ms": 63341,
       "recorder": "proven-check",
       "log_sha256": "021eac6f948e1b941659ad464bbaf5b5c34b5ae5f702d1552557f2d658ce2991"
+    },
+    {
+      "id": "M.build",
+      "kind": "check",
+      "command": "go build ./...",
+      "commit": "b5b0431aad506be4fb3937493cb836b3047d67ed",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/M.build.log",
+      "at": "2026-12-11T23:29:33.995Z",
+      "duration_ms": 320,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "M.vet",
+      "kind": "check",
+      "command": "go vet ./...",
+      "commit": "b5b0431aad506be4fb3937493cb836b3047d67ed",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/M.vet.log",
+      "at": "2026-12-11T23:29:34.505Z",
+      "duration_ms": 121,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "M.sim",
+      "kind": "check",
+      "command": "go test -race -count=1 -v -run 'TestSmokeSeed42|TestDeterminismPair|TestAC06_FaultRunDeterminism|TestAC13_|TestAC15|TestRT_AC06|TestAC07_CrashRestart|TestLP_AC05_SimPartitions|TestKV_AC12|TestRT_AC05|TestRT_C05' ./internal/sim/",
+      "commit": "b5b0431aad506be4fb3937493cb836b3047d67ed",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/M.sim.log",
+      "at": "2026-12-11T23:29:37.688Z",
+      "duration_ms": 88943,
+      "recorder": "proven-check",
+      "log_sha256": "30869052c7d8a561858017ae7c0d5e48821cfdfdcc81fa64a4dedc68f58e470b"
+    },
+    {
+      "id": "M.demo",
+      "kind": "check",
+      "command": "make demo-smoke",
+      "commit": "b5b0431aad506be4fb3937493cb836b3047d67ed",
+      "exit": 0,
+      "log": "proven/tasks/retransmission/evidence/M.demo.log",
+      "at": "2026-12-11T23:31:08.333Z",
+      "duration_ms": 5495,
+      "recorder": "proven-check",
+      "log_sha256": "cf761cecde8dd6084340585b88e16db20fd2ae18aa8e8770df2a5be1b092e66a"
     }
   ],
   "base": {
