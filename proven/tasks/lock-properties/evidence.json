@@ -1,7 +1,44 @@
 {
   "schema": 1,
   "task": "lock-properties",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "52eebdf82dea9bddfec5945e68859b339301b2c9",
+      "exit": 0,
+      "log": "proven/tasks/lock-properties/evidence/BASE.log",
+      "at": "2026-12-11T11:50:20.948Z",
+      "duration_ms": 2128,
+      "recorder": "proven-check",
+      "log_sha256": "34bc7ac540ad8ee0a24e456f5bf43b337c42556f3c4d51105559f9735276a039"
+    },
+    {
+      "id": "BASE.check",
+      "kind": "baseline",
+      "command": "make check",
+      "commit": "52eebdf82dea9bddfec5945e68859b339301b2c9",
+      "exit": 0,
+      "log": "proven/tasks/lock-properties/evidence/BASE.check.log",
+      "at": "2026-12-11T11:50:25.189Z",
+      "duration_ms": 529,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "BASE.sim42",
+      "kind": "baseline",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "52eebdf82dea9bddfec5945e68859b339301b2c9",
+      "exit": 0,
+      "log": "proven/tasks/lock-properties/evidence/BASE.sim42.log",
+      "at": "2026-12-11T11:50:28.836Z",
+      "duration_ms": 587,
+      "recorder": "proven-check",
+      "log_sha256": "9809ca6d3c8a5a6234507f009cb793bc1bcf49b395804337bd8e53e1f2e21829"
+    }
+  ],
   "base": {
     "commit": "8db0addd293a51520540d40031317dda321390ba"
   },
