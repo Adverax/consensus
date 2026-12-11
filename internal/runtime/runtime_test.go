@@ -32,8 +32,9 @@ const (
 type decisions struct {
 	mu  sync.Mutex
 	m   map[uint64]string
-	log bytes.Buffer // every record of the node, as the production JSON handler writes it (T-17)
-	js  slog.Handler // the production handler over log
+	rm  map[uint64]int // height -> commit round
+	log bytes.Buffer   // every record of the node, as the production JSON handler writes it (T-17)
+	js  slog.Handler   // the production handler over log
 }
 
 func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
@@ -51,6 +52,7 @@ func (d *decisions) WithGroup(g string) slog.Handler {
 }
 func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
 	var h uint64
+	var round int
 	var hash string
 	d.mu.Lock()
 	err := d.js.Handle(ctx, r)
@@ -65,6 +67,8 @@ func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
 		switch a.Key {
 		case "height":
 			h = uint64(a.Value.Any().(types.Height))
+		case "round":
+			round = int(a.Value.Any().(types.Round))
 		case "block_hash":
 			hash = a.Value.String()
 		}
@@ -76,11 +80,12 @@ func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.m[h] = hash
+	d.rm[h] = round
 	return nil
 }
 
 func newDecisions() *decisions {
-	d := &decisions{m: map[uint64]string{}}
+	d := &decisions{m: map[uint64]string{}, rm: map[uint64]int{}}
 	d.js = slog.NewJSONHandler(&d.log, &slog.HandlerOptions{Level: slog.LevelDebug})
 	return d
 }
@@ -95,6 +100,13 @@ func (d *decisions) at(h uint64) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.m[h]
+}
+
+// roundAt is the commit round of height h.
+func (d *decisions) roundAt(h uint64) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.rm[h]
 }
 
 type testNode struct {
@@ -414,5 +426,69 @@ func TestBlockInterval(t *testing.T) {
 	c.agree(3)
 	if took := time.Since(begin); took < 2*c.interval {
 		t.Fatalf("height 3 after %v, want at least %v", took, 2*c.interval)
+	}
+}
+
+// AC-16 (R-12, A-07): the pause after a commit does not break rounds. With no
+// fault and the timeouts of the genesis (base 1000 ms, delta 500 ms), each of
+// the heights 1..5 is decided in round 0, with the pause (a) and without it
+// (b, the control: without the pause a node can fall behind, RISK-21, so only 3
+// nodes must reach height 5).
+func TestAC16_BlockIntervalKeepsRoundZero(t *testing.T) {
+	const target, limit = 5, 60 * time.Second
+	for _, tc := range []struct {
+		name     string
+		interval time.Duration
+		reach    int
+	}{{"a_pause_1s", time.Second, nodes}, {"b_control_no_pause", 0, 3}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var lns [nodes]net.Listener
+			var addrs [nodes]string
+			for i := range lns {
+				lns[i] = listen(t, "127.0.0.1:0")
+				addrs[i] = lns[i].Addr().String()
+			}
+			c := newCluster(t, addrs)
+			c.interval = tc.interval
+			for i := range lns {
+				c.start(i, lns[i], nil)
+			}
+			reached := func() int {
+				n := 0
+				for _, tn := range c.nodes {
+					if tn.dec.at(target) != "" {
+						n++
+					}
+				}
+				return n
+			}
+			deadline := time.Now().Add(limit)
+			for reached() < tc.reach {
+				if time.Now().After(deadline) {
+					t.Fatalf("only %d nodes reach height %d within %v, want %d%s", reached(), target, limit, tc.reach, c.diag())
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			for h := uint64(1); h <= target; h++ {
+				var hash string
+				var rounds []int
+				for i, tn := range c.nodes {
+					got := tn.dec.at(h)
+					if got == "" {
+						continue
+					}
+					if hash == "" {
+						hash = got
+					} else if got != hash {
+						t.Errorf("height %d: node %d decided a different block", h, i)
+					}
+					rounds = append(rounds, tn.dec.roundAt(h))
+					if r := tn.dec.roundAt(h); r != 0 {
+						t.Errorf("height %d: node %d decided in round %d, want 0", h, i, r)
+					}
+				}
+				t.Logf("height %d: commit rounds %v", h, rounds)
+			}
+		})
 	}
 }

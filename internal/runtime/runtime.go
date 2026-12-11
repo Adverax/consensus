@@ -42,7 +42,10 @@ type Config struct {
 	// BlockInterval is the pause after each commit: the loop reads no frames
 	// for this time (they wait in the transport). The skeleton has no
 	// transactions, so without a pause a node commits thousands of empty
-	// blocks per second. Zero means no pause.
+	// blocks per second. A timer that the node schedules in the loop pass that
+	// commits, or during the pause, starts its delay at the end of the pause
+	// (RAT-36): so a timeoutPropose cannot fire before the held proposal is
+	// read. Other timers run during the pause. Zero means no pause.
 	BlockInterval time.Duration
 }
 
@@ -54,12 +57,18 @@ type Runtime struct {
 	store   *chain.MemStore
 	app     app.Stub
 	timerCh chan node.TimerEvent
+	pending []pendingTimer  // timers that the node scheduled in this loop pass; only the loop uses it
 	done    <-chan struct{} // closed when Run ends
 	started atomic.Bool
 	snap    atomic.Pointer[snapshot]
 }
 
 type snapshot struct{ status api.Status }
+
+type pendingTimer struct {
+	d  time.Duration
+	ev node.TimerEvent
+}
 
 // New builds a runtime. The key must belong to validator Self.
 func New(cfg Config) (*Runtime, error) {
@@ -111,6 +120,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 	var in <-chan transport.Inbound // nil until the start: a nil channel never fires
 	var resume <-chan time.Time     // fires at the end of a pause after a commit
 	var committed types.Height
+	var resumeAt time.Time // end of the active pause
 	for {
 		var err error
 		select {
@@ -139,9 +149,29 @@ func (r *Runtime) Run(ctx context.Context) error {
 			committed = h
 			if r.cfg.BlockInterval > 0 && in != nil {
 				in, resume = nil, time.After(r.cfg.BlockInterval)
+				resumeAt = time.Now().Add(r.cfg.BlockInterval)
 			}
 		}
+		var rest time.Duration // the rest of the pause, if one is active
+		if resume != nil {
+			rest = max(0, time.Until(resumeAt))
+		}
+		for _, p := range r.pending {
+			r.startTimer(p.d+rest, p.ev)
+		}
+		r.pending = r.pending[:0]
 	}
+}
+
+// startTimer posts the event to the loop after d. The time.AfterFunc callback
+// runs on its own goroutine, but it only sends to the loop channel.
+func (r *Runtime) startTimer(d time.Duration, ev node.TimerEvent) {
+	time.AfterFunc(d, func() {
+		select {
+		case r.timerCh <- ev:
+		case <-r.done:
+		}
+	})
 }
 
 // publish stores the status snapshot. Only the loop (and New) calls it.
@@ -169,15 +199,11 @@ func (r *Runtime) Diag() Diag {
 
 type timers struct{ r *Runtime }
 
-// After posts the event to the loop after d. The time.AfterFunc callback runs
-// on its own goroutine, but it only sends to the loop channel.
+// After records the timer. The node calls it on the loop goroutine only; the
+// loop starts the timer at the end of the pass (see Run), so the pause can
+// delay it.
 func (t timers) After(d time.Duration, ev node.TimerEvent) {
-	time.AfterFunc(d, func() {
-		select {
-		case t.r.timerCh <- ev:
-		case <-t.r.done:
-		}
-	})
+	t.r.pending = append(t.r.pending, pendingTimer{d, ev})
 }
 
 type wallClock struct{}
