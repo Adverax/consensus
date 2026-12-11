@@ -1,0 +1,7 @@
+--- FAIL: TestRT_AC04a_NoOwnProposalAfterCommit (0.01s)
+    retransmit_test.go:250: the tick after the commit sent 1 own proposals of height 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.529s
+ok  	github.com/adverax/consensus/internal/sim	9.061s
+ok  	github.com/adverax/consensus/internal/runtime	2.502s
+FAIL

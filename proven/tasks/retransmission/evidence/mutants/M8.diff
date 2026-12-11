@@ -1,0 +1,12 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 712523d..548fcc8 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -583,6 +583,7 @@ func (n *Node) commit(d consensus.Decide) {
+ 		n.fail("app apply", err)
+ 		return
+ 	}
++	n.scheduleTick()
+ 	n.own = nil                           // retransmission A-04: the own proposals of the height end with it
+ 	n.pool.Commit(d.Block.Txs)            // mempool A-08: after step 3, before step 6
+ 	n.d.WAL.DropBelow(d.H + 1)            // step 4

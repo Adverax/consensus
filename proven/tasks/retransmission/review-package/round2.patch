@@ -1,0 +1,145 @@
+diff --git a/internal/node/retransmit_test.go b/internal/node/retransmit_test.go
+index 6986681..0317cfc 100644
+--- a/internal/node/retransmit_test.go
++++ b/internal/node/retransmit_test.go
+@@ -195,6 +195,16 @@ func TestRT_AC03_NoRelayOfForeignProposalOrOutOfRangeVotes(t *testing.T) {
+ 	if len(r.n.future) != 1 {
+ 		t.Fatalf("fixture: %d buffered messages, want 1", len(r.n.future))
+ 	}
++	// RT-R1-08: the round-5 prevote reached the core (it is in the range M = 2).
++	reached := false
++	for _, c := range r.rec.calls {
++		if vi, ok := c.In.(consensus.VoteIn); ok && vi.Vote.Vote.Round == 5 && vi.Vote.Vote.Kind == types.KindPrevote {
++			reached = true
++		}
++	}
++	if !reached {
++		t.Fatal("fixture: the round-5 prevote did not reach the core")
++	}
+ 	want := r.rec.inner.KnownVotes()
+ 	for _, sv := range want {
+ 		if sv.Vote.Round > 0 || sv.Vote.Height != 1 {
+@@ -240,6 +250,18 @@ func TestRT_AC04a_NoOwnProposalAfterCommit(t *testing.T) {
+ 	if r.n.Height() != 1 {
+ 		t.Fatalf("height %d, want 1", r.n.Height())
+ 	}
++	// RT-R1-01: the real commit schedules no tick. Start and the delivered tick
++	// scheduled two; one of them is delivered, so exactly one is pending.
++	scheduled := 0
++	for _, ev := range r.tm.evs {
++		if ev == (RetransmitTick{}) {
++			scheduled++
++		}
++	}
++	const delivered = 1
++	if scheduled-delivered != 1 {
++		t.Fatalf("after the commit %d ticks are scheduled and %d delivered, want exactly one pending", scheduled, delivered)
++	}
+ 	r.send(t, vote(t, 2, types.KindPrevote, 2, 0, types.Value{}))
+ 	want := r.rec.inner.KnownVotes()
+ 	if len(want) == 0 {
+diff --git a/internal/runtime/retransmit_test.go b/internal/runtime/retransmit_test.go
+index 07648a9..31d2777 100644
+--- a/internal/runtime/retransmit_test.go
++++ b/internal/runtime/retransmit_test.go
+@@ -18,6 +18,8 @@ type spyPeer struct {
+ 	conn int
+ 	seen map[string]int // connection number + frame bytes -> count
+ 	dups int            // frames that arrived a second time on one connection
++
++	dupHeight types.Height // height of the first frame that arrived a second time
+ }
+ 
+ func newSpyPeer(t *testing.T) *spyPeer {
+@@ -60,12 +62,33 @@ func (s *spyPeer) read(c net.Conn, id int) {
+ 		s.mu.Lock()
+ 		s.seen[key]++
+ 		if s.seen[key] == 2 {
++			if s.dups == 0 {
++				s.dupHeight = frameHeight(typ, body)
++			}
+ 			s.dups++
+ 		}
+ 		s.mu.Unlock()
+ 	}
+ }
+ 
++// frameHeight returns the height of the vote or proposal in a frame body.
++func frameHeight(typ types.FrameType, body []byte) types.Height {
++	if typ == types.FrameVote {
++		if m, err := types.DecodeVote(body); err == nil {
++			return m.Vote.Vote.Height
++		}
++	} else if m, err := types.DecodeProposal(body); err == nil {
++		return m.Proposal.Proposal.Height
++	}
++	return 0
++}
++
++func (s *spyPeer) duplicatedHeight() types.Height {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return s.dupHeight
++}
++
+ func (s *spyPeer) duplicates() int {
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+@@ -96,7 +119,12 @@ func TestRT_AC08_RuntimeRetransmitsOverTCP(t *testing.T) {
+ 		if spy.duplicates() == 0 {
+ 			return false
+ 		}
+-		heightAtDup = c.nodes[0].rt.Diag().Height
++		// The spy gets frames from each honest node, so take the highest height.
++		for i := 0; i < nodes-1; i++ {
++			if h := c.nodes[i].rt.Diag().Height; h > heightAtDup {
++				heightAtDup = h
++			}
++		}
+ 		return true
+ 	})
+ 	// The honest nodes go on: three of four validators are a quorum.
+@@ -111,4 +139,11 @@ func TestRT_AC08_RuntimeRetransmitsOverTCP(t *testing.T) {
+ 	if d := spy.duplicates(); d == 0 {
+ 		t.Fatalf("no duplicate frame; height at the first duplicate %d", heightAtDup)
+ 	}
++	// RT-R1-04: the height did not change between the first and the duplicate
++	// frame: the sender is at the height of the duplicated frame when the
++	// duplicate arrives.
++	// Diag().Height is the committed height, so the open height is one more.
++	if fh := spy.duplicatedHeight(); fh == 0 || uint64(fh) != heightAtDup+1 {
++		t.Errorf("duplicated frame has height %d, the open height of the senders at the duplicate is %d", fh, heightAtDup+1)
++	}
+ }
+diff --git a/internal/sim/forkcheck_test.go b/internal/sim/forkcheck_test.go
+index bdcf08c..547cb27 100644
+--- a/internal/sim/forkcheck_test.go
++++ b/internal/sim/forkcheck_test.go
+@@ -1,6 +1,9 @@
+ package sim
+ 
+-import "testing"
++import (
++	"fmt"
++	"testing"
++)
+ 
+ // TestRT_C05_TwoRestartForkCheck is the fork check of task retransmission C-05
+ // (RISK-29). The sim checks Agreement only when all nodes reach the target, so a
+@@ -19,8 +22,13 @@ func TestRT_C05_TwoRestartForkCheck(t *testing.T) {
+ 		if s == nil {
+ 			t.Fatalf("seed %d: no run: %s: %s", seed, res.Failure, res.Detail)
+ 		}
+-		before := t.Failed()
+-		agree(t, s)
+-		t.Logf("C05 seed=%d failure=%q heights=%v events=%d fork=%v", seed, res.Failure, res.Heights, res.Events, t.Failed() && !before)
++		// A subtest gives a per-seed flag: its failure state is local to the seed,
++		// and it still fails the parent test (RT-R1-06).
++		forked := false
++		t.Run(fmt.Sprintf("seed%d", seed), func(st *testing.T) {
++			agree(st, s)
++			forked = st.Failed()
++		})
++		t.Logf("C05 seed=%d failure=%q heights=%v events=%d fork=%v", seed, res.Failure, res.Heights, res.Events, forked)
+ 	}
+ }

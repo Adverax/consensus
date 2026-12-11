@@ -1,0 +1,98 @@
+# BASE.c05 (round 2, RT-R1-03): C-05 fork check on the BASE commit
+# command: go test -race -count=1 -run TestRT_C05_TwoRestartForkCheck -v ./internal/sim/   (cwd: bin/rt-base, detached worktree)
+# base commit (git -C bin/rt-base rev-parse HEAD): e38a52da04ca5c94bd0858009e61e70385343504
+# applied test file: internal/sim/forkcheck_test.go, git hash-object 547cb2711a83e87bf2d025ffdd457a16f50ac016 (equal to the candidate file da81dd6)
+# The base has no product change of this task; only this test file was copied in, then removed.
+# --- output follows ---
+=== RUN   TestRT_C05_TwoRestartForkCheck
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed1
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=1 failure="" heights=[10 10 10 10] events=301 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed2
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=2 failure="liveness" heights=[1 1 0 0] events=45 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed3
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=3 failure="liveness" heights=[1 0 0 0] events=41 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed4
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=4 failure="liveness" heights=[0 1 0 0] events=37 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed5
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=5 failure="liveness" heights=[0 1 0 0] events=34 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed6
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=6 failure="liveness" heights=[1 1 0 0] events=42 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed7
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=7 failure="liveness" heights=[1 1 0 0] events=43 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed42
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=42 failure="liveness" heights=[1 1 0 1] events=43 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed1000
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=1000 failure="liveness" heights=[0 0 0 0] events=32 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed1099511627776
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=1099511627776 failure="liveness" heights=[1 0 0 0] events=54 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed100
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=100 failure="liveness" heights=[1 1 1 0] events=55 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed101
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=101 failure="liveness" heights=[1 1 0 0] events=47 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed102
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=102 failure="liveness" heights=[1 1 0 1] events=46 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed103
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=103 failure="liveness" heights=[1 1 0 0] events=39 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed104
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=104 failure="liveness" heights=[0 0 0 0] events=32 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed105
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=105 failure="liveness" heights=[1 1 1 1] events=52 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed106
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=106 failure="liveness" heights=[1 0 0 0] events=38 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed107
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=107 failure="liveness" heights=[0 1 0 0] events=33 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed108
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=108 failure="liveness" heights=[1 1 0 1] events=52 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed109
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=109 failure="liveness" heights=[1 1 0 1] events=52 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed110
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=110 failure="liveness" heights=[1 1 0 0] events=39 fork=false
+=== RUN   TestRT_C05_TwoRestartForkCheck/seed111
+=== NAME  TestRT_C05_TwoRestartForkCheck
+    forkcheck_test.go:32: C05 seed=111 failure="liveness" heights=[1 1 0 1] events=53 fork=false
+--- PASS: TestRT_C05_TwoRestartForkCheck (0.55s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed1 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed2 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed3 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed4 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed5 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed6 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed7 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed42 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed1000 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed1099511627776 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed100 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed101 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed102 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed103 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed104 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed105 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed106 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed107 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed108 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed109 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed110 (0.00s)
+    --- PASS: TestRT_C05_TwoRestartForkCheck/seed111 (0.00s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	1.857s

@@ -1,0 +1,27 @@
+ok  	github.com/adverax/consensus/internal/node	1.392s
+--- FAIL: TestRT_AC05_EventualDeliveryAfterGST (5.14s)
+    retransmit_test.go:65: seed 1: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 2: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 3: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 4: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 5: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 6: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 7: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 42: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 1000: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:65: seed 1099511627776: with retransmission off: result "", want liveness (non-vacuity)
+--- FAIL: TestRT_AC06_ProgressAfterPartitionHeal (6.39s)
+    retransmit_test.go:72: seed 1: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 2: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 3: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 4: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 5: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 6: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 7: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 42: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 1000: with retransmission off: result "", want liveness (non-vacuity)
+    retransmit_test.go:72: seed 1099511627776: with retransmission off: result "", want liveness (non-vacuity)
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	11.768s
+ok  	github.com/adverax/consensus/internal/runtime	2.499s
+FAIL

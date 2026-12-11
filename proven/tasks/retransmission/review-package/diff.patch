@@ -1,0 +1,1159 @@
+diff --git a/internal/node/ingress_test.go b/internal/node/ingress_test.go
+index 45027b4..af08dce 100644
+--- a/internal/node/ingress_test.go
++++ b/internal/node/ingress_test.go
+@@ -129,6 +129,9 @@ func (r *recCore) Handle(in consensus.Input) []consensus.Action {
+ 	return out
+ }
+ 
++// KnownVotes passes through to the real core (retransmission task, C-04 (b)).
++func (r *recCore) KnownVotes() []types.SignedVote { return r.inner.KnownVotes() }
++
+ // rrig is a node with the real core (and the recording wrapper), the in-memory
+ // block store and WAL.
+ type rrig struct {
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 0b3613a..712523d 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -12,7 +12,11 @@
+ // round, kind and validator) and replays after the commit of h. Step 6: a
+ // message of height h+2 or more is sync trigger (a); the skeleton has no sync,
+ // so it discards the message and counts it (SyncDiscards). The Evidence
+-// detector and SyncDelay, Query, retransmission and restart are later tasks.
++// detector and SyncDelay, Query and restart are later tasks.
++//
++// Retransmission (task retransmission): Start schedules a RetransmitTick, and
++// each tick schedules the next one after P and broadcasts the own signed
++// proposals of the current height and the votes of the core's KnownVotes.
+ //
+ // Mempool (task mempool): SubmitTx and the Tx frame add transactions to a
+ // bounded pool (package mempool); the proposer puts them in its block; a commit
+@@ -60,6 +64,17 @@ type ConsensusTimeout struct{ In consensus.TimeoutIn }
+ 
+ func (ConsensusTimeout) isTimerEvent() {}
+ 
++// RetransmitTick is the timer event of the retransmission period (C2
++// Retransmission). The node schedules the first tick in Start and the next one
++// on each tick.
++type RetransmitTick struct{}
++
++func (RetransmitTick) isTimerEvent() {}
++
++// defaultRetransmit is P when Config.RetransmitPeriod is zero or negative
++// (retransmission task A-01, A-02): half of the 1 s timeout base.
++const defaultRetransmit = 500 * time.Millisecond
++
+ // Timers calls OnTimer(ev) on the node goroutine after d.
+ type Timers interface {
+ 	After(d time.Duration, ev TimerEvent)
+@@ -109,6 +124,10 @@ type Config struct {
+ 	// BufferRounds is M of C2 step 5: the number of lowest rounds per
+ 	// validator that the h+1 buffer keeps. The consensus-core task tunes it.
+ 	BufferRounds int
++	// RetransmitPeriod is P of C2 Retransmission. A value of zero or less gives
++	// the default of 500 ms, so a configuration without P never turns
++	// retransmission off.
++	RetransmitPeriod time.Duration
+ }
+ 
+ // Deps are the ports of a node.
+@@ -149,6 +168,14 @@ type Node struct {
+ 
+ 	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
+ 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
++
++	own []ownProposal // the own proposals of the current height, first broadcast frames, ascending round
++}
++
++// ownProposal is the frame of an own signed proposal, as first broadcast.
++type ownProposal struct {
++	round types.Round
++	frame []byte
+ }
+ 
+ // Ingress step 5 (C2): the buffer of authenticated messages of height h+1
+@@ -167,6 +194,7 @@ type futureKey struct {
+ // core is the part of consensus.Machine that the node uses; tests replace it.
+ type core interface {
+ 	Handle(consensus.Input) []consensus.Action
++	KnownVotes() []types.SignedVote
+ }
+ 
+ // New makes a node. Call Start to begin.
+@@ -212,7 +240,20 @@ func (n *Node) Start() error {
+ 		}
+ 	}
+ 	n.q = append(n.q, consensus.StartHeight{H: h + 1})
+-	return n.drain()
++	if err := n.drain(); err != nil {
++		return err
++	}
++	n.scheduleTick()
++	return nil
++}
++
++// scheduleTick schedules the next RetransmitTick after P.
++func (n *Node) scheduleTick() {
++	p := n.cfg.RetransmitPeriod
++	if p <= 0 {
++		p = defaultRetransmit
++	}
++	n.d.Timers.After(p, RetransmitTick{})
+ }
+ 
+ // OnTimer delivers a timer event.
+@@ -220,12 +261,29 @@ func (n *Node) OnTimer(ev TimerEvent) error {
+ 	if n.err != nil {
+ 		return n.err
+ 	}
+-	if t, ok := ev.(ConsensusTimeout); ok {
++	switch t := ev.(type) {
++	case ConsensusTimeout:
+ 		n.q = append(n.q, t.In)
++	case RetransmitTick:
++		n.scheduleTick()
++		n.retransmit()
+ 	}
+ 	return n.drain()
+ }
+ 
++// retransmit is the tick of C2 Retransmission: it broadcasts the own signed
++// proposals of the current height in ascending round order, then each vote of
++// KnownVotes() in its order (retransmission A-08). It does not relay the
++// proposals of other validators, and it writes no log line (A-05).
++func (n *Node) retransmit() {
++	for _, p := range n.own {
++		n.d.Net.Broadcast(p.frame)
++	}
++	for _, sv := range n.core.KnownVotes() {
++		n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: sv})
++	}
++}
++
+ // SubmitTx adds a transaction that a client sent (task mempool) and broadcasts
+ // it one time. tx is the transaction bytes; the node keeps its own copy. The
+ // check order is: fail-stop, application rules, dedupe (pool, then committed
+@@ -462,7 +520,20 @@ func (n *Node) sendProposal(a consensus.SendProposal) {
+ 	}
+ 	sp := types.SignedProposal{Proposal: a.Proposal, Sig: sig}
+ 	n.q = append(n.q, consensus.ProposalIn{Proposal: sp, Block: a.Block}) // step 4: back of Q
+-	n.broadcast(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: a.Block})
++	if frame := n.broadcast(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: a.Block}); frame != nil {
++		n.keepOwn(ownProposal{round: a.Proposal.Round, frame: frame})
++	}
++}
++
++// keepOwn keeps an own proposal for retransmission, ordered by round. A second
++// proposal of the same round replaces the first.
++func (n *Node) keepOwn(p ownProposal) {
++	i, found := slices.BinarySearchFunc(n.own, p, func(a, b ownProposal) int { return int(a.round) - int(b.round) })
++	if found {
++		n.own[i] = p
++		return
++	}
++	n.own = slices.Insert(n.own, i, p)
+ }
+ 
+ func (n *Node) sendVote(a consensus.SendVote) {
+@@ -485,16 +556,18 @@ func (n *Node) sendVote(a consensus.SendVote) {
+ 
+ type bodyEncoder interface{ Encode() ([]byte, error) }
+ 
+-func (n *Node) broadcast(t types.FrameType, m bodyEncoder) {
++// broadcast sends one frame and returns it, or returns nil if it cannot encode.
++func (n *Node) broadcast(t types.FrameType, m bodyEncoder) []byte {
+ 	body, err := m.Encode()
+ 	if err == nil {
+ 		var frame []byte
+ 		if frame, err = types.EncodeFrame(t, body); err == nil {
+ 			n.d.Net.Broadcast(frame)
+-			return
++			return frame
+ 		}
+ 	}
+ 	n.d.Log.Error("cannot encode own message", "event", "encode_failed", "node", n.cfg.Self, "err", err)
++	return nil
+ }
+ 
+ // commit is the commit path (C2): append, apply, drop the WAL, start H+1.
+@@ -510,6 +583,7 @@ func (n *Node) commit(d consensus.Decide) {
+ 		n.fail("app apply", err)
+ 		return
+ 	}
++	n.own = nil                           // retransmission A-04: the own proposals of the height end with it
+ 	n.pool.Commit(d.Block.Txs)            // mempool A-08: after step 3, before step 6
+ 	n.d.WAL.DropBelow(d.H + 1)            // step 4
+ 	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
+diff --git a/internal/node/node_test.go b/internal/node/node_test.go
+index 9b9d970..bb023c8 100644
+--- a/internal/node/node_test.go
++++ b/internal/node/node_test.go
+@@ -34,8 +34,11 @@ func validators(n int) types.ValidatorSet {
+ type recorder struct {
+ 	inputs  []consensus.Input
+ 	actions []consensus.Action // returned by the next Handle, then cleared
++	votes   []types.SignedVote // returned by KnownVotes (retransmission task, C-04 (b))
+ }
+ 
++func (r *recorder) KnownVotes() []types.SignedVote { return r.votes }
++
+ func (r *recorder) Handle(in consensus.Input) []consensus.Action {
+ 	r.inputs = append(r.inputs, in)
+ 	a := r.actions
+@@ -49,9 +52,17 @@ func (f *fakeNet) Send(types.ValidatorIndex, []byte) {}
+ func (f *fakeNet) Broadcast(fr []byte)               { f.frames = append(f.frames, fr) }
+ func (f *fakeNet) Reply(ConnID, []byte)              {}
+ 
+-type fakeTimers struct{ evs []TimerEvent }
++// fakeTimers records each scheduled event and its delay (the delay is for the
++// retransmission task, C-04 (b)). Ticks are in evs like other events.
++type fakeTimers struct {
++	evs    []TimerEvent
++	delays []time.Duration
++}
+ 
+-func (f *fakeTimers) After(_ time.Duration, ev TimerEvent) { f.evs = append(f.evs, ev) }
++func (f *fakeTimers) After(d time.Duration, ev TimerEvent) {
++	f.evs = append(f.evs, ev)
++	f.delays = append(f.delays, d)
++}
+ 
+ type fixedClock struct{}
+ 
+@@ -239,7 +250,8 @@ func TestTimeoutAndScheduleTimeout(t *testing.T) {
+ 	r.core.actions = []consensus.Action{consensus.ScheduleTimeout{H: 1, R: 0, Step: consensus.StepPropose, Delay: time.Second}}
+ 	r.n.Start()
+ 	want := ConsensusTimeout{In: consensus.TimeoutIn{H: 1, R: 0, Step: consensus.StepPropose}}
+-	if len(r.tm.evs) != 1 || r.tm.evs[0] != want {
++	// Start also schedules the first RetransmitTick (retransmission task, C-04 (a)).
++	if len(r.tm.evs) != 2 || r.tm.evs[0] != want || r.tm.evs[1] != (RetransmitTick{}) {
+ 		t.Fatalf("timers %+v", r.tm.evs)
+ 	}
+ 	r.n.OnTimer(r.tm.evs[0])
+diff --git a/internal/node/retransmit_split_test.go b/internal/node/retransmit_split_test.go
+new file mode 100644
+index 0000000..b4ba725
+--- /dev/null
++++ b/internal/node/retransmit_split_test.go
+@@ -0,0 +1,305 @@
++package node
++
++// AC-07 of task retransmission (R-08, RISK-24, RAT-80): the vote-conflicts
++// schedule at node level. Three real honest nodes 1, 2, 3 (real core, ingress,
++// kv-app, memory stores, retransmission) run on a deterministic test network
++// with test timers in virtual time. Validator 0 is Byzantine; it is
++// proposer(1, 0), and the test signs its frames.
++
++import (
++	"bytes"
++	"io"
++	"log/slog"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++type vtEvent struct {
++	at    time.Duration
++	seq   uint64
++	node  int
++	frame []byte // a delivery, if timer is nil
++	timer TimerEvent
++}
++
++// vtCluster is the deterministic test network and the virtual clock of the nodes 1..3.
++type vtCluster struct {
++	t       *testing.T
++	now     time.Duration
++	seq     uint64
++	evs     []vtEvent
++	nodes   [4]*Node
++	wals    [4]*wal.Mem
++	stores  [4]*chain.MemStore
++	sent    [4][][]byte
++	holding bool      // the frames of the honest nodes to node 1 are held
++	held    []vtEvent // in the order of their sending
++
++	w                 types.Block
++	ownPrevoteWChecks int // node 1 broadcasts its own prevote id(w): the number of checks
++	ownPrevoteWBad    int // ... and of them, KnownVotes() lacks one of the two prevotes of validator 0
++}
++
++type vtNet struct {
++	c    *vtCluster
++	self int
++}
++
++const vtLatency = time.Millisecond
++
++func (n vtNet) Send(to types.ValidatorIndex, f []byte) { n.c.enqueue(int(to), f) }
++func (n vtNet) Reply(ConnID, []byte)                   {}
++func (n vtNet) Broadcast(f []byte) {
++	c := n.c
++	c.sent[n.self] = append(c.sent[n.self], f)
++	if n.self == 1 {
++		c.checkOwnPrevoteW(f)
++	}
++	for to := 1; to <= 3; to++ { // validator 0 receives nothing: it is the test
++		if to != n.self {
++			c.enqueue(to, f)
++		}
++	}
++}
++
++type vtTimers struct {
++	c    *vtCluster
++	self int
++}
++
++func (t vtTimers) After(d time.Duration, ev TimerEvent) {
++	t.c.push(vtEvent{at: t.c.now + d, node: t.self, timer: ev})
++}
++
++func (c *vtCluster) push(e vtEvent) {
++	c.seq++
++	e.seq = c.seq
++	c.evs = append(c.evs, e)
++}
++
++// enqueue is a send of an honest node: a frame to node 1 is held while holding is set.
++func (c *vtCluster) enqueue(to int, f []byte) {
++	e := vtEvent{at: c.now + vtLatency, node: to, frame: f}
++	if to == 1 && c.holding {
++		c.held = append(c.held, e)
++		return
++	}
++	c.push(e)
++}
++
++// inject is a frame of the Byzantine validator 0 to the nodes in to.
++func (c *vtCluster) inject(f []byte, to ...int) {
++	for _, i := range to {
++		c.push(vtEvent{at: c.now + vtLatency, node: i, frame: f})
++	}
++}
++
++// release ends the hold; the held frames come first, in the order of sending.
++func (c *vtCluster) release() {
++	c.holding = false
++	for _, e := range c.held {
++		e.at = c.now + vtLatency
++		c.push(e)
++	}
++	c.held = nil
++}
++
++// run processes the events with a time up to until, in order of (time, sequence),
++// and stops early if stop() is true after an event.
++func (c *vtCluster) run(until time.Duration, stop func() bool) {
++	for {
++		best := -1
++		for i, e := range c.evs {
++			if e.at <= until && (best < 0 || e.at < c.evs[best].at || (e.at == c.evs[best].at && e.seq < c.evs[best].seq)) {
++				best = i
++			}
++		}
++		if best < 0 {
++			c.now = until
++			return
++		}
++		e := c.evs[best]
++		c.evs = append(c.evs[:best], c.evs[best+1:]...)
++		c.now = e.at
++		var err error
++		if e.timer != nil {
++			err = c.nodes[e.node].OnTimer(e.timer)
++		} else {
++			err = c.nodes[e.node].OnMessage(Unknown, 1, e.frame)
++		}
++		if err != nil {
++			c.t.Fatalf("node %d: %v", e.node, err)
++		}
++		if stop != nil && stop() {
++			return
++		}
++	}
++}
++
++// settle lets the frames that are in flight arrive (a few ms, far below any timer).
++func (c *vtCluster) settle() { c.run(c.now+20*time.Millisecond, nil) }
++
++func (c *vtCluster) checkOwnPrevoteW(f []byte) {
++	typ, body, err := types.DecodeFrame(f)
++	if err != nil || typ != types.FrameVote {
++		return
++	}
++	m, err := types.DecodeVote(body)
++	if err != nil || m.Vote.Vote.Validator != 1 || m.Vote.Vote.Kind != types.KindPrevote || m.Vote.Vote.Value != types.ValueOf(c.w.Hash()) {
++		return
++	}
++	var seenV, seenW bool
++	for _, sv := range c.nodes[1].core.KnownVotes() {
++		if v := sv.Vote; v.Validator == 0 && v.Round == 0 && v.Kind == types.KindPrevote {
++			seenW = seenW || v.Value == types.ValueOf(c.w.Hash())
++			seenV = seenV || v.Value != types.ValueOf(c.w.Hash())
++		}
++	}
++	c.ownPrevoteWChecks++
++	if !seenV || !seenW {
++		c.ownPrevoteWBad++
++	}
++}
++
++func newVTCluster(t *testing.T, w types.Block) *vtCluster {
++	t.Helper()
++	c := &vtCluster{t: t, holding: true, w: w}
++	vs := validators(4)
++	gen, err := types.GenesisHash(chainID, vs)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for i := 1; i <= 3; i++ {
++		c.wals[i], c.stores[i] = wal.NewMem(), chain.NewMemStore(gen)
++		c.nodes[i] = New(Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: vs, BufferRounds: BufferRounds,
++			RetransmitPeriod: 500 * time.Millisecond, // A-01
++			Consensus: consensus.Config{ // the sim values
++				ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
++				PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
++				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
++			}},
++			Deps{Net: vtNet{c, i}, Timers: vtTimers{c, i}, Clock: fixedClock{}, WAL: c.wals[i], Store: c.stores[i], App: app.NewKV(),
++				Signer: signer{key(i)}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
++	}
++	return c
++}
++
++// firstPrevoteOf0 is the value of the first stored prevote of validator 0, round 0, at a node.
++func firstPrevoteOf0(n *Node) (types.Value, bool) {
++	for _, sv := range n.core.KnownVotes() { // store order inside one (round, kind, validator)
++		if v := sv.Vote; v.Validator == 0 && v.Round == 0 && v.Kind == types.KindPrevote {
++			return v.Value, true
++		}
++	}
++	return types.Value{}, false
++}
++
++func TestRT_AC07_Risk24SplitDecidesAtNodeLevel(t *testing.T) {
++	gen, err := types.GenesisHash(chainID, validators(4))
++	if err != nil {
++		t.Fatal(err)
++	}
++	txs, state := kvTxs(nil, "split", "w") // a transaction that no honest pool holds
++	w := kvBlockOn(t, gen, types.Commit{}, 1, txs, state)
++	v := types.Hash{0xEE} // any hash that is not hash(w)
++	if v == w.Hash() {
++		t.Fatal("fixture: v = hash(w)")
++	}
++	idV, idW := types.ValueOf(v), types.ValueOf(w.Hash())
++	c := newVTCluster(t, w)
++	for i := 1; i <= 3; i++ {
++		if err := c.nodes[i].Start(); err != nil {
++			t.Fatal(err)
++		}
++	}
++
++	// (1) the prevote id(v) of round 0 to the nodes 1, 2, 3.
++	c.inject(vote(t, 0, types.KindPrevote, 1, 0, idV), 1, 2, 3)
++	c.settle()
++	for i := 1; i <= 3; i++ {
++		if got, ok := firstPrevoteOf0(c.nodes[i]); !ok || got != idV {
++			t.Fatalf("setup (1): the first stored prevote of validator 0 at node %d is %+v (found %v), want id(v)", i, got, ok)
++		}
++	}
++	// (2) the proposal w of round 0 to the nodes 2 and 3 only.
++	c.inject(proposalFrame(t, 0, types.Proposal{Height: 1, Round: 0, ValidRound: types.NoRound, Value: w.Hash(), Validator: 0}, w), 2, 3)
++	// (3) the frames between the nodes 2 and 3 arrive; the frames to node 1 are held.
++	c.settle()
++	if len(c.held) == 0 {
++		t.Fatal("setup (3): no frame to node 1 was held")
++	}
++	// (4) the prevote id(w) of round 0 to the nodes 2 and 3; nil precommits of round 0 to all.
++	c.inject(vote(t, 0, types.KindPrevote, 1, 0, idW), 2, 3)
++	c.inject(vote(t, 0, types.KindPrecommit, 1, 0, types.Value{}), 1, 2, 3)
++	c.settle()
++	for i := 2; i <= 3; i++ {
++		pc, err := (types.Vote{Kind: types.KindPrecommit, Height: 1, Round: 0, Value: idW, Validator: types.ValidatorIndex(i)}).SignBytes(chainID)
++		if err != nil {
++			t.Fatal(err)
++		}
++		var found bool
++		for _, in := range c.wals[i].Intents(1) {
++			if bytes.Equal(in.SignBytes, pc) {
++				found = true
++				if in.Snap.LockedRound != 0 || in.Snap.LockedBlock == nil || in.Snap.LockedBlock.Hash() != w.Hash() {
++					t.Errorf("setup (4): the precommit intent of node %d has LockedRound %d, LockedBlock %v", i, in.Snap.LockedRound, in.Snap.LockedBlock != nil)
++				}
++			}
++		}
++		if !found {
++			t.Fatalf("setup (4): node %d persisted no precommit of w", i)
++		}
++	}
++	// (5) validator 0 is silent; the held frames arrive first, then all frames of honest nodes.
++	c.release()
++	decided := func() bool {
++		for i := 1; i <= 3; i++ {
++			if c.nodes[i].Height() < 1 {
++				return false
++			}
++		}
++		return true
++	}
++	c.run(3*time.Minute, decided) // round 8 ends before 90 s of virtual time
++	if !decided() {
++		t.Fatalf("no decision at all three honest nodes in %v of virtual time", c.now)
++	}
++
++	// Setup check: node 1's proposal of round 1 is not w.
++	var u int
++	for _, f := range c.sent[1] {
++		if typ, body, _ := types.DecodeFrame(f); typ == types.FrameProposal {
++			if m, err := types.DecodeProposal(body); err == nil && m.Proposal.Proposal.Round == 1 {
++				u++
++				if m.Proposal.Proposal.Value == idW.Hash {
++					t.Error("setup: node 1 proposed w in round 1")
++				}
++			}
++		}
++	}
++	if u == 0 {
++		t.Error("setup: node 1 did not propose in round 1")
++	}
++	// The result: the same block w, in a round r, 2 <= r <= 8.
++	for i := 1; i <= 3; i++ {
++		b, cm, ok := c.stores[i].Load(1)
++		if !ok || b.Hash() != w.Hash() {
++			t.Errorf("node %d committed %x (found %v), want w", i, b.Hash(), ok)
++		}
++		if cm.Round < 2 || cm.Round > 8 {
++			t.Errorf("node %d decided in round %d, want 2 <= r <= 8", i, cm.Round)
++		}
++	}
++	if c.ownPrevoteWChecks == 0 {
++		t.Error("node 1 never broadcast its own prevote id(w)")
++	}
++	if c.ownPrevoteWBad != 0 {
++		t.Errorf("node 1 broadcast its prevote id(w) %d times without both prevotes of validator 0 in KnownVotes()", c.ownPrevoteWBad)
++	}
++}
+diff --git a/internal/node/retransmit_test.go b/internal/node/retransmit_test.go
+new file mode 100644
+index 0000000..6986681
+--- /dev/null
++++ b/internal/node/retransmit_test.go
+@@ -0,0 +1,311 @@
++package node
++
++// Tests of task retransmission (F-22, C2 Retransmission): AC-01 .. AC-04.
++// AC-07 is in retransmit_split_test.go.
++
++import (
++	"bytes"
++	"reflect"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// signedVote signs a vote of validator v with its test key.
++func signedVote(t testing.TB, v int, kind types.Kind, h types.Height, round types.Round, val types.Value) types.SignedVote {
++	t.Helper()
++	sv, err := types.SignVote(key(v), chainID, types.Vote{Kind: kind, Height: h, Round: round, Value: val, Validator: types.ValidatorIndex(v)})
++	if err != nil {
++		t.Fatal(err)
++	}
++	return sv
++}
++
++func voteFrameOf(t testing.TB, sv types.SignedVote) []byte {
++	t.Helper()
++	body, err := types.VoteMsg{ChainID: chainID, Vote: sv}.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	f, err := types.EncodeFrame(types.FrameVote, body)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return f
++}
++
++// tick delivers one RetransmitTick and returns the frames that it broadcast.
++func tick(t testing.TB, n *Node, net *fakeNet) [][]byte {
++	t.Helper()
++	before := len(net.frames)
++	if err := n.OnTimer(RetransmitTick{}); err != nil {
++		t.Fatal(err)
++	}
++	return append([][]byte(nil), net.frames[before:]...)
++}
++
++// AC-01 (R-01, R-02): a tick sends the own proposals in ascending round order,
++// byte-equal to their first broadcast, then each vote of KnownVotes() in order.
++func TestRT_AC01_TickSendsOwnProposalsThenKnownVotes(t *testing.T) {
++	r := newRig(t, nil)
++	b0, b1 := blk(1, 1), blk(1, 2)
++	p0 := types.Proposal{Height: 1, Round: 0, ValidRound: types.NoRound, Value: b0.Hash(), Validator: 1}
++	p1 := types.Proposal{Height: 1, Round: 1, ValidRound: types.NoRound, Value: b1.Hash(), Validator: 1}
++	own := types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: types.ValueOf(b0.Hash()), Validator: 1}
++	r.core.votes = []types.SignedVote{
++		signedVote(t, 0, types.KindPrevote, 1, 0, types.ValueOf(b0.Hash())),
++		signedVote(t, 1, types.KindPrevote, 1, 0, types.ValueOf(b0.Hash())),
++		signedVote(t, 2, types.KindPrecommit, 1, 0, types.Value{}),
++	}
++	// The proposal of round 1 comes first in the action list: the tick must still
++	// order by round.
++	r.core.actions = []consensus.Action{
++		consensus.SendProposal{Proposal: p1, Block: b1, Snap: consensus.Snapshot{H: 1, R: 1}},
++		consensus.SendProposal{Proposal: p0, Block: b0, Snap: consensus.Snapshot{H: 1}},
++		consensus.SendVote{Vote: own, Snap: consensus.Snapshot{H: 1}},
++	}
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	if len(r.net.frames) != 3 {
++		t.Fatalf("first broadcasts: %d frames, want 3", len(r.net.frames))
++	}
++	first1, first0 := r.net.frames[0], r.net.frames[1] // round 1, round 0 in action order
++	got := tick(t, r.n, r.net)
++	if len(got) != 5 {
++		t.Fatalf("tick sent %d frames, want 2 proposals and 3 votes", len(got))
++	}
++	if !bytes.Equal(got[0], first0) || !bytes.Equal(got[1], first1) {
++		t.Errorf("proposal frames: not byte-equal to the first broadcast, in round order 0, 1")
++	}
++	for i, sv := range r.core.votes {
++		if !bytes.Equal(got[2+i], voteFrameOf(t, sv)) {
++			t.Errorf("vote frame %d: is not the vote %d of KnownVotes()", i, i)
++		}
++	}
++	// A second tick sends the same frames.
++	if again := tick(t, r.n, r.net); !reflect.DeepEqual(again, got) {
++		t.Errorf("second tick differs from the first")
++	}
++}
++
++// AC-02 (R-01, A-02): the first tick is scheduled by Start after P, each tick
++// schedules the next after P (also after a height change), P <= 0 gives 500 ms,
++// and after a fail-stop a tick sends and schedules nothing.
++func TestRT_AC02_TickScheduling(t *testing.T) {
++	const p = 200 * time.Millisecond
++	t.Run("a: P set", func(t *testing.T) {
++		r := newRig(t, &failingWAL{})
++		r.n.cfg.RetransmitPeriod = p
++		r.core.votes = []types.SignedVote{signedVote(t, 2, types.KindPrevote, 1, 0, types.Value{})}
++		if err := r.n.Start(); err != nil {
++			t.Fatal(err)
++		}
++		if len(r.tm.evs) != 1 || r.tm.evs[0] != (RetransmitTick{}) || r.tm.delays[0] != p {
++			t.Fatalf("Start scheduled %+v %v, want one tick after %v", r.tm.evs, r.tm.delays, p)
++		}
++		for i := 1; i <= 3; i++ {
++			if i == 2 { // the height changes between the ticks
++				b1 := blk(1, 0)
++				if err := r.store.Append(b1, types.Commit{Height: 1}); err != nil {
++					t.Fatal(err)
++				}
++			}
++			if got := tick(t, r.n, r.net); len(got) != 1 {
++				t.Fatalf("tick %d sent %d frames, want the 1 known vote", i, len(got))
++			}
++			if len(r.tm.evs) != 1+i || r.tm.evs[i] != (RetransmitTick{}) || r.tm.delays[i] != p {
++				t.Fatalf("tick %d: scheduled %+v %v", i, r.tm.evs, r.tm.delays)
++			}
++		}
++		// A fail-stop: the WAL of this rig fails at the first signed intent.
++		r.core.actions = []consensus.Action{consensus.SendVote{
++			Vote: types.Vote{Kind: types.KindPrevote, Height: 2, Value: types.Value{}, Validator: 1}, Snap: consensus.Snapshot{H: 2}}}
++		if err := r.n.OnTimer(ConsensusTimeout{}); err == nil || r.n.Err() == nil {
++			t.Fatalf("no fail-stop: %v", err)
++		}
++		frames, timers := len(r.net.frames), len(r.tm.evs)
++		if err := r.n.OnTimer(RetransmitTick{}); err == nil {
++			t.Error("tick after the fail-stop gave no error")
++		}
++		if len(r.net.frames) != frames || len(r.tm.evs) != timers {
++			t.Errorf("tick after the fail-stop sent %d frames and set %d timers", len(r.net.frames)-frames, len(r.tm.evs)-timers)
++		}
++	})
++	for _, p := range []time.Duration{0, -time.Second} {
++		r := newRig(t, nil)
++		r.n.cfg.RetransmitPeriod = p
++		if err := r.n.Start(); err != nil {
++			t.Fatal(err)
++		}
++		if len(r.tm.evs) != 1 || r.tm.evs[0] != (RetransmitTick{}) || r.tm.delays[0] != 500*time.Millisecond {
++			t.Errorf("b: P = %v: Start scheduled %+v %v, want one tick after 500 ms", p, r.tm.evs, r.tm.delays)
++		}
++		tick(t, r.n, r.net)
++		if len(r.tm.evs) != 2 || r.tm.delays[1] != 500*time.Millisecond {
++			t.Errorf("b: P = %v: the next tick is %v", p, r.tm.delays)
++		}
++	}
++}
++
++// decoded returns the proposals and the votes in the frames, in order of the frames.
++func decoded(t testing.TB, frames [][]byte) (props []types.ProposalMsg, votes []types.VoteMsg) {
++	t.Helper()
++	for _, f := range frames {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil {
++			t.Fatal(err)
++		}
++		switch typ {
++		case types.FrameProposal:
++			m, err := types.DecodeProposal(body)
++			if err != nil {
++				t.Fatal(err)
++			}
++			props = append(props, m)
++		case types.FrameVote:
++			m, err := types.DecodeVote(body)
++			if err != nil {
++				t.Fatal(err)
++			}
++			votes = append(votes, m)
++		default:
++			t.Fatalf("unexpected frame type %v in a tick", typ)
++		}
++	}
++	return props, votes
++}
++
++// AC-03 (R-03, T-09): the node does not relay a proposal of another validator,
++// a vote of a round above its own round, or a vote of the next height.
++func TestRT_AC03_NoRelayOfForeignProposalOrOutOfRangeVotes(t *testing.T) {
++	tc := buildChain(t, 1)
++	r := newRealRig(t, 1, 2) // validator 1 is not the proposer of round 0 (that is validator 0)
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	v := types.ValueOf(tc.hash(1))
++	r.send(t, prop(t, 0, 0, tc.blocks[0]))            // (a) a valid proposal of validator 0
++	r.send(t, vote(t, 2, types.KindPrevote, 1, 0, v)) // a vote of the own round, to see a non-empty set
++	r.send(t, vote(t, 2, types.KindPrevote, 1, 5, v)) // (b) a prevote of round 5 > own round 0
++	r.send(t, vote(t, 2, types.KindPrevote, 2, 0, v)) // (c) a prevote of height 2 (h+1 buffer)
++	if len(r.n.future) != 1 {
++		t.Fatalf("fixture: %d buffered messages, want 1", len(r.n.future))
++	}
++	want := r.rec.inner.KnownVotes()
++	for _, sv := range want {
++		if sv.Vote.Round > 0 || sv.Vote.Height != 1 {
++			t.Fatalf("fixture: KnownVotes() holds %+v", sv.Vote)
++		}
++	}
++	if len(want) < 2 { // the own prevote and the prevote of validator 2
++		t.Fatalf("fixture: KnownVotes() has %d votes", len(want))
++	}
++	got := tick(t, r.n, r.net)
++	props, votes := decoded(t, got)
++	if len(props) != 0 {
++		t.Errorf("the tick relayed %d proposals", len(props))
++	}
++	if len(votes) != len(want) {
++		t.Fatalf("the tick sent %d votes, KnownVotes() has %d", len(votes), len(want))
++	}
++	for i, m := range votes {
++		if !reflect.DeepEqual(m.Vote, want[i]) {
++			t.Errorf("vote %d of the tick is not vote %d of KnownVotes()", i, i)
++		}
++		if m.Vote.Vote.Round == 5 || m.Vote.Vote.Height == 2 {
++			t.Errorf("the tick sent a vote of round %d height %d", m.Vote.Vote.Round, m.Vote.Vote.Height)
++		}
++	}
++}
++
++// AC-04 (a) (R-02, C2 commit path step 6): after the commit of height h the tick
++// sends no own proposal of h, and the votes are exactly KnownVotes().
++func TestRT_AC04a_NoOwnProposalAfterCommit(t *testing.T) {
++	tc := buildChain(t, 1)
++	r := newRealRig(t, 0, 2) // validator 0 proposes at height 1, round 0
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	pre := tick(t, r.n, r.net)
++	if props, _ := decoded(t, pre); len(props) != 1 {
++		t.Fatalf("fixture: the tick before the commit sent %d proposals, want the own proposal", len(props))
++	}
++	for _, f := range firstHeightFrames(t, tc) {
++		r.send(t, f)
++	}
++	if r.n.Height() != 1 {
++		t.Fatalf("height %d, want 1", r.n.Height())
++	}
++	r.send(t, vote(t, 2, types.KindPrevote, 2, 0, types.Value{}))
++	want := r.rec.inner.KnownVotes()
++	if len(want) == 0 {
++		t.Fatal("fixture: KnownVotes() is empty at height 2")
++	}
++	props, votes := decoded(t, tick(t, r.n, r.net))
++	if len(props) != 0 {
++		t.Errorf("the tick after the commit sent %d own proposals of height 1", len(props))
++	}
++	if len(votes) != len(want) {
++		t.Fatalf("the tick sent %d votes, KnownVotes() has %d", len(votes), len(want))
++	}
++	for i, m := range votes {
++		if !reflect.DeepEqual(m.Vote, want[i]) {
++			t.Errorf("vote %d is not vote %d of KnownVotes()", i, i)
++		}
++	}
++}
++
++// AC-04 (b) (R-04, T-04): a duplicate vote or proposal gives no action and no
++// state change, and the next input gives the same actions as on a twin node.
++func TestRT_AC04b_DuplicatesGiveNoAction(t *testing.T) {
++	tc := buildChain(t, 1)
++	v := types.ValueOf(tc.hash(1))
++	frames := [][]byte{prop(t, 0, 0, tc.blocks[0]), vote(t, 2, types.KindPrevote, 1, 0, v)}
++	build := func() *rrig {
++		r := newRealRig(t, 1, 2)
++		if err := r.n.Start(); err != nil {
++			t.Fatal(err)
++		}
++		for _, f := range frames {
++			r.send(t, f)
++		}
++		return r
++	}
++	r, twin := build(), build()
++	w := r.n.d.WAL.(*wal.Mem)
++	intents, sent, timers := len(w.Intents(1)), len(r.net.frames), len(r.tm.evs)
++	known := r.rec.inner.KnownVotes()
++	calls := len(r.rec.calls)
++	for i := 0; i < 3; i++ {
++		for _, f := range frames {
++			r.send(t, f)
++		}
++	}
++	for _, c := range r.rec.calls[calls:] {
++		if len(c.Out) != 0 {
++			t.Errorf("a duplicate gave the actions %+v", c.Out)
++		}
++	}
++	if len(w.Intents(1)) != intents || len(r.net.frames) != sent || len(r.tm.evs) != timers {
++		t.Errorf("a duplicate gave %d intents, %d frames, %d timers",
++			len(w.Intents(1))-intents, len(r.net.frames)-sent, len(r.tm.evs)-timers)
++	}
++	if !reflect.DeepEqual(r.rec.inner.KnownVotes(), known) {
++		t.Error("KnownVotes() changed")
++	}
++	next := ConsensusTimeout{In: consensus.TimeoutIn{H: 1, R: 0, Step: consensus.StepPrevote}}
++	if err := r.n.OnTimer(next); err != nil {
++		t.Fatal(err)
++	}
++	if err := twin.n.OnTimer(next); err != nil {
++		t.Fatal(err)
++	}
++	a, b := r.rec.calls[len(r.rec.calls)-1], twin.rec.calls[len(twin.rec.calls)-1]
++	if !reflect.DeepEqual(a.Out, b.Out) {
++		t.Errorf("next input: actions %+v, twin %+v", a.Out, b.Out)
++	}
++}
+diff --git a/internal/runtime/retransmit_test.go b/internal/runtime/retransmit_test.go
+new file mode 100644
+index 0000000..07648a9
+--- /dev/null
++++ b/internal/runtime/retransmit_test.go
+@@ -0,0 +1,114 @@
++package runtime
++
++import (
++	"net"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// spyPeer is a test-only stand-in for validator 3: it accepts the connections of
++// the real nodes, reads their Hello frame, and counts the vote and proposal
++// frames that arrive on each connection. It sends nothing.
++type spyPeer struct {
++	ln   net.Listener
++	mu   sync.Mutex
++	conn int
++	seen map[string]int // connection number + frame bytes -> count
++	dups int            // frames that arrived a second time on one connection
++}
++
++func newSpyPeer(t *testing.T) *spyPeer {
++	s := &spyPeer{ln: listen(t, "127.0.0.1:0"), seen: map[string]int{}}
++	go func() {
++		for {
++			c, err := s.ln.Accept()
++			if err != nil {
++				return
++			}
++			s.mu.Lock()
++			s.conn++
++			id := s.conn
++			s.mu.Unlock()
++			go s.read(c, id)
++		}
++	}()
++	t.Cleanup(func() { s.ln.Close() })
++	return s
++}
++
++func (s *spyPeer) read(c net.Conn, id int) {
++	defer c.Close()
++	if typ, _, err := types.ReadFrame(c); err != nil || typ != types.FrameHello {
++		return
++	}
++	for {
++		typ, body, err := types.ReadFrame(c)
++		if err != nil {
++			return
++		}
++		if typ != types.FrameVote && typ != types.FrameProposal {
++			continue
++		}
++		f, err := types.EncodeFrame(typ, body)
++		if err != nil {
++			return
++		}
++		key := string([]byte{byte(id)}) + string(f)
++		s.mu.Lock()
++		s.seen[key]++
++		if s.seen[key] == 2 {
++			s.dups++
++		}
++		s.mu.Unlock()
++	}
++}
++
++func (s *spyPeer) duplicates() int {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return s.dups
++}
++
++// AC-08 (R-01, F-22, ADR-0002): the real runtime delivers the RetransmitTick to
++// the node. Nodes 0, 1, 2 run on real TCP; validator 3 is a spy that only reads.
++// The block interval (1.2 s, more than 2 P) keeps each height open for 2 P or
++// more, so a peer gets the same signed vote or proposal frame two or more times
++// on one connection while the height does not change.
++func TestRT_AC08_RuntimeRetransmitsOverTCP(t *testing.T) {
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := 0; i < nodes-1; i++ {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	spy := newSpyPeer(t)
++	addrs[3] = spy.ln.Addr().String()
++	c := newCluster(t, addrs)
++	c.interval = 1200 * time.Millisecond
++	for i := 0; i < nodes-1; i++ {
++		c.start(i, lns[i], nil)
++	}
++	var heightAtDup uint64
++	c.waitFor("a frame that a peer got two times", func() bool {
++		if spy.duplicates() == 0 {
++			return false
++		}
++		heightAtDup = c.nodes[0].rt.Diag().Height
++		return true
++	})
++	// The honest nodes go on: three of four validators are a quorum.
++	c.waitFor("height 2 at the nodes 0, 1, 2", func() bool {
++		for i := 0; i < nodes-1; i++ {
++			if c.nodes[i].rt.Diag().Height < 2 {
++				return false
++			}
++		}
++		return true
++	})
++	if d := spy.duplicates(); d == 0 {
++		t.Fatalf("no duplicate frame; height at the first duplicate %d", heightAtDup)
++	}
++}
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index d6824de..9621ecf 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -3,10 +3,14 @@
+ // Every input reaches the node through the loop: received frames, timer
+ // events. The API reads a snapshot that the loop publishes.
+ //
+-// Start barrier (RAT-10, task constraint C-02): the walking skeleton has no
+-// retransmission and no block sync, so a frame sent before a peer is connected
+-// is lost for good. The loop therefore calls node.Start only after the
+-// outbound connection to every peer has been up once. Frames that arrive
++// Retransmission (F-22): the node schedules its own RetransmitTick through the
++// timers port (period 500 ms, node.Config.RetransmitPeriod unset), and the loop
++// delivers it like any timer event. There is no switch to turn it off.
++//
++// Start barrier (RAT-10, task constraint C-02): there is no block sync, so a
++// frame sent before a peer is connected is lost until a tick sends it again.
++// The loop therefore calls node.Start only after the outbound connection to
++// every peer has been up once. Frames that arrive
+ // earlier wait in the transport inbox, which the loop does not read before
+ // the start. The tcp-transport task removes the barrier or keeps it as an option.
+ package runtime
+diff --git a/internal/sim/forkcheck_test.go b/internal/sim/forkcheck_test.go
+new file mode 100644
+index 0000000..bdcf08c
+--- /dev/null
++++ b/internal/sim/forkcheck_test.go
+@@ -0,0 +1,26 @@
++package sim
++
++import "testing"
++
++// TestRT_C05_TwoRestartForkCheck is the fork check of task retransmission C-05
++// (RISK-29). The sim checks Agreement only when all nodes reach the target, so a
++// run that ends with liveness is not checked for a fork. This test runs the
++// allFaults() configuration (nodes 2 and 3 crash and restart) on fixedSeeds and
++// on seeds 100..111, and after each run with any result it checks the stores
++// with the prefix check of agree: each height that two nodes commit has one
++// block hash. It logs the result of each seed.
++func TestRT_C05_TwoRestartForkCheck(t *testing.T) {
++	seeds := append([]uint64(nil), fixedSeeds...)
++	for s := uint64(100); s <= 111; s++ {
++		seeds = append(seeds, s)
++	}
++	for _, seed := range seeds {
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: allFaults()}, nil)
++		if s == nil {
++			t.Fatalf("seed %d: no run: %s: %s", seed, res.Failure, res.Detail)
++		}
++		before := t.Failed()
++		agree(t, s)
++		t.Logf("C05 seed=%d failure=%q heights=%v events=%d fork=%v", seed, res.Failure, res.Heights, res.Events, t.Failed() && !before)
++	}
++}
+diff --git a/internal/sim/retransmit_test.go b/internal/sim/retransmit_test.go
+new file mode 100644
+index 0000000..2acd7ef
+--- /dev/null
++++ b/internal/sim/retransmit_test.go
+@@ -0,0 +1,73 @@
++package sim
++
++// Tests of task retransmission (F-22): AC-05 and AC-06, eventual delivery after
++// GST and after a partition heal, with the non-vacuity runs (retransmission off).
++
++import (
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// retransmitRun runs one seed and gives the result, the sim and the time of the
++// first commit (-1: none).
++func retransmitRun(seed uint64, target types.Height, f Faults, off bool) (*sim, Result, time.Duration) {
++	var clock lastAt
++	first := time.Duration(-1)
++	cfg := Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: target, Faults: f, noRetransmit: off,
++		Observer: clock.observe}
++	s, res := runSim(cfg, func(kind byte, _ int, _ []byte) {
++		if kind == recDecide && first < 0 {
++			first = clock.at
++		}
++	})
++	return s, res, first
++}
++
++// checkRetransmit runs the scenario of AC-05 or AC-06 for each fixed seed: (a)
++// with retransmission, twice (equal digests and event counts), (b) with it off.
++func checkRetransmit(t *testing.T, target types.Height, f Faults, notBefore time.Duration) {
++	t.Helper()
++	for _, seed := range fixedSeeds {
++		s, res, first := retransmitRun(seed, target, f, false)
++		if res.Failure != "" {
++			t.Errorf("seed %d: with retransmission: %s: %s", seed, res.Failure, res.Detail)
++			continue
++		}
++		for i, h := range res.Heights {
++			if h < target {
++				t.Errorf("seed %d: node %d at height %d, want %d", seed, i, h, target)
++			}
++		}
++		if first < notBefore {
++			t.Errorf("seed %d: a node commits at %v, before %v", seed, first, notBefore)
++		}
++		agree(t, s)
++		_, again, _ := retransmitRun(seed, target, f, false)
++		if again.Digest != res.Digest || again.Events != res.Events {
++			t.Errorf("seed %d: two runs differ (events %d and %d)", seed, res.Events, again.Events)
++		}
++		s, off, _ := retransmitRun(seed, target, f, true)
++		if off.Failure != InvLiveness {
++			t.Errorf("seed %d: with retransmission off: result %q, want liveness (non-vacuity)", seed, off.Failure)
++		}
++		if s != nil {
++			agree(t, s)
++		}
++	}
++}
++
++// AC-05 (R-05, R-07, R-09): each message before GST is lost; after GST the
++// retransmission carries the votes, and all nodes reach height 5.
++func TestRT_AC05_EventualDeliveryAfterGST(t *testing.T) {
++	f := Faults{HasGST: true, GST: 3 * time.Second, Delta: 20 * ms, PreLoss: 1, PostLoss: 0, TimeLimit: 30 * time.Second}
++	checkRetransmit(t, 5, f, f.GST)
++}
++
++// AC-06 (R-05, R-07; S-F5): a 2 + 2 partition until 5 s, then the heal.
++func TestRT_AC06_ProgressAfterPartitionHeal(t *testing.T) {
++	f := Faults{HasGST: true, GST: 5 * time.Second, Delta: 20 * ms, TimeLimit: 30 * time.Second,
++		Partitions: []Partition{{Groups: halves, Start: 0, End: 5 * time.Second}}}
++	checkRetransmit(t, 3, f, f.GST)
++}
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index f728f76..73e24ad 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -106,6 +106,11 @@ type Config struct {
+ 	// onNew is a hook for in-package tests: it gets the sim before the first
+ 	// event, so an Observer or a record callback can read the applications.
+ 	onNew func(*sim)
++
++	// noRetransmit is a test option (retransmission A-03): the sim does not
++	// deliver a node.RetransmitTick to the node, so retransmission is off. It is
++	// not part of the product: the node, the runtime and cmd/* have no such switch.
++	noRetransmit bool
+ }
+ 
+ // ClientTx is one client transaction of a workload: the sim calls SubmitTx of
+@@ -215,6 +220,8 @@ type sim struct {
+ 	// It is nil by default and only an in-package test sets it (runSimHook). It changes
+ 	// no event, no digest and no output.
+ 	onIntent func(node int, in wal.Intent)
++	// noRetransmit: see Config.noRetransmit.
++	noRetransmit bool
+ }
+ 
+ // hookWAL gives each persisted intent to the test hook, then persists it.
+@@ -284,7 +291,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 	}
+ 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
+ 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
+-		work: slices.Clone(cfg.Workload)}
++		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit}
+ 	if cfg.onNew != nil {
+ 		cfg.onNew(s)
+ 	}
+@@ -350,6 +357,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
+ 				continue
+ 			}
++			if _, tick := e.timer.(node.RetransmitTick); tick && s.noRetransmit {
++				continue // test option: retransmission off
++			}
+ 			s.observe(Observation{Kind: ObsFire, At: s.now, Node: e.node, Timer: e.timer})
+ 			s.recordTimerFire(e.node, e.timer)
+ 			err = s.nodes[e.node].OnTimer(e.timer)

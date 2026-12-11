@@ -1,0 +1,13 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 712523d..a93f0d2 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -276,7 +276,7 @@ func (n *Node) OnTimer(ev TimerEvent) error {
+ // KnownVotes() in its order (retransmission A-08). It does not relay the
+ // proposals of other validators, and it writes no log line (A-05).
+ func (n *Node) retransmit() {
+-	for _, p := range n.own {
++	for _, p := range n.own[max(0, len(n.own)-1):] {
+ 		n.d.Net.Broadcast(p.frame)
+ 	}
+ 	for _, sv := range n.core.KnownVotes() {

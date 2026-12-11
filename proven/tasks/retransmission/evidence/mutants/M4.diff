@@ -1,0 +1,14 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 712523d..874b808 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -280,6 +280,9 @@ func (n *Node) retransmit() {
+ 		n.d.Net.Broadcast(p.frame)
+ 	}
+ 	for _, sv := range n.core.KnownVotes() {
++		if sv.Vote.Validator != n.cfg.Self {
++			continue
++		}
+ 		n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: sv})
+ 	}
+ }

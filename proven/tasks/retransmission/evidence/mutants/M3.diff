@@ -1,0 +1,14 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 712523d..41d2bb9 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -402,6 +402,9 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
+ 		n.syncSeen++
+ 		return nil, false
+ 	}
++	if pi, ok := in.(consensus.ProposalIn); ok {
++		n.keepOwn(ownProposal{round: pi.Proposal.Proposal.Round, frame: frame})
++	}
+ 	return in, true // step 4
+ }
+ 

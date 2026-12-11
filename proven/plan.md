@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-11, retransmission issue session (ready)
+Last updated: 2026-12-12, retransmission delivery session (done)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -19,7 +19,7 @@ Parked by: `OQ-` IDs, or `-`.
 | kv-app | M3 | F-07; S-05 | chain-commit | done | - |
 | mempool | M3 | F-08; S-05 | kv-app | done | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | done | - |
-| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | ready | - |
+| retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | done | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | planned | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | planned | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | planned | - |
@@ -57,6 +57,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Record the C1 r17 deviation: a conflicting vote without f+1 other supporters is refused (Algorithm 1 counts all messages); liveness argument in vote-conflicts design-note §5 | vote-conflicts (design-note §6) | spec-map | F-19; C1 r17; RAT-80 |
 
 ## Change history
+- 2026-12-12 — retransmission `done` (candidate da81dd6; review rounds 1 and 2 PASS; full regression pass); carried check vote-conflicts → retransmission (RAT-80 (1)) done by AC-07; RISK-24 closed. No sequence or dependency change.
 - 2026-12-11 — retransmission `ready` (goal r5, issued under the mandate; contract review round 4 PASS; RAT-81..RAT-88); it takes the carried check vote-conflicts → retransmission (RAT-80 (1)) as R-08 / AC-07; no new carried check; no sequence or dependency change.
 - 2026-12-11 — vote-conflicts `ready` (goal r3, issued under the mandate; design review PASS; contract review round 2 PASS; C1 r17 per Q-089; RAT-70..RAT-80); carried checks vote-conflicts → retransmission, byzantine-nodes, spec-map (RAT-80); no sequence or dependency change.
 - 2026-12-11 — mempool `done` (candidate f7f91f3, code review round 2 PASS, full regression pass); carried check mempool → client-api (protect consensus frames from a `Tx` burst, RISK-28, RAT-69); no sequence or dependency change.

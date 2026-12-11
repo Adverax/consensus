@@ -34,7 +34,10 @@ func validators(n int) types.ValidatorSet {
 type recorder struct {
 	inputs  []consensus.Input
 	actions []consensus.Action // returned by the next Handle, then cleared
+	votes   []types.SignedVote // returned by KnownVotes (retransmission task, C-04 (b))
 }
+
+func (r *recorder) KnownVotes() []types.SignedVote { return r.votes }
 
 func (r *recorder) Handle(in consensus.Input) []consensus.Action {
 	r.inputs = append(r.inputs, in)
@@ -49,9 +52,17 @@ func (f *fakeNet) Send(types.ValidatorIndex, []byte) {}
 func (f *fakeNet) Broadcast(fr []byte)               { f.frames = append(f.frames, fr) }
 func (f *fakeNet) Reply(ConnID, []byte)              {}
 
-type fakeTimers struct{ evs []TimerEvent }
+// fakeTimers records each scheduled event and its delay (the delay is for the
+// retransmission task, C-04 (b)). Ticks are in evs like other events.
+type fakeTimers struct {
+	evs    []TimerEvent
+	delays []time.Duration
+}
 
-func (f *fakeTimers) After(_ time.Duration, ev TimerEvent) { f.evs = append(f.evs, ev) }
+func (f *fakeTimers) After(d time.Duration, ev TimerEvent) {
+	f.evs = append(f.evs, ev)
+	f.delays = append(f.delays, d)
+}
 
 type fixedClock struct{}
 
@@ -239,7 +250,8 @@ func TestTimeoutAndScheduleTimeout(t *testing.T) {
 	r.core.actions = []consensus.Action{consensus.ScheduleTimeout{H: 1, R: 0, Step: consensus.StepPropose, Delay: time.Second}}
 	r.n.Start()
 	want := ConsensusTimeout{In: consensus.TimeoutIn{H: 1, R: 0, Step: consensus.StepPropose}}
-	if len(r.tm.evs) != 1 || r.tm.evs[0] != want {
+	// Start also schedules the first RetransmitTick (retransmission task, C-04 (a)).
+	if len(r.tm.evs) != 2 || r.tm.evs[0] != want || r.tm.evs[1] != (RetransmitTick{}) {
 		t.Fatalf("timers %+v", r.tm.evs)
 	}
 	r.n.OnTimer(r.tm.evs[0])

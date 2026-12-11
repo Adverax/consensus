@@ -1,0 +1,16 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 712523d..4a01d64 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -282,6 +282,11 @@ func (n *Node) retransmit() {
+ 	for _, sv := range n.core.KnownVotes() {
+ 		n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: sv})
+ 	}
++	for _, in := range n.future {
++		if v, ok := in.(consensus.VoteIn); ok {
++			n.broadcast(types.FrameVote, types.VoteMsg{ChainID: n.cfg.ChainID, Vote: v.Vote})
++		}
++	}
+ }
+ 
+ // SubmitTx adds a transaction that a client sent (task mempool) and broadcasts

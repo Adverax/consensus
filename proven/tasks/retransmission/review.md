@@ -58,3 +58,28 @@ Reviewer: new `proven:reviewer` (Opus), 2026-12-11, read-only. Round-3 items RT-
 Result: contract `ready` under the issue rule (r5 = r4 plus the round 4 minor remedies only).
 
 Traceability, scope and assumptions (round 1 result): each R and AC cites a clause that says what is claimed (except RT-C-08); no hidden product requirement; A-01..A-07 each give alternatives and a reason, pick the more reversible option, and change no frozen contract (A-01 keeps P out of genesis, C9).
+
+## Code review (delivery)
+
+### Round 1 — candidate a254fe2 (tree 6de2ddd) — PASS
+Reviewer: new `proven:reviewer` (Opus; model pending (driver)). Inputs: goal r5, `review-package/` (diff, paths, identity), contracts.md r17 (unchanged blob 67a48fb), ADR-0002, ADR-0003, ADR-0007 r4, threat model T-04, T-09, vote-conflicts design-note §5, evidence (BASE*, C.*, REG.* on 79d06cb = code a254fe2). Verdict PASS: 0 blocker, 0 major, 3 minor, 5 notes. Minimality: the diff stays in the contract scope, except RT-R1-05.
+
+| ID | Severity | Ref | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|
+| RT-R1-01 | minor | R-01, AC-02 (a) | `retransmit_test.go:110-115` changes the height with a direct store append; no test counts scheduled ticks across a real commit. A mutant that adds a second `scheduleTick` in `commit` is not detected. | In AC-04 (a) assert exactly one pending `RetransmitTick` after the real commit; run that mutant once. | fix (round 2) |
+| RT-R1-02 | minor | R-06, RISK-12, RISK-23 | Quick and full mode reach the target before 500 ms, so no tick fires there; event totals equal at base and candidate. `internal/sim` race time 77.8 s → 173.1 s from existing time-limited tests. | Record on RISK-12 and RISK-23; the coordinator decides the sim P. | accepted: AC-09 passes as written; A-01 lets the sim P rise only when AC-09 fails; P stays 500 ms. Evidence recorded on RISK-12, RISK-23. |
+| RT-R1-03 | minor | C-05 evidence | `BASE.c05` is not in `evidence.json` (the coordinator dropped it: it ran on the patched tree, not on the base); the log has no command, commit or test-file hash. | Record the command, the base commit and the hash of the applied test file. | fix (round 2: base run again with the revised test file; header with the base commit and the `git hash-object` of the file) |
+| RT-R1-04 | note | AC-08 | 3 real nodes and a spy peer, not 4 nodes; `heightAtDup` is not asserted. | none necessary | spy accepted as "one peer held back" (AC-08 setup); assertion added (round 2) |
+| RT-R1-05 | note | minimality | `keepOwn` (`node.go:530-537`) uses a sorted insert with a replace branch; append is enough for the real core. | optional | no change: the sorted insert keeps the A-08 order independent of the core emission order; small, product code stays unchanged after the mutant runs |
+| RT-R1-06 | note | C-05 evidence | `forkcheck_test.go:32-34` logs `fork=false` for later forked seeds after the first fork. | compute the flag for each seed | fix (round 2) |
+| RT-R1-07 | note | identity | HEAD after the review package is 943a272; regression on 79d06cb. | confirm identity | confirmed: `git diff --stat a254fe2 HEAD -- . ':!proven'` empty; tree 6de2ddd |
+| RT-R1-08 | note | AC-03 (b) | no check that the round-5 prevote reached the core. | assert a `VoteIn` of round 5 | fix (round 2) |
+
+### Round 2 — candidate da81dd6 (test-only changes after round 1) — PASS
+Reviewer: new `proven:reviewer` (Opus; model pending (driver)). Inputs: `review-package/round2.patch` (a254fe2 → da81dd6, three test files), the round 1 table, the test files, `evidence/BASE.c05.log`, `evidence/mutants/M8.*`, `evidence.json` (C.* and REG.* on da81dd6). Verdict PASS: 0 blocker, 0 major, 0 minor, 3 notes. RT-R1-01, RT-R1-03, RT-R1-04, RT-R1-06, RT-R1-08 closed; dispositions of RT-R1-02 and RT-R1-05 accepted. No assertion weaker.
+
+| ID | Severity | Ref | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|
+| RT-R2-01 | note | AC-08 | `heightAtDup` is read at the next 10 ms poll, not at the arrival of the duplicate; a commit in that gap can give a false failure (not a false pass). | run the test 50 times; if it fails, read the heights under the spy lock | checked: `C.ac08x50` (`go test -race -count=50 -run TestRT_AC08_RuntimeRetransmitsOverTCP ./internal/runtime/`) exit 0, 0 FAIL, 62.9 s; no change |
+| RT-R2-02 | note | C-05 log | `forked = st.Failed()` is correct only while `agree` uses `Errorf`. | `forked = !t.Run(...)` (optional) | no change (correct now; log only) |
+| RT-R2-03 | note | evidence | M1..M7 ran on the round 1 tests; round 2 only adds assertions, so the kills stay valid. `C.c05.log` identity comes from `evidence.json`. | none | no change |
