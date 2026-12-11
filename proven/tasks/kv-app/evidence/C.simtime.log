@@ -1,6 +1,6 @@
 === RUN   TestKV_AC10b_EmptyStateHashInHappyRuns
---- PASS: TestKV_AC10b_EmptyStateHashInHappyRuns (3.53s)
+--- PASS: TestKV_AC10b_EmptyStateHashInHappyRuns (3.55s)
 === RUN   TestKV_AC12_RestartAfterCommits
---- PASS: TestKV_AC12_RestartAfterCommits (3.32s)
+--- PASS: TestKV_AC12_RestartAfterCommits (3.37s)
 PASS
-ok  	github.com/adverax/consensus/internal/sim	8.011s
+ok  	github.com/adverax/consensus/internal/sim	8.120s
