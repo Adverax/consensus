@@ -10,8 +10,8 @@ Contract: `goal.md` revision 4, approval/source mandate r7, issue rule, contract
 Project profile revision / architecture baseline: r7 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r15 (sha256 df05a9d3…b8e9; ratified Q-078); threat model r9 (sha256 4d1aa15f…645b); skeleton.md §Proposed task sequence row 4, §Test strategy; ADR-0002 r4, ADR-0003 r2; plan §Carried checks (RAT-12 row)
 Base commit: 906e990a199e2fe89fab032ffc78699471143998 (`main` at delivery start; code outside `proven/` = 4fdff55, `git diff --stat 4fdff55 73ed226 -- . ':!proven'` is empty; the commit after 73ed226 changes only `proven/`)
-Candidate: none (not delivered)
-Machine record: `evidence.json` (base and contract recorded with `proven-check set`)
+Candidate: eb4a13a23eccdde0b8b68d0f4f364ec8facc5a98 (commit eb4a13a, branch `factory/consensus-core`; code = base + 1253b92 + eb4a13a)
+Machine record: `evidence.json` (base, contract and candidate recorded with `proven-check set`)
 Candidate identity exclusions: only `proven/`
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/consensus-core` from `main` 906e990
 Protected pre-existing changes: `docs/description.md` (owner file, ignored) — do not touch. Driver records in `proven/factory/` (modified `denials.md`, untracked `sessions/314be601-….json`) — the driver commits them; do not add.

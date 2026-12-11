@@ -68,3 +68,23 @@ Round 2 findings: CC-C-14..CC-C-20 closed. AC-01..AC-12 agree with Algorithm 1 l
 
 r4 = r3 plus the round 3 remedies only (no requirement, AC selection, constraint or assumption selection changed). Contract sha256 at issue (r4): db3a9564b15fee25a6a47d0cd7fabc81aaa9e7e5220567f4846bd03fb5ef3526.
 Residual risks and unverified checks: RISK-22 (AC-16 (a) likely fails first); RISK-21 (h+2 discard stays); RISK-09 (lock changes in AC-15 only a diagnostic). All timing statements are from code reading; no run at contract stage.
+
+## Code review
+
+### Round 1
+Type: code (integrated candidate, not the last review: the long regression steps run before the last review)
+Reviewer/profile and confirmed model: new `proven:reviewer` (Opus by definition), agent a635542032b076cc0; model confirmation pending (driver)
+Contract revision: goal.md r4 (sha256 db3a9564…3526); contracts.md r15 (sha256 df05a9d3…b8e9), unchanged by the candidate
+Baseline / candidate identity: base 906e990a199e2fe89fab032ffc78699471143998; candidate eb4a13a23eccdde0b8b68d0f4f364ec8facc5a98 (HEAD 1451b9f differs only in `proven/`)
+Scope and inspected evidence: `evidence/review-r1.diff` (2870 lines, all code changes), `evidence/review-r1-package.md`, the source of `internal/consensus/*`, `internal/runtime/runtime.go` and `runtime_test.go`, `internal/sim/safety_test.go`, `internal/sim/sim.go`, `internal/node/node.go`, `ingress_test.go`; logs C.*; explanation.md; ratification RAT-36; goal r4; C1, C2; ADR-0002, ADR-0003; T-04, T-05, T-09, T-10
+Gate before the review: `proven-check task consensus-core --gate review` FAIL only on `C.seed1328081` (exit 1): the RISK-21 diagnostic of goal §Verification ("Diagnostic, not an AC"), recorded by error with `--kind check`. The coordinator started the round with this known item; all checks of the contract passed (CR1-01).
+Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 2 minor, 3 notes). No defect found in the core against Algorithm 1 lines 11–67, C1 inv. 1–14 or the RAT-36 runtime change. Minimality: all changed paths are in C-04 and C-06; no code without need found.
+
+| ID | Severity | Area | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|---|
+| CR1-01 | major | Evidence record | `evidence.json` item `C.seed1328081` | The diagnostic is a failing check record; the review and done gates fail; the goal rule for a seed that fails by the h+2 discard needs `SyncDiscards` > 0 on the node that stays behind, and the log does not show it | Remove the item from the check records at the next candidate (`--drop`); record the diagnostic result and `SyncDiscards` in `state.md` | open |
+| CR1-02 | minor | C-04 / RAT-36 condition | `internal/runtime/runtime.go`; ratification RAT-36 | The AC-16 (a) failure that permits the pause change is not in the evidence (no fail-before log) | Run AC-16 on the candidate core with the base `runtime.go` and keep the log | open |
+| CR1-03 | minor | AC-04 test oracle (R-01 line 28; T-10) | `rules.go:93`; `prevote_test.go:49-127` | No case with 2f+1 prevotes of round vr that are not all for id(v); a mutation `count` → `countAny` passes all tests | Add an AC-04 sub-case: 2f+1 mixed prevotes in vr → no action, step propose | open |
+| CR1-04 | note | AC-15 diagnostic wording | `safety_test.go:192-198, 209` | The lock count is a lower bound (only locks on committed blocks); the label "one per receiver" is wrong | Make the log wording exact | open |
+| CR1-05 | note | Checks not run | — | vuln, secrets, test-linux, sim-full, fuzz 5m, compose-smoke not run on the candidate | Run the regression steps in the foreground before the last review | open (planned) |
+| CR1-06 | note | Baseline identity | `evidence.json` BASE* on 32ce2ee | Baseline runs are on 32ce2ee, not 906e990 | `git diff --stat 906e990 32ce2ee -- . ':(exclude)proven'` is empty (coordinator, 2026-12-11): same code | closed |
