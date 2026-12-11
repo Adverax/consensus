@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-11, chain-commit delivery session (done)
+Last updated: 2026-12-11, kv-app issue session (parked, OQ-48)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -16,7 +16,7 @@ Parked by: `OQ-` IDs, or `-`.
 | consensus-core | M2 | F-01, F-02; S-F1, S-F3, S-F5 | message-validation | done | - |
 | lock-properties | M2 | F-02; S-F1, S-F5 | sim-faults, consensus-core | done | - |
 | chain-commit | M3 | F-03, F-06; S-02, S-05 | consensus-core | done | - |
-| kv-app | M3 | F-07; S-05 | chain-commit | planned | - |
+| kv-app | M3 | F-07; S-05 | chain-commit | parked | OQ-48 |
 | mempool | M3 | F-08; S-05 | kv-app | planned | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | planned | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | planned | - |
@@ -47,6 +47,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` |
 
 ## Change history
+- 2026-12-11 — kv-app `parked` (OQ-48): the carried check RAT-49 shows that the C10 execution needs an `App` operation that the frozen C2 text does not name (RISK-26 occurred; mandate stop condition); goal r1 draft. mempool, block-sync, invariants and client-api depend on kv-app (directly or through mempool); the next tasks that can start are in M4 (vote-conflicts, then wal-signguard; retransmission after vote-conflicts). No sequence or dependency change.
 - 2026-12-11 — chain-commit `done` (candidate a4fd09b, code review round 1 PASS, full regression pass; ratification OQ-47, deferred to the release by Q-088); no sequence or dependency change.
 - 2026-12-11 — chain-commit `ready` (goal r4, issued under the mandate; contract review round 3 PASS; RAT-45..RAT-48); carried check chain-commit → kv-app (StateHash after execution, RAT-49; RISK-26); no sequence or dependency change.
 - 2026-12-11 — checkpoint M2 answered: M3..M7 continue (Q-088); new task vote-conflicts in M4 before retransmission (Q-089; RISK-24); retransmission depends on it.

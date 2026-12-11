@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "kv-app",
+  "status": "parked",
+  "candidate": null,
+  "owner_queue": ["OQ-48"],
+  "ratification": [],
+  "reason": "The key-value task needs a new read-only operation of the application port, which the frozen node contract C2 does not name; only the owner can change a frozen contract."
+}

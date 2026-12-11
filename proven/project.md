@@ -221,7 +221,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 4 | consensus-core | Consensus core: Algorithm 1, locks, timeouts, rotation | done |
 | 5 | lock-properties | Lock properties and adversarial schedules | done |
 | 6 | chain-commit | Chain and commit certificates | done |
-| 7 | kv-app | Key-value application | planned |
+| 7 | kv-app | Key-value application | parked (OQ-48) |
 | 8 | mempool | Mempool | planned |
 | 9a | vote-conflicts | Conflicting votes count for the quorum of their value (C1 revision, RISK-24, owner Q-089) | planned |
 | 9 | retransmission | Retransmission | planned |
