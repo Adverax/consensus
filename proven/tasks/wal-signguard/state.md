@@ -41,6 +41,10 @@ Candidate: 193ff0579b (merge of `ws-fix` 4f4a7b5 into a090e24; code paths only C
 - Phase 4: AC-19 mutants in worktree `bin/ws-mut` (detached a090e24; never committed): 26 of 26 killed (`evidence/mutants/mutants.md`, `<ID>.diff`, `<ID>.log`); W7 first form (CRC compare only) was killed only by the bad-CRC case, so W7b (no trailer check) was added: killed, also by the "trailer removed" variant.
 - Clerk drafts: `explanation.md` (AC-20; coordinator review pending) and `evidence/changed-tests.md` (AC-17). The draft found test gaps: the C-04 weakening of `TestRT_AC01_TickSendsOwnProposalsThenKnownVotes` (sort by round no longer checked), no test for undecodable sign bytes, for restart step 4 Snap.H ≠ B+1, and for "no second `Sync`".
 - Repairs (`proven:integrator`, branch `ws-fix` 4f4a7b5 in `bin/ws-mut`, merged as 193ff05): `TestRT_AC01_b_TickSendsOwnProposalsSortedByRound` (fails when the sort is removed), `TestWS_AC04_i_UndecodableSignBytesRefused` (through the `PersistAndSign` test hook: the node builds sign bytes with the C3 encoder, so the branch is defensive), `TestWS_AC07_g_SegmentSnapHeightIsNotBPlusOneWithMemWAL`, `TestWS_AC04_j_NoSecondSyncOnAFailedFile` (fails with a second `Sync`). Test files only; no product defect.
+- Candidate 193ff0579b: regression steps all exit 0 (run identity cfdfd35, `proven/` only after the candidate); `test-linux` run 1 exit 2 (`runs.jsonl` line 19): `internal/runtime` `TestWS_AC12_RestartResignsLoadedIntents` timeout 30 s, "B = 2, 1 intents in segment 3", "timeout (30s) waiting for node 3 sends each loaded intent again", all nodes Height 130; the log was overwritten by run 2 (exit 0). AC18-fscheck 0, AC16-sim-quick 0, AC18-diffstat 0 (49 files, +7246 −160). `--gate review` PASS.
+- Code review round 1 (two `proven:reviewer`, parts A and B): CHANGES_REQUIRED, blocker 0, major 2 (WS-R1B-01 flaky AC-12 test; WS-R1B-02 no evidence of the AC-10 (b) base digest origin); `review.md`.
+- AC-12 flake analysis (`proven:integrator`, branch `ws-fix2` 752cd8f in `bin/ws-mut`): test at fault. Restart step 6 sends nothing; the first retransmission tick (500 ms) sends the re-signed messages; if node 3 decides B+1 from the queued peer votes before that tick, the frames have no reason to exist. Repair: the peers' outbound network is muted from the stop of node 3 until its first tick; assertions unchanged. Not reproduced (macOS 20 of 20 before and after); Linux not run by the worker (driver denied a narrow `docker run`); the regression `test-linux` step is the Linux check.
+- Review round 1 repairs (`proven:integrator`, `ws-fix2`): WS-R1A-01, 02, WS-R1B-02..07, mutant run round 2 on the final code, AC10b base digest records — started.
 - Not applicable for this task (explanation note): C2 commit path step 3 `App.Apply` failure (no change in this task; kv-app) and step 5 `SyncDelay` (block-sync).
 
 ## Registers
@@ -48,7 +52,7 @@ Candidate: 193ff0579b (merge of `ws-fix` 4f4a7b5 into a090e24; code paths only C
 - Mandate decisions: RAT-89..RAT-98 pending.
 - Risks: RISK-10, RISK-14, RISK-20, RISK-23, RISK-29, RISK-30, RISK-31 connected; no blocking risk.
 
-Next: regression run on 193ff0579b, then the review gate and the independent review.
+Next: merge of the round 1 repairs, regression run on the new candidate, review round 2.
 
 ## Change history
 - 2026-12-12 — delivery session 1 start: branch fast-forwarded to 2dbfbfc; `proven-check project` PASS (0 fail); `evidence.json` base e9faf55, contract 5; contracts.md r18 written.
