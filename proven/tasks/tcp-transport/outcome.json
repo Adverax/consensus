@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "tcp-transport",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-107", "RAT-108", "RAT-109", "RAT-110", "RAT-111", "RAT-112", "RAT-113", "RAT-114"],
+  "reason": "The TCP transport contract (goal r2) is issued under the mandate after an independent contract review with no blocker or major finding."
+}
