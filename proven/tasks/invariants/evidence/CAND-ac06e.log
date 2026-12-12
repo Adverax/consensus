@@ -12,6 +12,6 @@
         seed=42 R0=1 B0=39.32s status="short"
         seed=1000 R0=0 B0=33.32s status="short"
         seed=1099511627776 R0=1 B0=39.32s status="short"
---- PASS: TestINV_AC06e_RoundsAboveZeroAtT0 (0.62s)
+--- PASS: TestINV_AC06e_RoundsAboveZeroAtT0 (0.64s)
 PASS
-ok  	github.com/adverax/consensus/internal/sim	0.723s
+ok  	github.com/adverax/consensus/internal/sim	0.735s

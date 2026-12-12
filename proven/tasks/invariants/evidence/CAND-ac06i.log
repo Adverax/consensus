@@ -4,4 +4,4 @@
     oracle_run_test.go:628: status "short", largest gap / bound 0.2705
 --- PASS: TestINV_AC06i_R203StallWithNode3NotHonest (0.07s)
 PASS
-ok  	github.com/adverax/consensus/internal/sim	0.169s
+ok  	github.com/adverax/consensus/internal/sim	0.163s
