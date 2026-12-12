@@ -1,0 +1,39 @@
+{
+  "prompt": "/proven:elicit evidence --factory",
+  "startedAt": 1797069138207,
+  "endedAt": 1797070360031,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "adac7c2babd750af1",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad1bc31185a5b7478",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 7.850535600000001,
+  "denials": [
+    {
+      "at": "2026-12-12T10:10:37.287Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"| pending |$\\\" proven/tasks/evidence/goal.md | cut -c1-12\",\"description\":\"Find assumption rows to number\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "eb4c37ad-3958-4e5a-a9af-db6e096bbb6c"
+}
