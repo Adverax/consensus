@@ -208,11 +208,20 @@
     "commit": "4395f4308ea43e3a949c12cd1b1b3334d347a052"
   },
   "contract": {
-    "revision": 5,
-    "approval": "mandate r10"
+    "revision": 6,
+    "approval": "mandate r10, issue rule, contract review round 4; r6 correction of a fact RAT-129"
   },
   "candidate": {
+    "commit": "844d97d1f08aa5b96cbefa2c6240e156c4da6f6e",
+    "tree": "be89538eac0b5497a4f166df90d01400a0505046"
+  },
+  "review": {
+    "verdict": "CHANGES_REQUIRED",
     "commit": "9ecfdaf077c0e90cbfcac67af4b430a41abc796e",
-    "tree": "27772d676a3b53d0ae12728482e05fd3345d67c3"
+    "round": 1,
+    "open": {
+      "blocker": 0,
+      "major": 1
+    }
   }
 }
