@@ -1,0 +1,17 @@
+=== RUN   TestINV_AC06e_RoundsAboveZeroAtT0
+=== PAUSE TestINV_AC06e_RoundsAboveZeroAtT0
+=== CONT  TestINV_AC06e_RoundsAboveZeroAtT0
+    oracle_run_test.go:411: 9 of 10 seeds with R0 >= 1
+        seed=1 R0=1 B0=39.32s status="short"
+        seed=2 R0=1 B0=39.32s status="short"
+        seed=3 R0=1 B0=39.32s status="short"
+        seed=4 R0=1 B0=39.32s status="short"
+        seed=5 R0=1 B0=39.32s status="short"
+        seed=6 R0=1 B0=39.32s status="short"
+        seed=7 R0=1 B0=39.32s status="short"
+        seed=42 R0=1 B0=39.32s status="short"
+        seed=1000 R0=0 B0=33.32s status="short"
+        seed=1099511627776 R0=1 B0=39.32s status="short"
+--- PASS: TestINV_AC06e_RoundsAboveZeroAtT0 (0.64s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	0.735s

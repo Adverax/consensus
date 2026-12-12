@@ -1,0 +1,5 @@
+--- FAIL: TestINV_AC07_HonestSet (0.01s)
+    oracle_run_test.go:494: [2 3]: failure "", 133 events, 301 observations, 243 records
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.273s
+FAIL

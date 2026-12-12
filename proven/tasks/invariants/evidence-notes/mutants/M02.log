@@ -1,0 +1,7 @@
+--- FAIL: TestINV_AC02_Agreement (0.00s)
+    --- FAIL: TestINV_AC02_Agreement/c:_two_instances_of_one_node,_the_final_stores_are_equal (0.00s)
+        oracle_test.go:208: failure "" (), want "agreement"
+        oracle_test.go:208: detail "" does not name "height 3"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.208s
+FAIL

@@ -1,0 +1,2186 @@
+diff --git a/cmd/sim/invariants_test.go b/cmd/sim/invariants_test.go
+new file mode 100644
+index 0000000..17f2869
+--- /dev/null
++++ b/cmd/sim/invariants_test.go
+@@ -0,0 +1,31 @@
++package main
++
++import (
++	"bytes"
++	"fmt"
++	"regexp"
++	"testing"
++
++	"github.com/adverax/consensus/internal/sim"
++)
++
++// Task invariants AC-01 (a): each invariant name that the oracles give is a value of
++// C8 `invariant=<name>`: the FAIL line, the detail, the repeat line, exit 1.
++func TestINV_AC01_FailLineForEachName(t *testing.T) {
++	for _, name := range []string{sim.InvAgreement, sim.InvIntegrity, sim.InvValidity, sim.InvEquivocation, sim.InvNodeAlive, sim.InvLiveness} {
++		var out, errb bytes.Buffer
++		code := report(&out, &errb, []sim.Result{{Seed: 11, Scenario: "happy", Failure: name, Detail: "the detail of " + name}}, "happy")
++		want := regexp.MustCompile(fmt.Sprintf(`^FAIL seed=11 scenario=happy invariant=%s\n  the detail of %s\n  repeat: go run -buildvcs=true \./cmd/sim -seed 11 -scenario happy \(go[^,]*, commit [^)]+\)\n$`, name, name))
++		if code != 1 || !want.MatchString(out.String()) || errb.Len() != 0 {
++			t.Errorf("%s: exit %d, out %q, err %q", name, code, out.String(), errb.String())
++		}
++	}
++}
++
++// AC-01 (b): the PASS line of a run keeps its form, with the oracles on.
++func TestINV_AC01_PassLine(t *testing.T) {
++	code, out, errs := exec("-seed", "42")
++	if !regexp.MustCompile(`^PASS seed=42 scenario=happy heights=\[10 10 10 10\] events=\d+ digest=[0-9a-f]{64}\n$`).MatchString(out) || code != 0 || errs != "" {
++		t.Errorf("exit %d, out %q, err %q", code, out, errs)
++	}
++}
+diff --git a/internal/sim/chaincommit_test.go b/internal/sim/chaincommit_test.go
+index 1406e91..1bde621 100644
+--- a/internal/sim/chaincommit_test.go
++++ b/internal/sim/chaincommit_test.go
+@@ -129,6 +129,7 @@ func TestCC_AC07_FaultRunsStoreVerifiableChains(t *testing.T) {
+ 	var hookedTotal, checkedTotal, laterTotal, liveness int
+ 	for seed := uint64(1); seed <= seeds; seed++ {
+ 		s, res, hooked := ccRun(t, seed, 6, lpSimFaults())
++		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
+ 		if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
+ 			t.Fatalf("seed %d: %q %s", seed, res.Failure, res.Detail)
+ 		}
+diff --git a/internal/sim/evidence_test.go b/internal/sim/evidence_test.go
+index e69422d..576558d 100644
+--- a/internal/sim/evidence_test.go
++++ b/internal/sim/evidence_test.go
+@@ -46,6 +46,7 @@ func TestEV_AC10_NoFalseDetectionInRuns(t *testing.T) {
+ 				cfg := Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.f}
+ 				o.hook(&cfg)
+ 				res := Run(cfg)
++				logLiveness(t, fmt.Sprintf("%s %s seed %d", t.Name(), c.name, seed), res)
+ 				// A lost run (liveness, as in the other fault tests) is not a false detection.
+ 				if res.Failure != "" && res.Failure != InvLiveness {
+ 					t.Fatalf("seed %d: run failed: %s %s", seed, res.Failure, res.Detail)
+@@ -67,7 +68,9 @@ func TestEV_AC10_ObserverKeepsCrashedInstances(t *testing.T) {
+ 	o := &evObserver{}
+ 	cfg := Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 10, Faults: allFaults()}
+ 	o.hook(&cfg)
+-	if res := Run(cfg); res.Failure != "" && res.Failure != InvLiveness {
++	res := Run(cfg)
++	logLiveness(t, t.Name(), res)
++	if res.Failure != "" && res.Failure != InvLiveness {
+ 		t.Fatal(res.Failure, res.Detail)
+ 	}
+ 	if len(o.insts) != nodes+2 {
+diff --git a/internal/sim/faults_test.go b/internal/sim/faults_test.go
+index 575f483..2c4a1be 100644
+--- a/internal/sim/faults_test.go
++++ b/internal/sim/faults_test.go
+@@ -1,6 +1,7 @@
+ package sim
+ 
+ import (
++	"fmt"
+ 	"math"
+ 	"math/rand/v2"
+ 	"reflect"
+@@ -200,6 +201,7 @@ func TestAC04b_PartitionBlocksCommit(t *testing.T) {
+ 				firstCommit = clock.at
+ 			}
+ 		})
++		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
+ 		if res.Failure != "" && res.Failure != InvLiveness {
+ 			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
+ 		}
+@@ -274,6 +276,7 @@ func TestAC05_TimeLimit(t *testing.T) {
+ 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3,
+ 			Faults:   Faults{PreLoss: 1, TimeLimit: 500 * ms},
+ 			Observer: func(o Observation) { latest = max(latest, o.At) }}, nil)
++		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
+ 		if res.Failure != InvLiveness {
+ 			t.Errorf("seed %d: result %q, want liveness", seed, res.Failure)
+ 		}
+@@ -428,6 +431,7 @@ func TestAC07_CrashRestart(t *testing.T) {
+ 				firstKind = kind
+ 			}
+ 		})
++		logLiveness(t, fmt.Sprintf("%s seed %d restart", t.Name(), seed), res)
+ 		if res.Failure != "" && res.Failure != InvLiveness {
+ 			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
+ 		}
+@@ -572,6 +576,7 @@ func TestAC07_CrashRestart(t *testing.T) {
+ 					t.Errorf("seed %d: %v for node 2 at %v after the crash", seed, o.Kind, o.At)
+ 				}
+ 			}}, nil)
++		logLiveness(t, fmt.Sprintf("%s seed %d no restart", t.Name(), seed), res2)
+ 		if res2.Failure != "" && res2.Failure != InvLiveness {
+ 			t.Errorf("seed %d: no restart: %s: %s", seed, res2.Failure, res2.Detail)
+ 		}
+@@ -600,6 +605,7 @@ func TestAC08_CrashDigest(t *testing.T) {
+ 				crashes += b2i(kind == recCrash)
+ 				restarts += b2i(kind == recRestart)
+ 			})
++			logLiveness(t, fmt.Sprintf("%s seed %d %s", t.Name(), seed, name), res)
+ 			if res.Failure != "" && res.Failure != InvLiveness {
+ 				t.Fatalf("seed %d %s: %s: %s", seed, name, res.Failure, res.Detail)
+ 			}
+diff --git a/internal/sim/lockprops_sim_test.go b/internal/sim/lockprops_sim_test.go
+index 60e38f3..a63fb9a 100644
+--- a/internal/sim/lockprops_sim_test.go
++++ b/internal/sim/lockprops_sim_test.go
+@@ -167,6 +167,7 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
+ 	for _, seed := range seeds {
+ 		t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
+ 			s, res, r := lpSimOne(seed)
++			logLiveness(t, t.Name(), res)
+ 			if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
+ 				t.Fatalf("seed %d: result %q (%s); repeat: %s", seed, res.Failure, res.Detail, lpSimRepeat(seed))
+ 			}
+diff --git a/internal/sim/mempool_test.go b/internal/sim/mempool_test.go
+index 7eb2b8f..560475e 100644
+--- a/internal/sim/mempool_test.go
++++ b/internal/sim/mempool_test.go
+@@ -89,6 +89,7 @@ func mpRun(t *testing.T, seed uint64) (sign string, digest [32]byte) {
+ 				before[[2]int{node, h - 1}] = sm.apps[node].StateHash()
+ 			}
+ 		})
++	logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
+ 	if res.Failure != "" {
+ 		if res.Failure == InvLiveness && s != nil {
+ 			for i, n := range s.nodes {
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+new file mode 100644
+index 0000000..d488849
+--- /dev/null
++++ b/internal/sim/oracle.go
+@@ -0,0 +1,660 @@
++package sim
++
++// The invariant oracles of F-13 (task invariants). After a run, the sim gives the
++// records that it collected to check(), a pure function of its input. The
++// oracles observe only: they change no event, digest or node state (C-03). Order
++// of the names in Result.Failure (A-01): agreement, integrity, validity,
++// equivocation, node-alive, liveness.
++
++import (
++	"bytes"
++	"fmt"
++	"slices"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// Invariant names reported in Result.Failure, besides InvAgreement, InvLiveness and InvNodeAlive.
++const (
++	InvIntegrity    = "integrity"
++	InvValidity     = "validity"
++	InvEquivocation = "equivocation"
++)
++
++// invOrder is the order of A-01: the first violated name is the result.
++var invOrder = [...]string{InvAgreement, InvIntegrity, InvValidity, InvEquivocation, InvNodeAlive, InvLiveness}
++
++// Timings of the node that the liveness bound uses (A-05). They are the values
++// of the sim nodes: newNode gives them to the node as P, the sync delay and the
++// sync request timeout (they equal the node defaults, so no run changes).
++const (
++	toBase         = time.Second
++	toDelta        = 500 * time.Millisecond
++	retransmitP    = 500 * time.Millisecond
++	syncDelay      = time.Second
++	syncReqTimeout = 500 * time.Millisecond
++	minNewHeights  = 3 // k of A-05 (8)
++)
++
++// Status of the time bound (A-05 (8)).
++const (
++	BoundChecked  = "checked"
++	BoundShort    = "short"
++	BoundNALoss   = "not applicable (loss)"
++	BoundNAFaulty = "not applicable (faulty > f)"
++)
++
++// NodeChecks counts what the oracles checked for one node.
++type NodeChecks struct {
++	Commits     int // commit records checked by Agreement (both sources)
++	SyncCommits int // of these, the commits of the sync source
++	Integrity   int // commit records and stored blocks checked by Integrity
++	SyncIntegr  int // of these, the commit records of the sync source
++	Executed    int // blocks executed by Validity
++	NonEmpty    int // of these, blocks with transactions
++}
++
++// Bound reports the liveness time bound of a run (A-05, A-08).
++type Bound struct {
++	Status  string
++	T0      time.Duration
++	R0      int
++	B0, B1  time.Duration
++	Span    time.Duration // end of the run - T0
++	Checked []int         // the checked set C
++	Ratio   float64       // the largest gap divided by its bound
++}
++
++// Checks are the check counts of a run (A-08).
++type Checks struct {
++	Nodes    [nodes]NodeChecks
++	Messages int // signed messages checked for equivocation
++	Bound    Bound
++}
++
++// commitRec is one commit of a node instance: a block append of either source.
++type commitRec struct {
++	node int
++	at   time.Duration
++	sync bool
++	b    types.Block
++	c    types.Commit
++}
++
++// signedMsg is a Proposal or a Vote as a frame carries it, not yet verified.
++type signedMsg struct {
++	kind      types.Kind
++	h         types.Height
++	r, vr     types.Round // vr: the ValidRound of a proposal
++	val       types.Value
++	validator types.ValidatorIndex
++	sig       types.Signature
++}
++
++// roundRec tells that node was in round r of height h at time at (a timeout
++// schedule, or a proposal or vote that it sent).
++type roundRec struct {
++	node int
++	at   time.Duration
++	h    types.Height
++	r    types.Round
++}
++
++// stored is the block store of a node that is up at the end.
++type stored struct {
++	blocks  []types.Block
++	commits []types.Commit
++	err     error
++}
++
++// oracleInput is what the sim collects for the oracles (A-03).
++type oracleInput struct {
++	vs      types.ValidatorSet
++	chainID string
++	genesis types.Hash
++	honest  [nodes]bool
++	commits []commitRec // in time order
++	msgs    []signedMsg
++	rounds  []roundRec
++	stored  [nodes]*stored // nil: the node is down at the end, or not honest
++	faults  Faults
++	end     time.Duration // virtual time at the end of the run
++	vcMemo  map[string]bool
++}
++
++// verdict is the outcome of the oracles: the detail of each name in invOrder
++// ("" for a name that holds), and the counts.
++type verdict struct {
++	detail [len(invOrder)]string
++	checks Checks
++}
++
++func slot(name string) int { return slices.Index(invOrder[:], name) }
++
++// check runs the oracles on the input.
++func (in *oracleInput) check() verdict {
++	var v verdict
++	v.detail[slot(InvAgreement)] = in.agreement(&v.checks)
++	v.detail[slot(InvIntegrity)] = in.integrity(&v.checks)
++	v.detail[slot(InvValidity)] = in.validity(&v.checks)
++	v.detail[slot(InvEquivocation)] = in.equivocation(&v.checks)
++	for i, st := range in.stored {
++		if st != nil && st.err != nil && v.detail[slot(InvNodeAlive)] == "" {
++			v.detail[slot(InvNodeAlive)] = fmt.Sprintf("node %d: block store: %v", i, st.err)
++		}
++	}
++	v.detail[slot(InvLiveness)] = in.liveness(&v.checks)
++	return v
++}
++
++// first is the first violated name of the verdict, with its detail.
++func (v verdict) first() (name, detail string) {
++	for i, d := range v.detail {
++		if d != "" {
++			return invOrder[i], d
++		}
++	}
++	return "", ""
++}
++
++// ---- Agreement (R-02)
++
++// agreement: for each height, all commits of honest validators (each instance,
++// both sources, each height) have one block hash.
++func (in *oracleInput) agreement(ck *Checks) (detail string) {
++	type first struct {
++		node int
++		hash types.Hash
++	}
++	seen := map[types.Height]first{}
++	for _, r := range in.commits {
++		if !in.honest[r.node] {
++			continue
++		}
++		ck.Nodes[r.node].Commits++
++		if r.sync {
++			ck.Nodes[r.node].SyncCommits++
++		}
++		h, bh := r.b.Header.Height, r.b.Hash()
++		f, ok := seen[h]
++		if !ok {
++			seen[h] = first{r.node, bh}
++		} else if f.hash != bh && detail == "" {
++			detail = fmt.Sprintf("height %d: node %d commits block %x and node %d commits block %x", h, f.node, f.hash[:6], r.node, bh[:6])
++		}
++	}
++	return detail
++}
++
++// ---- Integrity (R-03)
++
++// verifyCommit is chain.VerifyCommit with a memo: the nodes commit the same block and
++// the LastCommit of a block is the certificate of the block before, so most
++// certificates repeat (the result depends only on the three arguments).
++func (in *oracleInput) verifyCommit(h types.Height, bh types.Hash, c types.Commit) bool {
++	enc, err := c.Encode()
++	if err != nil { // a certificate that does not encode has no valid form
++		return chain.VerifyCommit(in.vs, in.chainID, h, bh, c)
++	}
++	k := fmt.Sprintf("%d|%x|%s", h, bh, enc)
++	ok, known := in.vcMemo[k]
++	if !known {
++		if in.vcMemo == nil {
++			in.vcMemo = map[string]bool{}
++		}
++		ok = chain.VerifyCommit(in.vs, in.chainID, h, bh, c)
++		in.vcMemo[k] = ok
++	}
++	return ok
++}
++
++// blockProblem checks one block with its commit certificate (R-03 (0)-(3)); prevOK
++// tells if a hash is the block of height h-1 that the same validator committed.
++func (in *oracleInput) blockProblem(h types.Height, b types.Block, c types.Commit, prevOK func(types.Hash) bool) string {
++	if b.Header.Height != h {
++		return fmt.Sprintf("the block has height %d", b.Header.Height)
++	}
++	if !in.verifyCommit(h, b.Hash(), c) {
++		return "the commit certificate is not valid"
++	}
++	if h == 1 {
++		switch {
++		case b.Header.PrevHash != in.genesis:
++			return "PrevHash is not the genesis hash"
++		case !b.LastCommit.IsEmpty():
++			return "LastCommit is not empty"
++		case b.Header.LastCommitHash != types.Hash{}:
++			return "LastCommitHash is not zero"
++		}
++		return ""
++	}
++	if !in.verifyCommit(h-1, b.Header.PrevHash, b.LastCommit) {
++		return "the LastCommit certificate is not valid"
++	}
++	if lch, err := b.LastCommit.Hash(); err != nil || lch != b.Header.LastCommitHash {
++		return "LastCommitHash is not the hash of the LastCommit"
++	}
++	if !prevOK(b.Header.PrevHash) {
++		return "PrevHash is not the block of the previous height that the node committed"
++	}
++	return ""
++}
++
++// integrity: each commit record, and at the end each stored block of a node that is up.
++func (in *oracleInput) integrity(ck *Checks) (detail string) {
++	committed := map[[2]uint64]map[types.Hash]bool{} // (node, height) -> hashes that the node committed
++	for _, r := range in.commits {
++		k := [2]uint64{uint64(r.node), uint64(r.b.Header.Height)}
++		if committed[k] == nil {
++			committed[k] = map[types.Hash]bool{}
++		}
++		committed[k][r.b.Hash()] = true
++	}
++	bad := func(node int, h types.Height, source, p string) {
++		if detail == "" {
++			detail = fmt.Sprintf("node %d height %d (%s): %s", node, h, source, p)
++		}
++	}
++	for _, r := range in.commits {
++		if !in.honest[r.node] {
++			continue
++		}
++		ck.Nodes[r.node].Integrity++
++		h := r.b.Header.Height
++		source := "commit"
++		if r.sync {
++			source = "sync commit"
++			ck.Nodes[r.node].SyncIntegr++
++		}
++		prevOK := func(p types.Hash) bool { return committed[[2]uint64{uint64(r.node), uint64(h - 1)}][p] }
++		if p := in.blockProblem(h, r.b, r.c, prevOK); p != "" {
++			bad(r.node, h, source, p)
++		}
++	}
++	for i, st := range in.stored {
++		if st == nil || !in.honest[i] || st.err != nil {
++			continue
++		}
++		for k, b := range st.blocks {
++			h := types.Height(k + 1)
++			ck.Nodes[i].Integrity++
++			prev := in.genesis
++			if k > 0 {
++				prev = st.blocks[k-1].Hash()
++			}
++			if p := in.blockProblem(h, b, st.commits[k], func(x types.Hash) bool { return x == prev }); p != "" {
++				bad(i, h, "stored block", p)
++			}
++		}
++	}
++	return detail
++}
++
++// ---- Validity (R-04)
++
++// validity: the blocks that each honest validator committed, in height order,
++// obey the kv-app rules (A-04: an own application instance executes them).
++func (in *oracleInput) validity(ck *Checks) (detail string) {
++	for n := 0; n < nodes && detail == ""; n++ {
++		if !in.honest[n] {
++			continue
++		}
++		blocks := map[types.Height]types.Block{}
++		for _, r := range in.commits {
++			if _, ok := blocks[r.b.Header.Height]; r.node == n && !ok {
++				blocks[r.b.Header.Height] = r.b
++			}
++		}
++		kv := app.NewKV()
++		for h := types.Height(1); detail == ""; h++ {
++			b, ok := blocks[h]
++			if !ok {
++				break
++			}
++			ck.Nodes[n].Executed++
++			if len(b.Txs) > 0 {
++				ck.Nodes[n].NonEmpty++
++			}
++			bad := func(p string, args ...any) {
++				detail = fmt.Sprintf("node %d height %d: ", n, h) + fmt.Sprintf(p, args...)
++			}
++			sh, err := kv.Execute(b)
++			switch {
++			case b.Header.ChainID != in.chainID:
++				bad("chain ID %q", b.Header.ChainID)
++			case b.Header.TxsHash != types.TxsHash(b.Txs):
++				bad("TxsHash is not the hash of the transactions")
++			case err != nil:
++				bad("the application refuses the block: %v", err)
++			case sh != b.Header.StateHash:
++				bad("StateHash is not the state hash after the transactions")
++			default:
++				if err := kv.Apply(b); err != nil {
++					bad("the application cannot apply the block: %v", err)
++				}
++			}
++		}
++	}
++	return detail
++}
++
++// ---- no honest equivocation (R-05)
++
++func (m signedMsg) signBytes(chainID string) ([]byte, error) {
++	if m.kind == types.KindProposal {
++		return types.Proposal{Height: m.h, Round: m.r, ValidRound: m.vr, Value: m.val.Hash, Validator: m.validator}.SignBytes(chainID)
++	}
++	return types.Vote{Kind: m.kind, Height: m.h, Round: m.r, Value: m.val, Validator: m.validator}.SignBytes(chainID)
++}
++
++func (m signedMsg) String() string {
++	v := "nil"
++	if m.val.Present {
++		v = fmt.Sprintf("%x", m.val.Hash[:6])
++	}
++	if m.kind == types.KindProposal {
++		return fmt.Sprintf("value %s valid round %d", v, m.vr)
++	}
++	return "value " + v
++}
++
++var kindNames = map[types.Kind]string{types.KindProposal: "proposal", types.KindPrevote: "prevote", types.KindPrecommit: "precommit"}
++
++// equivocation: two messages with a valid signature of one honest validator, equal
++// (kind, height, round, validator) and different sign bytes (C7). The messages are
++// the frames that were sent or delivered, and the precommit entries of the
++// certificates that honest validators committed. A signature is verified only for
++// a key that has two different sign bytes.
++func (in *oracleInput) equivocation(ck *Checks) (detail string) {
++	type key struct {
++		kind types.Kind
++		h    types.Height
++		r    types.Round
++		v    types.ValidatorIndex
++	}
++	type cand struct {
++		sb  []byte
++		msg signedMsg
++	}
++	cands := map[key][]cand{}
++	var order []key // the keys in the order of their first message
++	have := map[string]bool{}
++	msgs := slices.Clone(in.msgs)
++	cert := func(c types.Commit) {
++		for _, s := range c.Sigs {
++			msgs = append(msgs, signedMsg{kind: types.KindPrecommit, h: c.Height, r: c.Round, val: types.ValueOf(c.BlockHash), validator: s.Validator, sig: s.Sig})
++		}
++	}
++	for _, r := range in.commits {
++		if in.honest[r.node] {
++			cert(r.c)
++			cert(r.b.LastCommit)
++		}
++	}
++	for _, m := range msgs {
++		if int(m.validator) >= nodes || !in.honest[m.validator] {
++			continue
++		}
++		sb, err := m.signBytes(in.chainID)
++		if err != nil {
++			continue
++		}
++		if id := string(sb) + string(m.sig[:]); !have[id] { // a retransmission has the same bytes
++			have[id] = true
++			ck.Messages++
++			k := key{m.kind, m.h, m.r, m.validator}
++			if cands[k] == nil {
++				order = append(order, k)
++			}
++			cands[k] = append(cands[k], cand{sb, m})
++		}
++	}
++	for _, k := range order {
++		var valid []cand
++		for _, c := range cands[k] {
++			if len(cands[k]) > 1 && types.VerifySig(in.vs.Keys[k.v], c.sb, c.msg.sig) && !slices.ContainsFunc(valid, func(o cand) bool { return bytes.Equal(o.sb, c.sb) }) {
++				valid = append(valid, c)
++			}
++		}
++		if len(valid) > 1 && detail == "" {
++			detail = fmt.Sprintf("validator %d signs two %ss of height %d round %d: %s and %s", k.v, kindNames[k.kind], k.h, k.r, valid[0].msg, valid[1].msg)
++		}
++	}
++	return detail
++}
++
++// ---- Liveness time bound (R-06 (b), A-05)
++
++// bounds is B0 and B1 of A-05 (4)-(6) for n validators, f faulty, the message
++// delay bound delta after T0, and the highest round r0 at T0.
++func bounds(delta time.Duration, f, r0 int) (b0, b1 time.Duration) {
++	d := delta + retransmitP
++	y := d + 2*(syncDelay+time.Duration(nodes-1)*syncReqTimeout) + 2*delta
++	t := func(r int) time.Duration { return toBase + time.Duration(r)*toDelta }
++	rd := 0
++	for t(rd) < 2*d {
++		rd++
++	}
++	sum := func(from int) (s time.Duration) {
++		for r := from; r <= from+rd+f+1; r++ {
++			s += 3*t(r) + 3*d
++		}
++		return s
++	}
++	return d + y + sum(r0), d + y + sum(0)
++}
++
++// liveness is the time bound (b) of R-06. Part (a), the target height, is the stop
++// rule of the run.
++func (in *oracleInput) liveness(ck *Checks) string {
++	f, b := in.faults, &ck.Bound
++	// A-05 (1): T0.
++	if f.HasGST {
++		b.T0 = f.GST
++	}
++	down := map[int]bool{} // down at the end: a crash with no restart
++	for _, c := range f.Crashes {
++		if c.At > in.end { // the crash did not happen in this run
++			continue
++		}
++		b.T0 = max(b.T0, c.At)
++		if c.RestartAt != 0 && c.RestartAt <= in.end {
++			b.T0 = max(b.T0, c.RestartAt)
++		} else {
++			down[c.Node] = true
++		}
++	}
++	b.Span = in.end - b.T0
++	// A-05 (3): the checked set.
++	faulty := 0
++	for i := range in.honest {
++		if in.honest[i] && !down[i] {
++			b.Checked = append(b.Checked, i)
++		} else {
++			faulty++
++		}
++	}
++	// A-05 (2): loss after T0 gives no bound.
++	lossless := f.HasGST && f.PostLoss == 0 || !f.HasGST && f.PreLoss == 0 && len(f.Partitions) == 0
++	switch {
++	case !lossless:
++		b.Status = BoundNALoss
++		return ""
++	case faulty > in.vs.F():
++		b.Status = BoundNAFaulty
++		return ""
++	}
++	// A-05 (5): R0, the highest round at T0 of the height that each honest node is in.
++	for n := range in.honest {
++		if !in.honest[n] {
++			continue
++		}
++		var top types.Height
++		for _, r := range in.commits {
++			if r.node == n && r.at <= b.T0 {
++				top = max(top, r.b.Header.Height)
++			}
++		}
++		for _, r := range in.rounds {
++			if r.node == n && r.at <= b.T0 && r.h == top+1 {
++				b.R0 = max(b.R0, int(r.r))
++			}
++		}
++	}
++	delta := f.Delta
++	if !f.HasGST {
++		delta = f.Delay.Max
++		if f.Delay == (Delay{}) {
++			delta = defaultDelay.Max
++		}
++	}
++	b.B0, b.B1 = bounds(delta, in.vs.F(), b.R0)
++	// A-05 (6), (7): the gaps of each checked node, the open gap included.
++	detail, enough := "", true
++	for _, n := range b.Checked {
++		prev, top, news, bound := b.T0, types.Height(0), 0, b.B0
++		gap := func(to time.Duration, what string) {
++			g := to - prev
++			b.Ratio = max(b.Ratio, float64(g)/float64(bound))
++			if g > bound && detail == "" {
++				detail = fmt.Sprintf("node %d: %s of %v after %v exceeds the bound %v", n, what, g, prev, bound)
++			}
++		}
++		for _, r := range in.commits {
++			if r.node != n || r.b.Header.Height <= top {
++				continue
++			}
++			top = r.b.Header.Height
++			if r.at > b.T0 {
++				gap(r.at, fmt.Sprintf("gap before height %d", top))
++				prev, bound, news = r.at, b.B1, news+1
++			}
++		}
++		gap(in.end, "open gap")
++		enough = enough && news >= minNewHeights
++	}
++	b.Status = BoundShort
++	if enough && b.Span > b.B0 {
++		b.Status = BoundChecked
++	}
++	return detail
++}
++
++// ---- collection of the oracle input (A-03)
++
++// collector keeps the records of the run that the oracles read.
++type collector struct {
++	commits   []commitRec
++	msgs      []signedMsg
++	rounds    []roundRec
++	seenMsg   map[signedMsg]bool
++	seenFrame map[[34]byte]bool // (frame hash, node, sent)
++	seenRnd   map[[3]uint64]bool
++}
++
++// decodeSigned reads the Proposal or Vote that a frame carries (false: another
++// frame type, or a frame that does not decode).
++func decodeSigned(frame []byte) (signedMsg, bool) {
++	typ, body, err := types.DecodeFrame(frame)
++	if err != nil {
++		return signedMsg{}, false
++	}
++	switch typ {
++	case types.FrameProposal:
++		if m, err := types.DecodeProposal(body); err == nil {
++			p := m.Proposal.Proposal
++			return signedMsg{kind: types.KindProposal, h: p.Height, r: p.Round, vr: p.ValidRound, val: types.ValueOf(p.Value), validator: p.Validator, sig: m.Proposal.Sig}, true
++		}
++	case types.FrameVote:
++		if m, err := types.DecodeVote(body); err == nil {
++			v := m.Vote.Vote
++			return signedMsg{kind: v.Kind, h: v.Height, r: v.Round, val: v.Value, validator: v.Validator, sig: m.Vote.Sig}, true
++		}
++	}
++	return signedMsg{}, false
++}
++
++// frame keeps the signed message of a frame that a node sent or that the sim
++// delivered; fh is the SHA-256 of the frame. A frame that a node sends again
++// (retransmission) is not decoded again.
++func (c *collector) frame(node int, at time.Duration, sent bool, fh []byte, frame []byte) {
++	var k [34]byte
++	copy(k[:], fh)
++	k[32] = byte(node)
++	if sent {
++		k[33] = 1
++	}
++	if c.seenFrame == nil {
++		c.seenFrame, c.seenMsg = map[[34]byte]bool{}, map[signedMsg]bool{}
++	}
++	if c.seenFrame[k] {
++		return
++	}
++	c.seenFrame[k] = true
++	m, ok := decodeSigned(frame)
++	if !ok {
++		return
++	}
++	if !c.seenMsg[m] {
++		c.seenMsg[m] = true
++		c.msgs = append(c.msgs, m)
++	}
++	if sent {
++		c.round(node, at, m.h, m.r)
++	}
++}
++
++// round keeps the first time of each (node, height, round).
++func (c *collector) round(node int, at time.Duration, h types.Height, r types.Round) {
++	k := [3]uint64{uint64(node), uint64(h), uint64(r)}
++	if c.seenRnd == nil {
++		c.seenRnd = map[[3]uint64]bool{}
++	}
++	if !c.seenRnd[k] {
++		c.seenRnd[k] = true
++		c.rounds = append(c.rounds, roundRec{node, at, h, r})
++	}
++}
++
++// oracleInput makes the input of the oracles at the end of the run. A node that
++// is up gives its stored blocks (a read error is kept for the check).
++func (s *sim) oracleInput() oracleInput {
++	in := oracleInput{vs: s.vs, chainID: chainID, genesis: s.gen, honest: s.honest, commits: s.col.commits, msgs: s.col.msgs,
++		rounds: s.col.rounds, faults: s.faults, end: s.now}
++	for i := range s.nodes {
++		if s.down[i] || !s.honest[i] {
++			continue
++		}
++		st := &stored{}
++		in.stored[i] = st
++		top, err := s.stores[i].Height()
++		for h := types.Height(1); err == nil && h <= top; h++ {
++			var b types.Block
++			var c types.Commit
++			if b, c, err = s.stores[i].Load(h); err == nil {
++				st.blocks, st.commits = append(st.blocks, b), append(st.commits, c)
++			}
++		}
++		st.err = err
++	}
++	return in
++}
++
++// verdict runs the oracles and sets the failure of the result: the first name in
++// invOrder, from the oracles and from the run itself (liveness or node-alive).
++func (s *sim) verdict(res Result) Result {
++	in := s.oracleInput()
++	if s.tweak != nil {
++		s.tweak(&in)
++	}
++	v := in.check()
++	res.Checks = v.checks
++	if k := slot(res.Failure); k >= 0 {
++		v.detail[k] = res.Detail
++	}
++	res.Failure, res.Detail = v.first()
++	return res
++}
+diff --git a/internal/sim/oracle_run_test.go b/internal/sim/oracle_run_test.go
+new file mode 100644
+index 0000000..567e05c
+--- /dev/null
++++ b/internal/sim/oracle_run_test.go
+@@ -0,0 +1,629 @@
++package sim
++
++// Tests of task invariants (F-13) on runs of the sim: the counts, the golden
++// configurations, equivocation with injected frames, the liveness oracle and its
++// time bound, the honest set and the carried check of block-sync.
++
++import (
++	"crypto/ed25519"
++	"flag"
++	"fmt"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// requireTwice runs a config two times and requires equal results (NFR-03).
++func requireTwice(t *testing.T, cfg Config) (*sim, Result) {
++	t.Helper()
++	s, a := runSim(cfg, nil)
++	_, b := runSim(cfg, nil)
++	if a.Digest != b.Digest || a.Events != b.Events || a.Failure != b.Failure || a.Checks.Bound.Status != b.Checks.Bound.Status {
++		t.Errorf("two runs differ: %q %d events and %q %d events", a.Failure, a.Events, b.Failure, b.Events)
++	}
++	return s, a
++}
++
++func wantRun(t *testing.T, res Result, name string, parts ...string) {
++	t.Helper()
++	if res.Failure != name {
++		t.Fatalf("failure %q (%s), want %q", res.Failure, res.Detail, name)
++	}
++	for _, p := range parts {
++		if !strings.Contains(res.Detail, p) {
++			t.Errorf("detail %q does not name %q", res.Detail, p)
++		}
++	}
++}
++
++func reachedTarget(t *testing.T, res Result, target types.Height, nodes ...int) {
++	t.Helper()
++	for _, i := range nodes {
++		if res.Heights[i] < target {
++			t.Errorf("node %d at height %d, want %d", i, res.Heights[i], target)
++		}
++	}
++}
++
++// AC-01 (c): the counts of a happy run show that each oracle ran.
++func TestINV_AC01_Counts(t *testing.T) {
++	for _, seed := range fixedSeeds {
++		t.Run(fmt.Sprint(seed), func(t *testing.T) {
++			t.Parallel()
++			_, res := requireTwice(t, Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10})
++			wantRun(t, res, "")
++			for i, c := range res.Checks.Nodes {
++				if c.Commits < 10 || c.Integrity < 10 || c.Executed < 10 {
++					t.Errorf("seed %d node %d: counts %+v, want 10 or more each", seed, i, c)
++				}
++			}
++			if res.Checks.Messages == 0 || res.Checks.Bound.Status == "" {
++				t.Errorf("seed %d: messages %d, bound status %q", seed, res.Checks.Messages, res.Checks.Bound.Status)
++			}
++		})
++	}
++}
++
++// goldenCfgs are the 50 golden rows (testdata/ws_base_digests.txt).
++func goldenCfgs() []wsCfg { return wsCrashFree() }
++
++// AC-02 (f), AC-05 (g), AC-06 (a): each golden row passes all oracles (the
++// configurations run with retransmission, so the same messages are sent many
++// times). The log is the table of the evidence: status and reason, T0, R0, B0, B1,
++// end - T0 and the largest gap divided by its bound.
++func TestINV_AC06a_GoldenRows(t *testing.T) {
++	t.Parallel()
++	cfgs := goldenCfgs()
++	rows := make([][]string, len(cfgs))
++	t.Run("rows", func(t *testing.T) { // the subtests run at the same time; the group ends before the table is read
++		for i, c := range cfgs {
++			t.Run(c.name, func(t *testing.T) {
++				t.Parallel()
++				for _, seed := range fixedSeeds {
++					res := Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.f})
++					if res.Failure != "" {
++						t.Errorf("%s seed %d: %s: %s", c.name, seed, res.Failure, res.Detail)
++					}
++					b := res.Checks.Bound
++					if res.Checks.Messages == 0 {
++						t.Errorf("%s seed %d: no signed message checked", c.name, seed)
++					}
++					rows[i] = append(rows[i], fmt.Sprintf("ROW %-18s seed=%-13d status=%q T0=%v R0=%d B0=%v B1=%v end-T0=%v ratio=%.4f checked=%v",
++						c.name, seed, b.Status, b.T0, b.R0, b.B0, b.B1, b.Span, b.Ratio, b.Checked))
++				}
++			})
++		}
++	})
++	var all []string
++	for _, r := range rows {
++		all = append(all, r...)
++	}
++	if len(all) != 50 {
++		t.Errorf("%d rows, want 50", len(all))
++	}
++	t.Log("\n" + strings.Join(all, "\n"))
++}
++
++// AC-04 (a): a happy run with a client workload of valid transactions passes, and
++// the Validity oracle executes a block that has transactions.
++func TestINV_AC04_WorkloadRun(t *testing.T) {
++	t.Parallel()
++	faults, work, _ := mpSetup(3)
++	_, res := requireTwice(t, Config{Seed: 3, Scenario: ScenarioHappy, TargetHeight: mpTarget, Faults: faults, Workload: work})
++	wantRun(t, res, "")
++	for i, c := range res.Checks.Nodes {
++		if c.NonEmpty < 1 || c.Executed < int(mpTarget) {
++			t.Errorf("node %d: counts %+v, want an executed block with transactions", i, c)
++		}
++	}
++}
++
++// ---- AC-05: equivocation with injected frames
++
++func conflictValue(v types.Value) types.Value {
++	if v.Present {
++		return types.Value{}
++	}
++	return types.ValueOf(types.HashBytes([]byte("conflict")))
++}
++
++// proposalBlock is a block that a proposal frame of height h can carry (the frame
++// decodes; the nodes drop the proposal if it is of no use to them).
++func proposalBlock(h types.Height) types.Block {
++	return types.Block{Header: types.Header{ChainID: chainID, Height: h}, LastCommit: types.Commit{Height: h - 1}}
++}
++
++func proposalFrame(t *testing.T, key ed25519.PrivateKey, blk types.Block, p types.Proposal) []byte {
++	t.Helper()
++	p.Value = blk.Hash()
++	sp, err := types.SignProposal(key, chainID, p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return frameOf(t, types.FrameProposal, types.ProposalMsg{ChainID: chainID, Proposal: sp, Block: blk})
++}
++
++const ac05Seed, ac05Target = 7, 6
++
++// conflictOnPrevote injects, after node 2 sends its prevote of (2, 0), a second
++// prevote of (2, 0) for another value, signed with the key of validator 2.
++func conflictOnPrevote(t *testing.T, injected *bool) func(*sim) {
++	_, keys := validators(ac05Seed)
++	return func(s *sim) {
++		s.onFrame = func(n int, f []byte) {
++			if v, ok := decodeVote(f); ok && n == 2 && !*injected && v.Kind == types.KindPrevote && v.Height == 2 && v.Round == 0 && v.Validator == 2 {
++				*injected = true
++				s.inject(ms, 0, 2, voteFrame(t, keys[2], types.Vote{Kind: types.KindPrevote, Height: 2, Round: 0, Value: conflictValue(v.Value), Validator: 2}), false)
++			}
++		}
++	}
++}
++
++// AC-05 (a) and (e): a second prevote of validator 2 for (2, 0): equivocation; the
++// same run with validator 2 not honest: pass.
++func TestINV_AC05_ConflictingPrevote(t *testing.T) {
++	t.Parallel()
++	for _, nonHonest := range [][]int{nil, {2}} {
++		injected := false
++		cfg := Config{Seed: ac05Seed, Scenario: ScenarioHappy, TargetHeight: ac05Target, NonHonest: nonHonest, onNew: conflictOnPrevote(t, &injected)}
++		_, res := runSim(cfg, nil)
++		if !injected {
++			t.Fatal("vacuous: node 2 sent no prevote of (2, 0)")
++		}
++		if nonHonest == nil {
++			wantRun(t, res, InvEquivocation, "validator 2", "prevote", "height 2", "round 0")
++		} else {
++			wantRun(t, res, "")
++		}
++		reachedTarget(t, res, ac05Target, 0, 1, 3)
++	}
++}
++
++// AC-05 (b): two proposals of (2, 1) of validator 2, the proposer of that round,
++// with the same value and the valid rounds -1 and 0 (C3: valid round below round).
++func TestINV_AC05_ConflictingProposals(t *testing.T) {
++	t.Parallel()
++	_, keys := validators(ac05Seed)
++	blk := proposalBlock(2)
++	cfg := Config{Seed: ac05Seed, Scenario: ScenarioHappy, TargetHeight: ac05Target, onNew: func(s *sim) {
++		for i, vr := range []types.Round{types.NoRound, 0} {
++			s.inject(time.Duration(i+1)*ms, 0, 2, proposalFrame(t, keys[2], blk, types.Proposal{Height: 2, Round: 1, ValidRound: vr, Validator: 2}), false)
++		}
++	}}
++	_, res := runSim(cfg, nil)
++	wantRun(t, res, InvEquivocation, "validator 2", "proposal", "height 2", "round 1", "valid round")
++}
++
++// AC-05 (c): the conflicting vote comes after a crash and a restart of node 2, and
++// conflicts with a prevote of the first instance.
++func TestINV_AC05_ConflictAcrossARestart(t *testing.T) {
++	t.Parallel()
++	_, keys := validators(ac05Seed)
++	var first *types.Vote
++	cfg := Config{Seed: ac05Seed, Scenario: ScenarioHappy, TargetHeight: 20, Faults: Faults{TimeLimit: 20 * time.Second,
++		Crashes: []Crash{{Node: 2, At: 100 * ms, Type: CrashProcess, RestartAt: 200 * ms}}}}
++	cfg.onNew = func(s *sim) {
++		s.onFrame = func(n int, f []byte) {
++			if v, ok := decodeVote(f); ok && n == 2 && first == nil && s.inst[2] == 0 && v.Kind == types.KindPrevote && v.Height == 1 && v.Round == 0 && v.Validator == 2 {
++				first = &v
++			}
++		}
++		s.onRestart = func(i int, _ *Disk) {
++			if i == 2 && first != nil {
++				s.at(ms, func() {
++					s.inject(0, 0, 2, voteFrame(t, keys[2], types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: conflictValue(first.Value), Validator: 2}), false)
++				})
++			}
++		}
++	}
++	_, res := runSim(cfg, nil)
++	if first == nil {
++		t.Fatal("vacuous: node 2 sent no prevote of (1, 0) before the crash")
++	}
++	wantRun(t, res, InvEquivocation, "validator 2", "prevote", "height 1", "round 0")
++}
++
++// AC-05 (d): a conflicting prevote with the index of validator 2 and an invalid
++// signature, and frames that do not decode: no equivocation, no panic, the run passes.
++func TestINV_AC05_InvalidFramesGiveNoViolation(t *testing.T) {
++	t.Parallel()
++	_, keys := validators(ac05Seed)
++	cfg := Config{Seed: ac05Seed, Scenario: ScenarioHappy, TargetHeight: ac05Target}
++	cfg.onNew = func(s *sim) {
++		s.onFrame = func(n int, f []byte) {
++			if v, ok := decodeVote(f); ok && n == 2 && v.Kind == types.KindPrevote && v.Height == 2 && v.Round == 0 && v.Validator == 2 {
++				// Signed with the key of validator 1, so the signature does not fit validator 2.
++				s.inject(ms, 0, 2, voteFrame(t, keys[1], types.Vote{Kind: types.KindPrevote, Height: 2, Round: 0, Value: conflictValue(v.Value), Validator: 2}), false)
++				vf := voteFrame(t, keys[2], types.Vote{Kind: types.KindPrevote, Height: 2, Round: 0, Value: conflictValue(v.Value), Validator: 2})
++				s.inject(2*ms, 0, 2, vf[:len(vf)-3], false) // a vote frame that is cut short
++				s.inject(3*ms, 0, 2, []byte{0xff, 0, 1, 2, 3}, false)
++			}
++		}
++	}
++	_, res := requireTwice(t, cfg)
++	wantRun(t, res, "")
++	reachedTarget(t, res, ac05Target, 0, 1, 2, 3)
++}
++
++// ---- AC-06: the liveness oracle
++
++// AC-06 (b): non-vacuity. Loss before GST and 10 % loss after GST, retransmission
++// off: liveness for each of 10 seeds; with retransmission on, the run passes. (The
++// two other configurations of (b) are TestRT_AC05 and TestRT_AC06 of retransmit_test.go.)
++// Calibrated values: PreLoss 1, GST 3 s, PostLoss 0.1, target 5 (A-07).
++func TestINV_AC06b_NonVacuityWithLossAfterGST(t *testing.T) {
++	t.Parallel()
++	f := Faults{HasGST: true, GST: 3 * time.Second, Delta: 20 * ms, PreLoss: 1, PostLoss: 0.1, TimeLimit: 30 * time.Second}
++	for _, seed := range fixedSeeds {
++		_, on, _ := retransmitRun(seed, 5, f, false)
++		if on.Failure != "" {
++			t.Errorf("seed %d: with retransmission: %s: %s", seed, on.Failure, on.Detail)
++		}
++		if on.Checks.Bound.Status != BoundNALoss {
++			t.Errorf("seed %d: bound status %q, want %q", seed, on.Checks.Bound.Status, BoundNALoss)
++		}
++		_, off, _ := retransmitRun(seed, 5, f, true)
++		if off.Failure != InvLiveness {
++			t.Errorf("seed %d: with retransmission off: %q, want liveness", seed, off.Failure)
++		}
++	}
++}
++
++// boundRun is a fault-free happy run in which, after node 3 commits height 2, each
++// frame to node 3 is dropped for the given time (a run seam).
++func boundRun(t *testing.T, seed uint64, window time.Duration, extra func(*sim)) (*sim, Result) {
++	t.Helper()
++	var s0 *sim
++	start := time.Duration(-1)
++	cfg := Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10}
++	cfg.onNew = func(s *sim) {
++		s0 = s
++		s.filter = func(_, to int, _ []byte, _ bool) bool {
++			return to == 3 && start >= 0 && s.now >= start && s.now < start+window
++		}
++		if extra != nil {
++			extra(s)
++		}
++	}
++	s, res := runSim(cfg, func(kind byte, n int, data []byte) {
++		if kind == recDecide && n == 3 && be64(data) == 2 && start < 0 {
++			start = s0.now
++		}
++	})
++	if start < 0 {
++		t.Fatal("vacuous: node 3 did not commit height 2")
++	}
++	return s, res
++}
++
++var fullRatio = flag.Bool("inv.fullratio", false, "run TestINV_FullModeRatio (1000 seeds of full mode)")
++
++// TestINV_FullModeRatio measures the largest gap / bound ratio of the 1000 `happy`
++// seeds of full mode (base 1, target 10, no faults; RISK-37). It runs only with
++// `go test -run TestINV_FullModeRatio ./internal/sim/ -args -inv.fullratio -test.v`.
++func TestINV_FullModeRatio(t *testing.T) {
++	if !*fullRatio {
++		t.Skip("measurement: set -inv.fullratio")
++	}
++	status, worst, at := map[string]int{}, 0.0, uint64(0)
++	for seed := uint64(1); seed <= 1000; seed++ {
++		res := Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10})
++		wantRun(t, res, "")
++		status[res.Checks.Bound.Status]++
++		if r := res.Checks.Bound.Ratio; r > worst {
++			worst, at = r, seed
++		}
++	}
++	t.Logf("FULLRATIO seeds=1000 largest gap/bound=%.5f (seed %d) status counts=%v", worst, at, status)
++}
++
++// logLiveness records, for a run that ends with liveness, which part of R-06 failed:
++// (a) the target is not reached (the detail of the run stop: "heights ... after N
++// events"), or (b) the time bound (the detail of the oracle: "... exceeds the
++// bound"). It is a log line, not an assertion (task invariants, RISK-37).
++func logLiveness(t *testing.T, label string, res Result) {
++	t.Helper()
++	if res.Failure != InvLiveness {
++		return
++	}
++	part := "(b) time bound"
++	if strings.HasPrefix(res.Detail, "heights ") {
++		part = "(a) target not reached"
++	}
++	t.Logf("LIVENESS %s: part %s: %s", label, part, res.Detail)
++}
++
++// AC-06 (c) and (d): the time bound. A drop window of 2 B1 fails the run with node
++// 3, the gap and B1 in the detail, though node 3 catches up and the run reaches
++// the target; a window of 0.25 B1 passes.
++func TestINV_AC06_TimeBound(t *testing.T) {
++	t.Parallel()
++	_, b1 := bounds(defaultDelay.Max, 1, 0)
++	for _, seed := range fixedSeeds[:3] {
++		_, res := boundRun(t, seed, 2*b1, nil)
++		wantRun(t, res, InvLiveness, "node 3", "gap", b1.String())
++		reachedTarget(t, res, 10, 0, 1, 2, 3)
++		if res.Checks.Bound.Status != BoundChecked || res.Checks.Bound.Ratio <= 1 {
++			t.Errorf("seed %d: bound %+v, want checked with a ratio above 1", seed, res.Checks.Bound)
++		}
++		_, res = boundRun(t, seed, b1/4, nil)
++		wantRun(t, res, "")
++		reachedTarget(t, res, 10, 0, 1, 2, 3)
++		if res.Checks.Bound.Ratio < 0.2 || res.Checks.Bound.Ratio > 1 {
++			t.Errorf("seed %d: ratio %.3f with a window of 0.25 B1", seed, res.Checks.Bound.Ratio)
++		}
++	}
++}
++
++// AC-08 (c): the injection of AC-05 (a) in the run of AC-06 (c): equivocation is
++// before liveness.
++func TestINV_AC08_EquivocationBeforeLiveness(t *testing.T) {
++	t.Parallel()
++	_, b1 := bounds(defaultDelay.Max, 1, 0)
++	injected := false
++	// The run of boundRun uses seed 7 = ac05Seed, so the injected frame is signed with the right key.
++	_, res := boundRun(t, ac05Seed, 2*b1, conflictOnPrevote(t, &injected))
++	if !injected {
++		t.Fatal("vacuous: no injection")
++	}
++	wantRun(t, res, InvEquivocation, "validator 2")
++}
++
++// AC-06 (e): GST at 8 s, no loss after GST, long delays and partitions before GST
++// that give rounds above 0. Calibrated: lpSimFaults with no loss and delays up to 3 s.
++func TestINV_AC06e_RoundsAboveZeroAtT0(t *testing.T) {
++	t.Parallel()
++	f := lpSimFaults()
++	f.PreLoss, f.Delay.Max = 0, 3000*ms
++	const target = 20
++	high := 0
++	var rows []string
++	for _, seed := range fixedSeeds {
++		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: target, Faults: f}, nil)
++		wantRun(t, res, "")
++		b := res.Checks.Bound
++		if b.T0 != 8*time.Second {
++			t.Errorf("seed %d: T0 %v", seed, b.T0)
++		}
++		for n := 0; n < nodes; n++ { // the target is at least 3 heights above the heights at T0
++			var top types.Height
++			for _, r := range s.col.commits {
++				if r.node == n && r.at <= b.T0 {
++					top = max(top, r.b.Header.Height)
++				}
++			}
++			if top+3 > target {
++				t.Errorf("seed %d node %d: height %d at T0, target %d", seed, n, top, target)
++			}
++		}
++		if b.R0 >= 1 {
++			high++
++		}
++		rows = append(rows, fmt.Sprintf("seed=%d R0=%d B0=%v status=%q", seed, b.R0, b.B0, b.Status))
++	}
++	if high == 0 {
++		t.Error("R0 is 0 for each seed: the faults do not give a round above 0 at T0")
++	}
++	t.Logf("%d of 10 seeds with R0 >= 1\n%s", high, strings.Join(rows, "\n"))
++}
++
++// AC-06 (f): a crash at 9 s and a restart at 10 s of node 1 move T0 to 10 s, though
++// GST is 2 s. The target is reached only after 10 s.
++func TestINV_AC06f_RestartMovesT0(t *testing.T) {
++	t.Parallel()
++	f := Faults{HasGST: true, GST: 2 * time.Second, Delta: 20 * ms, TimeLimit: 60 * time.Second,
++		// The second crash is after the end of the run: it moves neither T0 nor the checked set (INV-R1-10).
++		Crashes: []Crash{{Node: 1, At: 9 * time.Second, Type: CrashProcess, RestartAt: 10 * time.Second},
++			{Node: 2, At: 50 * time.Second, Type: CrashProcess}}}
++	s, res := runSim(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 400, Faults: f}, nil)
++	wantRun(t, res, "")
++	b := res.Checks.Bound
++	if b.T0 != 10*time.Second || s.now <= b.T0 || s.now >= 50*time.Second {
++		t.Errorf("T0 %v, end %v: want T0 = 10 s and a run that ends after it and before 50 s", b.T0, s.now)
++	}
++	if !slices.Equal(b.Checked, []int{0, 1, 2, 3}) {
++		t.Errorf("checked set %v, want [0 1 2 3]", b.Checked)
++	}
++	t.Logf("end %v, status %q, ratio %.4f", s.now, b.Status, b.Ratio)
++}
++
++// AC-06 (g): the status short. A run of 10 heights ends within B0 of T0; a synthetic
++// input with fewer than 3 heights after T0 and a run much longer than B0.
++func TestINV_AC06g_ShortRuns(t *testing.T) {
++	t.Parallel()
++	_, res := runSim(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 10}, nil)
++	wantRun(t, res, "")
++	if b := res.Checks.Bound; b.Status != BoundShort || b.Span > b.B0 {
++		t.Errorf("bound %+v, want short with a span within B0", b)
++	}
++	s := newSynth(3, chainSpec{n: 2})
++	in := s.input()
++	for i := range in.commits {
++		in.commits[i].at *= 1000 // 10 s and 20 s
++	}
++	in.end = 40 * time.Second
++	v := wantVerdict(t, in, "")
++	if b := v.checks.Bound; b.Status != BoundShort || b.Span <= b.B0 {
++		t.Errorf("bound %+v, want short with 2 heights and a span above B0", b)
++	}
++}
++
++// AC-06 (h): a node that is down from time 0 to the end. With the zero honest set
++// the run fails liveness (part (a)); with node 3 not honest it passes; with a second
++// node down (more than f) it fails liveness and the bound is not applicable.
++func TestINV_AC06h_NodeDownFromStart(t *testing.T) {
++	t.Parallel()
++	down := func(ns ...int) Faults {
++		f := Faults{TimeLimit: 10 * time.Second}
++		for _, n := range ns {
++			f.Crashes = append(f.Crashes, Crash{Node: n, At: 0, Type: CrashProcess})
++		}
++		return f
++	}
++	_, res := requireTwice(t, Config{Seed: 4, Scenario: ScenarioHappy, TargetHeight: 10, Faults: down(3)})
++	wantRun(t, res, InvLiveness, "heights")
++	if !slices.Equal(res.Checks.Bound.Checked, []int{0, 1, 2}) {
++		t.Errorf("checked set %v, want [0 1 2]", res.Checks.Bound.Checked)
++	}
++	_, res = requireTwice(t, Config{Seed: 4, Scenario: ScenarioHappy, TargetHeight: 10, Faults: down(3), NonHonest: []int{3}})
++	wantRun(t, res, "")
++	reachedTarget(t, res, 10, 0, 1, 2)
++	if !slices.Equal(res.Checks.Bound.Checked, []int{0, 1, 2}) || res.Checks.Nodes[3].Commits != 0 {
++		t.Errorf("checked set %v, commits of node 3 %d", res.Checks.Bound.Checked, res.Checks.Nodes[3].Commits)
++	}
++	_, res = runSim(Config{Seed: 4, Scenario: ScenarioHappy, TargetHeight: 10, Faults: down(2, 3), NonHonest: []int{3}}, nil)
++	wantRun(t, res, InvLiveness)
++	if res.Checks.Bound.Status != BoundNAFaulty {
++		t.Errorf("status %q, want %q", res.Checks.Bound.Status, BoundNAFaulty)
++	}
++}
++
++// ---- AC-07: the honest set
++
++func TestINV_AC07_HonestSet(t *testing.T) {
++	t.Parallel()
++	for _, bad := range [][]int{{2, 3}, {1, 1}, {4}, {-1}} {
++		calls, records := 0, 0
++		res := run(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 5, NonHonest: bad, Observer: func(Observation) { calls++ }},
++			func(byte, int, []byte) { records++ })
++		if res.Failure != "usage" || res.Events != 0 || calls != 0 || records != 0 {
++			t.Errorf("%v: failure %q, %d events, %d observations, %d records", bad, res.Failure, res.Events, calls, records)
++		}
++	}
++	for _, seed := range fixedSeeds {
++		t.Run(fmt.Sprint(seed), func(t *testing.T) {
++			t.Parallel()
++			_, res := requireTwice(t, Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, NonHonest: []int{3}})
++			wantRun(t, res, "")
++			if c := res.Checks.Nodes[3]; c != (NodeChecks{}) {
++				t.Errorf("seed %d: counts of node 3 %+v, want none", seed, c)
++			}
++			if res.Checks.Nodes[0].Commits < 10 {
++				t.Errorf("seed %d: node 0 counts %+v", seed, res.Checks.Nodes[0])
++			}
++		})
++	}
++}
++
++// ---- AC-08 (a), AC-09
++
++// AC-08 (a): on a run that ends by liveness (retransmission off, loss), an
++// Agreement fault of the input gives agreement, not liveness.
++func TestINV_AC08_AgreementBeforeLiveness(t *testing.T) {
++	t.Parallel()
++	f := Faults{HasGST: true, GST: 3 * time.Second, Delta: 20 * ms, PreLoss: 1, PostLoss: 0.1, TimeLimit: 30 * time.Second}
++	const seed = 3
++	a, b := newSynth(seed, chainSpec{n: 1}), newSynth(seed, chainSpec{n: 1, edit: altBlock(1)})
++	cfg := Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 5, Faults: f, noRetransmit: true}
++	_, res := runSim(cfg, nil)
++	wantRun(t, res, InvLiveness) // without the fault
++	cfg.onNew = func(s *sim) {
++		s.tweak = func(in *oracleInput) {
++			in.commits = append(in.commits, commitRec{node: 0, b: a.blocks[0], c: a.commits[0]}, commitRec{node: 1, b: b.blocks[0], c: b.commits[0]})
++		}
++	}
++	_, res = runSim(cfg, nil)
++	wantRun(t, res, InvAgreement, "height 1")
++}
++
++// AC-03 (xiii): a stored commit of a node that is up reads as a fault of (i), while
++// its commit record was correct (run seam and input seam).
++func TestINV_AC03_StoredCommitOfARun(t *testing.T) {
++	t.Parallel()
++	cfg := Config{Seed: 5, Scenario: ScenarioHappy, TargetHeight: 3}
++	cfg.onNew = func(s *sim) {
++		s.tweak = func(in *oracleInput) {
++			c := cloneCommit(in.stored[0].commits[1])
++			c.Sigs = c.Sigs[:2]
++			in.stored[0].commits = slices.Clone(in.stored[0].commits)
++			in.stored[0].commits[1] = c
++		}
++	}
++	_, res := runSim(cfg, nil)
++	wantRun(t, res, InvIntegrity, "node 0", "height 2", "stored block")
++}
++
++// AC-09 (a): seed 1328081 happy (RISK-21) passes all oracles.
++func TestINV_AC09a_Seed1328081(t *testing.T) {
++	t.Parallel()
++	_, res := requireTwice(t, Config{Seed: 1328081, Scenario: ScenarioHappy, TargetHeight: 10})
++	wantRun(t, res, "")
++	reachedTarget(t, res, 10, 0, 1, 2, 3)
++}
++
++// AC-09 (b): a lost decision that sync catches up: the sync commit is checked by
++// Agreement and Integrity (block-sync AC-14 (a)).
++func TestINV_AC09b_SyncCommitIsChecked(t *testing.T) {
++	t.Parallel()
++	c := runTwice(t, func() *syncCase {
++		return &syncCase{seed: 11, target: target, faults: Faults{TimeLimit: 10 * time.Second},
++			setup: func(c *syncCase, s *sim) { s.filter = dropPrecommits(3, 2) }}
++	})
++	c.wantPass(t)
++	if n := c.res.Checks.Nodes[3]; n.SyncCommits < 1 || n.SyncIntegr != n.SyncCommits || n.Integrity < n.Commits || n.Commits < 10 {
++		t.Errorf("node 3 counts %+v, want a sync commit among the commits that Agreement and Integrity check", n)
++	}
++}
++
++// AC-06 (i): the R2-03 stall of block-sync AC-14 (d) as a liveness scenario. Node 3
++// (silent) is not honest, so the run passes when nodes 0, 1 and 2 reach the target,
++// and the time bound applies to them. TestAC14d keeps its result (liveness).
++func TestINV_AC06i_R203StallWithNode3NotHonest(t *testing.T) {
++	t.Parallel()
++	const seed = 31
++	_, keys := validators(seed)
++	frames := nilVotes(t, keys[3], 3)
++	var dropped, injected int
++	c := runTwice(t, func() *syncCase {
++		dropping, done := false, false
++		dropped, injected = 0, 0
++		c := &syncCase{seed: seed, target: target, nonHonest: []int{3}, faults: Faults{TimeLimit: 30 * time.Second, Crashes: silent3}}
++		c.onLog = func(l logEv) {
++			switch {
++			case l.node == 2 && l.event == "sync_started" && !done:
++				dropping = true
++			case l.node == 2 && l.event == "sync_ended" && dropping:
++				dropping, done = false, true
++			}
++		}
++		c.setup = func(c *syncCase, s *sim) {
++			drop := dropPrecommits(2, 2)
++			s.filter = func(from, to int, f []byte, reply bool) bool {
++				if _, ok := decodeReq(f); ok && from == 2 && dropping {
++					dropped++
++					return true
++				}
++				return drop(from, to, f, reply)
++			}
++		}
++		c.obs = func(o Observation) {
++			if sd, ok := o.Timer.(node.SyncDelay); ok && o.Kind == ObsSchedule && o.Node == 2 && sd.H == 2 && injected == 0 {
++				injected = 1
++				c.s.at(ms, func() {
++					for _, f := range frames {
++						c.s.inject(0, 2, 3, f, false)
++					}
++				})
++			}
++		}
++		return c
++	})
++	if c.res.Failure != "" {
++		t.Fatalf("result %q (%s), want none", c.res.Failure, c.res.Detail)
++	}
++	reachedTarget(t, c.res, target, 0, 1, 2)
++	agree(t, c.s)
++	c.checkSrc(t)
++	if dropped != 2 || injected != 1 {
++		t.Errorf("%d requests dropped (want 2), injected %d times (want 1): the stall did not happen", dropped, injected)
++	}
++	b := c.res.Checks.Bound
++	if !slices.Equal(b.Checked, []int{0, 1, 2}) || (b.Status != BoundChecked && b.Status != BoundShort) {
++		t.Errorf("bound %+v, want the time bound on nodes 0, 1 and 2", b)
++	}
++	t.Logf("status %q, largest gap / bound %.4f", b.Status, b.Ratio)
++}
+diff --git a/internal/sim/oracle_test.go b/internal/sim/oracle_test.go
+new file mode 100644
+index 0000000..33832b6
+--- /dev/null
++++ b/internal/sim/oracle_test.go
+@@ -0,0 +1,445 @@
++package sim
++
++// Tests of task invariants (F-13): the oracles on a synthetic chain (input
++// seams). A synthetic chain is the same chain of blocks for each honest node,
++// built with the run keys and the kv application, each block with a valid
++// certificate. A case changes one block (the same for each honest node, with a new
++// certificate) or one certificate, so that only the named invariant is broken.
++
++import (
++	"crypto/ed25519"
++	"fmt"
++	"strings"
++	"testing"
++	"testing/quick"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/types"
++)
++
++type synth struct {
++	vs      types.ValidatorSet
++	keys    [nodes]ed25519.PrivateKey
++	gen     types.Hash
++	kv      *app.KV
++	blocks  []types.Block
++	commits []types.Commit
++}
++
++type chainSpec struct {
++	n       int
++	round   types.Round                                    // the round of each certificate
++	roundAt func(h types.Height) types.Round               // if set, the round of the certificate of height h
++	signers func(h types.Height) []int                     // the validators of the certificate of height h (default 0, 1, 2)
++	edit    func(s *synth, h types.Height, b *types.Block) // changes the block before it is certified
++}
++
++func (s *synth) cert(h types.Height, r types.Round, bh types.Hash, idx []int) types.Commit {
++	c := types.Commit{Height: h, Round: r, BlockHash: bh}
++	for _, i := range idx {
++		sv, err := types.SignVote(s.keys[i], chainID, types.Vote{Kind: types.KindPrecommit, Height: h, Round: r, Value: types.ValueOf(bh), Validator: types.ValidatorIndex(i)})
++		if err != nil {
++			panic(err)
++		}
++		c.Sigs = append(c.Sigs, types.CommitSig{Validator: types.ValidatorIndex(i), Sig: sv.Sig})
++	}
++	return c
++}
++
++// setTxs gives the block transactions with the TxsHash and the StateHash that fit them.
++func (s *synth) setTxs(b *types.Block, txs [][]byte) {
++	b.Txs, b.Header.TxsHash = txs, types.TxsHash(txs)
++	if sh, err := s.kv.Execute(*b); err == nil {
++		b.Header.StateHash = sh
++	}
++}
++
++func newSynth(seed uint64, spec chainSpec) *synth {
++	s := &synth{kv: app.NewKV()}
++	s.vs, s.keys = validators(seed)
++	var err error
++	if s.gen, err = types.GenesisHash(chainID, s.vs); err != nil {
++		panic(err)
++	}
++	prev := s.gen
++	for h := types.Height(1); h <= types.Height(spec.n); h++ {
++		b := types.Block{Header: types.Header{ChainID: chainID, Height: h, PrevHash: prev, TxsHash: types.TxsHash(nil), StateHash: s.kv.StateHash()}}
++		if h > 1 {
++			b.LastCommit = s.commits[h-2]
++			b.Header.LastCommitHash, _ = b.LastCommit.Hash()
++		}
++		if spec.edit != nil {
++			spec.edit(s, h, &b)
++		}
++		idx := []int{0, 1, 2}
++		if spec.signers != nil {
++			idx = spec.signers(h)
++		}
++		round := spec.round
++		if spec.roundAt != nil {
++			round = spec.roundAt(h)
++		}
++		s.commits = append(s.commits, s.cert(h, round, b.Hash(), idx))
++		s.blocks = append(s.blocks, b)
++		_ = s.kv.Apply(b) // a block that the application refuses leaves the state as it was
++		prev = b.Hash()
++	}
++	return s
++}
++
++const synthStep = 10 * time.Millisecond
++
++// input is the oracle input of a run in which each node commits the chain: the
++// commit records in time order and the stored chains (the nodes are up at the end).
++func (s *synth) input() oracleInput {
++	in := oracleInput{vs: s.vs, chainID: chainID, genesis: s.gen, honest: [nodes]bool{true, true, true, true},
++		end: time.Duration(len(s.blocks)+1) * synthStep}
++	for k, b := range s.blocks {
++		for n := 0; n < nodes; n++ {
++			in.commits = append(in.commits, commitRec{node: n, at: time.Duration(k+1) * synthStep, b: b, c: s.commits[k]})
++		}
++	}
++	for n := range in.stored {
++		in.stored[n] = &stored{blocks: s.blocks, commits: s.commits}
++	}
++	return in
++}
++
++// rec is the commit record of node n at height h.
++func (in *oracleInput) rec(n int, h types.Height) *commitRec {
++	for i := range in.commits {
++		if in.commits[i].node == n && in.commits[i].b.Header.Height == h {
++			return &in.commits[i]
++		}
++	}
++	panic(fmt.Sprintf("no commit record of node %d height %d", n, h))
++}
++
++func cloneCommit(c types.Commit) types.Commit {
++	c.Sigs = append([]types.CommitSig(nil), c.Sigs...)
++	return c
++}
++
++// wantVerdict runs the oracles and requires the failure name and the parts of its detail.
++func wantVerdict(t *testing.T, in oracleInput, name string, parts ...string) verdict {
++	t.Helper()
++	v := in.check()
++	got, detail := v.first()
++	if got != name {
++		t.Errorf("failure %q (%s), want %q", got, detail, name)
++	}
++	for _, p := range parts {
++		if !strings.Contains(detail, p) {
++			t.Errorf("detail %q does not name %q", detail, p)
++		}
++	}
++	return v
++}
++
++// wantOnly is wantVerdict, and requires that each other name holds (INV-R1-06):
++// a changed certificate is signed in a round that the honest precommits of the
++// synthetic chain do not use, so it does not set `equivocation`.
++func wantOnly(t *testing.T, in oracleInput, name string, parts ...string) verdict {
++	t.Helper()
++	v := wantVerdict(t, in, name, parts...)
++	for i, d := range v.detail {
++		if d != "" && invOrder[i] != name {
++			t.Errorf("name %q also fails: %s", invOrder[i], d)
++		}
++	}
++	return v
++}
++
++// altRound is the round of the certificates of the changed chain from height at on
++// (the honest chain uses round 0; the changed chain has other sign bytes).
++func altRound(at types.Height) func(types.Height) types.Round {
++	return func(h types.Height) types.Round {
++		if h >= at {
++			return 1
++		}
++		return 0
++	}
++}
++
++// altBlock is an edit that gives block h one transaction that the normal chain does not have.
++func altBlock(at types.Height) func(*synth, types.Height, *types.Block) {
++	return func(s *synth, h types.Height, b *types.Block) {
++		if h == at {
++			s.setTxs(b, [][]byte{setTx("alt", "1")})
++		}
++	}
++}
++
++// AC-02 (a)-(d): Agreement on a synthetic chain.
++func TestINV_AC02_Agreement(t *testing.T) {
++	const seed = 5
++	base := newSynth(seed, chainSpec{n: 3})
++	// The node 1 chain that differs from height `at`: the changed block has a valid certificate.
++	alt := func(at types.Height) *synth {
++		return newSynth(seed, chainSpec{n: 3, edit: altBlock(at), roundAt: altRound(at)})
++	}
++	swap := func(in *oracleInput, n int, a *synth, from types.Height) {
++		for h := from; h <= 3; h++ {
++			r := in.rec(n, h)
++			r.b, r.c = a.blocks[h-1], a.commits[h-1]
++			in.stored[n].blocks, in.stored[n].commits = a.blocks, a.commits
++		}
++	}
++	in := base.input()
++	if v := in.check(); v.detail != [len(invOrder)]string{} {
++		t.Fatalf("the synthetic chain fails: %v", v.detail)
++	}
++	t.Run("a: a height in 1..target", func(t *testing.T) {
++		in := base.input()
++		swap(&in, 1, alt(2), 2)
++		wantOnly(t, in, InvAgreement, "height 2", "node 0", "node 1")
++	})
++	t.Run("b: a height above the target", func(t *testing.T) {
++		in := base.input() // the target of the run is 2; the oracle looks at height 3 too
++		swap(&in, 1, alt(3), 3)
++		wantOnly(t, in, InvAgreement, "height 3")
++	})
++	t.Run("c: two instances of one node, the final stores are equal", func(t *testing.T) {
++		in := base.input()
++		a := alt(3)
++		bad := commitRec{node: 1, at: 3*synthStep - 1, b: a.blocks[2], c: a.commits[2]} // the first instance
++		in.commits = append(in.commits[:8], append([]commitRec{bad}, in.commits[8:]...)...)
++		wantOnly(t, in, InvAgreement, "height 3")
++	})
++	t.Run("d: a node that is down at the end", func(t *testing.T) {
++		in := base.input()
++		swap(&in, 1, alt(2), 2)
++		in.stored[1] = nil
++		wantOnly(t, in, InvAgreement, "height 2")
++	})
++	t.Run("e: the changed node is not honest", func(t *testing.T) {
++		in := base.input()
++		swap(&in, 1, alt(2), 2)
++		in.honest[1] = false
++		if v := in.check(); v.detail != [len(invOrder)]string{} {
++			t.Errorf("a non-honest node fails the oracles: %v", v.detail)
++		}
++	})
++}
++
++// AC-03 (i)-(vi): a fault in the certificate of one honest node (the block is unchanged).
++func TestINV_AC03_CertificateFaults(t *testing.T) {
++	base := newSynth(3, chainSpec{n: 3})
++	other := types.HashBytes([]byte("another block"))
++	cases := []struct {
++		name  string
++		fault func(s *synth, c *types.Commit)
++	}{
++		{"i: 2f entries", func(s *synth, c *types.Commit) { c.Sigs = c.Sigs[:2] }},
++		{"ii: an invalid signature", func(s *synth, c *types.Commit) { c.Sigs[1].Sig[7] ^= 1 }},
++		{"iii: an index that is not in the set", func(s *synth, c *types.Commit) { c.Sigs[2].Validator = 7 }},
++		{"iv: indexes not ascending", func(s *synth, c *types.Commit) { c.Sigs[2] = c.Sigs[1] }},
++		{"v: a certificate of another block hash", func(s *synth, c *types.Commit) { *c = s.cert(c.Height, c.Round+1, other, []int{0, 1, 2}) }},
++		{"vi: a certificate height that is not H", func(s *synth, c *types.Commit) { c.Height++ }},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			in := base.input()
++			r := in.rec(1, 2)
++			r.c = cloneCommit(r.c)
++			tc.fault(base, &r.c)
++			wantOnly(t, in, InvIntegrity, "node 1", "height 2")
++		})
++	}
++	t.Run("xi: a sync commit, the final store is correct", func(t *testing.T) {
++		in := base.input()
++		r := in.rec(1, 2)
++		r.sync, r.c = true, cloneCommit(r.c)
++		r.c.Sigs = r.c.Sigs[:2]
++		v := wantOnly(t, in, InvIntegrity, "node 1", "height 2", "sync commit")
++		if v.checks.Nodes[1].SyncCommits != 1 {
++			t.Errorf("%d sync commits counted, want 1", v.checks.Nodes[1].SyncCommits)
++		}
++	})
++	t.Run("xiii: a stored commit, the commit record is correct", func(t *testing.T) {
++		in := base.input()
++		cs := append([]types.Commit(nil), base.commits...)
++		cs[1] = cloneCommit(cs[1])
++		cs[1].Sigs = cs[1].Sigs[:2]
++		in.stored[2] = &stored{blocks: base.blocks, commits: cs}
++		wantOnly(t, in, InvIntegrity, "node 2", "height 2", "stored block")
++	})
++}
++
++// AC-03 (vii)-(x): a changed last block, the same for each honest node.
++func TestINV_AC03_BlockFaults(t *testing.T) {
++	other := types.HashBytes([]byte("another block"))
++	// last changes block 3; the LastCommitHash is the hash of the LastCommit again after the change.
++	last := func(f func(s *synth, b *types.Block)) chainSpec {
++		return chainSpec{n: 3, edit: func(s *synth, h types.Height, b *types.Block) {
++			if h == 3 {
++				f(s, b)
++				b.Header.LastCommitHash, _ = b.LastCommit.Hash()
++			}
++		}}
++	}
++	cases := []struct {
++		name string
++		spec chainSpec
++	}{
++		{"vii: a LastCommit with 2f entries for the correct PrevHash", last(func(s *synth, b *types.Block) {
++			b.LastCommit = cloneCommit(b.LastCommit)
++			b.LastCommit.Sigs = b.LastCommit.Sigs[:2]
++		})},
++		{"viii: a PrevHash and a LastCommit of a block other than block 2", last(func(s *synth, b *types.Block) {
++			b.Header.PrevHash = other
++			b.LastCommit = s.cert(2, 1, other, []int{0, 1, 2})
++		})},
++		{"ix: a LastCommitHash that is not the hash of the LastCommit", chainSpec{n: 3, edit: func(s *synth, h types.Height, b *types.Block) {
++			if h == 3 {
++				b.Header.LastCommitHash[0] ^= 1
++			}
++		}}},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			wantOnly(t, newSynth(3, tc.spec).input(), InvIntegrity, "height 3")
++		})
++	}
++	t.Run("x: height 1, a LastCommit that is not empty", func(t *testing.T) {
++		s := newSynth(3, chainSpec{n: 1, edit: func(s *synth, h types.Height, b *types.Block) { b.LastCommit = types.Commit{Round: 1} }})
++		wantOnly(t, s.input(), InvIntegrity, "height 1")
++	})
++	t.Run("xii: certificates with 3 and with 4 entries of a round other than 0", func(t *testing.T) {
++		for _, signers := range [][]int{{0, 1, 2}, {0, 1, 2, 3}, {1, 2, 3}} {
++			s := newSynth(3, chainSpec{n: 3, round: 2, signers: func(types.Height) []int { return signers }})
++			in := s.input()
++			v := in.check()
++			if name, d := v.first(); name != "" {
++				t.Errorf("signers %v: %s: %s", signers, name, d)
++			}
++			if v.checks.Messages == 0 || v.checks.Nodes[0].Integrity < 3 {
++				t.Errorf("signers %v: vacuous counts %+v", signers, v.checks)
++			}
++		}
++	})
++}
++
++// AC-03 (xiv), PC-14: a random chain passes; one changed byte of one signature of
++// one certificate gives integrity.
++func TestINV_AC03_Property(t *testing.T) {
++	prop := func(seed uint64, nodeSel, heightSel, sigSel, byteSel uint8) bool {
++		s := newSynth(seed, chainSpec{n: 3})
++		in := s.input()
++		if name, _ := in.check().first(); name != "" {
++			return false
++		}
++		r := in.rec(int(nodeSel)%nodes, types.Height(heightSel)%3+1)
++		r.c = cloneCommit(r.c)
++		r.c.Sigs[int(sigSel)%len(r.c.Sigs)].Sig[int(byteSel)%64] ^= 1 << (byteSel % 8)
++		name, _ := in.check().first()
++		return name == InvIntegrity
++	}
++	if err := quick.Check(prop, &quick.Config{MaxCount: 25}); err != nil {
++		t.Error(err)
++	}
++}
++
++// AC-04 (b)-(f): Validity on a changed last block that is the same for each honest node.
++func TestINV_AC04_Validity(t *testing.T) {
++	many := make([][]byte, app.MaxTxsPerBlock+1)
++	for i := range many {
++		many[i] = setTx(fmt.Sprintf("k%d", i), "v")
++	}
++	cases := []struct {
++		name string
++		edit func(s *synth, b *types.Block)
++	}{
++		{"b: StateHash is not the state after the execution", func(s *synth, b *types.Block) { s.setTxs(b, [][]byte{setTx("a", "1")}); b.Header.StateHash[0] ^= 1 }},
++		// The StateHash of (c) and (d) is the zero hash, which is also what an ignored Execute error gives.
++		{"c: a transaction that is not in the A-01 form", func(s *synth, b *types.Block) {
++			b.Txs, b.Header.TxsHash, b.Header.StateHash = [][]byte{{9}}, types.TxsHash([][]byte{{9}}), types.Hash{}
++		}},
++		{"d: 1001 transactions", func(s *synth, b *types.Block) {
++			b.Txs, b.Header.TxsHash, b.Header.StateHash = many, types.TxsHash(many), types.Hash{}
++		}},
++		{"e: TxsHash is not the hash of the transactions", func(s *synth, b *types.Block) { s.setTxs(b, nil); b.Header.TxsHash[0] ^= 1 }},
++		{"f: another chain ID in the header", func(s *synth, b *types.Block) { b.Header.ChainID = "other" }},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			s := newSynth(3, chainSpec{n: 3, edit: func(s *synth, h types.Height, b *types.Block) {
++				if h == 3 {
++					tc.edit(s, b)
++				}
++			}})
++			wantOnly(t, s.input(), InvValidity, "node 0", "height 3")
++		})
++	}
++	t.Run("a chain with transactions passes", func(t *testing.T) {
++		s := newSynth(3, chainSpec{n: 3, edit: altBlock(2)})
++		v := wantVerdict(t, s.input(), "")
++		if v.checks.Nodes[0].Executed != 3 || v.checks.Nodes[0].NonEmpty != 1 {
++			t.Errorf("counts %+v", v.checks.Nodes[0])
++		}
++	})
++}
++
++// AC-08 (b): an Integrity fault at height 2 and a Validity fault at height 3: integrity.
++func TestINV_AC08_OrderOfNames(t *testing.T) {
++	s := newSynth(3, chainSpec{n: 3,
++		signers: func(h types.Height) []int {
++			if h == 2 {
++				return []int{0, 1}
++			}
++			return []int{0, 1, 2}
++		},
++		edit: func(s *synth, h types.Height, b *types.Block) {
++			if h == 3 {
++				b.Header.StateHash[0] ^= 1
++			}
++		}})
++	v := wantVerdict(t, s.input(), InvIntegrity, "height 2")
++	if v.detail[slot(InvValidity)] == "" {
++		t.Error("the validity fault is not found: the case does not show the order")
++	}
++}
++
++// AC-05 (f): a precommit entry of a committed certificate conflicts with a
++// precommit that the same honest validator sent.
++func TestINV_AC05_CertificateEntryConflict(t *testing.T) {
++	s := newSynth(3, chainSpec{n: 3})
++	in := s.input()
++	sv, err := types.SignVote(s.keys[1], chainID, types.Vote{Kind: types.KindPrecommit, Height: 2, Round: 0, Validator: 1}) // nil
++	if err != nil {
++		t.Fatal(err)
++	}
++	m := signedMsg{kind: types.KindPrecommit, h: 2, r: 0, validator: 1, sig: sv.Sig}
++	in.msgs = []signedMsg{m}
++	wantVerdict(t, in, InvEquivocation, "validator 1", "precommit", "height 2", "round 0")
++	in.honest[1] = false
++	wantVerdict(t, in, "")
++}
++
++// AC-06 (j): the open gap. Each node reaches the target and all gaps are within B1,
++// but one checked node committed 1.5 B1 before the end of the run.
++func TestINV_AC06_OpenGap(t *testing.T) {
++	s := newSynth(3, chainSpec{n: 8})
++	_, b1 := bounds(defaultDelay.Max, 1, 0)
++	in := s.input()
++	in.end = 3*10*time.Second + b1*3/2
++	in.commits = in.commits[:0]
++	for k, b := range s.blocks {
++		for n := 0; n < nodes; n++ {
++			at := time.Duration(k+1) * 10 * time.Second
++			if n == 3 && k >= 3 { // node 3 stops after height 3
++				continue
++			}
++			if k >= 3 && at > in.end { // the others go on to the end
++				continue
++			}
++			in.commits = append(in.commits, commitRec{node: n, at: at, b: b, c: s.commits[k]})
++		}
++	}
++	in.stored = [nodes]*stored{}
++	v := wantVerdict(t, in, InvLiveness, "node 3", "open gap")
++	if v.checks.Bound.Status != BoundChecked {
++		t.Errorf("status %q, want %q", v.checks.Bound.Status, BoundChecked)
++	}
++}
+diff --git a/internal/sim/retransmit_test.go b/internal/sim/retransmit_test.go
+index 2acd7ef..649f618 100644
+--- a/internal/sim/retransmit_test.go
++++ b/internal/sim/retransmit_test.go
+@@ -4,6 +4,7 @@ package sim
+ // GST and after a partition heal, with the non-vacuity runs (retransmission off).
+ 
+ import (
++	"fmt"
+ 	"testing"
+ 	"time"
+ 
+@@ -49,6 +50,7 @@ func checkRetransmit(t *testing.T, target types.Height, f Faults, notBefore time
+ 			t.Errorf("seed %d: two runs differ (events %d and %d)", seed, res.Events, again.Events)
+ 		}
+ 		s, off, _ := retransmitRun(seed, target, f, true)
++		logLiveness(t, fmt.Sprintf("%s seed %d retransmission off", t.Name(), seed), off)
+ 		if off.Failure != InvLiveness {
+ 			t.Errorf("seed %d: with retransmission off: result %q, want liveness (non-vacuity)", seed, off.Failure)
+ 		}
+diff --git a/internal/sim/safety_test.go b/internal/sim/safety_test.go
+index 887c456..df9cb66 100644
+--- a/internal/sim/safety_test.go
++++ b/internal/sim/safety_test.go
+@@ -3,6 +3,7 @@ package sim
+ import (
+ 	"crypto/ed25519"
+ 	"encoding/binary"
++	"fmt"
+ 	"reflect"
+ 	"testing"
+ 	"time"
+@@ -89,6 +90,7 @@ func TestAC13_OneSilentValidatorKeepsProgress(t *testing.T) {
+ 	for _, seed := range seeds {
+ 		l := newRunLog()
+ 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: f, Observer: l.observe}, l.record)
++		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
+ 		if res.Failure != InvLiveness {
+ 			t.Fatalf("seed %d: result %q (%s), want liveness at the time limit", seed, res.Failure, res.Detail)
+ 		}
+@@ -150,6 +152,7 @@ func TestAC15a_AgreementWithDelaysCrashAndRestart(t *testing.T) {
+ 			c := cfg
+ 			c.Observer = rl.observe
+ 			si, res := runSim(c, rl.record)
++			logLiveness(t, fmt.Sprintf("%s seed %d run %d", t.Name(), seed, i), res)
+ 			if res.Failure != "" && res.Failure != InvLiveness {
+ 				t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
+ 			}
+@@ -218,6 +221,7 @@ func TestAC15b_PartitionGivesNoCommitAndNilPrevotes(t *testing.T) {
+ 	for _, seed := range seeds {
+ 		l := newRunLog()
+ 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: l.observe}, l.record)
++		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
+ 		if res.Failure != InvLiveness {
+ 			t.Fatalf("seed %d: result %q (%s), want liveness", seed, res.Failure, res.Detail)
+ 		}
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 70e2f6e..b8d8065 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -117,6 +117,12 @@ type Config struct {
+ 	// Workload is an optional list of client transactions (task mempool, A-05),
+ 	// for tests. Without it, a run and its digest are the same as before.
+ 	Workload []ClientTx
++	// NonHonest lists the validators that are not honest (task invariants R-07, for
++	// Byzantine actors). The oracles check only the others, and the run stops when
++	// each honest validator reaches TargetHeight. More than f entries, a duplicate or
++	// an index outside 0..n-1 is refused before the run (usage). The zero value is
++	// all validators honest.
++	NonHonest []int
+ 
+ 	// onNew is a hook for in-package tests: it gets the sim before the first
+ 	// event, so an Observer or a record callback can read the applications.
+@@ -145,8 +151,9 @@ type Result struct {
+ 	Digest   [sha256.Size]byte
+ 	Events   int            // events processed
+ 	Heights  []types.Height // committed height of each node
+-	Failure  string         // name of the violated invariant, or ""
++	Failure  string         // name of the violated invariant (the first in the order of invOrder), or ""
+ 	Detail   string
++	Checks   Checks // what the oracles checked (A-08); empty for usage and internal
+ }
+ 
+ type eventKind byte
+@@ -195,7 +202,9 @@ type event struct {
+ 	// conn the connection of the request (checked at the delivery time).
+ 	reply bool
+ 	conn  node.ConnID
+-	call  func() // evCall
++	// injected: the frame comes from the test seam inject, not from a node.
++	injected bool
++	call     func() // evCall
+ }
+ 
+ // Connection identity (R-07, A-08). A ConnID of the sim holds the sender and
+@@ -291,6 +300,14 @@ type sim struct {
+ 	onIntent func(node int, in wal.Intent)
+ 	// noRetransmit: see Config.noRetransmit.
+ 	noRetransmit bool
++
++	// The oracles (oracle.go): the honest set, the records that they read, the
++	// fault configuration and the test options. tweak changes the oracle input
++	// before the check (an input seam of the tests; nil by default).
++	honest [nodes]bool
++	col    collector
++	faults Faults
++	tweak  func(*oracleInput)
+ }
+ 
+ // reported is the last state that a node told the sim: its committed height
+@@ -383,11 +400,14 @@ func (s *sim) build(i int) *node.Node {
+ 
+ func (s *sim) newNode(i int) *node.Node {
+ 	return node.New(
+-		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
+-			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
+-			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
+-			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
+-		}},
++		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds,
++			// P, the sync delay and the sync request timeout of the liveness bound (A-05): the node gets them from the sim, not from its defaults.
++			RetransmitPeriod: retransmitP, SyncDelay: syncDelay, SyncRequestTimeout: syncReqTimeout,
++			Consensus: consensus.Config{
++				ProposeBase: toBase, ProposeDelta: toDelta,
++				PrevoteBase: toBase, PrevoteDelta: toDelta,
++				PrecommitBase: toBase, PrecommitDelta: toDelta,
++			}},
+ 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
+ 			Store: &recStore{FileBlocks: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: s.logger(i)})
+ }
+@@ -416,9 +436,17 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 		res.Failure, res.Detail = "usage", "faults: "+err.Error()
+ 		return nil, res
+ 	}
++	honest := [nodes]bool{true, true, true, true}
++	for i, v := range cfg.NonHonest {
++		if v < 0 || v >= nodes || !honest[v] || i >= (nodes-1)/3 {
++			res.Failure, res.Detail = "usage", fmt.Sprintf("non-honest validators %v: at most %d, each once, in 0..%d", cfg.NonHonest, (nodes-1)/3, nodes-1)
++			return nil, res
++		}
++		honest[v] = false
++	}
+ 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
+ 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
+-		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit}
++		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults}
+ 	if cfg.onNew != nil {
+ 		cfg.onNew(s)
+ 	}
+@@ -449,9 +477,15 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 		s.nodes[i] = s.build(i)
+ 	}
+ 
++	// fail ends the run. The oracles check the records of the run also after liveness
++	// or node-alive (R-01), but not after a workload error (a test defect).
+ 	fail := func(inv, detail string) (*sim, Result) {
+ 		res.Failure, res.Detail = inv, detail
+-		return s, s.finish(res)
++		res = s.finish(res)
++		if inv == "usage" {
++			return s, res
++		}
++		return s, s.verdict(res)
+ 	}
+ 	for i, n := range s.nodes {
+ 		if err := n.Start(); err != nil {
+@@ -502,6 +536,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 				s.armed[e.node], s.armedPeer[e.node] = true, e.from
+ 			}
+ 			fh := sum(e.frame)
++			if e.injected { // a frame that a node sent was collected at its send
++				s.col.frame(e.node, s.now, false, fh, e.frame)
++			}
+ 			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(fh)})
+ 			s.record(recDeliver, e.node, fh)
+ 			if s.onDeliver != nil {
+@@ -548,23 +585,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 			return fail("usage", err.Error())
+ 		}
+ 	}
+-	// Agreement by block hash (the full invariants belong to a later task).
+-	for h := types.Height(1); h <= cfg.TargetHeight; h++ {
+-		first, err := s.hashOf(0, h)
+-		if err != nil {
+-			return fail(InvNodeAlive, err.Error())
+-		}
+-		for i := 1; i < nodes; i++ {
+-			bh, err := s.hashOf(i, h)
+-			if err != nil {
+-				return fail(InvNodeAlive, err.Error())
+-			}
+-			if bh != first {
+-				return fail(InvAgreement, fmt.Sprintf("height %d: node 0 and node %d differ", h, i))
+-			}
+-		}
+-	}
+-	return s, s.finish(res)
++	return s, s.verdict(s.finish(res))
+ }
+ 
+ // submitDue submits the workload transactions whose trigger height is reached,
+@@ -592,7 +613,7 @@ func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
+ func (s *sim) reached(target types.Height) bool {
+ 	ok := true
+ 	for i := range s.nodes { // no early return: each node reports its height to the sim
+-		if s.height(i) < target {
++		if s.height(i) < target && s.honest[i] { // a node that is not honest does not hold the run
+ 			ok = false
+ 		}
+ 	}
+@@ -687,7 +708,9 @@ func (s *sim) recordSend(node int, frame []byte) {
+ 			kind = recSendVote
+ 		}
+ 	}
+-	s.record(kind, node, sum(frame))
++	fh := sum(frame)
++	s.record(kind, node, fh)
++	s.col.frame(node, s.now, true, fh, frame)
+ }
+ 
+ func (s *sim) recordTimerFire(node int, ev node.TimerEvent) {
+@@ -800,7 +823,7 @@ func (n *simNet) Reply(conn node.ConnID, frame []byte) {
+ // inject queues a frame for node to, delivered after the given time with no
+ // network model (test seam). reply: it arrives as a Reply of node from.
+ func (s *sim) inject(after time.Duration, to, from int, frame []byte, reply bool) {
+-	s.schedule(after, event{kind: evDeliver, node: to, from: from, frame: frame, sent: s.now, sinst: s.inst[from], reply: reply,
++	s.schedule(after, event{kind: evDeliver, node: to, from: from, frame: frame, sent: s.now, sinst: s.inst[from], reply: reply, injected: true,
+ 		conn: mkConn(to, from, s.inst[to], s.inst[from])})
+ }
+ 
+@@ -816,6 +839,9 @@ type simTimers struct {
+ func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
+ 	t.s.observe(Observation{Kind: ObsSchedule, At: t.s.now, Node: t.self, DeliverAt: t.s.now + d, Timer: ev})
+ 	t.s.recordSchedule(t.self, d, ev)
++	if ct, ok := ev.(node.ConsensusTimeout); ok {
++		t.s.col.round(t.self, t.s.now, ct.In.H, ct.In.R)
++	}
+ 	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev, inst: t.inst})
+ }
+ 
+@@ -831,12 +857,14 @@ type recStore struct {
+ // height that the node reported: the sim keeps its hash for the checks of a
+ // node that is down.
+ func (r *recStore) Append(b types.Block, c types.Commit) error {
+-	if r.s.armed[r.self] { // the first Append in the delivery of a BlockResponse is its sync commit (R-08)
++	syncCommit := r.s.armed[r.self]
++	if syncCommit { // the first Append in the delivery of a BlockResponse is its sync commit (R-08)
+ 		r.s.armed[r.self] = false
+ 		d := binary.BigEndian.AppendUint64(nil, uint64(b.Header.Height))
+ 		r.s.record(recSync, r.self, append(d, byte(r.s.armedPeer[r.self])))
+ 	}
+ 	r.s.recordDecide(r.self, b, c)
++	r.s.col.commits = append(r.s.col.commits, commitRec{node: r.self, at: r.s.now, sync: syncCommit, b: b, c: c})
+ 	if err := r.FileBlocks.Append(b, c); err != nil {
+ 		return err
+ 	}
+diff --git a/internal/sim/sync_test.go b/internal/sim/sync_test.go
+index b0e8ee4..80b1578 100644
+--- a/internal/sim/sync_test.go
++++ b/internal/sim/sync_test.go
+@@ -177,6 +177,8 @@ type syncCase struct {
+ 	obs    func(Observation)
+ 	rec    func(kind byte, node int, data []byte)
+ 	onLog  func(logEv)
++	// nonHonest is Config.NonHonest (task invariants); the block-sync cases leave it empty.
++	nonHonest []int
+ 
+ 	s     *sim
+ 	res   Result
+@@ -187,7 +189,7 @@ type syncCase struct {
+ 
+ func (c *syncCase) run() *syncCase {
+ 	c.src, c.facts = newSrcLog(), map[string]int{}
+-	cfg := Config{Seed: c.seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.faults,
++	cfg := Config{Seed: c.seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.faults, NonHonest: c.nonHonest,
+ 		Observer: func(o Observation) {
+ 			if c.obs != nil {
+ 				c.obs(o)
+@@ -249,6 +251,7 @@ func (c *syncCase) wantPass(t *testing.T) {
+ // the nodes 0, 1 and 2 reach the target.
+ func (c *syncCase) wantSilent(t *testing.T) {
+ 	t.Helper()
++	logLiveness(t, t.Name(), c.res)
+ 	if c.res.Failure != InvLiveness {
+ 		t.Fatalf("result %q (%s), want liveness at the time limit", c.res.Failure, c.res.Detail)
+ 	}

@@ -1,0 +1,13 @@
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index b8d8065..54a2af0 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -438,7 +438,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
+ 	}
+ 	honest := [nodes]bool{true, true, true, true}
+ 	for i, v := range cfg.NonHonest {
+-		if v < 0 || v >= nodes || !honest[v] || i >= (nodes-1)/3 {
++		if v < 0 || v >= nodes || !honest[v] || i >= nodes {
+ 			res.Failure, res.Detail = "usage", fmt.Sprintf("non-honest validators %v: at most %d, each once, in 0..%d", cfg.NonHonest, (nodes-1)/3, nodes-1)
+ 			return nil, res
+ 		}

@@ -1,0 +1,5 @@
+=== RUN   TestINV_FullModeRatio
+    oracle_run_test.go:321: FULLRATIO seeds=1000 largest gap/bound=0.00185 (seed 620) status counts=map[short:1000]
+--- PASS: TestINV_FullModeRatio (15.22s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	15.392s

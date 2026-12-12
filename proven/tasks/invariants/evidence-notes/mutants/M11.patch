@@ -1,0 +1,13 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..95d1e0a 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -415,7 +415,7 @@ func (in *oracleInput) equivocation(ck *Checks) (detail string) {
+ 	for _, k := range order {
+ 		var valid []cand
+ 		for _, c := range cands[k] {
+-			if len(cands[k]) > 1 && types.VerifySig(in.vs.Keys[k.v], c.sb, c.msg.sig) && !slices.ContainsFunc(valid, func(o cand) bool { return bytes.Equal(o.sb, c.sb) }) {
++			if len(cands[k]) > 1 && types.VerifySig(in.vs.Keys[k.v], c.sb, c.msg.sig) && !slices.ContainsFunc(valid, func(o cand) bool { return bytes.Equal(nil, nil) && o.msg.val == c.msg.val }) {
+ 				valid = append(valid, c)
+ 			}
+ 		}

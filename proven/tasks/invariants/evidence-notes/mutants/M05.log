@@ -1,0 +1,9 @@
+--- FAIL: TestINV_AC03_CertificateFaults (0.00s)
+    --- FAIL: TestINV_AC03_CertificateFaults/xi:_a_sync_commit,_the_final_store_is_correct (0.00s)
+        oracle_test.go:255: failure "" (), want "integrity"
+        oracle_test.go:255: detail "" does not name "node 1"
+        oracle_test.go:255: detail "" does not name "height 2"
+        oracle_test.go:255: detail "" does not name "sync commit"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.230s
+FAIL

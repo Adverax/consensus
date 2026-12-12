@@ -1,0 +1,25 @@
+docker volume create consensus-gocache >/dev/null
+docker volume create consensus-fscheck >/dev/null
+docker run --rm -v "/Users/romanmiakotin/factory/consensus":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
+		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -race -count=1 ./...
+Unable to find image 'golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4' locally
+docker.io/library/golang@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4: Pulling from library/golang
+Digest: sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4
+Status: Downloaded newer image for golang@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4
+ok  	github.com/adverax/consensus/cmd/consensusctl	1.071s
+ok  	github.com/adverax/consensus/cmd/node	1.013s
+ok  	github.com/adverax/consensus/cmd/sim	2.269s
+ok  	github.com/adverax/consensus/internal/api	1.025s
+ok  	github.com/adverax/consensus/internal/app	5.973s
+ok  	github.com/adverax/consensus/internal/archtest	1.703s
+ok  	github.com/adverax/consensus/internal/chain	57.347s
+ok  	github.com/adverax/consensus/internal/consensus	44.023s
+ok  	github.com/adverax/consensus/internal/evidence	1.104s
+ok  	github.com/adverax/consensus/internal/mempool	1.095s
+ok  	github.com/adverax/consensus/internal/node	29.093s
+ok  	github.com/adverax/consensus/internal/runtime	16.257s
+ok  	github.com/adverax/consensus/internal/sim	240.465s
+ok  	github.com/adverax/consensus/internal/sim/runner	9.125s
+ok  	github.com/adverax/consensus/internal/transport	9.670s
+ok  	github.com/adverax/consensus/internal/types	2.672s
+ok  	github.com/adverax/consensus/internal/wal	1.155s

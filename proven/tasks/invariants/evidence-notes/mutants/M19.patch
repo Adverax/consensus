@@ -1,0 +1,13 @@
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index b8d8065..50d833d 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -613,7 +613,7 @@ func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
+ func (s *sim) reached(target types.Height) bool {
+ 	ok := true
+ 	for i := range s.nodes { // no early return: each node reports its height to the sim
+-		if s.height(i) < target && s.honest[i] { // a node that is not honest does not hold the run
++		if s.height(i) < target { // a node that is not honest does not hold the run
+ 			ok = false
+ 		}
+ 	}

@@ -1,0 +1,287 @@
+=== RUN   TestCC_AC07_FaultFreeRunStoresVerifiableChains
+    chaincommit_test.go:118: seed 42: 40 commits checked at Append, 40 stored heights checked
+--- PASS: TestCC_AC07_FaultFreeRunStoresVerifiableChains (0.36s)
+=== RUN   TestCC_AC07_FaultRunsStoreVerifiableChains
+    chaincommit_test.go:142: 50 seeds: 1200 commits checked at Append, 1200 stored heights checked, 144 stored commits of round 1 or more, 0 liveness ends
+--- PASS: TestCC_AC07_FaultRunsStoreVerifiableChains (26.08s)
+=== RUN   TestEV_AC10_NoFalseDetectionInRuns
+=== RUN   TestEV_AC10_NoFalseDetectionInRuns/happy
+=== PAUSE TestEV_AC10_NoFalseDetectionInRuns/happy
+=== RUN   TestEV_AC10_NoFalseDetectionInRuns/loss
+=== PAUSE TestEV_AC10_NoFalseDetectionInRuns/loss
+=== RUN   TestEV_AC10_NoFalseDetectionInRuns/partition
+=== PAUSE TestEV_AC10_NoFalseDetectionInRuns/partition
+=== RUN   TestEV_AC10_NoFalseDetectionInRuns/lockprops
+=== PAUSE TestEV_AC10_NoFalseDetectionInRuns/lockprops
+=== RUN   TestEV_AC10_NoFalseDetectionInRuns/allfaults-nocrash
+=== PAUSE TestEV_AC10_NoFalseDetectionInRuns/allfaults-nocrash
+=== RUN   TestEV_AC10_NoFalseDetectionInRuns/allfaults
+=== PAUSE TestEV_AC10_NoFalseDetectionInRuns/allfaults
+=== CONT  TestEV_AC10_NoFalseDetectionInRuns/loss
+=== CONT  TestEV_AC10_NoFalseDetectionInRuns/lockprops
+=== CONT  TestEV_AC10_NoFalseDetectionInRuns/allfaults
+=== CONT  TestEV_AC10_NoFalseDetectionInRuns/partition
+=== CONT  TestEV_AC10_NoFalseDetectionInRuns/allfaults-nocrash
+=== CONT  TestEV_AC10_NoFalseDetectionInRuns/happy
+--- PASS: TestEV_AC10_NoFalseDetectionInRuns (0.00s)
+    --- PASS: TestEV_AC10_NoFalseDetectionInRuns/partition (2.21s)
+    --- PASS: TestEV_AC10_NoFalseDetectionInRuns/happy (2.29s)
+    --- PASS: TestEV_AC10_NoFalseDetectionInRuns/allfaults-nocrash (3.34s)
+    --- PASS: TestEV_AC10_NoFalseDetectionInRuns/loss (3.61s)
+    --- PASS: TestEV_AC10_NoFalseDetectionInRuns/allfaults (3.62s)
+    --- PASS: TestEV_AC10_NoFalseDetectionInRuns/lockprops (4.42s)
+=== RUN   TestEV_AC10_ObserverKeepsCrashedInstances
+--- PASS: TestEV_AC10_ObserverKeepsCrashedInstances (0.29s)
+=== RUN   TestEV_AC10_ObserverCountsAnInjectedEquivocation
+--- PASS: TestEV_AC10_ObserverCountsAnInjectedEquivocation (0.06s)
+=== RUN   TestAC04b_PartitionBlocksCommit
+--- PASS: TestAC04b_PartitionBlocksCommit (2.12s)
+=== RUN   TestAC05_TimeLimit
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 1: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 2: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 3: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 4: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 5: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 6: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 7: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 42: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 1000: part (a) target not reached: heights [0 0 0 0] after 0 events
+    faults_test.go:279: LIVENESS TestAC05_TimeLimit seed 1099511627776: part (a) target not reached: heights [0 0 0 0] after 0 events
+--- PASS: TestAC05_TimeLimit (0.66s)
+=== RUN   TestAC07_CrashRestart
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 1 no restart: part (a) target not reached: heights [18 18 1 18] after 747 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 2 no restart: part (a) target not reached: heights [18 18 1 18] after 758 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 3 no restart: part (a) target not reached: heights [18 18 1 18] after 793 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 4 no restart: part (a) target not reached: heights [18 18 1 18] after 768 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 5 no restart: part (a) target not reached: heights [18 18 1 18] after 790 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 6 no restart: part (a) target not reached: heights [18 18 1 18] after 789 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 7 no restart: part (a) target not reached: heights [18 18 1 18] after 774 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 42 no restart: part (a) target not reached: heights [18 18 1 18] after 745 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 1000 no restart: part (a) target not reached: heights [18 18 1 18] after 792 events
+    faults_test.go:579: LIVENESS TestAC07_CrashRestart seed 1099511627776 no restart: part (a) target not reached: heights [18 18 1 18] after 745 events
+--- PASS: TestAC07_CrashRestart (11.36s)
+=== RUN   TestAC08_CrashDigest
+--- PASS: TestAC08_CrashDigest (20.76s)
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=2
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=3
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=4
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=5
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=6
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=7
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=8
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=9
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=10
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=11
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=12
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=13
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=14
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=15
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=16
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=17
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=18
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=19
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=20
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=21
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=22
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=23
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=24
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=25
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=26
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=27
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=28
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=29
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=30
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=31
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=32
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=33
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=34
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=35
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=36
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=37
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=38
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=39
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=40
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=41
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=42
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=43
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=44
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=45
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=46
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=47
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=48
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=49
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=50
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1000
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=4242
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=31337
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=99991
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1048576
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=1099511627776
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=7777
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=8888
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=123456
+=== RUN   TestLP_AC05_SimPartitionsKeepAgreement/seed=987654
+=== NAME  TestLP_AC05_SimPartitionsKeepAgreement
+    lockprops_sim_test.go:232: runs whose last virtual time reaches the start of each partition [60 60 60] (starts [1s 3s 5s]) and GST 8s: 60 (of 60); highest height of a node at the end of a run 6
+    lockprops_sim_test.go:234: 60 seeds, 26.244s: 1440 commits, 0 runs ended with liveness; votes with a lock at a round that no node commits: 10 (distinct node/height/round locks 6, in 3 seeds); lock changes to a different block within one height (diagnostic): 0
+--- PASS: TestLP_AC05_SimPartitionsKeepAgreement (26.24s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1 (0.52s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=2 (0.48s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=3 (0.47s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=4 (0.33s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=5 (0.51s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=6 (0.51s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=7 (0.33s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=8 (0.42s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=9 (0.93s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=10 (0.42s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=11 (0.42s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=12 (0.35s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=13 (0.50s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=14 (0.41s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=15 (0.32s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=16 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=17 (0.39s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=18 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=19 (0.32s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=20 (0.47s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=21 (0.31s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=22 (0.46s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=23 (0.63s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=24 (0.31s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=25 (0.51s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=26 (0.54s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=27 (0.31s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=28 (0.31s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=29 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=30 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=31 (0.32s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=32 (0.50s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=33 (0.40s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=34 (0.42s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=35 (0.38s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=36 (0.32s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=37 (0.60s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=38 (0.34s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=39 (0.39s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=40 (0.53s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=41 (0.32s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=42 (0.34s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=43 (0.66s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=44 (0.63s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=45 (0.33s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=46 (0.48s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=47 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=48 (0.58s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=49 (0.42s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=50 (0.50s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1000 (0.43s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=4242 (0.41s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=31337 (0.44s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=99991 (0.41s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1048576 (0.47s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=1099511627776 (0.41s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=7777 (0.31s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=8888 (0.42s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=123456 (0.36s)
+    --- PASS: TestLP_AC05_SimPartitionsKeepAgreement/seed=987654 (0.46s)
+=== RUN   TestLP_AC05_RepeatedSeedAndHookDigest
+--- PASS: TestLP_AC05_RepeatedSeedAndHookDigest (0.98s)
+=== RUN   TestMP_AC10_WorkloadCommitsOnceInEqualChains
+    mempool_test.go:193: 20 seeds, 0 replacements, 6.249s
+--- PASS: TestMP_AC10_WorkloadCommitsOnceInEqualChains (6.25s)
+=== RUN   TestMP_AC11a_WorkloadDigestIsStable
+--- PASS: TestMP_AC11a_WorkloadDigestIsStable (0.62s)
+=== RUN   TestRT_AC05_EventualDeliveryAfterGST
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 1 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 2 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 3 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 4 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 5 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 6 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 7 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 42 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 1000 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+    retransmit_test.go:67: LIVENESS TestRT_AC05_EventualDeliveryAfterGST seed 1099511627776 retransmission off: part (a) target not reached: heights [0 0 0 0] after 7 events
+--- PASS: TestRT_AC05_EventualDeliveryAfterGST (4.07s)
+=== RUN   TestRT_AC06_ProgressAfterPartitionHeal
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 1 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 2 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 3 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 4 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 5 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 6 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 7 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 42 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 1000 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+    retransmit_test.go:74: LIVENESS TestRT_AC06_ProgressAfterPartitionHeal seed 1099511627776 retransmission off: part (a) target not reached: heights [0 0 0 0] after 12 events
+--- PASS: TestRT_AC06_ProgressAfterPartitionHeal (4.82s)
+=== RUN   TestAC13_OneSilentValidatorKeepsProgress
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 1: part (a) target not reached: heights [19 19 19 0] after 767 events
+    safety_test.go:128: seed 1: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 2: part (a) target not reached: heights [19 19 19 0] after 771 events
+    safety_test.go:128: seed 2: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 3: part (a) target not reached: heights [19 19 19 0] after 754 events
+    safety_test.go:128: seed 3: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 4: part (a) target not reached: heights [19 19 19 0] after 775 events
+    safety_test.go:128: seed 4: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 5: part (a) target not reached: heights [19 19 19 0] after 776 events
+    safety_test.go:128: seed 5: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 6: part (a) target not reached: heights [19 19 19 0] after 767 events
+    safety_test.go:128: seed 6: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 7: part (a) target not reached: heights [19 19 19 0] after 768 events
+    safety_test.go:128: seed 7: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 42: part (a) target not reached: heights [19 19 19 0] after 788 events
+    safety_test.go:128: seed 42: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 1000: part (a) target not reached: heights [19 19 19 0] after 779 events
+    safety_test.go:128: seed 1000: commit rounds at the heights of proposer 3: [1 1]
+    safety_test.go:93: LIVENESS TestAC13_OneSilentValidatorKeepsProgress seed 1099511627776: part (a) target not reached: heights [19 19 19 0] after 754 events
+    safety_test.go:128: seed 1099511627776: commit rounds at the heights of proposer 3: [1 1]
+--- PASS: TestAC13_OneSilentValidatorKeepsProgress (3.98s)
+=== RUN   TestAC15a_AgreementWithDelaysCrashAndRestart
+    safety_test.go:212: over 10 seeds: 8 heights committed in round >= 1; 33 distinct nil-precommit frames (one per validator, height and round, rounds 0..15; each frame is counted once, not once per receiver); at least 0 locks on the committed block set in a round other than the commit round (lower bound: counts distinct precommit frames for the committed block only; a lock on a block that never commits is not seen) (RISK-09 diagnostic)
+--- PASS: TestAC15a_AgreementWithDelaysCrashAndRestart (10.64s)
+=== RUN   TestAC15b_PartitionGivesNoCommitAndNilPrevotes
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 1: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 2: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 3: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 4: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 5: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 6: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 7: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 42: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 1000: part (a) target not reached: heights [0 0 0 0] after 119 events
+    safety_test.go:224: LIVENESS TestAC15b_PartitionGivesNoCommitAndNilPrevotes seed 1099511627776: part (a) target not reached: heights [0 0 0 0] after 119 events
+--- PASS: TestAC15b_PartitionGivesNoCommitAndNilPrevotes (0.36s)
+=== RUN   TestAC14a_LostDecisionIsCaughtUpBySync
+--- PASS: TestAC14a_LostDecisionIsCaughtUpBySync (0.65s)
+=== RUN   TestAC14b_CrashedNodeCatchesUpBySync
+--- PASS: TestAC14b_CrashedNodeCatchesUpBySync (1.70s)
+=== RUN   TestAC14c_SilentValidatorAndALaggingNode
+    sync_test.go:584: LIVENESS TestAC14c_SilentValidatorAndALaggingNode: part (a) target not reached: heights [43 43 43 0] after 2416 events
+--- PASS: TestAC14c_SilentValidatorAndALaggingNode (2.33s)
+=== RUN   TestAC14d_R203StallEndsByASecondAttempt
+    sync_test.go:652: LIVENESS TestAC14d_R203StallEndsByASecondAttempt: part (a) target not reached: heights [39 39 39 0] after 2494 events
+--- PASS: TestAC14d_R203StallEndsByASecondAttempt (2.33s)
+=== RUN   TestAC14e_FarFutureVoteStartsAttemptsThatEnd
+--- PASS: TestAC14e_FarFutureVoteStartsAttemptsThatEnd (4.53s)
+=== RUN   TestAC14f_Seed1328081Happy
+--- PASS: TestAC14f_Seed1328081Happy (0.41s)
+=== RUN   TestAC14g_ForgedMixedRoundAnswersAreRejected
+--- PASS: TestAC14g_ForgedMixedRoundAnswersAreRejected (0.64s)
+=== RUN   TestAC14h_DecideAndSyncOfOneHeight
+=== RUN   TestAC14h_DecideAndSyncOfOneHeight/decide_first
+=== RUN   TestAC14h_DecideAndSyncOfOneHeight/answer_first
+--- PASS: TestAC14h_DecideAndSyncOfOneHeight (0.88s)
+    --- PASS: TestAC14h_DecideAndSyncOfOneHeight/decide_first (0.44s)
+    --- PASS: TestAC14h_DecideAndSyncOfOneHeight/answer_first (0.44s)
+=== RUN   TestAC14i_SilentFirstSyncPeer
+    sync_test.go:851: LIVENESS TestAC14i_SilentFirstSyncPeer: part (a) target not reached: heights [55 55 55 0] after 2370 events
+--- PASS: TestAC14i_SilentFirstSyncPeer (2.41s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	141.194s
+testing: warning: no tests to run
+PASS
+ok  	github.com/adverax/consensus/internal/sim/runner	1.116s [no tests to run]

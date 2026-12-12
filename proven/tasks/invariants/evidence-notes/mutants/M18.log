@@ -1,0 +1,5 @@
+--- FAIL: TestINV_AC08_AgreementBeforeLiveness (0.00s)
+    oracle_run_test.go:530: failure "liveness" (heights [0 0 0 0] after 7 events), want "agreement"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.255s
+FAIL

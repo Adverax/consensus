@@ -1,0 +1,5 @@
+--- FAIL: TestINV_AC06h_NodeDownFromStart (0.11s)
+    oracle_run_test.go:473: failure "liveness" (heights [19 19 19 0] after 775 events), want ""
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.320s
+FAIL

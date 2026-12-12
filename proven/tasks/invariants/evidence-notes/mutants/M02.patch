@@ -1,0 +1,14 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..74fe113 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -179,6 +179,9 @@ func (in *oracleInput) agreement(ck *Checks) (detail string) {
+ 			ck.Nodes[r.node].SyncCommits++
+ 		}
+ 		h, bh := r.b.Header.Height, r.b.Hash()
++		if st := in.stored[r.node]; st != nil && int(h) <= len(st.blocks) {
++			bh = st.blocks[h-1].Hash()
++		}
+ 		f, ok := seen[h]
+ 		if !ok {
+ 			seen[h] = first{r.node, bh}

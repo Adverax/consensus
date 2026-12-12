@@ -1,0 +1,16 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..b49285a 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -460,9 +460,9 @@ func (in *oracleInput) liveness(ck *Checks) string {
+ 		if c.At > in.end { // the crash did not happen in this run
+ 			continue
+ 		}
+-		b.T0 = max(b.T0, c.At)
++		_ = c.At
+ 		if c.RestartAt != 0 && c.RestartAt <= in.end {
+-			b.T0 = max(b.T0, c.RestartAt)
++			_ = c.RestartAt
+ 		} else {
+ 			down[c.Node] = true
+ 		}

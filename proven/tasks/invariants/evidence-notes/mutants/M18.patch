@@ -1,0 +1,13 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..59dfbef 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -25,7 +25,7 @@ const (
+ )
+ 
+ // invOrder is the order of A-01: the first violated name is the result.
+-var invOrder = [...]string{InvAgreement, InvIntegrity, InvValidity, InvEquivocation, InvNodeAlive, InvLiveness}
++var invOrder = [...]string{InvLiveness, InvAgreement, InvIntegrity, InvValidity, InvEquivocation, InvNodeAlive}
+ 
+ // Timings of the node that the liveness bound uses (A-05). They are the values
+ // of the sim nodes: newNode gives them to the node as P, the sync delay and the

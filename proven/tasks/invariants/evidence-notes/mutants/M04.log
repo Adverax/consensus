@@ -1,0 +1,7 @@
+--- FAIL: TestINV_AC03_BlockFaults (0.00s)
+    --- FAIL: TestINV_AC03_BlockFaults/vii:_a_LastCommit_with_2f_entries_for_the_correct_PrevHash (0.00s)
+        oracle_test.go:302: failure "" (), want "integrity"
+        oracle_test.go:302: detail "" does not name "height 3"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.226s
+FAIL

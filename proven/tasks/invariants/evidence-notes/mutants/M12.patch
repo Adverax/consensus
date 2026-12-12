@@ -1,0 +1,13 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..38019e1 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -519,7 +519,7 @@ func (in *oracleInput) liveness(ck *Checks) string {
+ 		gap := func(to time.Duration, what string) {
+ 			g := to - prev
+ 			b.Ratio = max(b.Ratio, float64(g)/float64(bound))
+-			if g > bound && detail == "" {
++			if false && g > bound && detail == "" {
+ 				detail = fmt.Sprintf("node %d: %s of %v after %v exceeds the bound %v", n, what, g, prev, bound)
+ 			}
+ 		}

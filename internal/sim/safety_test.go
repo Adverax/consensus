@@ -3,6 +3,7 @@ package sim
 import (
 	"crypto/ed25519"
 	"encoding/binary"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -89,6 +90,7 @@ func TestAC13_OneSilentValidatorKeepsProgress(t *testing.T) {
 	for _, seed := range seeds {
 		l := newRunLog()
 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: f, Observer: l.observe}, l.record)
+		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
 		if res.Failure != InvLiveness {
 			t.Fatalf("seed %d: result %q (%s), want liveness at the time limit", seed, res.Failure, res.Detail)
 		}
@@ -150,6 +152,7 @@ func TestAC15a_AgreementWithDelaysCrashAndRestart(t *testing.T) {
 			c := cfg
 			c.Observer = rl.observe
 			si, res := runSim(c, rl.record)
+			logLiveness(t, fmt.Sprintf("%s seed %d run %d", t.Name(), seed, i), res)
 			if res.Failure != "" && res.Failure != InvLiveness {
 				t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
 			}
@@ -218,6 +221,7 @@ func TestAC15b_PartitionGivesNoCommitAndNilPrevotes(t *testing.T) {
 	for _, seed := range seeds {
 		l := newRunLog()
 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3, Faults: f, Observer: l.observe}, l.record)
+		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
 		if res.Failure != InvLiveness {
 			t.Fatalf("seed %d: result %q (%s), want liveness", seed, res.Failure, res.Detail)
 		}

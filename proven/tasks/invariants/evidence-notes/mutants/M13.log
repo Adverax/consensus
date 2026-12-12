@@ -1,0 +1,6 @@
+--- FAIL: TestINV_AC06f_RestartMovesT0 (0.67s)
+    oracle_run_test.go:426: T0 2s, end 14.122710666s: want T0 = 10 s and a run that ends after it and before 50 s
+    oracle_run_test.go:431: end 14.122710666s, status "short", ratio 0.0619
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.993s
+FAIL

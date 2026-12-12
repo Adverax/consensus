@@ -1,0 +1,25 @@
+package sim
+
+import (
+	"testing"
+	"time"
+)
+
+// Temporary calibration at the base 970c7b0 (never committed): the third
+// configuration of AC-06 (b), with retransmission off and on.
+func TestBaseAC06bThird(t *testing.T) {
+	f := Faults{HasGST: true, GST: 3 * time.Second, Delta: 20 * ms, PreLoss: 1, PostLoss: 0.1, TimeLimit: 30 * time.Second}
+	var offLive, onPass int
+	for _, seed := range fixedSeeds {
+		_, off, _ := retransmitRun(seed, 5, f, true)
+		_, on, _ := retransmitRun(seed, 5, f, false)
+		t.Logf("seed %d: off %q on %q", seed, off.Failure, on.Failure)
+		if off.Failure == InvLiveness {
+			offLive++
+		}
+		if on.Failure == "" {
+			onPass++
+		}
+	}
+	t.Logf("retransmission off: liveness for %d of %d seeds; on: pass for %d of %d", offLive, len(fixedSeeds), onPass, len(fixedSeeds))
+}

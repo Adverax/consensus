@@ -1,0 +1,13 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..a8b5172 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -231,7 +231,7 @@ func (in *oracleInput) blockProblem(h types.Height, b types.Block, c types.Commi
+ 		}
+ 		return ""
+ 	}
+-	if !in.verifyCommit(h-1, b.Header.PrevHash, b.LastCommit) {
++	if false && !in.verifyCommit(h-1, b.Header.PrevHash, b.LastCommit) {
+ 		return "the LastCommit certificate is not valid"
+ 	}
+ 	if lch, err := b.LastCommit.Hash(); err != nil || lch != b.Header.LastCommitHash {

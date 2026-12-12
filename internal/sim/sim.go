@@ -117,6 +117,12 @@ type Config struct {
 	// Workload is an optional list of client transactions (task mempool, A-05),
 	// for tests. Without it, a run and its digest are the same as before.
 	Workload []ClientTx
+	// NonHonest lists the validators that are not honest (task invariants R-07, for
+	// Byzantine actors). The oracles check only the others, and the run stops when
+	// each honest validator reaches TargetHeight. More than f entries, a duplicate or
+	// an index outside 0..n-1 is refused before the run (usage). The zero value is
+	// all validators honest.
+	NonHonest []int
 
 	// onNew is a hook for in-package tests: it gets the sim before the first
 	// event, so an Observer or a record callback can read the applications.
@@ -145,8 +151,9 @@ type Result struct {
 	Digest   [sha256.Size]byte
 	Events   int            // events processed
 	Heights  []types.Height // committed height of each node
-	Failure  string         // name of the violated invariant, or ""
+	Failure  string         // name of the violated invariant (the first in the order of invOrder), or ""
 	Detail   string
+	Checks   Checks // what the oracles checked (A-08); empty for usage and internal
 }
 
 type eventKind byte
@@ -195,7 +202,9 @@ type event struct {
 	// conn the connection of the request (checked at the delivery time).
 	reply bool
 	conn  node.ConnID
-	call  func() // evCall
+	// injected: the frame comes from the test seam inject, not from a node.
+	injected bool
+	call     func() // evCall
 }
 
 // Connection identity (R-07, A-08). A ConnID of the sim holds the sender and
@@ -291,6 +300,14 @@ type sim struct {
 	onIntent func(node int, in wal.Intent)
 	// noRetransmit: see Config.noRetransmit.
 	noRetransmit bool
+
+	// The oracles (oracle.go): the honest set, the records that they read, the
+	// fault configuration and the test options. tweak changes the oracle input
+	// before the check (an input seam of the tests; nil by default).
+	honest [nodes]bool
+	col    collector
+	faults Faults
+	tweak  func(*oracleInput)
 }
 
 // reported is the last state that a node told the sim: its committed height
@@ -383,11 +400,14 @@ func (s *sim) build(i int) *node.Node {
 
 func (s *sim) newNode(i int) *node.Node {
 	return node.New(
-		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
-			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
-			PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
-			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
-		}},
+		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds,
+			// P, the sync delay and the sync request timeout of the liveness bound (A-05): the node gets them from the sim, not from its defaults.
+			RetransmitPeriod: retransmitP, SyncDelay: syncDelay, SyncRequestTimeout: syncReqTimeout,
+			Consensus: consensus.Config{
+				ProposeBase: toBase, ProposeDelta: toDelta,
+				PrevoteBase: toBase, PrevoteDelta: toDelta,
+				PrecommitBase: toBase, PrecommitDelta: toDelta,
+			}},
 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
 			Store: &recStore{FileBlocks: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: s.logger(i)})
 }
@@ -416,9 +436,17 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		res.Failure, res.Detail = "usage", "faults: "+err.Error()
 		return nil, res
 	}
+	honest := [nodes]bool{true, true, true, true}
+	for i, v := range cfg.NonHonest {
+		if v < 0 || v >= nodes || !honest[v] || i >= (nodes-1)/3 {
+			res.Failure, res.Detail = "usage", fmt.Sprintf("non-honest validators %v: at most %d, each once, in 0..%d", cfg.NonHonest, (nodes-1)/3, nodes-1)
+			return nil, res
+		}
+		honest[v] = false
+	}
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
-		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit}
+		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults}
 	if cfg.onNew != nil {
 		cfg.onNew(s)
 	}
@@ -449,9 +477,15 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		s.nodes[i] = s.build(i)
 	}
 
+	// fail ends the run. The oracles check the records of the run also after liveness
+	// or node-alive (R-01), but not after a workload error (a test defect).
 	fail := func(inv, detail string) (*sim, Result) {
 		res.Failure, res.Detail = inv, detail
-		return s, s.finish(res)
+		res = s.finish(res)
+		if inv == "usage" {
+			return s, res
+		}
+		return s, s.verdict(res)
 	}
 	for i, n := range s.nodes {
 		if err := n.Start(); err != nil {
@@ -502,6 +536,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 				s.armed[e.node], s.armedPeer[e.node] = true, e.from
 			}
 			fh := sum(e.frame)
+			if e.injected { // a frame that a node sent was collected at its send
+				s.col.frame(e.node, s.now, false, fh, e.frame)
+			}
 			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(fh)})
 			s.record(recDeliver, e.node, fh)
 			if s.onDeliver != nil {
@@ -548,23 +585,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 			return fail("usage", err.Error())
 		}
 	}
-	// Agreement by block hash (the full invariants belong to a later task).
-	for h := types.Height(1); h <= cfg.TargetHeight; h++ {
-		first, err := s.hashOf(0, h)
-		if err != nil {
-			return fail(InvNodeAlive, err.Error())
-		}
-		for i := 1; i < nodes; i++ {
-			bh, err := s.hashOf(i, h)
-			if err != nil {
-				return fail(InvNodeAlive, err.Error())
-			}
-			if bh != first {
-				return fail(InvAgreement, fmt.Sprintf("height %d: node 0 and node %d differ", h, i))
-			}
-		}
-	}
-	return s, s.finish(res)
+	return s, s.verdict(s.finish(res))
 }
 
 // submitDue submits the workload transactions whose trigger height is reached,
@@ -592,7 +613,7 @@ func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
 func (s *sim) reached(target types.Height) bool {
 	ok := true
 	for i := range s.nodes { // no early return: each node reports its height to the sim
-		if s.height(i) < target {
+		if s.height(i) < target && s.honest[i] { // a node that is not honest does not hold the run
 			ok = false
 		}
 	}
@@ -687,7 +708,9 @@ func (s *sim) recordSend(node int, frame []byte) {
 			kind = recSendVote
 		}
 	}
-	s.record(kind, node, sum(frame))
+	fh := sum(frame)
+	s.record(kind, node, fh)
+	s.col.frame(node, s.now, true, fh, frame)
 }
 
 func (s *sim) recordTimerFire(node int, ev node.TimerEvent) {
@@ -800,7 +823,7 @@ func (n *simNet) Reply(conn node.ConnID, frame []byte) {
 // inject queues a frame for node to, delivered after the given time with no
 // network model (test seam). reply: it arrives as a Reply of node from.
 func (s *sim) inject(after time.Duration, to, from int, frame []byte, reply bool) {
-	s.schedule(after, event{kind: evDeliver, node: to, from: from, frame: frame, sent: s.now, sinst: s.inst[from], reply: reply,
+	s.schedule(after, event{kind: evDeliver, node: to, from: from, frame: frame, sent: s.now, sinst: s.inst[from], reply: reply, injected: true,
 		conn: mkConn(to, from, s.inst[to], s.inst[from])})
 }
 
@@ -816,6 +839,9 @@ type simTimers struct {
 func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
 	t.s.observe(Observation{Kind: ObsSchedule, At: t.s.now, Node: t.self, DeliverAt: t.s.now + d, Timer: ev})
 	t.s.recordSchedule(t.self, d, ev)
+	if ct, ok := ev.(node.ConsensusTimeout); ok {
+		t.s.col.round(t.self, t.s.now, ct.In.H, ct.In.R)
+	}
 	t.s.schedule(d, event{kind: evTimer, node: t.self, timer: ev, inst: t.inst})
 }
 
@@ -831,12 +857,14 @@ type recStore struct {
 // height that the node reported: the sim keeps its hash for the checks of a
 // node that is down.
 func (r *recStore) Append(b types.Block, c types.Commit) error {
-	if r.s.armed[r.self] { // the first Append in the delivery of a BlockResponse is its sync commit (R-08)
+	syncCommit := r.s.armed[r.self]
+	if syncCommit { // the first Append in the delivery of a BlockResponse is its sync commit (R-08)
 		r.s.armed[r.self] = false
 		d := binary.BigEndian.AppendUint64(nil, uint64(b.Header.Height))
 		r.s.record(recSync, r.self, append(d, byte(r.s.armedPeer[r.self])))
 	}
 	r.s.recordDecide(r.self, b, c)
+	r.s.col.commits = append(r.s.col.commits, commitRec{node: r.self, at: r.s.now, sync: syncCommit, b: b, c: c})
 	if err := r.FileBlocks.Append(b, c); err != nil {
 		return err
 	}

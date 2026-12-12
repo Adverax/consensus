@@ -177,6 +177,8 @@ type syncCase struct {
 	obs    func(Observation)
 	rec    func(kind byte, node int, data []byte)
 	onLog  func(logEv)
+	// nonHonest is Config.NonHonest (task invariants); the block-sync cases leave it empty.
+	nonHonest []int
 
 	s     *sim
 	res   Result
@@ -187,7 +189,7 @@ type syncCase struct {
 
 func (c *syncCase) run() *syncCase {
 	c.src, c.facts = newSrcLog(), map[string]int{}
-	cfg := Config{Seed: c.seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.faults,
+	cfg := Config{Seed: c.seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.faults, NonHonest: c.nonHonest,
 		Observer: func(o Observation) {
 			if c.obs != nil {
 				c.obs(o)
@@ -249,6 +251,7 @@ func (c *syncCase) wantPass(t *testing.T) {
 // the nodes 0, 1 and 2 reach the target.
 func (c *syncCase) wantSilent(t *testing.T) {
 	t.Helper()
+	logLiveness(t, t.Name(), c.res)
 	if c.res.Failure != InvLiveness {
 		t.Fatalf("result %q (%s), want liveness at the time limit", c.res.Failure, c.res.Detail)
 	}

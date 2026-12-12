@@ -1,0 +1,13 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..684502b 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -500,7 +500,7 @@ func (in *oracleInput) liveness(ck *Checks) string {
+ 		}
+ 		for _, r := range in.rounds {
+ 			if r.node == n && r.at <= b.T0 && r.h == top+1 {
+-				b.R0 = max(b.R0, int(r.r))
++				b.R0 = max(b.R0, int(r.r)*0)
+ 			}
+ 		}
+ 	}
