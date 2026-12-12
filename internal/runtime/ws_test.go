@@ -7,6 +7,7 @@ package runtime
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,6 +57,7 @@ type loggedDisk struct {
 	wal.Disk
 	l          *callLog
 	failCreate *atomic.Bool // when set, CreateExcl fails (a disk error on the sign path)
+	failSync   string       // when set, the Sync of the directory with this name fails
 }
 
 func (d loggedDisk) ReadFile(dir, name string) ([]byte, error) {
@@ -80,17 +83,22 @@ func (d loggedDisk) OpenDir(dir string) (wal.Dir, error) {
 	if err != nil {
 		return nil, err
 	}
-	return loggedDir{Dir: dd, dir: dir, l: d.l}, nil
+	return loggedDir{Dir: dd, dir: dir, l: d.l, fail: d.failSync == dir}, nil
 }
 
 type loggedDir struct {
 	wal.Dir
-	dir string
-	l   *callLog
+	dir  string
+	l    *callLog
+	fail bool
 }
 
 func (d loggedDir) Sync() error {
 	d.l.add("DirSync " + d.dir)
+	if d.fail {
+		d.l.add("DirSync " + d.dir + " (injected error)")
+		return errors.New("injected directory sync error")
+	}
 	return d.Dir.Sync()
 }
 
@@ -104,6 +112,24 @@ type tapNet struct {
 
 func (n tapNet) Send(to types.ValidatorIndex, frame []byte) { n.tap(frame); n.Network.Send(to, frame) }
 func (n tapNet) Broadcast(frame []byte)                     { n.tap(frame); n.Network.Broadcast(frame) }
+
+// muteNet drops the frames of its node while mute is set (a test hook around node.Network).
+type muteNet struct {
+	node.Network
+	mute *atomic.Bool
+}
+
+func (n muteNet) Send(to types.ValidatorIndex, frame []byte) {
+	if !n.mute.Load() {
+		n.Network.Send(to, frame)
+	}
+}
+
+func (n muteNet) Broadcast(frame []byte) {
+	if !n.mute.Load() {
+		n.Network.Broadcast(frame)
+	}
+}
 
 // signedPart returns the sign bytes and the signature of a vote or proposal frame of validator self.
 func signedPart(frame []byte, self types.ValidatorIndex) (signBytes []byte, sig types.Signature, ok bool) {
@@ -190,8 +216,19 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	signed := map[string]types.Signature{}
 	var cancel3 atomic.Pointer[context.CancelFunc]
 	var frames = map[string]bool{} // sign bytes + signature that node 3 sent after the last start
+	// Node 3 sends a loaded intent again only at its retransmission tick, and only
+	// while it is at height B+1 (the own proposals and the known votes end with the
+	// height). The nodes 0..2 keep a quorum of 3 and go on without node 3. If they
+	// send their votes to the new runtime of node 3, it can commit height B+1 before
+	// its first tick, and the frames of the intents never appear: a race of the
+	// test (seen once on Linux). So the outbound consensus frames of the nodes 0..2
+	// stop when node 3 makes the signature that stops it (their links stay up, so
+	// the start barrier of the new runtime passes), and they resume only before a
+	// repeat of the start (the repeat rule of AC-12 needs a node 3 that can sign).
+	var mute atomic.Bool
 	c.hook = func(i int, cfg *Config) {
 		if i != 3 {
+			cfg.wrapNet = func(n node.Network) node.Network { return muteNet{Network: n, mute: &mute} }
 			return
 		}
 		cfg.signHook = func(sb []byte, sig types.Signature) {
@@ -211,6 +248,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 			}
 			if h >= 3 {
 				if f := cancel3.Load(); f != nil {
+					mute.Store(true)
 					(*f)()
 				}
 			}
@@ -239,6 +277,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 		blockB  types.Height
 		hashB   types.Hash
 		intents []wal.Intent
+		fileB   []byte // the bytes of block file B before the restart
 	)
 	stop3 := func() {
 		tn := c.nodes[3]
@@ -261,6 +300,9 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 		if hashB, err = fb.LastHash(); err != nil {
 			t.Fatal(err)
 		}
+		if fileB, err = osd.ReadFile("blocks", strconv.FormatUint(uint64(blockB), 10)+".blk"); err != nil {
+			t.Fatal(err)
+		}
 		intents = nil
 		fw := wal.NewFileWAL(osd)
 		segs, err := fw.Segments()
@@ -281,6 +323,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	// start node 3 again and stop it again, not more than 3 times.
 	for attempt := 1; len(intents) == 0 && attempt <= 3; attempt++ {
 		t.Logf("attempt %d: no intent in segment %d; start node 3 again", attempt, blockB+1)
+		mute.Store(false)
 		var ln net.Listener
 		c.waitFor("node 3 binds its port", func() bool {
 			var err error
@@ -310,7 +353,10 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	frames = map[string]bool{}
 	mu.Unlock()
 
-	// The new runtime for node 3: same directory, same address.
+	// The new runtime for node 3: same directory, same address. The tap (wrapNet) is
+	// in the configuration before Start, and the frame map was cleared above. The
+	// peers are still muted (see the hook), so node 3 stays at height B+1 until it
+	// sends its frames.
 	cancel3.Store(nil)
 	var ln net.Listener
 	c.waitFor("node 3 binds its port", func() bool {
@@ -355,6 +401,27 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	}
 	// AC-15 (b): the log of the node that restarted holds no key material.
 	noKey(t, "node 3 restart log", tn.dec.logText(), c.keys[3], c.keys[3].Seed())
+	// After the final stop, block B of the data directory of node 3 is the block
+	// that it had before the restart, whatever its height now.
+	tn.cancel()
+	if err := <-tn.done; err != nil {
+		t.Fatalf("node 3 stopped with an error: %v", err)
+	}
+	tn.done <- nil // the cleanup of the cluster reads it again
+	osd, err := wal.NewOSDisk(c.dir(3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blkB, _, err := wal.NewFileBlocks(osd, gh).Load(blockB)
+	if err != nil {
+		t.Fatalf("Load(%d) after the final stop: %v", blockB, err)
+	}
+	if got := blkB.Hash(); got != hashB {
+		t.Errorf("block %d after the final stop has hash %x, before the restart %x", blockB, got, hashB)
+	}
+	if after, err := osd.ReadFile("blocks", strconv.FormatUint(uint64(blockB), 10)+".blk"); err != nil || !bytes.Equal(after, fileB) {
+		t.Errorf("block file %d changed across the restart (read error %v)", blockB, err)
+	}
 }
 
 // ---- AC-23 -------------------------------------------------------------------------
@@ -509,6 +576,54 @@ func TestWS_AC23_NewReadsNothing(t *testing.T) {
 	st, _ := rt.Status(context.Background())
 	if st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
 		t.Errorf("status after New: %+v", st)
+	}
+}
+
+// TestWS_AC23_RefusedStartReadsNoStoreEntry (R-02, R-04, A-09): restart step 1
+// fails (a fault of the Sync of blocks/ or of wal/). After the refusal no entry of
+// blocks/ or wal/ is read, also not for the status, which stays height 0 with the
+// genesis hash.
+func TestWS_AC23_RefusedStartReadsNoStoreEntry(t *testing.T) {
+	for _, dir := range []string{"blocks", "wal"} {
+		t.Run(dir, func(t *testing.T) {
+			ln0, addrs := spies(t)
+			c := newCluster(t, addrs)
+			chainFiles(t, c.dir(0), c.g, 0)
+			gh, err := c.g.Hash()
+			if err != nil {
+				t.Fatal(err)
+			}
+			log := &callLog{}
+			rt, err := New(Config{Genesis: c.g, Self: 0, Key: c.keys[0], Listener: ln0, Log: slog.New(newDecisions()), DataDir: c.dir(0),
+				wrapDisk: func(d wal.Disk) wal.Disk { return loggedDisk{Disk: d, l: log, failSync: dir} }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			if err := rt.Run(ctx); !errors.Is(err, node.ErrStopped) {
+				t.Fatalf("Run: %v, want ErrStopped", err)
+			}
+			ops := log.snapshot()
+			at := slices.Index(ops, "DirSync "+dir+" (injected error)")
+			if at < 0 {
+				t.Fatalf("the fault was not reached: %v", ops)
+			}
+			for _, op := range ops[:at] { // the clean-temps listings of step 1 come first
+				if strings.HasPrefix(op, "ReadFile ") {
+					t.Errorf("a file is read in step 1: %s", op)
+				}
+			}
+			for _, op := range ops[at:] {
+				if hasPrefixAny(op, "ReadFile ", "ReadDir ") {
+					t.Errorf("a store entry is read after a refused start: %s", op)
+				}
+			}
+			st, _ := rt.Status(context.Background())
+			if st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
+				t.Errorf("status after the refused start: height %d, hash %s; want 0 and %x", st.Height, st.LastBlockHash, gh)
+			}
+		})
 	}
 }
 

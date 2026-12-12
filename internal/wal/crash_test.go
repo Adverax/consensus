@@ -2,6 +2,7 @@ package wal_test
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -290,5 +291,34 @@ func TestWS_AC03_Append(t *testing.T) {
 	t.Logf("%d boundaries, %d PC states, %d PL states", nb, pc, pl)
 	if !sawPrev || !sawNext || pc != nb || pl <= pc {
 		t.Errorf("enumeration is too small: prev %v next %v pc %d pl %d boundaries %d", sawPrev, sawNext, pc, pl, nb)
+	}
+}
+
+// TestWS_C5_DirSyncFaultClosesTheHandle: after a fault of Dir.Sync in step 7,
+// the directory handle is closed and no second Dir.Sync is made.
+func TestWS_C5_DirSyncFaultClosesTheHandle(t *testing.T) {
+	g := golden(t)
+	d := sim.NewDisk(1)
+	mkdirs(d)
+	syncedDirs(d)
+	d.Inject(sim.Fault{Op: sim.OpDirSync, Path: "wal", Mode: sim.NoEffect})
+	n := len(d.Log())
+	err := wal.NewFileWAL(d).Persist(g.intents[0])
+	if !errors.Is(err, sim.ErrInjected) {
+		t.Fatalf("Persist: %v, want the injected fault", err)
+	}
+	var opens, syncs, closes int
+	for _, r := range d.Log()[n:] {
+		switch r.Op {
+		case sim.OpOpenDir:
+			opens++
+		case sim.OpDirSync:
+			syncs++
+		case sim.OpDirClose:
+			closes++
+		}
+	}
+	if opens != 1 || syncs != 1 || closes != 1 {
+		t.Errorf("OpenDir %d, Dir.Sync %d, Dir.Close %d; want 1, 1, 1", opens, syncs, closes)
 	}
 }

@@ -3,16 +3,8 @@
 // processes Q until it is empty. The runtime, not the node, owns goroutines,
 // sockets and timers.
 //
-// Walking-skeleton scope (task requirement R-05): ingress steps 1-6, action
-// processing without the sign guard (wal-signguard), and the commit path with
-// an in-memory block store and a stub application.
-//
-// Ingress step 5: a valid message of height h+1 goes to a bounded buffer (M
-// lowest rounds per validator, M = Config.BufferRounds; one slot per height,
-// round, kind and validator) and replays after the commit of h. Step 6: a
-// message of height h+2 or more is sync trigger (a); the skeleton has no sync,
-// so it discards the message and counts it (SyncDiscards). The Evidence
-// detector and SyncDelay, Query and restart are later tasks.
+// The node has the ingress, the sign guard with the write-ahead log, the
+// commit path and the restart of contract C2.
 //
 // Retransmission (task retransmission): Start schedules a RetransmitTick, and
 // each tick schedules the next one after P and broadcasts the own signed
@@ -232,6 +224,9 @@ func (n *Node) Err() error { return n.err }
 // Height is the last committed height. A block store error stops the node
 // (fail-stop); the result is then the last height that the store gave.
 func (n *Node) Height() types.Height {
+	if n.err != nil { // stopped: no store call, the last known height
+		return n.height
+	}
 	h, err := n.d.Store.Height()
 	if err != nil {
 		n.fail("block store height", err)
@@ -612,7 +607,11 @@ func (n *Node) encode(t types.FrameType, m bodyEncoder) []byte {
 
 // commit is the commit path (C2): append, apply, drop the WAL, start H+1.
 func (n *Node) commit(d consensus.Decide) {
-	if d.H != n.Height()+1 { // step 1: H <= Height() is ignored
+	h := n.Height()
+	if n.err != nil { // the height read failed: no Append
+		return
+	}
+	if d.H != h+1 { // step 1: H <= Height() is ignored
 		return
 	}
 	if err := n.d.Store.Append(d.Block, d.Commit); err != nil { // step 2

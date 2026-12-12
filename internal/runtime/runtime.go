@@ -138,7 +138,7 @@ func New(cfg Config) (*Runtime, error) {
 		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: node.BufferRounds},
 		node.Deps{Net: nw, Timers: timers{r}, Clock: wallClock{}, WAL: wal.NewFileWAL(disk), Store: r.blocks, App: r.app,
 			Signer: signer{key: cfg.Key, hook: cfg.signHook}, Log: cfg.Log})
-	r.publish()
+	_ = r.publish() // before the start: no store call, no error
 	return r, nil
 }
 
@@ -158,8 +158,10 @@ func (r *Runtime) Run(ctx context.Context) error {
 	var resumeAt time.Time // end of the active pause
 	for {
 		var err error
+		starting := false
 		select {
 		case <-ready:
+			starting = true
 			ready = nil
 			if r.cfg.OnStart != nil {
 				r.cfg.OnStart()
@@ -176,9 +178,15 @@ func (r *Runtime) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		}
-		r.publish()
+		if starting && err != nil {
+			return err // a refused start: no store entry is read for the status
+		}
+		perr := r.publish()
 		if err != nil {
 			return err
+		}
+		if perr != nil {
+			return perr
 		}
 		if h := r.node.Height(); h > committed {
 			committed = h
@@ -213,19 +221,21 @@ func (r *Runtime) startTimer(d time.Duration, ev node.TimerEvent) {
 // the loop has called node.Start, the status is height 0, the genesis hash and
 // the state hash of the empty state, and no store entry is read (C6, A-09,
 // restart step 1 of C2). After the start it is the committed height and the
-// hash of that block. A store error here stops the node on its next call; the
-// last snapshot stays.
-func (r *Runtime) publish() {
+// hash of that block. A store error is returned and the loop stops the node
+// (R-02); the last snapshot stays. The loop does not call it after a refused
+// start.
+func (r *Runtime) publish() error {
 	if !r.started.Load() {
 		r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, 0, r.gh, r.app.StateHash())})
-		return
+		return nil
 	}
 	h := r.node.Height()
 	last, err := r.blocks.LastHash()
 	if err != nil {
-		return
+		return fmt.Errorf("runtime: block store last hash: %w", err)
 	}
 	r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, h, last, r.app.StateHash())})
+	return nil
 }
 
 // Status implements api.Source. It reads the published snapshot and is safe

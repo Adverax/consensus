@@ -59,6 +59,7 @@ func syncDir(d Disk, dir string) error {
 		return err
 	}
 	if err := h.Sync(); err != nil {
+		_ = h.Close() // never a second Sync; no handle leaks
 		return err
 	}
 	return h.Close()
