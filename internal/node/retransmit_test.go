@@ -331,3 +331,26 @@ func TestRT_AC04b_DuplicatesGiveNoAction(t *testing.T) {
 		t.Errorf("next input: actions %+v, twin %+v", a.Out, b.Out)
 	}
 }
+
+// AC-01 (R-01, C-04): the tick sends the own proposals in ascending round order
+// whatever the order in which they entered the retransmission set. The set gets
+// rounds 2, 0, 1 (and a second proposal of round 1, which replaces the first).
+// The sign guard refuses a lower (H, R, step) than the highest recorded one, so
+// the action order cannot give this input; keepOwn is the function that the
+// action path and the restart path call.
+func TestRT_AC01_b_TickSendsOwnProposalsSortedByRound(t *testing.T) {
+	r := newRig(t, nil)
+	if err := r.n.Start(); err != nil {
+		t.Fatal(err)
+	}
+	f := func(s string) []byte { return []byte(s) }
+	r.n.keepOwn(ownProposal{round: 2, frame: f("round 2")})
+	r.n.keepOwn(ownProposal{round: 0, frame: f("round 0")})
+	r.n.keepOwn(ownProposal{round: 1, frame: f("round 1 first")})
+	r.n.keepOwn(ownProposal{round: 1, frame: f("round 1 second")})
+	got := tick(t, r.n, r.net)
+	want := [][]byte{f("round 0"), f("round 1 second"), f("round 2")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("tick sent %q, want %q", got, want)
+	}
+}
