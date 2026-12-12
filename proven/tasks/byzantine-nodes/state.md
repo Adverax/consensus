@@ -11,7 +11,7 @@ Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (no change, C-01); ADR-0002 r4; ADR-0003 r2; ADR-0007 r4; skeleton.md §NFR coverage, §Test strategy, row 15; threat model r12 (no change)
 Base commit for delivery: ca37c23 (`main`; code outside `proven/` = a848662)
 Branch: `factory/byzantine-nodes` (from ca37c23), checkout `~/factory/consensus`
-Candidate: none
+Candidate: 99c19e8 (code commit of slice 3; evidence d04f678)
 Machine record: `evidence.json` (base ca37c23, contract 6)
 Candidate identity exclusions: none
 Linked risks: RISK-32 (open, monitor; response in this contract), RISK-37 (open, monitor), RISK-13 (open; no change), RISK-23 (test time), RISK-24 (closed; AC-04 (b) regression)
@@ -45,6 +45,9 @@ Sequential: each slice uses the actor API of slice 1 and the sim hook of slice 2
 - Slice 2 (`proven:integrator`, agent a965be136e578386f; model `pending (driver)`): code 7024bcf (`internal/sim/scenario.go` new; `sim.go`; `oracle.go` only a verdict hook and the `peer` field of `commitRec`), tests d0bd8a6 (`scenario_test.go`, `runner_test.go` AC-01 (e), `cmd/sim/main_test.go` AC-01 (d)). Worker report: six named scenarios pass on the 10 test seeds, each two times with equal digests; seed 42 `happy` digest equal to BASE-seed42; golden file unchanged; `go test -race` of sim, cmd/sim, byzantine, archtest exit 0 (`internal/sim` 189.4 s; the new `TestSF_*` set about 11 s); `make check` exit 0. Note: `go run ... -scenario nosuch` gives exit 1 from `go run` (it prints "exit status 2"); the binary exit 2 is checked by `TestExitCodes` and the new test (AC-01 (c)).
 - Test-only seams of slice 2: `Config.byz *byzSpec` (an actor on b for any run), `scnTweak` (expected-result check input), `mutate(from, to, frame)`.
 
+- Slice 3 (`proven:integrator`, agent a558982c311f6d1c8; model `pending (driver)`): code 99c19e8 (`internal/sim/carried_test.go`: AC-04 (b), AC-04 (c), AC-09 (with a target-100 variant for the sync-attempt clause, because at target 20 the run ends at about 0.6 s), AC-10, `TestBN_ScenarioTable`). Mutants M1..M10 killed in the git-ignored worktree `bin/bn-mut-1` (never committed; `evidence-notes/mutants.md`). Candidate checks on 99c19e8 (evidence d04f678), all exit 0: CAND-test-race 195.9 s, CAND-sim-test-race-1 191.8 s, CAND-sim-test-race-2 192.5 s (AC-15: median 192.2 s against base median 217.9 s), CAND-quick 3.0 s, CAND-sim-full 2.1 s, CAND-seed42 (equal to BASE-seed42), CAND-golden-diff, CAND-sf1..CAND-sf6, CAND-sf2-repeat (equal digest), CAND-quick-sf2, CAND-quick-sf6, CAND-evidence-table, CAND-check (first run exit 2 from a gofmt finding in the mutant worktree; worktree restored; re-run exit 0 under the same ID).
+- RISK-32 evidence (AC-04 (b)): each of the 10 seeds has Evidence of b on 3 honest nodes; shape count 27 rounds; highest commit round 0 or 1; bound status `short`, largest ratio 0.181.
+
 ## Blockers and next action
-No blocker. Next: slice 3.
+No blocker. Next: full regression run on 99c19e8 (foreground), review package, review gate, code review round 1.
 Resume: `/proven:deliver byzantine-nodes --factory` (the driver), or `/proven:deliver byzantine-nodes` from a new Opus session in `~/factory/consensus`.
