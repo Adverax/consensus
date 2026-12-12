@@ -190,5 +190,14 @@
   "candidate": {
     "commit": "6ef2295bd940f4090b60d1c75c5b8227d8cdf693",
     "tree": "94df47606b6729828f788554666341be267d8953"
+  },
+  "review": {
+    "verdict": "CHANGES_REQUIRED",
+    "commit": "6ef2295bd940f4090b60d1c75c5b8227d8cdf693",
+    "round": 1,
+    "open": {
+      "blocker": 0,
+      "major": 2
+    }
   }
 }

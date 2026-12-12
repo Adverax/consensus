@@ -42,7 +42,14 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
   - AC-08: 12 of 12 mutants killed (`evidence/AC08-mutants.md`, `evidence/mutants/`), worktree `bin/tt-mut`, never committed.
 - Not run yet: the full regression run (demo-smoke, compose-smoke, vuln, secrets, fuzz, test-linux, sim-full).
 
-Next: clerk runs the review gate and the full regression run in the foreground (factory mode); then the final review.
+- Full regression run (clerk, `proven-check regress tcp-transport`, on a1fae41 = same code): static 0, vuln 0, secrets 0, test-race 0, test-linux 0, sim-full 0, fuzz (30 s per target) 0, demo-smoke 0, compose-smoke 0.
+- Review round 1 (general + security, two new Opus reviewers): CHANGES_REQUIRED, 0 blocker, 2 major (TT-R1-01 frame dropped after a full read; TT-S1-01 no body read deadline, budget held for all time). Dispositions in `review.md`. New mandate decision RAT-115 (body read deadline 5 s).
+
+## Repair round 1 (W2)
+- W2 `proven:integrator` (Sonnet), same checkout, sole writer of `internal/transport` (code and tests). Items: TT-R1-01, TT-S1-01 (RAT-115), TT-S1-03 (+ mutants T10a, T10b), TT-R1-04, TT-R1-07. Then a new candidate, CAND-* runs again, mutant run again for the touched pairings, the full regression run on the last candidate, review round 2.
+- Backlog (pre-existing, outside the scope): TT-S1-05 accept loop stops on any `Accept` error.
+
+Next: W2 repairs; then the gate and review round 2.
 
 ## Change history
 - 2026-12-12 — delivery start: branch, base, contracts r20 section (A-01), state.
