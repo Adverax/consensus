@@ -260,8 +260,8 @@
     "approval": "mandate r10, issue rule, contract review round 4; r6 correction of a fact RAT-129"
   },
   "candidate": {
-    "commit": "844d97d1f08aa5b96cbefa2c6240e156c4da6f6e",
-    "tree": "be89538eac0b5497a4f166df90d01400a0505046"
+    "commit": "051b84a87fbaa24167b5ed03f51acfa102210a4a",
+    "tree": "732e647d16171cf75837007bb843ffc875eb8ec0"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",

@@ -1,0 +1,352 @@
+diff --git a/internal/node/sync.go b/internal/node/sync.go
+index 21c31e4..98c7404 100644
+--- a/internal/node/sync.go
++++ b/internal/node/sync.go
+@@ -107,7 +107,7 @@ func (n *Node) startDelay(signer types.ValidatorIndex) {
+ 	if delay <= 0 {
+ 		delay = defaultSyncDelay
+ 	}
+-	n.d.Timers.After(delay, SyncDelay{H: n.height + 1, ID: d.id})
++	n.d.Timers.After(delay, SyncDelay{H: n.Height() + 1, ID: d.id})
+ }
+ 
+ // onSyncDelay is sync trigger (b) when the event is the current start and the
+diff --git a/internal/node/sync_test.go b/internal/node/sync_test.go
+index f061d44..29d0ddf 100644
+--- a/internal/node/sync_test.go
++++ b/internal/node/sync_test.go
+@@ -360,7 +360,13 @@ func TestSyncAC02_TriggerAAndTheRotation(t *testing.T) {
+ 	// (d) a far-future vote: one rotation, then the end.
+ 	r = newSyncRig(t, 4)
+ 	r.msg(Unknown, 1, farVote(t, 3, 1+1_000_000_000))
+-	r.msg(Unknown, 1, farVote(t, 1, 1)) // a vote of the current height during the attempt
++	// the first answer (found = 0 from 3), then a vote of the current height between two requests
++	r.respond(3, notFound(1))
++	r.answered = 1
++	if got := r.requests(); !slices.Equal(got, []request{{3, 1}, {1, 1}}) {
++		t.Errorf("(d) requests after the first answer %v, want [{3 1} {1 1}]", got)
++	}
++	r.msg(Unknown, 1, farVote(t, 1, 1))
+ 	if len(r.core.inputs) != 1 {
+ 		t.Errorf("(d) core inputs %d, want 1 (the vote of height 1 during the attempt)", len(r.core.inputs))
+ 	}
+@@ -639,6 +645,43 @@ func TestSyncAC05_OnlyTheCurrentPeerCounts(t *testing.T) {
+ 	}
+ }
+ 
++// A frame that the decoder refuses counts as an invalid response only from the
++// current peer (BS-S1-01, T-29, R-04).
++func TestSyncAC05_UndecodableFrameOfAnotherPeerHasNoEffect(t *testing.T) {
++	tc := buildChain(t, 2)
++	b1 := tc.blocks[0]
++	dup := func() []byte {
++		c := commitWith(t, 1, b1.Hash(), 0, commitEntry{1, 0}, commitEntry{2, 0}, commitEntry{3, 0})
++		c.Sigs = []types.CommitSig{c.Sigs[0], c.Sigs[0], c.Sigs[1]}
++		return rawResponse(t, b1, c)
++	}()
++	for _, c := range []struct {
++		name string
++		from Peer
++	}{{"Unknown", Unknown}, {"validator 3", 3}} {
++		t.Run(c.name, func(t *testing.T) {
++			r := newSyncRig(t, 4)
++			r.startA(2)
++			r.msg(c.from, 77, dup)
++			if len(r.log.lines("sync_rejected")) != 0 || !slices.Equal(r.requests(), []request{{2, 1}}) {
++				t.Errorf("rejected %d requests %v, want no effect", len(r.log.lines("sync_rejected")), r.requests())
++			}
++			r.timer(r.timeoutOfOutstanding()) // the request to 2 is still outstanding: its timeout moves it to 1
++			if got := r.requests(); !slices.Equal(got, []request{{2, 1}, {1, 1}}) {
++				t.Errorf("after the timeout requests %v, want the request to move to 1", got)
++			}
++		})
++	}
++	t.Run("control: the current peer", func(t *testing.T) {
++		r := newSyncRig(t, 4)
++		r.startA(2)
++		r.msg(2, 77, dup)
++		if ls := r.log.lines("sync_rejected"); len(ls) != 1 || ls[0]["reason"] != "undecodable" {
++			t.Errorf("sync_rejected lines %v, want one undecodable", ls)
++		}
++	})
++}
++
+ // ---- AC-06 -------------------------------------------------------------------
+ 
+ func TestSyncAC06_RotationAndTimeouts(t *testing.T) {
+diff --git a/internal/runtime/sync_test.go b/internal/runtime/sync_test.go
+index da18d6d..33fc1b9 100644
+--- a/internal/runtime/sync_test.go
++++ b/internal/runtime/sync_test.go
+@@ -447,7 +447,7 @@ func TestAC11_ImpostorResponseHasNoEffectOverTCP(t *testing.T) {
+ 
+ 	// (d) Fake peer 2 answers on the connection of the runtime to it.
+ 	peers[2].write(t, sc.response(t, 1))
+-	c.waitFor("(d) status height 1", func() bool { return rt.Diag().Height >= 1 })
++	waitCond(t, "(d) status height 1", 2*time.Second, func() bool { return rt.Diag().Height >= 1 })
+ 	if r := peers[2].next(t, "(d) the next request to fake peer 2", 2*time.Second); r.h != 2 {
+ 		t.Errorf("(d) fake peer 2 read BlockRequest{%d}, want 2", r.h)
+ 	}
+@@ -465,6 +465,51 @@ func TestAC11_ImpostorResponseHasNoEffectOverTCP(t *testing.T) {
+ 	}
+ }
+ 
++// BS-S1-02, BS-R1-03 (R-06, A-04): the fake peer 1 closes the outbound connection of
++// the runtime. After the redial, the request goes on the new connection and the valid
++// response that the fake peer writes on it is accepted (height + 1). The transport
++// view (CurrentConn) is the real one here.
++func TestAC11_ResponseOnTheRedialedConnectionIsAccepted(t *testing.T) {
++	ln0 := listen(t, "127.0.0.1:0")
++	var addrs [nodes]string
++	addrs[0] = ln0.Addr().String()
++	var peers [nodes]*tcpPeer
++	for i := 1; i < nodes; i++ {
++		peers[i] = newTCPPeer(t)
++		addrs[i] = peers[i].ln.Addr().String()
++	}
++	c := newCluster(t, addrs)
++	sc := makeChain(t, c, 1)
++	hello := helloFrame(t, c)
++	c.start(0, ln0, nil)
++	rt := c.nodes[0].rt
++	waitCond(t, "3 outbound connections up", 5*time.Second, func() bool { return rt.Diag().Up == nodes-1 })
++
++	peers[1].mu.Lock()
++	old := peers[1].conn
++	peers[1].mu.Unlock()
++	if old == nil {
++		t.Fatal("fake peer 1 has no connection")
++	}
++	old.Close()
++	waitCond(t, "the redialed connection of fake peer 1", 5*time.Second, func() bool {
++		peers[1].mu.Lock()
++		defer peers[1].mu.Unlock()
++		return peers[1].conn != old && rt.Diag().Up == nodes-1
++	})
++
++	in1 := dialRaw(t, addrs[0], hello)
++	in1.send(t, signedVoteFrame(t, c, 1, types.KindPrevote, 3))
++	if r := peers[1].next(t, "the request to fake peer 1 on the new connection", 2*time.Second); r.h != 1 {
++		t.Fatalf("fake peer 1 read BlockRequest{%d}, want 1", r.h)
++	}
++	peers[1].write(t, sc.response(t, 1))
++	waitCond(t, "status height 1", 2*time.Second, func() bool { return rt.Diag().Height >= 1 })
++	if r := peers[1].next(t, "the next request to fake peer 1", 2*time.Second); r.h != 2 {
++		t.Errorf("fake peer 1 read BlockRequest{%d}, want 2", r.h)
++	}
++}
++
+ // ---- AC-13: catch-up over TCP, in-process, BlockInterval = 0
+ 
+ const (
+@@ -551,6 +596,61 @@ func TestAC13a_LateRuntimeCatchesUpOverTCP(t *testing.T) {
+ 	checkCatchUp(t, c, 3, began, h0)
+ }
+ 
++// sink is a fake node: it accepts the inbound connections of the other runtimes,
++// reads the Hello frame (the dialer writes it) and discards each frame after it.
++type sink struct {
++	ln    net.Listener
++	mu    sync.Mutex
++	conns []net.Conn
++	wg    sync.WaitGroup
++
++	accepted chan struct{} // closed when the accept loop has ended
++}
++
++func newSink(t *testing.T, ln net.Listener) *sink {
++	t.Helper()
++	s := &sink{ln: ln, accepted: make(chan struct{})}
++	t.Cleanup(s.close)
++	go func() {
++		defer close(s.accepted)
++		for {
++			cn, err := ln.Accept()
++			if err != nil {
++				return
++			}
++			s.mu.Lock()
++			s.conns = append(s.conns, cn)
++			s.mu.Unlock()
++			s.wg.Add(1)
++			go func() {
++				defer s.wg.Done()
++				defer cn.Close()
++				if typ, _, err := types.ReadFrame(cn); err != nil || typ != types.FrameHello {
++					return
++				}
++				for {
++					if _, _, err := types.ReadFrame(cn); err != nil {
++						return
++					}
++				}
++			}()
++		}
++	}()
++	return s
++}
++
++// close stops the listener and closes each connection; it can run twice.
++func (s *sink) close() {
++	s.ln.Close()
++	<-s.accepted // after this no connection is added
++	s.mu.Lock()
++	for _, cn := range s.conns {
++		cn.Close()
++	}
++	s.mu.Unlock()
++	s.wg.Wait()
++}
++
+ // AC-13 (b): four runtimes run; when each has height 3 or more, one stops; when the
+ // others are 5 heights above its height, it starts again with the same data
+ // directory and reaches their height by sync.
+@@ -562,14 +662,21 @@ func TestAC13b_RestartedRuntimeCatchesUpOverTCP(t *testing.T) {
+ 	}
+ 	c.waitFor("the four runtimes at height 3", func() bool { return c.allAtLeast(3) })
+ 	tn := c.nodes[3]
+-	stopped := tn.rt.Diag().Height
+ 	tn.cancel()
+ 	if err := <-tn.done; err != nil {
+ 		t.Fatalf("node 3 stopped with an error: %v", err)
+ 	}
+ 	tn.done <- nil // the cleanup of start waits for one value
+ 	tn.http.Close()
++	stopped := tn.rt.Diag().Height // read after Run returned: the height does not change any more
++	// The base transport keeps an outbound queue for a peer that is down and writes
++	// it after the redial. Then node 3 would decide the missed heights by ordinary
++	// consensus from that backlog and would not use sync. The sink takes the place of
++	// node 3 so that the others write their frames to it, like frames that are lost
++	// while a peer is down.
++	sink := newSink(t, bindHeld(t, c, addrs[3]))
+ 	c.waitFor("the others 5 heights above the stopped runtime", func() bool { return c.maxHeight(3) >= stopped+5 })
++	sink.close()
+ 	ln3 := bindHeld(t, c, addrs[3])
+ 	began := time.Now()
+ 	h0 := c.maxHeight(3)
+diff --git a/internal/sim/sync_test.go b/internal/sim/sync_test.go
+index c5655d9..b0e8ee4 100644
+--- a/internal/sim/sync_test.go
++++ b/internal/sim/sync_test.go
+@@ -7,6 +7,7 @@ package sim
+ import (
+ 	"context"
+ 	"crypto/ed25519"
++	"fmt"
+ 	"log/slog"
+ 	"testing"
+ 	"time"
+@@ -758,6 +759,7 @@ func TestAC14h_DecideAndSyncOfOneHeight(t *testing.T) {
+ 		sync  bool          // the answer comes first
+ 	}{{"decide first", ms, false}, {"answer first", 100 * ms, true}} {
+ 		t.Run(tc.name, func(t *testing.T) {
++			var rejected []string // "height/reason" of each sync_rejected line of node 3 (last run)
+ 			c := runTwice(t, func() *syncCase {
+ 				type held struct {
+ 					from  int
+@@ -765,7 +767,13 @@ func TestAC14h_DecideAndSyncOfOneHeight(t *testing.T) {
+ 				}
+ 				var hold []held
+ 				released := false
++				rejected = nil
+ 				c := &syncCase{seed: 51, target: target, faults: Faults{TimeLimit: 10 * time.Second}}
++				c.onLog = func(l logEv) {
++					if l.node == 3 && l.event == "sync_rejected" {
++						rejected = append(rejected, fmt.Sprintf("%v/%v", l.attrs["height"], l.attrs["reason"]))
++					}
++				}
+ 				c.setup = func(c *syncCase, s *sim) {
+ 					s.filter = func(from, to int, f []byte, _ bool) bool {
+ 						if v, ok := decodeVote(f); ok && to == 3 && v.Kind == types.KindPrecommit && v.Height == 2 && !released {
+@@ -792,6 +800,15 @@ func TestAC14h_DecideAndSyncOfOneHeight(t *testing.T) {
+ 			if _, isSync := c.src.sync[3][2]; isSync != tc.sync {
+ 				t.Errorf("height 2 of node 3 committed by sync = %v, want %v", isSync, tc.sync)
+ 			}
++			if !tc.sync { // the answer of height 2 reached node 3 after the Decide, and the node refused it (BS-R1-04)
++				found := false
++				for _, r := range rejected {
++					found = found || r == "2/height"
++				}
++				if !found {
++					t.Errorf("node 3 sync_rejected lines %v, want one with height 2 and reason height", rejected)
++				}
++			}
+ 			for i := range c.s.stores { // the state of each node is the state of its top block
+ 				top, _ := c.s.stores[i].Height()
+ 				b, _, err := c.s.stores[i].Load(top)
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index 7641a35..04ea5fa 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -36,8 +36,9 @@ const (
+ 	inboxSize = 4096 // received frames that wait for the runtime
+ 	// replyQueue is the number of BlockResponse frames that wait for each
+ 	// connection; a full queue drops. The answers of one process are bounded by
+-	// (L + n − 1) × replyQueue × MaxFrameSize bytes of public stored data: L inbound
+-	// connections and n − 1 outbound connections, 4 queued replies each.
++	// (L + n − 1) × (replyQueue + 1) × MaxFrameSize bytes of public stored data: L
++	// inbound connections and n − 1 outbound connections, each with 4 queued replies
++	// and 1 more frame that its writer holds while it writes (up to writeTimeout).
+ 	replyQueue   = 4
+ 	recvBudget   = 16 * types.MaxFrameSize // payload bytes of received frames that are held for the runtime (A-03)
+ 	helloTimeout = 5 * time.Second         // an inbound peer must say Hello within this time
+@@ -493,12 +494,12 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
+ 		return
+ 	}
+ 	cn := t.open(c)
+-	defer t.closeConn(cn)
+ 	t.mu.Lock()
+ 	t.cur[p.Index] = cn.id // before the reader starts: its frames see the new ID
+ 	t.mu.Unlock()
+-	t.markUp(p.Index)
+-	defer t.up.Add(-1)
++	t.markUp(p.Index)  // after cur: Up counts a peer only when its view is set (AC-11 (b))
++	defer t.up.Add(-1) // registered before closeConn, as in the base: it runs after it
++	defer t.closeConn(cn)
+ 	broken := make(chan struct{})
+ 	t.wg.Add(1)
+ 	go func() { // the peer sends only replies, but a read ends when it closes
+diff --git a/internal/transport/tt_test.go b/internal/transport/tt_test.go
+index 4dbe1ae..0a0894f 100644
+--- a/internal/transport/tt_test.go
++++ b/internal/transport/tt_test.go
+@@ -948,3 +948,39 @@ func TestTT_R2_RedialWithFullInbox(t *testing.T) {
+ 	waitWithin(t, 5*time.Second, "the budget to be free", func() bool { return a.heldBytes() == 0 })
+ 	ttNothing(t, a, 50*time.Millisecond) // each frame once
+ }
++
++// TT-S1-02, TT-R1-03 (R-06, A-04, AC-10 (a)): after each redial CurrentConn(p) is
++// a new, larger ID, and the Conn of the first frame that the reader of the new
++// outbound connection delivers equals CurrentConn(p) (the view changes before the
++// reader starts). The fake peer writes a frame as soon as it accepts the
++// connection, then closes the connection after the check.
++func TestTT_S1_02_CurrentConnAfterRedial(t *testing.T) {
++	ln, lnPeer := ttListen(t), ttListen(t)
++	tr, _ := ttStart(t, 0, ln, map[types.ValidatorIndex]string{1: lnPeer.Addr().String()}, ttLog(io.Discard))
++	hello := ttHello(t)
++	var prev node.ConnID
++	for i := 1; i <= 40; i++ {
++		lnPeer.(*net.TCPListener).SetDeadline(time.Now().Add(10 * time.Second))
++		c, err := lnPeer.Accept()
++		if err != nil {
++			t.Fatalf("redial %d: no outbound connection: %v", i, err)
++		}
++		if _, err := io.ReadFull(c, make([]byte, len(hello))); err != nil {
++			t.Fatalf("redial %d: no Hello: %v", i, err)
++		}
++		if _, err := c.Write(ttVote(t, i)); err != nil {
++			t.Fatalf("redial %d: write: %v", i, err)
++		}
++		m := ttRecv(t, tr)
++		cur, ok := tr.CurrentConn(1)
++		if !ok || m.From != 1 || m.Conn != cur {
++			t.Fatalf("redial %d: frame from %d on conn %d, CurrentConn = %d (ok %v), want equal", i, m.From, m.Conn, cur, ok)
++		}
++		if cur <= prev {
++			t.Fatalf("redial %d: CurrentConn %d, want larger than the old %d", i, cur, prev)
++		}
++		prev = cur
++		c.Close()
++		waitWithin(t, 5*time.Second, "the session to end", func() bool { return tr.Up() == 0 })
++	}
++}
