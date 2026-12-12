@@ -12,7 +12,7 @@ Contract: `goal.md` revision 5; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (no change in this task, C-01); ADR-0002; ADR-0003 r2; ADR-0007 r4; threat model r11 (TB-2, T-12, T-13, T-29, T-32)
 Base commit: 4395f43 (`main`; code outside `proven/` = f28541a, the tcp-transport candidate). Machine record: `proven-check set block-sync --base 4395f43 --contract 5 --approval "mandate r10"`.
-Candidate: 9ecfdaf (`factory/block-sync`; code diff from base: 15 files, +3025/−200)
+Candidate: 844d97d (code = 2a36dd5, review round 1 repairs; earlier candidate 9ecfdaf)
 
 ## Design and contracts
 - No architect session and no new ADR. Reason: goal r5 (four contract review rounds) and ADR-0007 r4 fix the behavior and the architecture; C2 §Sync, C4 r14 and C10 are the interface contracts and do not change (C-01). The new boundaries are internal Go interfaces that the contract delegates to the implementer (goal §Interface contracts); the node config fields, log events and sim record kinds are fixed by A-01, A-07, A-08 (RAT-118, RAT-124, RAT-125).
@@ -39,8 +39,12 @@ Reason for sequential work: the node sync, the sim network and the runtime filte
 - Full regression run (`proven-check regress block-sync --step <each>`, evidence dd55e11, code = 9ecfdaf): static 1 s, vuln 2 s, secrets 2 s, test-race 2 s, test-linux 173 s, sim-full 2 s, fuzz 554 s, demo-smoke 28 s, compose-smoke 7 s; all exit 0. `REG.test-race` took 12 package results from the Go test cache (the cache key is the same inputs; the changed packages also ran with `-count=1` in `CAND-unit-acceptance`).
 - Review gate: `proven-check task block-sync --gate review` PASS (exit 0). Review package: `review-evidence/round1/` (identity, paths, three diff parts 1409 + 1192 + 1067 lines, evidence, inputs).
 
+- Code review round 1 on 9ecfdaf (two new `proven:reviewer`, Opus, parallel; `review.md`): general PASS (5 minor, 2 notes), security CHANGES_REQUIRED (1 major BS-S1-01, 4 minor, 3 notes); consolidated CHANGES_REQUIRED; recorded with `proven-check set --review CHANGES_REQUIRED --blocker 0 --major 1 --round 1`.
+- Repairs (integrator, 2a36dd5; mutants 844d97d): BS-S1-01 node test `TestSyncAC05_UndecodableFrameOfAnotherPeerHasNoEffect` + mutant S24 killed; BS-S1-02/BS-R1-03 `TestTT_S1_02_CurrentConnAfterRedial` (transport, 40 redials) and `TestAC11_ResponseOnTheRedialedConnectionIsAccepted` (runtime); mutant S25a (first connection stays current) killed by both; S25b (`cur` set after the reader starts, a race window) killed in 1 of 10 transport runs only — weak kill, recorded; BS-S1-03 comment (L + n − 1) × (replyQueue + 1) × MaxFrameSize; BS-R1-01 `session` order: open, set `cur`, `markUp` (Up implies the view is set, for AC-11 (b)), teardown order as base; BS-R1-02 2 s limit; BS-R1-04 `sync_rejected` height 2 check; BS-R1-06 `Height()+1`; BS-R1-07 vote between requests. Checks: gofmt, vet, staticcheck, archtest ok; `go test -race -count=1` node 25.1 s, transport 9.6 s, runtime 20.2 s, sim 161.2 s (golden test passes, digests unchanged), sim/runner 7.1 s; seed 42 two runs same digest; demo-smoke 24.1 s.
+- Records: goal r6 (bound × 5; correction of a fact, RAT-129); threat model r12 (T-13, T-32 residuals, RAT-128); RISK-34 history; `proven-check set --contract 6`, `--candidate current` → 844d97d.
+
 ## Next
-Code review round 1: one general `proven:reviewer` and one security `proven:reviewer` (TB-2, T-29 trust boundary), in parallel.
+Candidate checks and full regression run on 844d97d; AC-17 raw records (BS-R1-05); then code review round 2 (new reviewer: repairs and the full candidate).
 
 ## Change history
 - 2026-12-12 — delivery session 1: branch `factory/block-sync`; base 4395f43; status `in-progress`.
