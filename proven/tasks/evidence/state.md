@@ -45,7 +45,9 @@ Candidate: 9983be4
 - Registers: requirements evidence/R, C, A rows `verified` (candidate 9983be4); RAT-99..RAT-106 pending → OQ-60 (ratification); worktrees → OQ-61 (decision); risks reviewed (RISK-32 monitor, RISK-33 reduce, owner at release gate); plan and task sequence `done`.
 - Model confirmation of this session: `pending (driver)` (agents: 2 `proven:integrator`, 1 `proven:clerk`, 2 `proven:reviewer`).
 
-Next: `proven:integrator` merges `factory/evidence` into `main` and runs the smoke set.
+- `proven:integrator` merged `factory/evidence` into local `main` as 41ebb54 (no conflict, no push). Smoke set on `main`: `go build ./...` 0; `go vet ./...` 0; `go run ./cmd/sim -seed 42 -scenario happy` two times, equal digests (determinism pair); `go test -count=1 -run Determinism ./internal/sim/` ok; `go test -race -count=1 -run 'TestSmokeSeed42|TestDeterminismPair|TestAC13|TestAC15|TestAC04a|TestAC04b|TestAC07_CrashRestart|TestWS_AC09|TestWS_AC10|TestEV_AC10' ./internal/sim/` ok (65.6 s); `make demo-smoke` pass. The sim CLI has no S-F scenario names yet (byzantine-nodes); the sim tests above are the practice of the earlier tasks.
+
+Next: none for this task. The driver selects the next task of the plan.
 
 ## Change history
 - 2026-12-12 — delivery session start: branch `factory/evidence`; `proven-check set` base 0916b98, contract 3; contracts.md r19 (A-01).
