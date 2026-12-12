@@ -1,0 +1,64 @@
+{
+  "prompt": "/proven:elicit retransmission --factory",
+  "startedAt": 1797024673238,
+  "endedAt": 1797026259015,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a68901d0553254575",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a1d8dd123b93648a9",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ac57b1e6f872c1b34",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aab70845d063d22eb",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 10.538714000000002,
+  "denials": [
+    {
+      "at": "2026-12-11T21:54:05.705Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -c 'retransmission goal r2' proven/ratification.md && sed -i '' 's/retransmission goal r2/retransmission goal r4/g' proven/ratification.md && grep -c 'retransmission goal r4' proven/ratification.md; sed -n 41p proven/risks.md | cut -c1-120\",\"description\":\"Update RAT source revisions",
+      "reason": "sed of the project root"
+    },
+    {
+      "at": "2026-12-11T21:56:32.643Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n '^## Answers' proven/requirements.md; awk 'NR>=136 && NR<=141' proven/requirements.md | cut -c1-120\",\"description\":\"Locate end of requirements register table\"}",
+      "reason": "command not in the mandate: awk NR>=136 && NR<=141 proven/requirements.md (use grep, sed -n or the Read tool)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "fd6a0292-4328-465e-a9d4-36f05a3fe244"
+}

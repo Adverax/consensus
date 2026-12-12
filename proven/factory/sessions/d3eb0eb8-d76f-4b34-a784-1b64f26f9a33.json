@@ -1,0 +1,55 @@
+{
+  "prompt": "/proven:elicit mempool --factory",
+  "startedAt": 1797011738430,
+  "endedAt": 1797013427226,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a40ac917721f4b7e5",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a26d295bf602b17b1",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a466b0119da30ee6d",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 10.3901646,
+  "denials": [
+    {
+      "at": "2026-12-11T18:05:37.645Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n 1,80p internal/sim/faults.go | grep -v \\\"^$\\\" | head -70; sed -n 60,100p internal/sim/sim.go; sed -n 360,420p internal/node/ingress_test.go\",\"description\":\"Read sim fault config and ingress test fixture\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-11T18:22:37.683Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -i '' 's/mempool goal r3/mempool goal r4/g' proven/ratification.md && sed -i '' 's/| mempool (goal r3, /| mempool (goal r4, /g' proven/plan.md && grep -c \\\"mempool goal r4\\\" proven/ratification.md; grep -c \\\"mempool (goal r4\\\" proven/plan.md\",\"description\":\"Point register rows to goa",
+      "reason": "sed of the project root"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "d3eb0eb8-d76f-4b34-a784-1b64f26f9a33"
+}
