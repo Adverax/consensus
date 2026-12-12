@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "wal-signguard",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-89", "RAT-90", "RAT-91", "RAT-92", "RAT-93", "RAT-94", "RAT-95", "RAT-96", "RAT-97", "RAT-98"],
+  "reason": "The contract for the write-ahead log and the sign guard is written and passed an independent review in round 4, so the delivery can start."
+}
