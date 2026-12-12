@@ -6,3 +6,12 @@
 {"at":"2026-12-12T16:02:38.685Z","id":"BASE-quick-mode","kind":"baseline","command":"go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner/","exit":0,"duration_ms":2931,"commit":"f28541a16c10bf31e9c8de8f016d8f9ae7c194df"}
 {"at":"2026-12-12T16:02:44.702Z","id":"CAND-seed-1328081","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 1328081","exit":0,"duration_ms":465,"commit":"8368f8b600a5d9dc4fafa04983ef84b13a492366"}
 {"at":"2026-12-12T16:02:47.483Z","id":"CAND-e2e-demo-smoke","kind":"check","command":"make demo-smoke","exit":0,"duration_ms":23663,"commit":"8368f8b600a5d9dc4fafa04983ef84b13a492366"}
+{"at":"2026-12-12T16:03:44.609Z","id":"REG.static","kind":"full-regression","step":"static","command":"make check","exit":0,"duration_ms":736,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:03:46.984Z","id":"REG.vuln","kind":"full-regression","step":"vuln","command":"make vuln","exit":0,"duration_ms":1599,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:03:48.789Z","id":"REG.secrets","kind":"full-regression","step":"secrets","command":"make secrets","exit":0,"duration_ms":1583,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:03:52.041Z","id":"REG.test-race","kind":"full-regression","step":"test-race","command":"go test -race ./...","exit":0,"duration_ms":2201,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:03:55.963Z","id":"REG.test-linux","kind":"full-regression","step":"test-linux","command":"make test-linux","exit":0,"duration_ms":173227,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:06:50.970Z","id":"REG.sim-full","kind":"full-regression","step":"sim-full","command":"make sim-full","exit":0,"duration_ms":2199,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:06:54.905Z","id":"REG.fuzz","kind":"full-regression","step":"fuzz","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":554243,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:16:10.949Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":28286,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}
+{"at":"2026-12-12T16:16:41.037Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":7317,"commit":"ec0f4c5fb546c4126f7b948be8d6fed13225a58a"}

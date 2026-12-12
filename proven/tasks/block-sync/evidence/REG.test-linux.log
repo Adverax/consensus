@@ -1,0 +1,21 @@
+docker volume create consensus-gocache >/dev/null
+docker volume create consensus-fscheck >/dev/null
+docker run --rm -v "/Users/romanmiakotin/factory/consensus":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
+		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -race -count=1 ./...
+ok  	github.com/adverax/consensus/cmd/consensusctl	1.083s
+ok  	github.com/adverax/consensus/cmd/node	1.014s
+ok  	github.com/adverax/consensus/cmd/sim	1.637s
+ok  	github.com/adverax/consensus/internal/api	1.025s
+ok  	github.com/adverax/consensus/internal/app	5.770s
+ok  	github.com/adverax/consensus/internal/archtest	1.600s
+ok  	github.com/adverax/consensus/internal/chain	49.668s
+ok  	github.com/adverax/consensus/internal/consensus	39.874s
+ok  	github.com/adverax/consensus/internal/evidence	1.112s
+ok  	github.com/adverax/consensus/internal/mempool	1.088s
+ok  	github.com/adverax/consensus/internal/node	25.935s
+ok  	github.com/adverax/consensus/internal/runtime	16.179s
+ok  	github.com/adverax/consensus/internal/sim	171.497s
+ok  	github.com/adverax/consensus/internal/sim/runner	7.650s
+ok  	github.com/adverax/consensus/internal/transport	8.655s
+ok  	github.com/adverax/consensus/internal/types	2.519s
+ok  	github.com/adverax/consensus/internal/wal	1.183s
