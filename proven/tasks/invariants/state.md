@@ -11,7 +11,14 @@ Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (no change in this task, C-01); ADR-0002 r4; ADR-0003 r2; ADR-0007 r4; skeleton.md DRV-23; threat model r12 (no change)
 Base commit for delivery: 970c7b0 (`main`; code outside `proven/` = 42d4bdc; `git diff 42d4bdc 970c7b0 -- . ':!proven'` is empty)
-Candidate: none
+Candidate: 8ba631f (code commit 2687226; `git diff 2687226 8ba631f -- . ':!proven'` is empty; tree of 2687226 = 33a1449c)
+
+## Work log (session 1)
+- Integrator slice 1 (`proven:integrator`, Sonnet; agent af00f785c3008d191): oracles 9aa63af, tests ca7ea65, evidence ba4c02d. Baseline runs on c061952 (code = base): BASE-test-race, BASE-sim-test-race (164.4 s), BASE-quick (2.9 s), BASE-sim-full (2.0 s), all exit 0. Mutants M1..M19 killed (`evidence-notes/mutants.md`, on ca7ea65).
+- Coordinator acceptance of slice 1: three gaps — seed counts reduced under A-07 without the >90 s condition; unused test option `noTimeBound`; no R-06 part attribution of the existing `liveness` tests (goal §Verification, RISK-37).
+- Integrator repair (agent a7c3ceea6e299ec94): code 2687226 (contract seed counts, `noTimeBound` removed, `logLiveness` log lines in existing tests, no assertion change; `TestINV_FullModeRatio` behind the test flag `-inv.fullratio`), evidence 8ba631f. Liveness attribution: 63 `liveness` runs, all part (a), none part (b). Full-mode ratio: largest gap/bound 0.00185 (seed 620), all 1000 seeds `short`. Mutants not run again: the repair changed no assertion of a paired test (note in `mutants.md`).
+- Clerk (agent a34a75538815092ca): candidate checks on 8ba631f — CAND-test-race 0 (181 s), CAND-sim-test-race 0 (238.5 s; +74.1 s over base, AC-11 limit 90 s), CAND-quick 0 (6.5 s), CAND-check 0, CAND-seed42 0, CAND-golden-diff 0, CAND-ac06a-table 0, CAND-sim-full 0 (4.4 s); CAND-liveness-attribution and CAND-fullmode-ratio on 2687226 (same code) 0. Full regression `proven-check regress invariants`: static, vuln, secrets, test-race, test-linux, sim-full, fuzz, demo-smoke, compose-smoke all exit 0 (the step test-race used the Go test cache: same inputs as CAND-test-race, which ran without the cache). Evidence a3c709a; review package `review-evidence/round1/` (240a45d).
+- Environment: macOS developer laptop, Go 1.27.5, local Docker; no CI (Q-038).
 
 ## Delivery plan (session 1)
 - Design: no architect run. The contract gives the oracles, the honest-set field, the counts and the bound formula (R-01..R-10, A-01..A-09); the Go form is delegated (§Interface contracts). No ADR: no new boundary outside `internal/sim`, no change of an accepted decision. Contract-first: the internal boundary terms are goal r3 §Interface contracts, R-07, A-02, A-03, A-08; C1–C11 do not change (C-01).
