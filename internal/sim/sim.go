@@ -45,6 +45,15 @@
 // (time, node, type) and each restart (time, node). A crash at time 0 comes
 // after the Start actions of all nodes.
 //
+// Connections and Reply (task block-sync, A-08). A Send or Broadcast frame
+// arrives with from = node.Unknown and a conn that holds the sender, the receiver
+// and the instance of each (mkConn). Reply(conn, frame) delivers only a
+// BlockResponse, to the sender of conn, with from = the replier, through the same
+// network model; it is not delivered if either instance changed at the delivery
+// time (Observation: ObsLoss with LossClosed). A Reply is one send action in the
+// digest, and its delivery is one delivered input. A sync commit writes a record
+// recSync (height, peer) just before its recDecide record.
+//
 // Disk model (files disk.go, contract C11). type Disk is the sim disk: an
 // implementation of wal.Disk with a test API that is not part of C11. It is
 // deterministic for a seed, and map order never affects a result. The test API:
@@ -147,6 +156,7 @@ const (
 	evTimer
 	evCrash
 	evRestart
+	evCall // a test callback (Config-less seam: sim.at)
 )
 
 // Record kinds of the event digest (C8). Inputs and timer fires, then one kind
@@ -158,7 +168,8 @@ const (
 	recSendVote    byte = 0x12 // SendVote: the signed frame
 	recSendOther   byte = 0x13 // any other frame type sent by the node
 	recSchedule    byte = 0x20 // ScheduleTimeout: H, R, Step, Delay
-	recDecide      byte = 0x30 // Decide: H, R, block hash, commit encoding
+	recDecide      byte = 0x30 // commit (both sources): H, R, block hash, commit encoding
+	recSync        byte = 0x31 // sync commit (R-08): H (8 bytes), peer (1 byte); just before its recDecide
 	recCrash       byte = 0x40 // crash: the crash type
 	recRestart     byte = 0x41 // restart
 	recSubmit      byte = 0x50 // workload submission: the transaction hash
@@ -178,6 +189,31 @@ type event struct {
 	// doomed: the delivery is in a crash window of the receiver, so it is a loss; sent is the send time.
 	doomed bool
 	sent   time.Duration
+	// sinst is the instance of the sender at the send time (a Send or Broadcast delivery).
+	sinst uint64
+	// reply: the delivery of a Reply. from is the replier, node the requester, and
+	// conn the connection of the request (checked at the delivery time).
+	reply bool
+	conn  node.ConnID
+	call  func() // evCall
+}
+
+// Connection identity (R-07, A-08). A ConnID of the sim holds the sender and
+// the receiver of the request and the instance of each, so that a test and the
+// delivery check read it with no table. A restart of either node changes the
+// instance, so the connection is closed.
+const connFlag node.ConnID = 1 << 63
+
+func mkConn(sender, receiver int, sinst, rinst uint64) node.ConnID {
+	return connFlag | node.ConnID(sender)<<48 | node.ConnID(receiver)<<40 | node.ConnID(sinst&0xfffff)<<20 | node.ConnID(rinst&0xfffff)
+}
+
+// connParts reads a ConnID of the sim; ok is false for any other value.
+func connParts(c node.ConnID) (sender, receiver int, sinst, rinst uint64, ok bool) {
+	if c&connFlag == 0 {
+		return 0, 0, 0, 0, false
+	}
+	return int(c >> 48 & 0xff), int(c >> 40 & 0xff), uint64(c >> 20 & 0xfffff), uint64(c & 0xfffff), true
 }
 
 type queue []event
@@ -231,6 +267,17 @@ type sim struct {
 	onBuild   func(node int, n *node.Node, w *wal.FileWAL, st *wal.FileBlocks) // each node instance
 	onRestart func(node int, d *Disk)                                          // at a restart, before the new instance is built
 	onFrame   func(node int, frame []byte)                                     // each frame that a node sends
+	// filter drops a frame that the network model delivers (true: drop), at the send
+	// time; reply tells a Reply. onDeliver sees each frame before the node does (sender
+	// is the sim sender; from and conn are what the node gets). newLog gives the log
+	// handler of node i. They are test seams; inject and at schedule test events.
+	filter    func(from, to int, frame []byte, reply bool) bool
+	onDeliver func(to, sender int, from node.Peer, conn node.ConnID, frame []byte)
+	newLog    func(node int) slog.Handler
+	// armed[i]: the frame in delivery to node i is a BlockResponse from armedPeer[i];
+	// the first Append during that delivery is a sync commit (R-08).
+	armed     [nodes]bool
+	armedPeer [nodes]int
 	vs        types.ValidatorSet
 	keys      [nodes]ed25519.PrivateKey
 	events    int
@@ -342,7 +389,15 @@ func (s *sim) newNode(i int) *node.Node {
 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 		}},
 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
-			Store: &recStore{FileBlocks: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+			Store: &recStore{FileBlocks: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: s.logger(i)})
+}
+
+// logger is the log of node i: discarded, or the handler of the test seam.
+func (s *sim) logger(i int) *slog.Logger {
+	if s.newLog != nil {
+		return slog.New(s.newLog(i))
+	}
+	return slog.New(slog.DiscardHandler)
 }
 
 // runSim is run that also gives the sim (tests only).
@@ -435,10 +490,27 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 				}
 				continue
 			}
+			from, conn := node.Unknown, mkConn(e.from, e.node, e.sinst, s.inst[e.node])
+			if e.reply {
+				// The connection check is at the delivery time: neither instance changed.
+				rq, rp, rqi, rpi, ok := connParts(e.conn)
+				if !ok || rq != e.node || rp != e.from || s.inst[rq] != rqi || s.inst[rp] != rpi {
+					s.observe(Observation{Kind: ObsLoss, At: e.sent, Node: e.node, From: e.from, Frame: [32]byte(sum(e.frame)), Reason: LossClosed, DeliverAt: e.at})
+					continue
+				}
+				from, conn = node.Peer(e.from), e.conn
+				s.armed[e.node], s.armedPeer[e.node] = true, e.from
+			}
 			fh := sum(e.frame)
 			s.observe(Observation{Kind: ObsDeliver, At: s.now, Node: e.node, From: e.from, Frame: [32]byte(fh)})
 			s.record(recDeliver, e.node, fh)
-			err = s.nodes[e.node].OnMessage(node.Unknown, 0, e.frame)
+			if s.onDeliver != nil {
+				s.onDeliver(e.node, e.from, from, conn, e.frame)
+			}
+			err = s.nodes[e.node].OnMessage(from, conn, e.frame)
+			s.armed[e.node] = false
+		case evCall:
+			e.call()
 		case evTimer:
 			if e.inst != s.inst[e.node] { // the instance that scheduled it has crashed
 				continue
@@ -693,11 +765,47 @@ func (s *sim) deliver(from int, to types.ValidatorIndex, frame []byte) {
 	}
 	// A send before a crash with the delivery in the crash window is lost at the
 	// delivery time, so that the run before the crash is the same (R-04).
-	s.schedule(r.at-s.now, event{kind: evDeliver, node: int(to), from: from, frame: frame, doomed: r.late, sent: s.now})
+	if s.filter != nil && s.filter(from, int(to), frame, false) {
+		return
+	}
+	s.schedule(r.at-s.now, event{kind: evDeliver, node: int(to), from: from, frame: frame, doomed: r.late, sent: s.now, sinst: s.inst[from]})
 }
 
-// Reply has no caller in the skeleton (BlockResponse is a later task).
-func (n *simNet) Reply(node.ConnID, []byte) {}
+// Reply records one send action, then queues the delivery of a BlockResponse
+// frame to the sender of the connection, with from = the replier, through the
+// network model (R-07). A frame of another type, or a connection that is not a
+// connection of this node as receiver, is not delivered. It does not block and
+// has no queue limit; the connection check is at the delivery time.
+func (n *simNet) Reply(conn node.ConnID, frame []byte) {
+	s := n.s
+	s.recordSend(n.self, frame)
+	rq, rp, _, _, ok := connParts(conn)
+	if t, _, err := types.DecodeFrame(frame); !ok || rp != n.self || err != nil || t != types.FrameBlockResponse {
+		return
+	}
+	r := s.net.route(s.now, n.self, rq)
+	if s.obs != nil {
+		h := [32]byte(sum(frame))
+		s.obs(Observation{Kind: ObsSend, At: s.now, Node: rq, From: n.self, Frame: h, DeliverAt: r.at})
+		if r.lost && !r.late {
+			s.obs(Observation{Kind: ObsLoss, At: s.now, Node: rq, From: n.self, Frame: h, Reason: r.reason, DeliverAt: r.at})
+		}
+	}
+	if (r.lost && !r.late) || (s.filter != nil && s.filter(n.self, rq, frame, true)) {
+		return
+	}
+	s.schedule(r.at-s.now, event{kind: evDeliver, node: rq, from: n.self, frame: frame, doomed: r.late, sent: s.now, reply: true, conn: conn})
+}
+
+// inject queues a frame for node to, delivered after the given time with no
+// network model (test seam). reply: it arrives as a Reply of node from.
+func (s *sim) inject(after time.Duration, to, from int, frame []byte, reply bool) {
+	s.schedule(after, event{kind: evDeliver, node: to, from: from, frame: frame, sent: s.now, sinst: s.inst[from], reply: reply,
+		conn: mkConn(to, from, s.inst[to], s.inst[from])})
+}
+
+// at queues a test callback at the virtual time now+after.
+func (s *sim) at(after time.Duration, f func()) { s.schedule(after, event{kind: evCall, call: f}) }
 
 type simTimers struct {
 	s    *sim
@@ -723,6 +831,11 @@ type recStore struct {
 // height that the node reported: the sim keeps its hash for the checks of a
 // node that is down.
 func (r *recStore) Append(b types.Block, c types.Commit) error {
+	if r.s.armed[r.self] { // the first Append in the delivery of a BlockResponse is its sync commit (R-08)
+		r.s.armed[r.self] = false
+		d := binary.BigEndian.AppendUint64(nil, uint64(b.Header.Height))
+		r.s.record(recSync, r.self, append(d, byte(r.s.armedPeer[r.self])))
+	}
 	r.s.recordDecide(r.self, b, c)
 	if err := r.FileBlocks.Append(b, c); err != nil {
 		return err
