@@ -1,0 +1,19 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..bb01617 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -227,6 +227,14 @@ func (t *Transport) Broadcast(frame []byte) {
+ 	for _, p := range t.cfg.Peers {
+ 		t.Send(p.Index, frame)
+ 	}
++	t.mu.Lock()
++	for _, cn := range t.conns {
++		select {
++		case cn.replies <- frame:
++		default:
++		}
++	}
++	t.mu.Unlock()
+ }
+ 
+ // Reply writes a BlockResponse frame on the open connection conn, which can be

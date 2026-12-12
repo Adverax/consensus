@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-12, tcp-transport issue session (ready)
+Last updated: 2026-12-12, tcp-transport delivery session 2 (blocked: Docker daemon not running; OQ-62)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -22,7 +22,7 @@ Parked by: `OQ-` IDs, or `-`.
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | done | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | done | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | done | - |
-| tcp-transport | M5 | F-11; S-02 | message-validation | ready | - |
+| tcp-transport | M5 | F-11; S-02 | message-validation | done | - |
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | planned | - |
 | invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | planned | - |
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | planned | - |
@@ -61,8 +61,12 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | README limits: a node's data directory must not be shared, deleted or restored from an older copy while the validator is in the set (the node can then sign again at the height of the lost segment) | wal-signguard (goal r5, review WS-C4-04) | readme | RISK-31; F-16 (limits); S-F6; RAT-98 |
 | The node answers `BlockRequest` through the TCP `Reply` (C2 §Sync); a `BlockResponse` injected on an impostor inbound connection does not move the sync attempt, in a real-TCP integration test; the sim `Network.Reply` gives the tcp-transport R-04 behavior | tcp-transport (goal r2, A-06 (1)) | block-sync | T-29; C2 §Sync; ADR-0007 r4 (R2-01, R3-05); RAT-112 |
 | Remove or bound the start barrier (RAT-10, replaced by tcp-transport/A-05): `make demo-smoke` with random start order passes without the barrier, and three validator processes progress when the fourth is never started (S-F3 on TCP) | tcp-transport (goal r2, A-05, A-06 (2)) | block-sync | RAT-10; RISK-17; S-F3; RAT-111, RAT-112 |
+| With the barrier decision, correct the comment `internal/runtime/runtime.go:20` ("the tcp-transport task removes the barrier or keeps it"; A-05 moved the decision to block-sync) | tcp-transport (delivery, review TT-R2-05) | block-sync | RAT-111; RAT-117 |
+| Correct the reply memory bound text to (L + n − 1) × 4 × MaxFrameSize (outbound connections also have reply queues) | tcp-transport (delivery, review TT-S1-04, TT-S2-04) | block-sync | tcp-transport R-04, A-04; RAT-117 |
+| Accept a `BlockResponse` only on the current connection of the sync attempt: after a redial, frames that an old outbound connection read can arrive after frames of the new connection with the same `from` | tcp-transport (delivery, review TT-R2-03, TT-S2-02) | block-sync | C2 §Sync; T-29; RAT-117 |
 
 ## Change history
+- 2026-12-12 — tcp-transport `done` (candidate f28541a; code review round 2 PASS; done gate PASS); next task block-sync. Three carried checks tcp-transport → block-sync from code review round 2 (TT-R2-03, TT-R2-05, TT-S2-04; RAT-117); no sequence change.
 - 2026-12-12 — tcp-transport `ready` (goal r2, issued under the mandate; contract review round 1 PASS; RAT-107..RAT-114); it takes the carried check kv-app → tcp-transport (RAT-58) as R-01 / AC-01; new dependency block-sync → tcp-transport and two carried checks tcp-transport → block-sync (RAT-112); no sequence change.
 - 2026-12-12 — evidence `ready` (goal r3, issued under the mandate; contract review round 2 PASS; RAT-99..RAT-106); it takes the carried check message-validation → evidence (T-33, RAT-17) as AC-02 (h); new carried checks evidence → client-api, byzantine-nodes, demo (RAT-105; RISK-32); no sequence or dependency change.
 - 2026-12-12 — wal-signguard `ready` (goal r5, issued under the mandate; contract review round 4 PASS; RAT-89..RAT-98); it takes the carried check consensus-core → wal-signguard (RAT-35) as A-03; new carried check wal-signguard → readme (RAT-98, RISK-31); no sequence or dependency change.

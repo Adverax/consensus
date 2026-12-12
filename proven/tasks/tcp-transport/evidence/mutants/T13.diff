@@ -1,0 +1,5 @@
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ read: no body read deadline (RAT-115)
+-		cn.c.SetReadDeadline(time.Now().Add(bodyReadTimeout))
+ 		if _, err := io.ReadFull(cn.c, frame[4:]); err != nil {

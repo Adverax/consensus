@@ -1,0 +1,14 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..4d1d570 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -234,6 +234,9 @@ func (t *Transport) Broadcast(frame []byte) {
+ // type, a frame for an unknown or closed connection, and a frame for a
+ // connection whose reply queue is full (the last case is counted).
+ func (t *Transport) Reply(id node.ConnID, frame []byte) {
++	if true {
++		return
++	}
+ 	if typ, _, err := types.DecodeFrame(frame); err != nil || typ != types.FrameBlockResponse {
+ 		return
+ 	}

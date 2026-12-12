@@ -1,0 +1,5 @@
+--- FAIL: TestTT_R1_01_FullFrameDeliveredAfterConnectionFails (0.04s)
+    tt_test.go:717: delivered 4097 Vote frames, but A read 557381 bytes = 4098 whole frames
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	0.277s
+FAIL

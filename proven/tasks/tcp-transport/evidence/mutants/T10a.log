@@ -1,0 +1,5 @@
+--- FAIL: TestTT_S1_03_OversizeHeaderAllocatesNothing (0.00s)
+    tt_test.go:787: length 4294967295: the process allocated 4295026568 bytes
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	0.250s
+FAIL

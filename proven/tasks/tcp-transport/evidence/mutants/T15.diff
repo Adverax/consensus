@@ -1,0 +1,12 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index 208038b..e2ecc4b 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -485,6 +485,7 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
+ 		defer close(broken)
+ 		t.read(ctx, cn, node.Peer(p.Index))
+ 	}()
++	defer func() { cn.close(); <-broken }()
+ 	// The session does not wait for the reader when it ends: the reader can still
+ 	// wait for room in the inbox with a frame that it has read in full (R-03).
+ 	// It ends on its own, and Wait covers it.

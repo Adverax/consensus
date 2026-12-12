@@ -1,0 +1,10 @@
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ read: the payload buffer is allocated before the length check
+ 		n := binary.BigEndian.Uint32(hdr[:])
++		mutSink = make([]byte, 4+int(n))
+ 		if n < 1 || n > types.MaxFrameSize {
+ 			return
+ 		}
+@@ package level
++var mutSink []byte

@@ -1,0 +1,33 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..6e410eb 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -319,7 +319,7 @@ func (t *Transport) accept(ctx context.Context) {
+ 			}
+ 			return
+ 		}
+-		if !t.takeSlot() {
++		if false {
+ 			n := t.overLim.Add(1)
+ 			if n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... refusal
+ 				t.cfg.Log.Warn("inbound peer refused", "event", "peer_refused", "node", t.cfg.Self, "remote", c.RemoteAddr().String(), "reason", "inbound limit", "refused", n)
+@@ -336,7 +336,6 @@ func (t *Transport) accept(ctx context.Context) {
+ // The connection holds its inbound slot until this function returns.
+ func (t *Transport) serve(ctx context.Context, c net.Conn) {
+ 	defer t.wg.Done()
+-	defer t.freeSlot()
+ 	defer c.Close()
+ 	stop := context.AfterFunc(ctx, func() { c.Close() })
+ 	defer stop()
+@@ -357,6 +356,11 @@ func (t *Transport) serve(ctx context.Context, c net.Conn) {
+ 		return
+ 	}
+ 	c.SetReadDeadline(time.Time{})
++	if !t.takeSlot() {
++		t.overLim.Add(1)
++		return
++	}
++	defer t.freeSlot()
+ 	cn := t.open(c)
+ 	defer t.closeConn(cn)
+ 	t.wg.Add(1)

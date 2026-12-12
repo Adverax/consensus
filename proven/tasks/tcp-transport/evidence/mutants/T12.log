@@ -1,0 +1,6 @@
+--- FAIL: TestTT_AC02_InboundLimitBeforeHello (1.29s)
+    tt_test.go:398: inbound-limit counter 0, want 1
+    tt_test.go:401: Hello-refusal counter 1, want 0 (separate counters)
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	1.520s
+FAIL

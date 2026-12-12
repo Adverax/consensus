@@ -1,0 +1,21 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..9a8e1a8 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -407,13 +407,12 @@ func (t *Transport) read(ctx context.Context, cn *conn, from node.Peer) {
+ 		if n < 1 || n > types.MaxFrameSize {
+ 			return
+ 		}
+-		if !t.recv.acquire(int(n), ctx.Done(), cn.done) {
+-			return
+-		}
+ 		frame := make([]byte, 4+int(n)) // the frame as C4 encodes it: header and payload
+ 		copy(frame, hdr[:])
+ 		if _, err := io.ReadFull(cn.c, frame[4:]); err != nil {
+-			t.recv.release(int(n))
++			return
++		}
++		if !t.recv.acquire(int(n), ctx.Done(), cn.done) {
+ 			return
+ 		}
+ 		typ, _, err := types.DecodeFrame(frame)

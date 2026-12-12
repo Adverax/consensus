@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "tcp-transport",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-107", "RAT-108", "RAT-109", "RAT-110", "RAT-111", "RAT-112", "RAT-113", "RAT-114"],
-  "reason": "The TCP transport contract (goal r2) is issued under the mandate after an independent contract review with no blocker or major finding."
+  "status": "done",
+  "candidate": "f28541a16c10bf31e9c8de8f016d8f9ae7c194df",
+  "owner_queue": ["OQ-63", "OQ-64"],
+  "ratification": ["RAT-107", "RAT-108", "RAT-109", "RAT-110", "RAT-111", "RAT-112", "RAT-113", "RAT-114", "RAT-115", "RAT-116", "RAT-117"],
+  "reason": "All acceptance checks and the 9 regression steps pass on candidate f28541a; the final code review (general and security, round 2) is PASS with no blocker or major finding; the done gate passes."
 }

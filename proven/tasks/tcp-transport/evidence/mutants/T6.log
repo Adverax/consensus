@@ -1,0 +1,5 @@
+--- FAIL: TestTT_AC04_Reply (0.00s)
+    tt_test.go:557: B frame 0: from 0, equal true
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	0.330s
+FAIL

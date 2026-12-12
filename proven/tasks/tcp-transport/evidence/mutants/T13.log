@@ -1,0 +1,5 @@
+--- FAIL: TestTT_S1_01_StalledBodyReleasesBudget (5.01s)
+    tt_test.go:756: timeout (5s) waiting for the budget to return to the honest frame
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	5.238s
+FAIL

@@ -1,0 +1,5 @@
+--- FAIL: TestTT_S1_03b_NoAllocationWhileWaitingForBudget (0.01s)
+    tt_test.go:846: 2 readers wait for the budget and the process allocated 4218480 bytes (a frame buffer is 2097152 bytes)
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	0.279s
+FAIL

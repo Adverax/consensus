@@ -1,0 +1,10 @@
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ read: a frame read in full is given up when the connection ends (TT-R1-01, the 6ef2295 behavior)
+ 		case t.inbox <- Inbound{From: from, Conn: cn.id, Frame: frame}:
+ 		case <-ctx.Done():
+ 			return
++		case <-cn.done:
++			t.recv.release(int(n))
++			return
+ 		}

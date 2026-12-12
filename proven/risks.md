@@ -1,7 +1,7 @@
 # Risk register
 
 This register contains uncertainties that can possibly make a requirement, decision, plan or release unsuccessful. It is not a source of approval. Security threats are in the threat model, and this register refers to them by `T-` ID. Missing items in requirements are in the requirements register.
-Last reviewed: 2026-12-12, factory issue session tcp-transport (RISK-34 new)
+Last reviewed: 2026-12-12, factory delivery session tcp-transport (RISK-34 residual extended; RISK-11, RISK-19 reviewed)
 
 ## Register
 Likelihood and impact: high | medium | low, each with one line that tells why. Do not invent probabilities or scores.
@@ -146,3 +146,6 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-12 | RISK-19 | response in progress | tcp-transport contract r1: MaxFrameSize 2 MiB (A-01), inbound limit (A-02), waiting-frame bound 32 MiB (A-03); stays open until the delivery evidence. |
 | 2026-12-12 | RISK-17 | reviewed; no change of status | tcp-transport contract r1 keeps the start barrier (A-05); the removal moves to block-sync (carried check, A-06). |
 | 2026-12-12 | RISK-11 | reviewed; no change of status | tcp-transport contract r1: reconnect test (AC-06) and the process regression (AC-07) reduce it; open until the delivery evidence. |
+| 2026-12-12 | RISK-34 | reviewed; no change of status; residual extended | tcp-transport delivery (candidate f28541a, review round 2 TT-S2-01, TT-R2-04): a second mechanism of the same residual. The 32 MiB received-frame budget (A-03) is shared by all connections; with the body read deadline (RAT-115) a peer that sends ceil(32 MiB / 2 MiB) = 16 headers of 2 MiB and no body holds the whole budget for at most 5 s, then reconnects and does it again (for n ≥ 9, L ≥ 16); honest frames get in only between the cycles. The budget wait is not fair: a waiting 2 MiB frame can be starved by smaller frames. Liveness only (NG-06), no safety effect. The owner decides at the release gate. |
+| 2026-12-12 | RISK-19 | reviewed; no change of status | tcp-transport delivered (f28541a): MaxFrameSize 2 MiB (AC-01), inbound limit (AC-02) and 32 MiB received-frame bound with reservation before allocation (AC-03, mutants T10a, T10b) are in effect; the decode allocation per frame (about 6× the frame) is not in the budget; block-sync measures it with the first large `BlockResponse`. |
+| 2026-12-12 | RISK-11 | reviewed; no change of status | tcp-transport delivered (f28541a): AC-06 reconnect and AC-07 process regression pass; test-linux, demo-smoke and compose-smoke pass. Open until the demo task. |

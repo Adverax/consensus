@@ -1,0 +1,13 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..c6e5516 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -320,7 +320,7 @@ func (t *Transport) accept(ctx context.Context) {
+ 			return
+ 		}
+ 		if !t.takeSlot() {
+-			n := t.overLim.Add(1)
++			n := t.refused.Add(1)
+ 			if n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... refusal
+ 				t.cfg.Log.Warn("inbound peer refused", "event", "peer_refused", "node", t.cfg.Self, "remote", c.RemoteAddr().String(), "reason", "inbound limit", "refused", n)
+ 			}
