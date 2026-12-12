@@ -33,5 +33,9 @@
   "contract": {
     "revision": 5,
     "approval": "mandate r10"
+  },
+  "candidate": {
+    "commit": "9ecfdaf077c0e90cbfcac67af4b430a41abc796e",
+    "tree": "27772d676a3b53d0ae12728482e05fd3345d67c3"
   }
 }
