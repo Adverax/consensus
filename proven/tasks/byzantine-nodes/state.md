@@ -42,6 +42,9 @@ Sequential: each slice uses the actor API of slice 1 and the sim hook of slice 2
 - Slice 1 (`proven:integrator`, agent afd5b8dba341e2e77; model `pending (driver)`): baseline runs on 9ff92eb (code = base), all exit 0: BASE-test-race 276.4 s, BASE-sim-test-race-1 231.4 s, BASE-sim-test-race-2 204.3 s, BASE-quick 3.8 s, BASE-sim-full 2.9 s, BASE-seed42 (`PASS seed=42 scenario=happy heights=[10 10 10 10] events=267`); evidence 9f6df6e. Code: d25e398 (`internal/byzantine` and unit tests, AC-02 (b)), 6f589e7 (archtest, AC-02 (a), AC-13), 2a99a5a (AC-12 (a), (b)); CAND-T27-golist on a738aa0 (no `internal/byzantine` in `go list -deps ./cmd/node`). Worker checks (not candidate evidence): gofmt, `go vet ./...`, the race tests of the changed packages, `make check`, all exit 0.
 - Slice 1 open points, for slice 2: assert `Alterations()` not empty in AC-03 (b); the S-F6 "answered" count includes not-found answers.
 
+- Slice 2 (`proven:integrator`, agent a965be136e578386f; model `pending (driver)`): code 7024bcf (`internal/sim/scenario.go` new; `sim.go`; `oracle.go` only a verdict hook and the `peer` field of `commitRec`), tests d0bd8a6 (`scenario_test.go`, `runner_test.go` AC-01 (e), `cmd/sim/main_test.go` AC-01 (d)). Worker report: six named scenarios pass on the 10 test seeds, each two times with equal digests; seed 42 `happy` digest equal to BASE-seed42; golden file unchanged; `go test -race` of sim, cmd/sim, byzantine, archtest exit 0 (`internal/sim` 189.4 s; the new `TestSF_*` set about 11 s); `make check` exit 0. Note: `go run ... -scenario nosuch` gives exit 1 from `go run` (it prints "exit status 2"); the binary exit 2 is checked by `TestExitCodes` and the new test (AC-01 (c)).
+- Test-only seams of slice 2: `Config.byz *byzSpec` (an actor on b for any run), `scnTweak` (expected-result check input), `mutate(from, to, frame)`.
+
 ## Blockers and next action
-No blocker. Next: slice 2.
+No blocker. Next: slice 3.
 Resume: `/proven:deliver byzantine-nodes --factory` (the driver), or `/proven:deliver byzantine-nodes` from a new Opus session in `~/factory/consensus`.
