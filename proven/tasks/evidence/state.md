@@ -12,7 +12,7 @@ Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r19 (this session: r18 plus the section "C7 Evidence JSON clarifications (revision 19)", A-01, RAT-99); ADR-0004 r4; ADR-0006 r6; ADR-0007 r4; threat model r10 (T-05..T-08, T-17, T-30, T-33)
 Base commit for delivery: `main` 0916b98 (`evidence.json` base; code outside `proven/` = f577141)
-Candidate: none
+Candidate: 9983be4
 
 ## Design and contracts
 - Architecture: no new ADR. ADR-0006 r6 (Evidence in memory, log event, `GET /evidence`), ADR-0004 r4 (JSON export with raw sign bytes) and ADR-0007 r4 (h+1 messages to the detector) give the decisions; goal r3 gives the behavior in full. The Go names, the detector data structure and the snapshot method are delegated to the implementer (goal §Delegated choices). No `proven:architect` session: no open design decision.
@@ -25,7 +25,18 @@ Candidate: none
 ## Work assignments
 - W1 `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus` on `factory/evidence`; owns the C-02 paths (`internal/evidence`, `internal/node`, `internal/runtime`, `internal/api`, `cmd/consensusctl`, tests in `internal/sim`, `e2e/`); AC-01..AC-16; worktrees `bin/ev-base` (f577141, detached) and `bin/ev-mut` (mutants). Sequential, one writer.
 
-Next: W1 delivers the code, the tests, the base run, AC-05 (b) base digests and the AC-12 mutant run.
+- W2 `proven:integrator` (Sonnet), same checkout, evidence only (no product code): candidate checks, AC-05 (b) digests (worktrees `bin/ev-base` f577141, `bin/ev-cand` 9983be4), AC-12 mutants (worktree `bin/ev-mut` 9983be4).
+- W3 `proven:clerk` (Sonnet): regression run in steps, review gate, reviewer evidence package.
+
+## Work and checks
+- W1 result: code commit 9983be4 (16 files, C-02 paths only; `internal/evidence` new). C-04: one existing test changed, `internal/api/api_test.go` `fakeSource` gets the new `Evidence` method (interface change, no assertion change). Worker test runs: `go test -race ./...`, `make check`, `make fuzz FUZZTIME=10s` pass.
+- Baseline: BASE-test-race `go test -race -count=1 ./...` on worktree `bin/ev-base` (f577141, same code as 0916b98), exit 0 (macOS, Go of the checkout).
+- Candidate 9983be4 (recorded at 3a07b53, `proven/` only after the code): CAND-test-race exit 0 (219.9 s); CAND-check `make check` exit 0; CAND-fuzz-short `make fuzz FUZZTIME=10s` exit 0 (196.5 s); AC05b-digest-compare `diff` exit 0 (60 DIGEST lines each: happy, loss, partition, lockprops, allFaults without and with crashes × 10 fixedSeeds; base and candidate equal).
+- AC-12: 19 of 19 mutants killed (plus E14b); E2, E15, E16 in an equivalent form (`evidence/mutants/mutants.md`). Commit 6b31c64.
+- New-test time under `-race` (worker figures, loaded machine): node +12 s, runtime +1.4 s, sim +5.6 s wall, evidence 1.3 s; about 20–25 s in total, under the A-05 limit of 60 s.
+- AC-13: `explanation.md` written by the coordinator.
+
+Next: W3 runs the regression steps on 9983be4 in the foreground, then the review gate; then the independent review.
 
 ## Change history
 - 2026-12-12 — delivery session start: branch `factory/evidence`; `proven-check set` base 0916b98, contract 3; contracts.md r19 (A-01).
