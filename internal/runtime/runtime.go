@@ -31,6 +31,7 @@ import (
 
 	"github.com/adverax/consensus/internal/api"
 	"github.com/adverax/consensus/internal/app"
+	"github.com/adverax/consensus/internal/evidence"
 	"github.com/adverax/consensus/internal/node"
 	"github.com/adverax/consensus/internal/transport"
 	"github.com/adverax/consensus/internal/types"
@@ -83,9 +84,15 @@ type Runtime struct {
 	done    <-chan struct{} // closed when Run ends
 	started atomic.Bool
 	snap    atomic.Pointer[snapshot]
+	ev      atomic.Pointer[evSnapshot] // the Evidence list, published when its length changes
+	evCount int                        // length of the published list; only the loop (and New) use it
 }
 
 type snapshot struct{ status api.Status }
+
+// evSnapshot is an immutable copy of the node's Evidence list. The node makes
+// the copy on the loop goroutine; the API goroutines only read it.
+type evSnapshot struct{ list []evidence.Evidence }
 
 type pendingTimer struct {
 	d  time.Duration
@@ -225,6 +232,7 @@ func (r *Runtime) startTimer(d time.Duration, ev node.TimerEvent) {
 // (R-02); the last snapshot stays. The loop does not call it after a refused
 // start.
 func (r *Runtime) publish() error {
+	r.publishEvidence()
 	if !r.started.Load() {
 		r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, 0, r.gh, r.app.StateHash())})
 		return nil
@@ -236,6 +244,27 @@ func (r *Runtime) publish() error {
 	}
 	r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, h, last, r.app.StateHash())})
 	return nil
+}
+
+// publishEvidence stores a new Evidence snapshot only when the count changed
+// (the list only grows). The loop calls it after each input, so the snapshot is
+// current after each loop step.
+func (r *Runtime) publishEvidence() {
+	if c := r.node.EvidenceCount(); c != r.evCount || r.ev.Load() == nil {
+		r.ev.Store(&evSnapshot{list: r.node.Evidence()})
+		r.evCount = c
+	}
+}
+
+// Evidence implements api.Source. It gives a copy of the published list, in
+// detection order, and is safe for concurrent use.
+func (r *Runtime) Evidence(context.Context) ([]evidence.Evidence, error) {
+	s := r.ev.Load().list
+	out := make([]evidence.Evidence, len(s))
+	for i, e := range s {
+		out[i] = e.Clone()
+	}
+	return out, nil
 }
 
 // Status implements api.Source. It reads the published snapshot and is safe

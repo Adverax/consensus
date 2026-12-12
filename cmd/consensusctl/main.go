@@ -1,8 +1,9 @@
-// Command consensusctl is the operator tool. The walking skeleton has one
-// command (contract C7):
+// Command consensusctl is the operator tool (contract C7). It has two commands:
 //
 //	consensusctl keygen --n <n> --out <dir>
+//	consensusctl evidence verify --genesis <file> <evidence.json>
 //
+// evidence verify checks one Evidence file without a node (see evidence.go).
 // keygen writes genesis.json and one key file per validator (node<i>.key: the
 // hex of an ed25519 seed). Files have mode 0600. It never overwrites a file.
 // The default addresses are on 127.0.0.1 (threat T-18).
@@ -37,9 +38,15 @@ const (
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
+const usage = "usage: consensusctl keygen --n <n> --out <dir>\n" +
+	"       consensusctl evidence verify --genesis <file> <evidence.json>"
+
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) >= 1 && args[0] == "evidence" {
+		return evidenceCmd(args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "keygen" {
-		fmt.Fprintln(stderr, "usage: consensusctl keygen --n <n> --out <dir>")
+		fmt.Fprintln(stderr, usage)
 		return 2
 	}
 	fs := flag.NewFlagSet("keygen", flag.ContinueOnError)
@@ -50,7 +57,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() != 0 || *out == "" || *n == 0 {
-		fmt.Fprintln(stderr, "usage: consensusctl keygen --n <n> --out <dir>")
+		fmt.Fprintln(stderr, usage)
 		return 2
 	}
 	if err := keygen(*n, *out); err != nil {

@@ -1,5 +1,5 @@
-// Package api serves the HTTP API of a node (contract C6). The walking
-// skeleton has GET /status only. The handler reads a source that is safe to call
+// Package api serves the HTTP API of a node (contract C6): GET /status and
+// GET /evidence. The handler reads a source that is safe to call
 // from any goroutine; it never touches the node directly (ADR-0002).
 package api
 
@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/adverax/consensus/internal/evidence"
 	"github.com/adverax/consensus/internal/types"
 )
 
@@ -33,9 +34,12 @@ func NewStatus(self types.ValidatorIndex, h types.Height, last, state types.Hash
 	}
 }
 
-// Source gives the current status. It must be safe for concurrent use.
+// Source gives the current status and the Evidence list. It must be safe for
+// concurrent use. Evidence gives the list in detection order; the caller does
+// not change it.
 type Source interface {
 	Status(ctx context.Context) (Status, error)
+	Evidence(ctx context.Context) ([]evidence.Evidence, error)
 }
 
 // Handler returns the HTTP handler of the node.
@@ -49,6 +53,20 @@ func Handler(src Source) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(st)
+	})
+	mux.HandleFunc("GET /evidence", func(w http.ResponseWriter, r *http.Request) {
+		list, err := src.Evidence(r.Context())
+		if err != nil {
+			problem(w, http.StatusServiceUnavailable, "evidence is not available")
+			return
+		}
+		body, err := evidence.EncodeList(list) // "[]" for an empty list (C6, A-01)
+		if err != nil {
+			problem(w, http.StatusInternalServerError, "evidence cannot be encoded")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(append(body, '\n'))
 	})
 	return mux
 }
