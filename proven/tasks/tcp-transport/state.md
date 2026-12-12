@@ -11,7 +11,7 @@ Contract: `goal.md` revision 2; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (r19 plus the section "C4 maximum frame size (revision 20)", A-01, RAT-107, written by the coordinator before the code); ADR-0002; ADR-0003 r2; ADR-0007 r4; threat model r10 (T-08, T-23, T-29)
 Base commit: 8621673 (code outside `proven/` = 9983be4)
-Candidate: none
+Candidate: 6ef2295bd940f4090b60d1c75c5b8227d8cdf693
 
 ## Interface contracts
 - C4 MaxFrameSize: `proven/architecture/contracts.md` r20, section "C4 maximum frame size (revision 20)", accepted (mandate), RAT-107. The text is the A-01 text of goal r2 (reviewed in contract review round 1).
@@ -30,7 +30,19 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
 ## Work assignments
 - W1 `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus` on `factory/tcp-transport`, sole writer of `internal/transport`, `internal/types/frame.go` (+ tests), `internal/runtime` tests (C-02). Acceptance AC-01..AC-09. Worktrees: `bin/tt-base` (9983be4, base digests), `bin/tt-mut` (candidate, AC-08 mutants, never committed).
 
-Next: W1 implements and records the candidate checks; then the review gate and the final review.
+## Candidate 6ef2295 (W1 result)
+- Changed code paths (`git diff --stat 9983be4 6ef2295 -- . ':!proven'`): `internal/transport/transport.go`, `internal/types/frame.go` (MaxFrameSize 2 MiB), new tests `internal/transport/tt_test.go`, `internal/types/tt_frame_test.go`. Only C-02 paths. No existing test changed (C-04).
+- Design (implementer summary, delegated): the reader checks the header length (1..MaxFrameSize, else close), reserves the length from a 32 MiB budget, then allocates; a pump goroutine moves frames from the 4096-frame inbox to `In()` and releases the budget when the runtime takes the frame. Inbound slots L = 2 × peers, taken at accept, freed after the reader ended and the connection closed; refusals counted separately (`InboundRefused`), logged on 1, 2, 4, 8, …. Each connection has a 4-frame reply queue; inbound connections have a reply-writer goroutine; outbound replies go through the session loop (single writer); a reply write error closes an inbound connection.
+- Recorded runs (macOS, Go of the checkout):
+  - BASE-test-race `go test -race -count=1 ./...` on b741925 (code = base 8621673), exit 0.
+  - CAND-test-race `go test -race -count=1 ./...` on 6ef2295, exit 0 (includes `TestInProcessCluster`, `TestStartBarrier`, `internal/archtest`).
+  - CAND-check `make check` on 6ef2295, exit 0.
+  - AC09-digest-compare `diff` of 60 DIGEST lines base 9983be4 / candidate (happy, loss, partition, lockprops, allFaults without and with crashes × 10 fixedSeeds), exit 0 (C-05). Worktrees `bin/tt-base`, `bin/tt-cand` with an untracked digest test file, never committed.
+  - AC09-time-cand: `go test -race -count=1 ./internal/transport/ ./internal/types/ ./internal/runtime/` 20.4 s; base 24.5 s (log `evidence/AC09-time-base.log`, item dropped from the record because it ran on the dirty base worktree); transport package 1.8 s → 8.0 s, so the new tests add about 6 s (A-08 ≤ 60 s).
+  - AC-08: 12 of 12 mutants killed (`evidence/AC08-mutants.md`, `evidence/mutants/`), worktree `bin/tt-mut`, never committed.
+- Not run yet: the full regression run (demo-smoke, compose-smoke, vuln, secrets, fuzz, test-linux, sim-full).
+
+Next: clerk runs the review gate and the full regression run in the foreground (factory mode); then the final review.
 
 ## Change history
 - 2026-12-12 — delivery start: branch, base, contracts r20 section (A-01), state.

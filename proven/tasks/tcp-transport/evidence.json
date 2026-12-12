@@ -51,18 +51,6 @@
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "id": "AC09-time-base",
-      "kind": "check",
-      "command": "go test -race -count=1 ./internal/transport/ ./internal/types/ ./internal/runtime/",
-      "manifest": "sha256:01583d03d23cb2f0abf16116b22c1f585cc8b82feebcc3c66a70a175d01e9a8d",
-      "exit": 0,
-      "log": "proven/tasks/tcp-transport/evidence/AC09-time-base.log",
-      "at": "2026-12-12T11:52:21.329Z",
-      "duration_ms": 24464,
-      "recorder": "proven-check",
-      "log_sha256": "d0817be035af99e01ee98caf89cd959f4e5603969be22311bec922c982fb4e76"
-    },
-    {
       "id": "AC09-time-cand",
       "kind": "check",
       "command": "go test -race -count=1 ./internal/transport/ ./internal/types/ ./internal/runtime/",
