@@ -1,12 +1,89 @@
 {
   "schema": 1,
   "task": "tcp-transport",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE-test-race",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./...",
+      "commit": "b741925a3a1a222b1200a735401beb86873b8eae",
+      "exit": 0,
+      "log": "proven/tasks/tcp-transport/evidence/BASE-test-race.log",
+      "at": "2026-12-12T11:36:52.619Z",
+      "duration_ms": 220381,
+      "recorder": "proven-check",
+      "log_sha256": "63a37fa50ca66e424f717b346bcfd165a2c585d3148178b3c4e802725be0e5c4"
+    },
+    {
+      "id": "CAND-test-race",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "6ef2295bd940f4090b60d1c75c5b8227d8cdf693",
+      "exit": 0,
+      "log": "proven/tasks/tcp-transport/evidence/CAND-test-race.log",
+      "at": "2026-12-12T11:46:42.074Z",
+      "duration_ms": 289462,
+      "recorder": "proven-check",
+      "log_sha256": "6eb8125892e40c3f315c730e313d8936aab650d3a5c6b77cb2eb243b300fe6d5"
+    },
+    {
+      "id": "CAND-check",
+      "kind": "check",
+      "command": "make check",
+      "commit": "6ef2295bd940f4090b60d1c75c5b8227d8cdf693",
+      "exit": 0,
+      "log": "proven/tasks/tcp-transport/evidence/CAND-check.log",
+      "at": "2026-12-12T11:51:34.685Z",
+      "duration_ms": 3276,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "AC09-digest-compare",
+      "kind": "check",
+      "command": "diff proven/tasks/tcp-transport/evidence/AC09-base-digests.txt proven/tasks/tcp-transport/evidence/AC09-cand-digests.txt",
+      "commit": "6ef2295bd940f4090b60d1c75c5b8227d8cdf693",
+      "exit": 0,
+      "log": "proven/tasks/tcp-transport/evidence/AC09-digest-compare.log",
+      "at": "2026-12-12T11:52:12.852Z",
+      "duration_ms": 6,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "AC09-time-base",
+      "kind": "check",
+      "command": "go test -race -count=1 ./internal/transport/ ./internal/types/ ./internal/runtime/",
+      "manifest": "sha256:01583d03d23cb2f0abf16116b22c1f585cc8b82feebcc3c66a70a175d01e9a8d",
+      "exit": 0,
+      "log": "proven/tasks/tcp-transport/evidence/AC09-time-base.log",
+      "at": "2026-12-12T11:52:21.329Z",
+      "duration_ms": 24464,
+      "recorder": "proven-check",
+      "log_sha256": "d0817be035af99e01ee98caf89cd959f4e5603969be22311bec922c982fb4e76"
+    },
+    {
+      "id": "AC09-time-cand",
+      "kind": "check",
+      "command": "go test -race -count=1 ./internal/transport/ ./internal/types/ ./internal/runtime/",
+      "commit": "6ef2295bd940f4090b60d1c75c5b8227d8cdf693",
+      "exit": 0,
+      "log": "proven/tasks/tcp-transport/evidence/AC09-time-cand.log",
+      "at": "2026-12-12T11:52:50.003Z",
+      "duration_ms": 20372,
+      "recorder": "proven-check",
+      "log_sha256": "32d0e0fa226009a14dc520a6819a76693eee7f3f256164e7d72324b0487349f5"
+    }
+  ],
   "base": {
     "commit": "8621673ff3c208719678bb18b35533f5b59b04e1"
   },
   "contract": {
     "revision": 2,
     "approval": "mandate r10, issue rule, contract review round 1"
+  },
+  "candidate": {
+    "commit": "6ef2295bd940f4090b60d1c75c5b8227d8cdf693",
+    "tree": "94df47606b6729828f788554666341be267d8953"
   }
 }

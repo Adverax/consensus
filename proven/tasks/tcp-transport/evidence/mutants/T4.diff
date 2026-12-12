@@ -1,0 +1,14 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..f748525 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -100,6 +100,9 @@ func (b *budget) acquire(n int, stop1, stop2 <-chan struct{}) bool {
+ 		}
+ 		w := b.wake
+ 		b.mu.Unlock()
++		if true {
++			return false
++		}
+ 		select {
+ 		case <-w:
+ 		case <-stop1:

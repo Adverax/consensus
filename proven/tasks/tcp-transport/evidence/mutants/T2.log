@@ -1,0 +1,5 @@
+--- FAIL: TestTT_AC02_InboundLimitBeforeHello (5.00s)
+    tt_test.go:366: timeout (5s) waiting for 6 slots
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	5.480s
+FAIL

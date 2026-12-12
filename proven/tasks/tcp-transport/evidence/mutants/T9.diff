@@ -1,0 +1,13 @@
+diff --git a/internal/types/frame.go b/internal/types/frame.go
+index 3b513e0..9e87ca5 100644
+--- a/internal/types/frame.go
++++ b/internal/types/frame.go
+@@ -8,7 +8,7 @@ import (
+ // MaxFrameSize bounds the payload (type byte + body) of a frame. It is checked
+ // before any allocation. It is 2 MiB (C4, revision 20): it holds the largest
+ // permitted block (about 1.23 MB in a BlockResponse frame, with 1000 validators).
+-const MaxFrameSize = 2 << 20
++const MaxFrameSize = 1 << 20
+ 
+ // FrameType is the u8 type of a frame (C4). The codes follow the order of the
+ // type list in C4.

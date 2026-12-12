@@ -1,0 +1,5 @@
+--- FAIL: TestTT_AC04_Reply (1.01s)
+    tt_test.go:541: the impostor read 150 bytes, want exactly the BlockResponse (14 bytes)
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	1.212s
+FAIL

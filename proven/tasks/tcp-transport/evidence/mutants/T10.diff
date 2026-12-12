@@ -1,0 +1,23 @@
+diff --git a/internal/types/frame.go b/internal/types/frame.go
+index 3b513e0..3f068c7 100644
+--- a/internal/types/frame.go
++++ b/internal/types/frame.go
+@@ -68,7 +68,7 @@ func ReadFrameMax(r io.Reader, max uint32) (FrameType, []byte, error) {
+ 		return 0, nil, err // io.EOF, or io.ErrUnexpectedEOF for a partial header
+ 	}
+ 	n := binary.BigEndian.Uint32(hdr[:])
+-	if err := checkLength(n); err != nil || n > max {
++	if n < 1 {
+ 		return 0, nil, ErrFrameSize
+ 	}
+ 	payload := make([]byte, n)
+@@ -78,6 +78,9 @@ func ReadFrameMax(r io.Reader, max uint32) (FrameType, []byte, error) {
+ 		}
+ 		return 0, nil, err
+ 	}
++	if err := checkLength(n); err != nil || n > max {
++		return 0, nil, ErrFrameSize
++	}
+ 	t := FrameType(payload[0])
+ 	if !t.valid() {
+ 		return 0, nil, ErrFrameType

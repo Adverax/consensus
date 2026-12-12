@@ -1,0 +1,15 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..1a9a268 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -246,10 +246,6 @@ func (t *Transport) Reply(id node.ConnID, frame []byte) {
+ 	select {
+ 	case <-cn.done:
+ 	case cn.replies <- frame:
+-	default:
+-		if n := t.replyDrp.Add(1); n&(n-1) == 0 {
+-			t.cfg.Log.Warn("reply queue full: frame dropped", "event", "reply_dropped", "node", t.cfg.Self, "conn", id, "dropped", n)
+-		}
+ 	}
+ }
+ 

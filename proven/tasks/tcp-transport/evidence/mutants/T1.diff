@@ -1,0 +1,13 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..6ce92bc 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -292,7 +292,7 @@ func (t *Transport) closeConn(cn *conn) {
+ func (t *Transport) takeSlot() bool {
+ 	t.mu.Lock()
+ 	defer t.mu.Unlock()
+-	if t.inbound >= t.limit {
++	if false && t.inbound >= t.limit {
+ 		return false
+ 	}
+ 	t.inbound++

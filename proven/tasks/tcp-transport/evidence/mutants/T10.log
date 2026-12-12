@@ -1,0 +1,5 @@
+--- FAIL: TestTT_AC01_ReadFrameBound (0.05s)
+    tt_frame_test.go:42: the reader gave 2097157 bytes for an oversize length, want at most 4
+FAIL
+FAIL	github.com/adverax/consensus/internal/types	0.251s
+FAIL

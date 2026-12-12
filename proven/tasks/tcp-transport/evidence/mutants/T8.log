@@ -1,0 +1,5 @@
+--- FAIL: TestTT_AC04_Reply (5.00s)
+    tt_test.go:538: timeout (5s) waiting for the impostor to read the reply
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	5.217s
+FAIL
