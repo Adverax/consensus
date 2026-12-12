@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "tcp-transport",
+  "evidence": [],
+  "base": {
+    "commit": "8621673ff3c208719678bb18b35533f5b59b04e1"
+  },
+  "contract": {
+    "revision": 2,
+    "approval": "mandate r10, issue rule, contract review round 1"
+  }
+}
