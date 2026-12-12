@@ -2,7 +2,7 @@
 
 Task ID: evidence
 Contract revision: 3
-Status: ready
+Status: in-progress
 Approval: mandate r10, issue rule, contract review round 2 (PASS on r2; r3 = r2 plus the round 2 minor remedies and notes only; `review.md`). The owner approved the mandate, not this contract.
 Project profile: `proven/project.md` revision 10
 Features / scenarios / NFRs / screens: F-05 ("Equivocation detection for double prevote, precommit and proposal (same validator, height, round, step). Evidence that a third party can verify: the node keeps it, logs it and gives it through the HTTP API; a CLI command verifies it without the node. Blocks do not contain Evidence."); S-F2 ("The validator is detected; Evidence is made."); S-F1 (the scenario of a proposer that sends different blocks; F-05 gives proposal Evidence when one node receives both proposals); S-F4 (bad signatures give no Evidence); NFR-01, NFR-03 (detection changes no run), NFR-05, NFR-08 (fuzzing of decoders); UI-03 ("Evidence list, Evidence verification result"); PC-03, PC-05, PC-06, PC-13, PC-14; threat model T-05, T-06, T-07, T-08 (TB-5), T-17, T-30, T-33; no screen (no graphical user interface, Q-023)

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "evidence",
+  "evidence": [],
+  "base": {
+    "commit": "0916b98ac8f4047a996003624995e5f897ea659c"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "mandate r10, issue rule, contract review round 2"
+  }
+}
