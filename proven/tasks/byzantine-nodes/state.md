@@ -84,6 +84,10 @@ Security: T-01, T-07 (AC-06, AC-04), T-09, T-13 (AC-09, AC-08), T-11 (AC-10), T-
 Contracts: no change of C1–C11; the internal Go form is recorded above.
 Not necessary code removed: `SyncStartedC`, `retired`, `addCounts`, `addFrames`, `actorCounts`, `SyncFromB` (BN-R1-04).
 
+## Merge
+- Merged into `main` by `proven:integrator` (agent ada5873a18f5b87e1): merge commit 6306717 (main was at ca37c23); `git diff --stat dc82786 6306717 -- . ':!proven'` empty. Smoke set on main, all exit 0 (logs `evidence-notes/smoke-main/`, f81a370): build, vet, the six named scenarios with seed 42 (PASS lines), the determinism pair (`-seed 42` two times, equal output), demo-smoke.
+- Session model confirmation: `pending (driver)` for the subagents of this session; the coordinator ran on claude-opus-5-5.
+
 ## Blockers and next action
-No blocker. Next: done gate; merge into `main` and the smoke set (integrator); run outcome.
+No blocker. Task done. Owner items: OQ-69 (ratification RAT-141..RAT-148), OQ-70 (remove the worktree `bin/bn-mut-1`). Next plan task: mass-runner (the driver selects it).
 Resume: `/proven:deliver byzantine-nodes --factory` (the driver), or `/proven:deliver byzantine-nodes` from a new Opus session in `~/factory/consensus`.

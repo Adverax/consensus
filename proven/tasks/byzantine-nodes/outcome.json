@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "byzantine-nodes",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
+  "status": "done",
+  "candidate": "dc82786",
+  "owner_queue": ["OQ-69", "OQ-70"],
   "ratification": ["RAT-141", "RAT-142", "RAT-143", "RAT-144", "RAT-145", "RAT-146", "RAT-147", "RAT-148"],
-  "reason": "The contract for the six Byzantine failure scenarios is written and passed the fifth independent review; it is ready for delivery under the mandate."
+  "reason": "The simulator now runs the six attack scenarios with one command each, with attacking nodes that do not enter the real node binary; two independent reviews passed and all checks pass."
 }
