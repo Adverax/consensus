@@ -40,7 +40,9 @@ Previous candidate: 8ba631f (code 2687226; code review round 1 INSUFFICIENT_EVID
 - Registers: requirements invariants/R, C, A rows (`approved` / `assumed`, delivery `not started`); answers Q-117, Q-118; RAT-131..RAT-139 pending; RISK-37 new (monitor); RISK-13 (response in progress), RISK-21 history entries; plan row `ready`, carried check block-sync → invariants marked taken, two new carried checks (byzantine-nodes, mass-runner); profile task sequence row `ready`.
 - Notes for the delivery: the reviewer of round 2 proposes two probes at the start (IN-C2-01: the AC-06 (b) third configuration; IN-C2-07: the AC-06 (e) faults that reach R0 ≥ 1); both are calibrations that the contract gives to the delivery (A-07).
 
-Next: merge `factory/invariants` into the local `main` and run the smoke set (`proven:integrator`); then the driver selects byzantine-nodes.
+Merge: `proven:integrator` (agent a1459c38777de3eab) merged `factory/invariants` into the local `main` (merge commit 67d287f, `--no-ff`, from 970c7b0); smoke set on 67d287f: `go build ./...` 0, `go vet ./...` 0, `go run -buildvcs=true ./cmd/sim -seed 42` two times 0 with equal lines (digest bb372b41…8a89, 267 events), `make demo-smoke` 0 (4 tests). No push.
+
+Next: the driver selects byzantine-nodes (carried checks RAT-139, RAT-140).
 
 ## Change history
 - 2026-12-12 — issue session: goal r1 draft; contract review round 1 FAIL (r1), round 2 PASS on r2; r3 `ready` under the mandate.
