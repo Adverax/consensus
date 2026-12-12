@@ -228,7 +228,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 10 | wal-signguard | WAL and sign guard | done |
 | 11 | evidence | Equivocation detection and Evidence | done |
 | 12 | tcp-transport | TCP transport | done |
-| 13 | block-sync | Block sync | in-progress |
+| 13 | block-sync | Block sync | done |
 | 14 | invariants | Invariant checker | planned |
 | 15 | byzantine-nodes | Byzantine test nodes | planned |
 | 16 | mass-runner | Mass simulation runner | planned |

@@ -1,6 +1,7 @@
 # Task state: block-sync
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session 1)
 Previous status: ready (issue session, `/proven:elicit block-sync --factory`)
 Previous status: planned (plan; M5 after kv-app, retransmission, wal-signguard, tcp-transport)
 Last updated: 2026-12-12 (delivery session 1, `/proven:deliver block-sync --factory`)
@@ -55,8 +56,10 @@ Reason for sequential work: the node sync, the sim network and the runtime filte
 - Security areas not applicable: ASVS (Q-022, no HTTP change); injection, SSRF, LLM text, CSRF, authorization matrix, personal data (no such surface). Security tooling baseline (static, vuln, secrets, fuzz, race, Linux) PASS on 42d4bdc.
 - No ADR: no new architecture decision (see §Design and contracts). Interface contracts: C2, C4, C10 unchanged (`CAND-ac17-contracts-unchanged`); internal Go interfaces delegated (goal §Interface contracts).
 
+- Done gate: `proven-check task block-sync --gate done` PASS (exit 0) at 0023b73.
+
 ## Next
-Done gate; merge `factory/block-sync` into `main` and the smoke set (integrator).
+Merge `factory/block-sync` into `main` and run the smoke set (integrator, delivery policy section 13).
 
 ## Change history
 - 2026-12-12 — delivery session 1: branch `factory/block-sync`; base 4395f43; status `in-progress`.
