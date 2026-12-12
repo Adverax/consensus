@@ -1,7 +1,44 @@
 {
   "schema": 1,
   "task": "wal-signguard",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE-test-race",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./...",
+      "commit": "e9faf55eead0c77d7b5b9b2f760c05b9b31fe154",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/BASE-test-race.log",
+      "at": "2026-12-12T06:31:31.716Z",
+      "duration_ms": 199776,
+      "recorder": "proven-check",
+      "log_sha256": "c9f92522a0064a9caa384f2123632af4a70d268423ca539ddb3b9484612d6067"
+    },
+    {
+      "id": "BASE-sim-quick",
+      "kind": "baseline",
+      "command": "go run -race ./cmd/sim -mode quick -base 1",
+      "commit": "e9faf55eead0c77d7b5b9b2f760c05b9b31fe154",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/BASE-sim-quick.log",
+      "at": "2026-12-12T06:34:53.422Z",
+      "duration_ms": 3131,
+      "recorder": "proven-check",
+      "log_sha256": "7fc0c973f696e6d8eb8fda098fdb27c6a8e379cf2839cd19aea5025ca966c628"
+    },
+    {
+      "id": "BASE-sim-full",
+      "kind": "baseline",
+      "command": "make sim-full",
+      "commit": "e9faf55eead0c77d7b5b9b2f760c05b9b31fe154",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/BASE-sim-full.log",
+      "at": "2026-12-12T06:34:58.552Z",
+      "duration_ms": 2080,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    }
+  ],
   "base": {
     "commit": "e9faf55eead0c77d7b5b9b2f760c05b9b31fe154"
   },
