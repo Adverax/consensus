@@ -6,9 +6,9 @@ import (
 )
 
 // MaxFrameSize bounds the payload (type byte + body) of a frame. It is checked
-// before any allocation. It must hold the largest permitted block; the
-// tcp-transport task tunes it.
-const MaxFrameSize = 4 << 20
+// before any allocation. It is 2 MiB (C4, revision 20): it holds the largest
+// permitted block (about 1.23 MB in a BlockResponse frame, with 1000 validators).
+const MaxFrameSize = 2 << 20
 
 // FrameType is the u8 type of a frame (C4). The codes follow the order of the
 // type list in C4.

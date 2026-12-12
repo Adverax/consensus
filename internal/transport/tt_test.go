@@ -1,0 +1,629 @@
+package transport
+
+// Tests of the tcp-transport task (AC-01..AC-06 of its goal). All use real TCP
+// on 127.0.0.1, validator count n = 4 (three configured peers, so L = 6), and
+// wait on conditions. The expected values come from the contracts C2, C4, C10,
+// the threat model and the A-01..A-04 values of the goal, not from the code.
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"io"
+	"log/slog"
+	"net"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/adverax/consensus/internal/node"
+	"github.com/adverax/consensus/internal/types"
+)
+
+const (
+	ttChain  = "c"
+	ttSlots  = 6        // L = 2 × (4 − 1) (A-02)
+	ttBudget = 32 << 20 // B (A-03)
+)
+
+var ttGenesis = types.Hash{1}
+
+// Read-only views of the transport state.
+
+func (t *Transport) heldBytes() int {
+	t.recv.mu.Lock()
+	defer t.recv.mu.Unlock()
+	return t.recv.held
+}
+
+func (t *Transport) inboundSlots() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.inbound
+}
+
+func (t *Transport) openConns() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return len(t.conns)
+}
+
+// Helpers.
+
+type logBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *logBuf) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *logBuf) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+func ttLog(w io.Writer) *slog.Logger { return slog.New(slog.NewTextHandler(w, nil)) }
+
+func ttListen(t *testing.T) net.Listener {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ln
+}
+
+// ttStart starts validator self of a cluster of 4. addrs gives the address of
+// each peer that runs; the other peers get an address where nothing listens.
+func ttStart(t *testing.T, self types.ValidatorIndex, ln net.Listener, addrs map[types.ValidatorIndex]string, log *slog.Logger) (*Transport, context.CancelFunc) {
+	t.Helper()
+	var peers []Peer
+	for i := types.ValidatorIndex(0); i < 4; i++ {
+		if i == self {
+			continue
+		}
+		addr, ok := addrs[i]
+		if !ok {
+			addr = "127.0.0.1:1"
+		}
+		peers = append(peers, Peer{Index: i, Addr: addr})
+	}
+	tr, err := New(Config{Self: self, ChainID: ttChain, GenesisHash: ttGenesis, Peers: peers, Listener: ln, Log: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	tr.Start(ctx)
+	t.Cleanup(func() { cancel(); tr.Wait() })
+	return tr, cancel
+}
+
+func waitWithin(t *testing.T, d time.Duration, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(d)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout (%v) waiting for %s", d, what)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func ttFrame(t *testing.T, typ types.FrameType, body []byte) []byte {
+	t.Helper()
+	f, err := types.EncodeFrame(typ, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func ttHello(t *testing.T) []byte {
+	t.Helper()
+	body, err := types.Hello{ChainID: ttChain, GenesisHash: ttGenesis}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ttFrame(t, types.FrameHello, body)
+}
+
+// ttVote returns a Vote frame; i makes it distinct.
+func ttVote(t *testing.T, i int) []byte {
+	t.Helper()
+	body, err := types.VoteMsg{ChainID: ttChain, Vote: types.SignedVote{Vote: types.Vote{Kind: types.KindPrevote, Height: types.Height(i), Value: types.ValueOf(types.Hash{1})}}}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ttFrame(t, types.FrameVote, body)
+}
+
+func ttRequest(t *testing.T, h types.Height) []byte {
+	t.Helper()
+	body, err := types.BlockRequestMsg{Height: h}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ttFrame(t, types.FrameBlockRequest, body)
+}
+
+// ttResponse returns a BlockResponse frame with found = 0.
+func ttResponse(t *testing.T, h types.Height) []byte {
+	t.Helper()
+	body, err := types.BlockResponseMsg{Height: h}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ttFrame(t, types.FrameBlockResponse, body)
+}
+
+func be32(n uint32) []byte { return binary.BigEndian.AppendUint32(nil, n) }
+
+// ttRaw opens a raw client connection; it sends nothing.
+func ttRaw(t *testing.T, addr string) net.Conn {
+	t.Helper()
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return c
+}
+
+// ttRawHello opens a raw client connection and sends a valid Hello.
+func ttRawHello(t *testing.T, addr string) net.Conn {
+	t.Helper()
+	c := ttRaw(t, addr)
+	if _, err := c.Write(ttHello(t)); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// ttClosed reports whether the peer closes c within d (EOF or reset; a
+// timeout is "not closed").
+func ttClosed(c net.Conn, d time.Duration) bool {
+	c.SetReadDeadline(time.Now().Add(d))
+	buf := make([]byte, 512)
+	for {
+		if _, err := c.Read(buf); err != nil {
+			ne, ok := err.(net.Error)
+			return !(ok && ne.Timeout())
+		}
+	}
+}
+
+// ttOpen reports whether c is still open: a short read times out.
+func ttOpen(c net.Conn) bool {
+	c.SetReadDeadline(time.Now().Add(30 * time.Millisecond))
+	_, err := c.Read(make([]byte, 1))
+	ne, ok := err.(net.Error)
+	return err != nil && ok && ne.Timeout()
+}
+
+func ttRecv(t *testing.T, tr *Transport) Inbound {
+	t.Helper()
+	select {
+	case m := <-tr.In():
+		return m
+	case <-time.After(limit):
+		t.Fatal("no frame delivered")
+		return Inbound{}
+	}
+}
+
+func ttNothing(t *testing.T, tr *Transport, d time.Duration) {
+	t.Helper()
+	select {
+	case m := <-tr.In():
+		t.Fatalf("unexpected frame delivered: %d bytes, from %d", len(m.Frame), m.From)
+	case <-time.After(d):
+	}
+}
+
+// collector keeps all bytes that a raw client reads.
+type collector struct {
+	mu sync.Mutex
+	b  []byte
+}
+
+func ttCollect(c net.Conn) *collector {
+	co := &collector{}
+	go func() {
+		buf := make([]byte, 64<<10)
+		for {
+			n, err := c.Read(buf)
+			co.mu.Lock()
+			co.b = append(co.b, buf[:n]...)
+			co.mu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	return co
+}
+
+func (co *collector) get() []byte {
+	co.mu.Lock()
+	defer co.mu.Unlock()
+	return append([]byte(nil), co.b...)
+}
+
+// countListener counts the bytes that the accepted connections give to readers.
+type countListener struct {
+	net.Listener
+	n *atomic.Int64
+}
+
+func (l countListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return countConn{c, l.n}, nil
+}
+
+type countConn struct {
+	net.Conn
+	n *atomic.Int64
+}
+
+func (c countConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	c.n.Add(int64(n))
+	return n, err
+}
+
+// AC-01 (a), (b): the largest permitted Proposal and BlockResponse frames fit
+// into MaxFrameSize and cross TCP unchanged.
+func TestTT_AC01_LargestFrames(t *testing.T) {
+	chain := strings.Repeat("c", types.MaxChainIDLen)
+	txs := make([][]byte, 1000)
+	for i := range txs {
+		txs[i] = bytes.Repeat([]byte{byte(i)}, 1095) // kv-app/A-01: 1 + 2 + 64 + 4 + 1024
+	}
+	sigs := make([]types.CommitSig, 1000)
+	for i := range sigs {
+		sigs[i] = types.CommitSig{Validator: types.ValidatorIndex(i), Sig: types.Signature{byte(i)}}
+	}
+	blk := types.Block{
+		Header:     types.Header{ChainID: chain, Height: 2},
+		Txs:        txs,
+		LastCommit: types.Commit{Height: 1, BlockHash: types.Hash{7}, Sigs: sigs},
+	}
+	commit := types.Commit{Height: 2, BlockHash: types.Hash{8}, Sigs: sigs}
+	pbody, err := types.ProposalMsg{ChainID: chain, Block: blk, Proposal: types.SignedProposal{
+		Proposal: types.Proposal{Height: 2, ValidRound: types.NoRound, Value: types.Hash{9}},
+	}}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rbody, err := types.BlockResponseMsg{Height: 2, Found: true, Block: blk, Commit: commit}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if types.MaxFrameSize != 2097152 {
+		t.Fatalf("MaxFrameSize = %d, want 2097152 (A-01)", types.MaxFrameSize)
+	}
+	proposal := ttFrame(t, types.FrameProposal, pbody)
+	response := ttFrame(t, types.FrameBlockResponse, rbody)
+	// The lengths of the A-01 text (contract review TT-C-10).
+	if got := len(proposal) - 4; got != 1165467 {
+		t.Errorf("Proposal frame length %d, want 1165467", got)
+	}
+	if got := len(response) - 4; got != 1231324 {
+		t.Errorf("BlockResponse frame length %d, want 1231324", got)
+	}
+
+	lnA, lnB := ttListen(t), ttListen(t)
+	a, _ := ttStart(t, 0, lnA, map[types.ValidatorIndex]string{1: lnB.Addr().String()}, ttLog(io.Discard))
+	b, _ := ttStart(t, 1, lnB, map[types.ValidatorIndex]string{0: lnA.Addr().String()}, ttLog(io.Discard))
+	waitWithin(t, 10*time.Second, "A to be up", func() bool { return a.Up() == 1 })
+	a.Send(1, proposal)
+	a.Send(1, response)
+	for i, want := range [][]byte{proposal, response} {
+		m := ttRecv(t, b)
+		if !bytes.Equal(m.Frame, want) {
+			t.Errorf("frame %d differs (%d bytes, want %d)", i, len(m.Frame), len(want))
+		}
+	}
+}
+
+// AC-01 (c): a header with a length above MaxFrameSize closes the connection,
+// and nothing after it is delivered.
+func TestTT_AC01_OversizeHeaderClosesConnection(t *testing.T) {
+	ln := ttListen(t)
+	b, _ := ttStart(t, 1, ln, nil, ttLog(io.Discard))
+	for _, n := range []uint32{types.MaxFrameSize + 1, 0xFFFFFFFF} {
+		c := ttRawHello(t, ln.Addr().String())
+		if _, err := c.Write(append(be32(n), ttVote(t, 1)...)); err != nil { // the header without its body, then a valid Vote
+			t.Fatal(err)
+		}
+		if !ttClosed(c, 2*time.Second) {
+			t.Errorf("length %d: connection still open after 2 s", n)
+		}
+		ttNothing(t, b, 100*time.Millisecond)
+	}
+}
+
+// AC-02 (a), (b): 6 connections that send nothing hold the 6 slots; the 7th is
+// closed at once; a freed slot is used again.
+func TestTT_AC02_InboundLimitBeforeHello(t *testing.T) {
+	ln := ttListen(t)
+	logs := &logBuf{}
+	tr, _ := ttStart(t, 0, ln, nil, ttLog(logs))
+	var held []net.Conn
+	for i := 0; i < ttSlots; i++ {
+		held = append(held, ttRaw(t, ln.Addr().String()))
+	}
+	waitWithin(t, 5*time.Second, "6 slots", func() bool { return tr.inboundSlots() == ttSlots })
+
+	c7 := ttRaw(t, ln.Addr().String())
+	c7.Write(append(ttHello(t), ttVote(t, 1)...)) // may fail after the close
+	if !ttClosed(c7, time.Second) {
+		t.Fatal("the 7th connection is not closed within 1 s")
+	}
+	ttNothing(t, tr, 100*time.Millisecond)
+	if got := tr.InboundRefused(); got != 1 {
+		t.Errorf("inbound-limit counter %d, want 1", got)
+	}
+	if got := tr.Refused(); got != 0 {
+		t.Errorf("Hello-refusal counter %d, want 0 (separate counters)", got)
+	}
+	if l := logs.String(); !strings.Contains(l, "peer_refused") || !strings.Contains(l, "inbound limit") {
+		t.Errorf("no peer_refused line with reason inbound limit in the log:\n%s", l)
+	}
+	time.Sleep(time.Second) // the 6 first connections stay open for at least 1 s
+	for i, c := range held {
+		if !ttOpen(c) {
+			t.Errorf("connection %d is closed", i)
+		}
+	}
+
+	held[0].Close()
+	waitWithin(t, 5*time.Second, "5 slots", func() bool { return tr.inboundSlots() == ttSlots-1 })
+	c := ttRawHello(t, ln.Addr().String())
+	vote := ttVote(t, 2)
+	c.Write(vote)
+	if m := ttRecv(t, tr); !bytes.Equal(m.Frame, vote) || m.From != node.Unknown {
+		t.Errorf("the new connection's Vote not delivered intact (from %d)", m.From)
+	}
+}
+
+// AC-02 (c): the limit holds also for connections after Hello.
+func TestTT_AC02_InboundLimitAfterHello(t *testing.T) {
+	ln := ttListen(t)
+	tr, _ := ttStart(t, 0, ln, nil, ttLog(io.Discard))
+	var held []net.Conn
+	for i := 0; i < ttSlots; i++ {
+		c := ttRawHello(t, ln.Addr().String())
+		c.Write(ttVote(t, i+1))
+		held = append(held, c)
+	}
+	for i := 0; i < ttSlots; i++ { // each Vote delivered: all 6 are past Hello
+		ttRecv(t, tr)
+	}
+	c7 := ttRawHello(t, ln.Addr().String())
+	c7.Write(ttVote(t, 99))
+	if !ttClosed(c7, time.Second) {
+		t.Fatal("the 7th connection is not closed within 1 s")
+	}
+	ttNothing(t, tr, 100*time.Millisecond)
+	if got := tr.InboundRefused(); got != 1 {
+		t.Errorf("inbound-limit counter %d, want 1", got)
+	}
+	time.Sleep(time.Second)
+	for i, c := range held {
+		if !ttOpen(c) {
+			t.Errorf("connection %d is closed", i)
+		}
+	}
+}
+
+// AC-03: the received frames that wait for the runtime never hold more than B
+// bytes; no frame is dropped, and all arrive once, in order.
+func TestTT_AC03_ReceivedBytesBound(t *testing.T) {
+	const nFrames = 64
+	lnA, lnB := ttListen(t), ttListen(t)
+	var read atomic.Int64 // bytes that B's readers took from the sockets
+	a, _ := ttStart(t, 0, lnA, map[types.ValidatorIndex]string{1: lnB.Addr().String()}, ttLog(io.Discard))
+	b, _ := ttStart(t, 1, countListener{lnB, &read}, map[types.ValidatorIndex]string{0: lnA.Addr().String()}, ttLog(io.Discard))
+	waitWithin(t, 10*time.Second, "both directions up", func() bool {
+		return a.Up() == 1 && b.Up() == 1 && a.openConns() == 2 && b.openConns() == 2
+	})
+	helloBytes := read.Load() // B read only A's Hello so far
+	connsBefore := a.nextConn.Load()
+
+	frames := make([][]byte, nFrames)
+	body := make([]byte, 1<<20-1) // payload of 1 MiB with the type byte
+	for i := range frames {
+		for j := range body {
+			body[j] = byte(i)
+		}
+		body[0], body[1] = byte(i>>8), byte(i)
+		frames[i] = ttFrame(t, types.FrameTx, body)
+	}
+
+	start := time.Now()
+	for _, f := range frames {
+		a.Send(1, f)
+	}
+	var over16 time.Time
+	for {
+		held := b.heldBytes()
+		if held > ttBudget {
+			t.Fatalf("B holds %d payload bytes, more than B = %d", held, ttBudget)
+		}
+		// A frame in the read counts: the readers took from the sockets at most
+		// B bytes of payload, and the headers (4 bytes each, one more for the frame that waits).
+		if got := read.Load() - helloBytes; got > ttBudget+4*(nFrames+1) {
+			t.Fatalf("B took %d bytes from its sockets, more than B = %d plus headers", got, ttBudget)
+		}
+		if over16.IsZero() && held > 16<<20 {
+			over16 = time.Now()
+		}
+		if (!over16.IsZero() && time.Since(over16) >= time.Second) || time.Since(start) >= 2*time.Second {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if over16.IsZero() {
+		t.Fatal("B never held more than 16 MiB: the bound was not reached")
+	}
+
+	deadline := time.After(30 * time.Second)
+	for i := range frames {
+		select {
+		case m := <-b.In():
+			if m.From != node.Unknown || !bytes.Equal(m.Frame, frames[i]) {
+				t.Fatalf("frame %d: from %d, bytes equal %v", i, m.From, bytes.Equal(m.Frame, frames[i]))
+			}
+		case <-deadline:
+			t.Fatalf("only %d of %d frames delivered", i, nFrames)
+		}
+	}
+	if d := a.Dropped(); d != 0 {
+		t.Errorf("A dropped %d frames", d)
+	}
+	if n := a.nextConn.Load(); n != connsBefore {
+		t.Errorf("A's connections changed during the test (%d new)", n-connsBefore)
+	}
+	waitWithin(t, 5*time.Second, "the budget to be free", func() bool { return b.heldBytes() == 0 })
+	ttNothing(t, b, 50*time.Millisecond) // each frame once
+}
+
+// AC-04: Reply writes only BlockResponse frames, only on an open connection,
+// never blocks; Send and Broadcast never write on an inbound connection.
+func TestTT_AC04_Reply(t *testing.T) {
+	lnA, lnB := ttListen(t), ttListen(t)
+	a, _ := ttStart(t, 0, lnA, map[types.ValidatorIndex]string{1: lnB.Addr().String()}, ttLog(io.Discard))
+	b, _ := ttStart(t, 1, lnB, map[types.ValidatorIndex]string{0: lnA.Addr().String()}, ttLog(io.Discard))
+	waitWithin(t, 10*time.Second, "both directions up", func() bool {
+		return a.Up() == 1 && b.Up() == 1 && a.openConns() == 2 && b.openConns() == 2
+	})
+
+	// (a) the impostor: a valid Hello, not a validator.
+	imp := ttRawHello(t, lnA.Addr().String())
+	impBytes := ttCollect(imp)
+	req := ttRequest(t, 5)
+	imp.Write(req)
+	m := ttRecv(t, a)
+	if m.From != node.Unknown || !bytes.Equal(m.Frame, req) {
+		t.Fatalf("request: from %d, equal %v", m.From, bytes.Equal(m.Frame, req))
+	}
+	impID := m.Conn
+	vote := ttVote(t, 1)
+	for i := 0; i < 10; i++ { // (b)
+		a.Broadcast(vote)
+		a.Send(1, vote)
+	}
+	f := ttResponse(t, 5)
+	a.Reply(impID, f)
+	a.Reply(impID, vote) // (c) not a BlockResponse
+	var bConn node.ConnID
+	for i := 0; i < 20; i++ {
+		m := ttRecv(t, b)
+		if m.From != node.Unknown || !bytes.Equal(m.Frame, vote) {
+			t.Fatalf("B frame %d: from %d, equal %v", i, m.From, bytes.Equal(m.Frame, vote))
+		}
+		bConn = m.Conn
+	}
+	waitWithin(t, 5*time.Second, "the impostor to read the reply", func() bool { return len(impBytes.get()) >= len(f) })
+	time.Sleep(time.Second) // a late frame would show here
+	if got := impBytes.get(); !bytes.Equal(got, f) {
+		t.Fatalf("the impostor read %d bytes, want exactly the BlockResponse (%d bytes)", len(got), len(f))
+	}
+
+	// (d) an unknown conn, and a closed conn whose slot is free.
+	a.Reply(node.ConnID(1<<40), f)
+	imp.Close()
+	waitWithin(t, 5*time.Second, "the impostor's slot to be free", func() bool { return a.inboundSlots() == 1 }) // B's connection stays
+	a.Reply(impID, f)
+
+	// (e) an impostor that never reads: Reply does not block.
+	imp2 := ttRawHello(t, lnA.Addr().String())
+	imp2.Write(req)
+	m2 := ttRecv(t, a)
+	big := ttFrame(t, types.FrameBlockResponse, make([]byte, 1<<20-1))
+	for i := 0; i < 200; i++ {
+		start := time.Now()
+		a.Reply(m2.Conn, big)
+		if d := time.Since(start); d > 50*time.Millisecond {
+			t.Fatalf("Reply %d took %v", i, d)
+		}
+	}
+	if a.ReplyDropped() == 0 {
+		t.Error("no dropped reply counted")
+	}
+
+	// (f) the reply goes also to a validator that asked: B's outbound connection to A.
+	breq := ttRequest(t, 7)
+	b.Send(0, breq)
+	mb := ttRecv(t, a)
+	if mb.From != node.Unknown || !bytes.Equal(mb.Frame, breq) {
+		t.Fatalf("B's request: from %d, equal %v", mb.From, bytes.Equal(mb.Frame, breq))
+	}
+	g := ttResponse(t, 7)
+	a.Reply(mb.Conn, g)
+	mg := ttRecv(t, b)
+	if mg.From != 0 || !bytes.Equal(mg.Frame, g) {
+		t.Fatalf("B's reply: from %d, equal %v", mg.From, bytes.Equal(mg.Frame, g))
+	}
+
+	// (g) distinct connections have distinct ConnID values, in one process.
+	aIDs := map[node.ConnID]bool{impID: true, m2.Conn: true, mb.Conn: true}
+	if len(aIDs) != 3 {
+		t.Errorf("A's ConnIDs are not distinct: %d %d %d", impID, m2.Conn, mb.Conn)
+	}
+	if bConn == mg.Conn {
+		t.Errorf("B's inbound and outbound connection share ConnID %d", bConn)
+	}
+	ttNothing(t, b, 50*time.Millisecond) // B got no other frame
+}
+
+// AC-06: when a peer stops and starts again at its address, the connections
+// come back (reconnect with the existing backoff), with new ConnID values.
+func TestTT_AC06_Reconnect(t *testing.T) {
+	lnA, lnB := ttListen(t), ttListen(t)
+	addrA, addrB := lnA.Addr().String(), lnB.Addr().String()
+	a, _ := ttStart(t, 0, lnA, map[types.ValidatorIndex]string{1: addrB}, ttLog(io.Discard))
+	b, stopB := ttStart(t, 1, lnB, map[types.ValidatorIndex]string{0: addrA}, ttLog(io.Discard))
+	waitWithin(t, 10*time.Second, "A's connection to B", func() bool { return a.Up() == 1 && b.Up() == 1 })
+	b.Send(0, ttVote(t, 100))
+	oldConn := ttRecv(t, a).Conn
+
+	stopB()
+	b.Wait()
+	waitWithin(t, 5*time.Second, "A to see B gone", func() bool { return a.Up() == 0 })
+
+	ln, err := net.Listen("tcp", addrB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, _ := ttStart(t, 1, ln, map[types.ValidatorIndex]string{0: addrA}, ttLog(io.Discard))
+	waitWithin(t, 5*time.Second, "A's connection to the new B", func() bool { return a.Up() == 1 && b2.Up() == 1 })
+
+	for i := 1; i <= 5; i++ {
+		a.Send(1, ttVote(t, i))
+		b2.Send(0, ttVote(t, 10+i))
+	}
+	for i := 1; i <= 5; i++ {
+		if m := ttRecv(t, b2); !bytes.Equal(m.Frame, ttVote(t, i)) {
+			t.Errorf("new B: frame %d differs", i)
+		}
+		m := ttRecv(t, a)
+		if !bytes.Equal(m.Frame, ttVote(t, 10+i)) {
+			t.Errorf("A: frame %d differs", i)
+		}
+		if m.Conn == oldConn {
+			t.Errorf("A: frame %d came on the old ConnID %d", i, oldConn)
+		}
+	}
+}
