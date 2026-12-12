@@ -270,7 +270,7 @@ func (s *sim) build(i int) *node.Node {
 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 		}},
 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
-			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+			Store: &recStore{MemBlocks: &wal.MemBlocks{MemStore: s.stores[i]}, s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
 }
 
 // runSim is run that also gives the sim (tests only).
@@ -571,14 +571,14 @@ func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
 // recStore records the Decide action of the core: the node appends the block
 // and the commit at the moment of the decision.
 type recStore struct {
-	*chain.MemStore
+	*wal.MemBlocks
 	s    *sim
 	self int
 }
 
 func (r *recStore) Append(b types.Block, c types.Commit) error {
 	r.s.recordDecide(r.self, b, c)
-	return r.MemStore.Append(b, c)
+	return r.MemBlocks.Append(b, c)
 }
 
 type signer struct{ key ed25519.PrivateKey }

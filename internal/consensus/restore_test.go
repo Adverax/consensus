@@ -145,4 +145,23 @@ func TestInv7_AC11_BrokenSnapshotPanics(t *testing.T) {
 	}
 }
 
+// wal-signguard A-03: the exported check gives the rule text that New panics
+// with, and returns nothing else (no panic) for a snapshot from untrusted input.
+func TestInv7_A03_CheckSnapshotGivesTheRuleWithoutPanic(t *testing.T) {
+	good := Snapshot{H: 3, R: 2, Step: StepPrevote, LockedRound: 1, LockedBlock: blkp(blockAt(3, 7)), ValidRound: 1, ValidBlock: blkp(blockAt(3, 7))}
+	if rule := CheckSnapshot(&good); rule != "" {
+		t.Fatalf("the good snapshot: %q", rule)
+	}
+	bad := good
+	bad.LockedBlock = nil
+	if rule := CheckSnapshot(&bad); !strings.Contains(rule, "LockedRound is -1 if and only if LockedBlock is nil") {
+		t.Errorf("rule %q", rule)
+	}
+	bad = good
+	bad.LockedBlock = blkp(blockAt(4, 7))
+	if rule := CheckSnapshot(&bad); !strings.Contains(rule, "LockedBlock must have height H") {
+		t.Errorf("rule %q", rule)
+	}
+}
+
 func ptrSnap(s Snapshot) *Snapshot { return &s }

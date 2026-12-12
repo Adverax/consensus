@@ -105,7 +105,7 @@ func New(cfg Config) (*Runtime, error) {
 	}
 	r.node = node.New(
 		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: node.BufferRounds},
-		node.Deps{Net: r.tr, Timers: timers{r}, Clock: wallClock{}, WAL: wal.NewMem(), Store: r.store, App: r.app,
+		node.Deps{Net: r.tr, Timers: timers{r}, Clock: wallClock{}, WAL: wal.NewMem(), Store: &wal.MemBlocks{MemStore: r.store}, App: r.app,
 			Signer: signer{cfg.Key}, Log: cfg.Log})
 	r.publish()
 	return r, nil

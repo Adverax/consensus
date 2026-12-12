@@ -530,8 +530,12 @@ func TestAC07_CrashRestart(t *testing.T) {
 			}
 		} else if firstKind != recSchedule {
 			t.Errorf("seed %d: first record kind %#x, want a timer schedule", seed, firstKind)
-		} else if want := (node.ConsensusTimeout{In: consensus.TimeoutIn{H: next, R: 0, Step: consensus.StepPropose}}); first.Kind != ObsSchedule || first.Timer != node.TimerEvent(want) {
-			t.Errorf("seed %d: first action %+v, want the propose timer of height %d", seed, *first, next)
+		} else if ct, isTimeout := first.Timer.(node.ConsensusTimeout); first.Kind != ObsSchedule || !isTimeout || ct.In.H != next || ct.In.R < 0 ||
+			ct.In.Step < consensus.StepPropose || ct.In.Step > consensus.StepPrecommit {
+			// wal-signguard C-04 (a): with the segment of height next in the WAL, the restart
+			// restores its Snap, and the first timer is the one of the restored (R, step); the
+			// propose timer of round 0 is the case with no segment.
+			t.Errorf("seed %d: first action %+v, want a timer of height %d", seed, *first, next)
 		}
 		agree(t, s)
 

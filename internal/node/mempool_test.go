@@ -182,7 +182,7 @@ func newMP(t *testing.T, o mpOpts) *mpRig {
 	}
 	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(o.self), BufferRounds: 2, Validators: vs,
 		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
-		Deps{Net: net, Timers: r.tm, Clock: fixedClock{}, WAL: o.wal, Store: r.store, App: o.app,
+		Deps{Net: net, Timers: r.tm, Clock: fixedClock{}, WAL: o.wal, Store: &wal.MemBlocks{MemStore: r.store}, App: o.app,
 			Signer: o.signer, Log: slog.New(r.log)})
 	for i := range o.blocks {
 		if err := r.store.Append(o.tc.blocks[i], o.tc.commits[i]); err != nil {

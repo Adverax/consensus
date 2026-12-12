@@ -36,9 +36,11 @@ func writeAtomic(d Disk, dir, name string, content []byte) error {
 		return err
 	}
 	if _, err := f.Write(content); err != nil { // step 3
+		_ = f.Close() // best effort: no handle leaks; the temp is never used again
 		return err
 	}
 	if err := f.Sync(); err != nil { // step 4
+		_ = f.Close() // never a second Sync
 		return err
 	}
 	if err := f.Close(); err != nil { // step 5

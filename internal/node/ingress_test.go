@@ -153,7 +153,7 @@ func newRealRig(t *testing.T, self, m int) *rrig {
 	r := &rrig{net: &fakeNet{}, tm: &fakeTimers{}, store: chain.NewMemStore(gen), log: &capLog{}}
 	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(self), BufferRounds: m, Validators: vs,
 		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
-		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: r.store, App: app.Stub{},
+		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: &wal.MemBlocks{MemStore: r.store}, App: app.Stub{},
 			Signer: signer{key(self)}, Log: slog.New(r.log)})
 	r.rec = &recCore{inner: r.n.core}
 	r.n.core = r.rec

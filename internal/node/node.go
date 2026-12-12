@@ -83,19 +83,28 @@ type Timers interface {
 // Clock is for logs only.
 type Clock interface{ Now() time.Time }
 
-// WAL records intents before signing. The wal-signguard task adds the restart
-// methods (Load, Segments, CleanTemps).
+// WAL records intents before signing (C2 WAL port, C5). SyncDir is the
+// directory sync of restart step 1. An error of Persist, Load, Segments,
+// CleanTemps or SyncDir stops the node; a DropBelow error is logged.
 type WAL interface {
 	Persist(wal.Intent) error
-	DropBelow(h types.Height)
+	Load(h types.Height) ([]wal.Intent, consensus.Snapshot, error)
+	Segments() ([]types.Height, error)
+	CleanTemps() error
+	SyncDir() error
+	DropBelow(h types.Height) error
 }
 
-// BlockStore keeps the committed chain.
+// BlockStore keeps the committed chain (C2 BlockStore port, C5). SyncDir is the
+// directory sync of restart step 1. After Start, an error of any method stops
+// the node.
 type BlockStore interface {
 	Append(b types.Block, c types.Commit) error
 	Height() (types.Height, error)
-	LastHash() types.Hash
-	Load(h types.Height) (types.Block, types.Commit, bool)
+	LastHash() (types.Hash, error)
+	Load(h types.Height) (types.Block, types.Commit, error)
+	CleanTemps() error
+	SyncDir() error
 }
 
 // App is the replicated state machine (C2 revision 16).
@@ -170,6 +179,11 @@ type Node struct {
 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
 
 	own []ownProposal // the own proposals of the current height, first broadcast frames, ascending round
+
+	guard  guard        // the sign guard (C5): the recorded intents of the current height
+	height types.Height // the last height that the block store gave without an error
+	// newCore makes the core of restart step 5 (a test seam; the default is consensus.New).
+	newCore func(restored *consensus.Snapshot) (core, []consensus.Action)
 }
 
 // ownProposal is the frame of an own signed proposal, as first broadcast.
@@ -200,7 +214,10 @@ type core interface {
 // New makes a node. Call Start to begin.
 func New(cfg Config, d Deps) *Node {
 	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}, pool: mempool.New()}
-	n.core, _ = consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, nil)
+	n.newCore = func(restored *consensus.Snapshot) (core, []consensus.Action) {
+		return consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, restored)
+	}
+	n.core, _ = n.newCore(nil)
 	return n
 }
 
@@ -212,39 +229,16 @@ func (n *Node) SyncDiscards() uint64 { return n.syncSeen }
 // Err returns the fail-stop error, or nil.
 func (n *Node) Err() error { return n.err }
 
-// Height is the last committed height.
+// Height is the last committed height. A block store error stops the node
+// (fail-stop); the result is then the last height that the store gave.
 func (n *Node) Height() types.Height {
-	h, _ := n.d.Store.Height()
-	return h
-}
-
-// Start begins the node at the height after the last committed block. It first
-// replays the stored blocks 1..B into the App (C2 restart step 2). An Apply
-// error or a missing block stops the node before it sends a frame; the replay
-// does not compare the StateHash (kv-app A-03).
-func (n *Node) Start() error {
 	h, err := n.d.Store.Height()
 	if err != nil {
-		return n.fail("block store height", err)
+		n.fail("block store height", err)
+		return n.height
 	}
-	for i := types.Height(1); i <= h; i++ {
-		b, _, ok := n.d.Store.Load(i)
-		if !ok {
-			return n.fail("replay", fmt.Errorf("block %d is not in the store", i))
-		}
-		if err := n.d.App.Apply(b); err != nil {
-			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
-		}
-		if i+mempool.WindowBlocks > h { // the committed window (mempool A-04)
-			n.pool.Commit(b.Txs)
-		}
-	}
-	n.q = append(n.q, consensus.StartHeight{H: h + 1})
-	if err := n.drain(); err != nil {
-		return err
-	}
-	n.scheduleTick()
-	return nil
+	n.height = h
+	return h
 }
 
 // scheduleTick schedules the next RetransmitTick after P.
@@ -451,7 +445,11 @@ func (n *Node) buffer(key futureKey, in consensus.Input) {
 	n.future[key] = in
 }
 
+// fail stops the node (fail-stop). The first error stays.
 func (n *Node) fail(what string, err error) error {
+	if n.err != nil {
+		return n.err
+	}
 	n.err = fmt.Errorf("%w: %s: %v", ErrStopped, what, err)
 	n.d.Log.Error("node stopped", "event", "node_stopped", "node", n.cfg.Self, "reason", what, "err", err)
 	return n.err
@@ -485,30 +483,66 @@ func (n *Node) process(a consensus.Action) {
 	}
 }
 
-// refuse is action step 0: an intent for another height than the next one.
-func (n *Node) refuse(h, snapH types.Height) bool {
-	if h != n.Height()+1 || snapH != h {
-		n.d.Log.Error("intent refused", "event", "intent_refused", "node", n.cfg.Self, "height", h)
-		return true
+// guardIntent is action step 0 and the sign guard (C2 §Action processing, C5). It
+// refuses (false, with an Error log line and no other effect) an intent whose
+// H is not Height()+1 or whose Snap.H is not H, and an intent that the guard
+// refuses. A passed intent is recorded in the guard at once; fresh tells that
+// the intent is new, so that Persist must write it (C5 rule 1: an identical
+// intent is not persisted again).
+func (n *Node) guardIntent(i wal.Intent) (fresh, ok bool) {
+	h := n.Height()
+	if n.err != nil {
+		return false, false
 	}
-	return false
+	if i.H != h+1 || i.Snap.H != i.H {
+		n.logRefusal(i, "step 0: height")
+		return false, false
+	}
+	k, err := keyOf(i.SignBytes)
+	if err != nil || k.h != i.H {
+		n.logRefusal(i, "step 0: sign bytes")
+		return false, false
+	}
+	switch v := n.guard.check(k, i.SignBytes); v {
+	case verdictKnown:
+		return false, true
+	case verdictNew:
+		return true, true
+	default:
+		n.logRefusal(i, "guard: "+v.String())
+		return false, false
+	}
 }
 
-// persistAndSign implements steps 1-3 of action processing: record the
-// intent, then sign. It returns false after a fail-stop. The sign guard
-// (step 0, rules 1-3 of C5) is the wal-signguard task.
-func (n *Node) persistAndSign(i wal.Intent) (types.Signature, bool) {
-	if err := n.d.WAL.Persist(i); err != nil {
-		n.fail("wal persist", err)
+// logRefusal is the Error line of a refused intent. It has H, R and step when
+// the sign bytes decode.
+func (n *Node) logRefusal(i wal.Intent, why string) {
+	args := []any{"event", "intent_refused", "node", n.cfg.Self, "height", i.H, "reason", why}
+	if k, err := keyOf(i.SignBytes); err == nil {
+		args = append(args, "round", k.r, "step", k.step)
+	}
+	n.d.Log.Error("intent refused", args...)
+}
+
+// persistAndSign implements steps 0-3 of action processing: the guard, the
+// record, then the signature. ok is false after a refusal or a fail-stop. An
+// identical intent (rule 1) is not persisted again; it gets the same
+// signature.
+func (n *Node) persistAndSign(i wal.Intent) (sig types.Signature, ok bool) {
+	fresh, ok := n.guardIntent(i)
+	if !ok {
 		return types.Signature{}, false
+	}
+	if fresh {
+		if err := n.d.WAL.Persist(i); err != nil {
+			n.fail("wal persist", err)
+			return types.Signature{}, false
+		}
 	}
 	return n.d.Signer.Sign(i.SignBytes), true
 }
 
 func (n *Node) sendProposal(a consensus.SendProposal) {
-	if n.refuse(a.Proposal.Height, a.Snap.H) {
-		return
-	}
 	sb, err := a.Proposal.SignBytes(n.cfg.ChainID)
 	if err != nil {
 		n.d.Log.Error("bad own proposal", "event", "intent_refused", "node", n.cfg.Self, "err", err)
@@ -537,9 +571,6 @@ func (n *Node) keepOwn(p ownProposal) {
 }
 
 func (n *Node) sendVote(a consensus.SendVote) {
-	if n.refuse(a.Vote.Height, a.Snap.H) {
-		return
-	}
 	sb, err := a.Vote.SignBytes(n.cfg.ChainID)
 	if err != nil {
 		n.d.Log.Error("bad own vote", "event", "intent_refused", "node", n.cfg.Self, "err", err)
@@ -558,11 +589,20 @@ type bodyEncoder interface{ Encode() ([]byte, error) }
 
 // broadcast sends one frame and returns it, or returns nil if it cannot encode.
 func (n *Node) broadcast(t types.FrameType, m bodyEncoder) []byte {
+	frame := n.encode(t, m)
+	if frame != nil {
+		n.d.Net.Broadcast(frame)
+	}
+	return frame
+}
+
+// encode returns the frame of an own message, or nil (with an Error log line)
+// if it cannot encode.
+func (n *Node) encode(t types.FrameType, m bodyEncoder) []byte {
 	body, err := m.Encode()
 	if err == nil {
 		var frame []byte
 		if frame, err = types.EncodeFrame(t, body); err == nil {
-			n.d.Net.Broadcast(frame)
 			return frame
 		}
 	}
@@ -583,9 +623,12 @@ func (n *Node) commit(d consensus.Decide) {
 		n.fail("app apply", err)
 		return
 	}
-	n.own = nil                           // retransmission A-04: the own proposals of the height end with it
-	n.pool.Commit(d.Block.Txs)            // mempool A-08: after step 3, before step 6
-	n.d.WAL.DropBelow(d.H + 1)            // step 4
+	n.own = nil                                        // retransmission A-04: the own proposals of the height end with it
+	n.pool.Commit(d.Block.Txs)                         // mempool A-08: after step 3, before step 6
+	n.guard.reset()                                    // the recorded intents of H end with the height
+	if err := n.d.WAL.DropBelow(d.H + 1); err != nil { // step 4: the node continues (restart step 3 ignores old segments)
+		n.d.Log.Warn("drop below failed", "event", "wal_drop_below_failed", "node", n.cfg.Self, "height", d.H+1, "err", err)
+	}
 	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
 	n.d.Log.Info("decided", "event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
 		"block_hash", fmt.Sprintf("%x", d.Block.Hash()), "clock", n.d.Clock.Now())
@@ -619,8 +662,18 @@ func (n *Node) replay(h types.Height) []consensus.Input {
 type ports struct{ n *Node }
 
 func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
-	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: state,
+	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.lastHash(), StateHash: state,
 		Validators: p.n.cfg.Validators}
+}
+
+// lastHash is the hash of the last stored block. A block store error stops the
+// node, and the result is the zero hash.
+func (n *Node) lastHash() types.Hash {
+	h, err := n.d.Store.LastHash()
+	if err != nil {
+		n.fail("block store last hash", err)
+	}
+	return h
 }
 
 // GetValue builds the block of height h on top of the stored chain with the
@@ -633,11 +686,15 @@ func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
 // does not process the proposal.
 func (p ports) GetValue(h types.Height) types.Block {
 	b := types.Block{Header: types.Header{
-		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
+		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.lastHash(),
 		TxsHash: types.TxsHash(nil),
 	}}
 	if h > 1 {
-		_, c, _ := p.n.d.Store.Load(h - 1)
+		_, c, err := p.n.d.Store.Load(h - 1)
+		if err != nil {
+			p.n.fail("block store load", err)
+			return b
+		}
 		b.LastCommit = c
 		b.Header.LastCommitHash, _ = c.Hash()
 	}
