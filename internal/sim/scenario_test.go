@@ -306,6 +306,9 @@ func TestSF_AC05_Silent(t *testing.T) {
 		if totalFrames(a.Sent) != 0 || a.Answered != 0 || a.Forged != 0 || totalFrames(a.Dropped) == 0 {
 			t.Errorf("actor counts %+v: want no frame sent, no answer, some frames dropped", a)
 		}
+		if n := res.Counts.SentByB; n != 0 {
+			t.Errorf("%d frames of b in the send records of the sim, want 0", n)
+		}
 		for i, h := range res.Heights {
 			if s.honest[i] && h < 10 {
 				t.Errorf("node %d at height %d", i, h)
@@ -519,8 +522,8 @@ func TestSF_AC08_CrashRestart(t *testing.T) {
 				t.Errorf("node %d at height %d at the restart of c (height %d)", i, f.OthersAtC[i], f.HeightAtC)
 			}
 		}
-		if f.SyncCommits < 1 || f.SyncFromB != 0 || res.Counts.SyncBySource[c][b] != 0 {
-			t.Errorf("c: %d sync commits from %v, %d from b", f.SyncCommits, f.SyncCommitSrc, f.SyncFromB)
+		if f.SyncCommits() < 1 || f.SyncFrom(b) != 0 || res.Counts.SyncBySource[c][b] != 0 {
+			t.Errorf("c: %d sync commits from %v, %d from b", f.SyncCommits(), f.SyncCommitSrc, f.SyncFrom(b))
 		}
 		// (c)
 		if f.SentBefore == 0 || f.SentAfter == 0 {
@@ -538,13 +541,21 @@ func TestSF_AC08_CrashRestart(t *testing.T) {
 			if res.Counts.Actor.Answered != 0 || f.Rejected[b] != 0 {
 				t.Errorf("kind 2: %d answers, %d rejections", res.Counts.Actor.Answered, f.Rejected[b])
 			}
+			// b does not answer: the next request goes to another peer, not before
+			// the request timeout has passed.
+			if len(f.Requests) < 2 {
+				t.Fatalf("kind 2: %d requests of c, want 2 or more", len(f.Requests))
+			}
+			if r0, r1 := f.Requests[0], f.Requests[1]; r0.To != b || r1.To == b || r1.At < r0.At+syncReqTimeout {
+				t.Errorf("kind 2: request 0 %+v, request 1 %+v: want the first to b and the next to another peer at or after %v", r0, r1, r0.At+syncReqTimeout)
+			}
 		default:
 			if res.Counts.Actor.Forged == 0 || f.Rejected[b] == 0 {
 				t.Errorf("kind %d: %d forged answers, %d rejections", seed%3, res.Counts.Actor.Forged, f.Rejected[b])
 			}
 		}
 		t.Logf("seed %d: c %d b %d kind %d crash %v sync commits %d forged %d rejected %d bound %s", seed, c, b, seed%3, f.CrashType,
-			f.SyncCommits, res.Counts.Actor.Forged, f.Rejected[b], res.Checks.Bound.Status)
+			f.SyncCommits(), res.Counts.Actor.Forged, f.Rejected[b], res.Checks.Bound.Status)
 	})
 }
 
@@ -585,6 +596,7 @@ func TestSF_AC11a_MissingResult(t *testing.T) {
 		}, "no proposal Evidence"},
 		{ScenarioSF2, 1, func(in *scnInput) { in.c.Evidence, in.ev = nil, [nodes][]evidence.Evidence{} }, "no honest node has Evidence"},
 		{ScenarioSF3, 1, func(in *scnInput) { in.c.Actor.Sent[types.FrameVote]++ }, "sent"},
+		{ScenarioSF3, 1, func(in *scnInput) { in.c.SentByB++ }, "reached the network"},
 		{ScenarioSF4, 1, func(in *scnInput) {
 			for i := range in.honest {
 				if in.honest[i] {
@@ -684,7 +696,7 @@ func TestSF_AC11c_Counts(t *testing.T) {
 		_, res := namedRun(t, ScenarioSF6, 1)
 		c := res.Counts
 		f := c.F6
-		pos(t, "sync commits of c", f.SyncCommits)
+		pos(t, "sync commits of c", f.SyncCommits())
 		honestSrc := 0
 		for p, n := range c.SyncBySource[c.Crashed] {
 			if p != c.Byz {

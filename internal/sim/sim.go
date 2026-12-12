@@ -851,11 +851,11 @@ func (s *sim) deliver(from int, to types.ValidatorIndex, frame []byte) {
 	if r.lost && !r.late {
 		return
 	}
-	// A send before a crash with the delivery in the crash window is lost at the
-	// delivery time, so that the run before the crash is the same (R-04).
 	if s.scn != nil {
 		s.scn.onCopy(s, from, int(to), frame)
 	}
+	// A send before a crash with the delivery in the crash window is lost at the
+	// delivery time, so that the run before the crash is the same (R-04).
 	if s.filter != nil && s.filter(from, int(to), frame, false) || s.scn != nil && s.scn.drop(int(to), frame) {
 		return
 	}

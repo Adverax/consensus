@@ -430,6 +430,7 @@ func TestBN_AC09_FarFuture(t *testing.T) {
 
 func farFutureGroup(t *testing.T, target types.Height) {
 	seedGroup(t, func(t *testing.T, seed uint64) string {
+		oldTotal := 0
 		a, b := farFuture(seed, target), farFuture(seed, target)
 		sameRun(t, fmt.Sprintf("far-future seed %d", seed), a.res, b.res)
 		if a.res.Failure != "" {
@@ -461,10 +462,14 @@ func farFutureGroup(t *testing.T, target types.Height) {
 					t.Errorf("seed %d node %d: sync_started at %v has no sync_ended", seed, i, at)
 				}
 			}
+			oldTotal += old
 			line += fmt.Sprintf(" n%d{discards=%d far=%d drops=%d started=%d ended=%d started_2s_before_end=%d}", i, c.SyncDiscards[i], a.far[i], c.BufferDrops[i], len(a.started[i]), len(a.ended[i]), old)
 		}
 		if a.end <= farTimes[len(farTimes)-1] {
 			t.Errorf("seed %d: the run ends at %v, before the last send at %v", seed, a.end, farTimes[len(farTimes)-1])
+		}
+		if target == 100 && oldTotal == 0 {
+			t.Errorf("seed %d: no sync attempt starts 2 s or more before the end of the run, the clause is vacuous", seed)
 		}
 		return fmt.Sprintf("AC09 target=%d seed=%d result=pass end=%v%s", target, seed, a.end, line)
 	})
@@ -581,7 +586,7 @@ func countsLine(c *ScenarioCounts) string {
 	if c.Crashed >= 0 {
 		f := c.F6
 		s += fmt.Sprintf(" f6{sent_before=%d sent_after=%d first_sync_peer=%d requests_to_b=%d rejected_b=%d sync_commits=%d from_b=%d kind=%d crash=%v}",
-			f.SentBefore, f.SentAfter, f.FirstSyncPeer, f.RequestsToB, f.Rejected[c.Byz], f.SyncCommits, f.SyncFromB, f.AnswerKind, f.CrashType)
+			f.SentBefore, f.SentAfter, f.FirstSyncPeer, f.RequestsToB, f.Rejected[c.Byz], f.SyncCommits(), f.SyncFrom(c.Byz), f.AnswerKind, f.CrashType)
 	}
 	if c.F5.GST != 0 {
 		s += fmt.Sprintf(" f5{hs=%d top=%d}", c.F5.Hs, c.F5.Top)

@@ -161,12 +161,34 @@ type F6Counts struct {
 	Rejected       [nodes]int          // sync_rejected events of c, by peer
 	FirstSyncPeer  int                 // the peer of the first sync_started of c after its restart, -1 if none
 	RestartedAt    time.Duration
-	SyncCommits    int // commits of c by sync after its restart
-	SyncFromB      int // of these, from b
-	SyncCommitSrc  []int
-	SyncStartedC   int
+	SyncCommitSrc  []int // the source peer of each commit of c by sync after its restart
 	RequestsToB    int
 	FirstRequestOK bool // the first request of c goes to b for a height that b holds
+}
+
+// SyncCommits is the number of commits of c by sync after its restart.
+func (f *F6Counts) SyncCommits() int { return len(f.SyncCommitSrc) }
+
+// SyncFrom is the number of these commits whose source is peer.
+func (f *F6Counts) SyncFrom(peer int) int {
+	n := 0
+	for _, p := range f.SyncCommitSrc {
+		if p == peer {
+			n++
+		}
+	}
+	return n
+}
+
+// syncSources gives the source peer of each commit of node by sync at or after from.
+func syncSources(commits []commitRec, node int, from time.Duration) []int {
+	var src []int
+	for _, r := range commits {
+		if r.node == node && r.sync && r.at >= from {
+			src = append(src, r.peer)
+		}
+	}
+	return src
 }
 
 // ScenarioCounts are the counts that show that each expected-result check ran
@@ -174,6 +196,7 @@ type F6Counts struct {
 type ScenarioCounts struct {
 	Byz, Crashed int // the Byzantine and the crashed node, -1 if none
 	Actor        byzantine.Counts
+	SentByB      int // frames of the node of b (sends, broadcasts, replies) in the sim send records
 	Alterations  []byzantine.Alteration
 	X            int // the node that gets both blocks / the first vote (actor.X()), -1 if no actor
 	Evidence     []EvidenceCount
@@ -184,21 +207,6 @@ type ScenarioCounts struct {
 	BufferDrops  [nodes]uint64
 	F5           F5Counts
 	F6           F6Counts
-}
-
-func addFrames(a, b byzantine.FrameCounts) byzantine.FrameCounts {
-	for i := range a {
-		a[i] += b[i]
-	}
-	return a
-}
-
-func addCounts(a, b byzantine.Counts) byzantine.Counts {
-	a.Sent, a.Dropped = addFrames(a.Sent, b.Sent), addFrames(a.Dropped, b.Dropped)
-	a.Changed, a.Added = addFrames(a.Changed, b.Changed), addFrames(a.Added, b.Added)
-	a.Forged += b.Forged
-	a.Answered += b.Answered
-	return a
 }
 
 // ---- state of a run
@@ -215,13 +223,13 @@ type scenarioState struct {
 	plan scenarioPlan
 	spec *byzSpec
 
-	actor   *byzantine.Actor // the actor of the current instance of the node of b
-	retired byzantine.Counts // the counts of the actors of earlier instances
-	insts   []instRec        // each node instance, in the order of building
+	actor *byzantine.Actor // the actor of the node of b (no scenario restarts that node)
+	insts []instRec        // each node instance, in the order of building
 
 	invalid [nodes]InvalidCounts
 	bad     [nodes]int
 	f6      F6Counts
+	sentByB int // the send actions of the node of b that reach the sim network
 
 	restarted   bool // c has restarted
 	syncStarted bool // c has started its first sync attempt after the restart
@@ -258,19 +266,8 @@ func (st *scenarioState) network(s *sim, i int, inner node.Network, app interfac
 	cfg.ChainID, cfg.Validators, cfg.Self, cfg.Key = chainID, s.vs, types.ValidatorIndex(i), s.keys[i]
 	cfg.Rand = rand.New(rand.NewPCG(actorSeed(s.seed), 0x62797a616e74696e))
 	cfg.StateHash = app.Execute
-	if st.actor != nil {
-		st.retired = addCounts(st.retired, st.actor.Counts())
-	}
 	st.actor = byzantine.New(cfg, inner)
 	return st.actor
-}
-
-func (st *scenarioState) actorCounts() byzantine.Counts {
-	c := st.retired
-	if st.actor != nil {
-		c = addCounts(c, st.actor.Counts())
-	}
-	return c
 }
 
 // ---- hooks of the sim
@@ -278,6 +275,9 @@ func (st *scenarioState) actorCounts() byzantine.Counts {
 // onSend sees each send action of node (recordSend): the signed proposals and
 // votes that c sends before its crash and after its restart.
 func (st *scenarioState) onSend(node int, frame []byte) {
+	if node == st.plan.b {
+		st.sentByB++ // a send, broadcast or reply of the node of b reaches the sim network
+	}
 	if node != st.plan.c {
 		return
 	}
@@ -402,7 +402,6 @@ func (h *scnLog) Handle(ctx context.Context, r slog.Record) error {
 		}
 	case "sync_started":
 		if h.node == st.plan.c && st.restarted {
-			st.f6.SyncStartedC++
 			if !st.syncStarted {
 				st.syncStarted, st.f6.FirstSyncPeer = true, peer
 			}
@@ -479,8 +478,9 @@ func f5Stats(commits []commitRec, honest [nodes]bool, start, gst time.Duration) 
 func (st *scenarioState) counts(s *sim) (*ScenarioCounts, [nodes][]evidence.Evidence) {
 	c := &ScenarioCounts{Byz: st.plan.b, Crashed: st.plan.c, X: -1, Invalid: st.invalid, BadDelivered: st.bad, F6: st.f6}
 	c.F6.Requests = slices.Clone(st.f6.Requests)
-	c.Actor = st.actorCounts()
+	c.SentByB = st.sentByB
 	if st.actor != nil {
+		c.Actor = st.actor.Counts()
 		c.X = int(st.actor.X())
 		c.Alterations = st.actor.Alterations()
 	}
@@ -525,25 +525,17 @@ func (st *scenarioState) counts(s *sim) (*ScenarioCounts, [nodes][]evidence.Evid
 		p := st.plan.faults.Partitions[0]
 		c.F5 = f5Stats(s.col.commits, s.honest, p.Start, st.plan.faults.GST)
 	}
-	st.f6sync(c, s.col.commits, s.honest)
+	st.f6sync(c, s.col.commits)
 	return c, ev
 }
 
 // f6sync fills the sync-commit counts of c after its restart from the records.
-func (st *scenarioState) f6sync(c *ScenarioCounts, commits []commitRec, honest [nodes]bool) {
-	c.F6.SyncCommits, c.F6.SyncFromB, c.F6.SyncCommitSrc = 0, 0, nil
+func (st *scenarioState) f6sync(c *ScenarioCounts, commits []commitRec) {
+	c.F6.SyncCommitSrc = nil
 	if st.plan.c < 0 {
 		return
 	}
-	for _, r := range commits {
-		if r.node == st.plan.c && r.sync && r.at >= st.plan.faults.Crashes[0].RestartAt {
-			c.F6.SyncCommits++
-			c.F6.SyncCommitSrc = append(c.F6.SyncCommitSrc, r.peer)
-			if r.peer == st.plan.b {
-				c.F6.SyncFromB++
-			}
-		}
-	}
+	c.F6.SyncCommitSrc = syncSources(commits, st.plan.c, st.plan.faults.Crashes[0].RestartAt)
 }
 
 // totalFrames is the sum of a FrameCounts.
@@ -608,6 +600,9 @@ func (in *scnInput) check() string {
 	case ScenarioSF3:
 		if t := totalFrames(c.Actor.Sent); t != 0 || c.Actor.Answered != 0 {
 			return missing("the actor of validator %d sent %d frames and %d answers, want none", c.Byz, t, c.Actor.Answered)
+		}
+		if c.SentByB != 0 {
+			return missing("%d frames of validator %d reached the network in the send records of the sim, want none", c.SentByB, c.Byz)
 		}
 	case ScenarioSF4:
 		if c.evidenceN(-1, 0, -1) != 0 {
@@ -677,20 +672,12 @@ func (in *scnInput) checkF6(missing func(string, ...any) string) string {
 			return missing("node %d did not reject the forged answer of validator %d", cn, b)
 		}
 	}
-	var n, fromB int
-	for _, r := range in.commits {
-		if r.node == cn && r.sync && r.at >= f.RestartedAt {
-			n++
-			if r.peer == b {
-				fromB++
-			}
-		}
-	}
+	src := F6Counts{SyncCommitSrc: syncSources(in.commits, cn, f.RestartedAt)}
 	switch {
-	case n == 0:
+	case src.SyncCommits() == 0:
 		return missing("node %d commits no height by block sync after its restart", cn)
-	case fromB > 0:
-		return missing("node %d commits %d heights by block sync from validator %d, who is not honest", cn, fromB, b)
+	case src.SyncFrom(b) > 0:
+		return missing("node %d commits %d heights by block sync from validator %d, who is not honest", cn, src.SyncFrom(b), b)
 	}
 	return ""
 }

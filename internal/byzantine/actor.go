@@ -253,6 +253,10 @@ type out struct {
 
 // Send implements node.Network.
 func (a *Actor) Send(to types.ValidatorIndex, frame []byte) {
+	if a.has(Silent) {
+		a.counts.Dropped[frameType(frame)]++
+		return
+	}
 	if !slices.Contains(a.peers, to) {
 		a.counts.Sent[frameType(frame)]++
 		a.inner.Send(to, frame)

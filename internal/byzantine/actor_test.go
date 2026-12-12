@@ -476,6 +476,15 @@ func TestSilent(t *testing.T) {
 	}
 }
 
+// A Send to a validator that is not a peer (the actor itself) is dropped too.
+func TestSilentSendToNonPeer(t *testing.T) {
+	r := newRig(t, 1, func(c *Config) { c.Behaviors = Silent })
+	r.a.Send(self, r.txFrame())
+	if len(r.net.calls) != 0 {
+		t.Errorf("silent actor passed %d calls to a non-peer", len(r.net.calls))
+	}
+}
+
 func TestBadSignature(t *testing.T) {
 	for seed := uint64(1); seed <= 5; seed++ {
 		r := newRig(t, seed, func(c *Config) { c.Behaviors = BadSignature })
