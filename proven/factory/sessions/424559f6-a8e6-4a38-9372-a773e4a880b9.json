@@ -1,0 +1,65 @@
+{
+  "prompt": "/proven:deliver tcp-transport --factory",
+  "startedAt": 1797081442423,
+  "endedAt": 1797083102585,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a08d2c7c30d44619c",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 4.049845400000002,
+  "denials": [
+    {
+      "at": "2026-12-12T13:17:25.829Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"wc -l /Users/romanmiakotin/go/src/github.com/adverax/proven/references/{input-contract,delivery-policy,communication}.md\",\"description\":\"Check size of plugin reference files\"}",
+      "reason": "variable or ~ in the arguments of wc"
+    },
+    {
+      "at": "2026-12-12T13:18:42.501Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task tcp-transport --gate review 2>&1 | tail -30; grep -o '\\\"id\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"exit\\\": *[0-9]*\\\\|\\\"candidate\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"base\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"kind\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"commit\\\": *\\\"[^\\\"]*\\\"' proven/",
+      "reason": "command not in the mandate: paste - -"
+    },
+    {
+      "at": "2026-12-12T13:20:23.106Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run tcp-transport --id BASE-test-race --kind baseline --checkout bin/tt-base2 -- go test -race -count=1 ./... 2>&1 | tail -30; echo EXIT ${PIPESTATUS[0]}\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-12T13:28:13.784Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cmp bin/tt-base/internal/sim/ttdigest_test.go bin/tt-cand/internal/sim/ttdigest_test.go; git -C bin/tt-base status --short; git -C bin/tt-cand status --short\"}",
+      "reason": "command not in the mandate: cmp bin/tt-base/internal/sim/ttdigest_test.go bin/tt-cand/internal/sim/ttdigest_test.go"
+    },
+    {
+      "at": "2026-12-12T13:31:38.583Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check help 2>&1 | grep -n -i \\\"regress\\\\|fresh\\\\|step\\\"; grep -n -i -A12 \\\"Regression steps\\\" proven/project.md\"}",
+      "reason": "proven-check: unknown command help"
+    },
+    {
+      "at": "2026-12-12T13:32:13.702Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"go clean -testcache\"}",
+      "reason": "command not in the mandate: go clean -testcache"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "424559f6-a8e6-4a38-9372-a773e4a880b9"
+}
