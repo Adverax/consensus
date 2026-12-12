@@ -1,0 +1,13 @@
+diff --git a/internal/evidence/evidence.go b/internal/evidence/evidence.go
+index 0247c9b..1fc8798 100644
+--- a/internal/evidence/evidence.go
++++ b/internal/evidence/evidence.go
+@@ -134,7 +134,7 @@ func (d *Detector) Observe(cur types.Height, o Observed) (Evidence, bool) {
+ 	prev, ok := store[k]
+ 	if !ok {
+ 		if o.Height == cur+1 {
+-			d.keepBounded(k, msg)
++			d.next[k] = msg
+ 		} else {
+ 			store[k] = msg
+ 		}

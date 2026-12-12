@@ -1,0 +1,8 @@
+--- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne (0.01s)
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/d_no_new_Evidence_after_the_commit (0.00s)
+        evidence_test.go:446: 2 Evidence, 2 lines after the commit, want 1 and 1
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/e_the_bound_never_removes_the_mark (0.00s)
+        evidence_test.go:471: 2 Evidence, 2 lines at the end, want one Evidence for round 4 and no new line
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.217s
+FAIL

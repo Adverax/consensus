@@ -1,0 +1,14 @@
+diff --git a/internal/evidence/evidence.go b/internal/evidence/evidence.go
+index 0247c9b..6dc1cbf 100644
+--- a/internal/evidence/evidence.go
++++ b/internal/evidence/evidence.go
+@@ -123,9 +123,6 @@ func (d *Detector) Observe(cur types.Height, o Observed) (Evidence, bool) {
+ 		return Evidence{}, false
+ 	}
+ 	k := key{o.Validator, o.Height, o.Round, o.Kind}
+-	if _, has := d.marks[k]; has {
+-		return Evidence{}, false
+-	}
+ 	msg := Message{SignBytes: o.SignBytes, Sig: o.Sig}
+ 	store := d.kept
+ 	if o.Height == cur+1 {

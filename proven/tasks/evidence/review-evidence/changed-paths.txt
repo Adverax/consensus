@@ -1,0 +1,44 @@
+ cmd/consensusctl/evidence.go        |  73 +++++
+ cmd/consensusctl/evidence_test.go   | 317 ++++++++++++++++++
+ cmd/consensusctl/main.go            |  15 +-
+ internal/api/api.go                 |  24 +-
+ internal/api/api_test.go            |   5 +
+ internal/api/evidence_test.go       | 125 +++++++
+ internal/evidence/codec.go          | 311 ++++++++++++++++++
+ internal/evidence/evidence.go       | 205 ++++++++++++
+ internal/evidence/evidence_test.go  | 341 +++++++++++++++++++
+ internal/evidence/verify.go         |  70 ++++
+ internal/node/evidence_prop_test.go | 216 ++++++++++++
+ internal/node/evidence_test.go      | 635 ++++++++++++++++++++++++++++++++++++
+ internal/node/node.go               |  64 +++-
+ internal/runtime/evidence_test.go   | 265 +++++++++++++++
+ internal/runtime/runtime.go         |  29 ++
+ internal/sim/evidence_test.go       | 115 +++++++
+ 16 files changed, 2795 insertions(+), 15 deletions(-)
+A	cmd/consensusctl/evidence.go
+A	cmd/consensusctl/evidence_test.go
+M	cmd/consensusctl/main.go
+M	internal/api/api.go
+M	internal/api/api_test.go
+A	internal/api/evidence_test.go
+A	internal/evidence/codec.go
+A	internal/evidence/evidence.go
+A	internal/evidence/evidence_test.go
+A	internal/evidence/verify.go
+A	internal/node/evidence_prop_test.go
+A	internal/node/evidence_test.go
+M	internal/node/node.go
+A	internal/runtime/evidence_test.go
+M	internal/runtime/runtime.go
+A	internal/sim/evidence_test.go
+M	proven/architecture/contracts.md
+M	proven/plan.md
+M	proven/project.md
+M	proven/ratification.md
+M	proven/requirements.md
+M	proven/risks.md
+A	proven/tasks/evidence/evidence.json
+A	proven/tasks/evidence/goal.md
+A	proven/tasks/evidence/outcome.json
+A	proven/tasks/evidence/review.md
+A	proven/tasks/evidence/state.md

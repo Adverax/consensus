@@ -25,6 +25,7 @@ import (
 	"github.com/adverax/consensus/internal/app"
 	"github.com/adverax/consensus/internal/chain"
 	"github.com/adverax/consensus/internal/consensus"
+	"github.com/adverax/consensus/internal/evidence"
 	"github.com/adverax/consensus/internal/mempool"
 	"github.com/adverax/consensus/internal/types"
 	"github.com/adverax/consensus/internal/wal"
@@ -167,6 +168,8 @@ type Node struct {
 	err  error // fail-stop error
 	pool *mempool.Pool
 
+	det      *evidence.Detector            // the Evidence detector (steps 4 and 5)
+	noDetect bool                          // test hook: the detector gets no message
 	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
 
@@ -187,9 +190,9 @@ type ownProposal struct {
 // Ingress step 5 (C2): the buffer of authenticated messages of height h+1
 // keeps not more than one message per validator per (round, kind), and not more
 // than Config.BufferRounds lowest rounds per validator. The Evidence detector
-// and the SyncDelay timer of steps 5 and 6 are later tasks (evidence,
-// block-sync); the skeleton has only the buffer and its replay (commit path
-// step 6).
+// (package evidence) sees each message of steps 4 and 5 first. The SyncDelay
+// timer of steps 5 and 6 is a later task (block-sync); the skeleton has only the
+// buffer and its replay (commit path step 6).
 type futureKey struct {
 	h         types.Height
 	round     types.Round
@@ -205,7 +208,8 @@ type core interface {
 
 // New makes a node. Call Start to begin.
 func New(cfg Config, d Deps) *Node {
-	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}, pool: mempool.New()}
+	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}, pool: mempool.New(),
+		det: evidence.NewDetector(cfg.ChainID, cfg.BufferRounds)}
 	n.newCore = func(restored *consensus.Snapshot) (core, []consensus.Action) {
 		return consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, restored)
 	}
@@ -378,18 +382,61 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 		}
 		return nil, false
 	}
-	switch cur := n.Height() + 1; {
+	cur := n.Height() + 1
+	switch {
 	case key.h < cur: // step 3
-		return nil, false
-	case key.h == cur+1: // step 5
-		n.buffer(key, in)
 		return nil, false
 	case key.h > cur+1: // step 6: sync trigger (a), see SyncDiscards
 		n.syncSeen++
 		return nil, false
 	}
+	n.detect(cur, in)   // steps 4 and 5: the Evidence detector first; it changes nothing else
+	if key.h == cur+1 { // step 5
+		n.buffer(key, in)
+		return nil, false
+	}
 	return in, true // step 4
 }
+
+// detect gives an authenticated message of height h or h+1 to the Evidence
+// detector (C2 steps 4 and 5). The detector only observes: it changes no core
+// input, no buffer entry, no action and no timer. A new Evidence is logged in
+// full, in one line (ADR-0006).
+func (n *Node) detect(cur types.Height, in consensus.Input) {
+	if n.noDetect {
+		return
+	}
+	var o evidence.Observed
+	switch in := in.(type) {
+	case consensus.ProposalIn:
+		p := in.Proposal.Proposal
+		sb, err := p.SignBytes(n.cfg.ChainID)
+		if err != nil {
+			return
+		}
+		o = evidence.Observed{Validator: p.Validator, Kind: types.KindProposal, Height: p.Height, Round: p.Round, SignBytes: sb, Sig: in.Proposal.Sig}
+	case consensus.VoteIn:
+		v := in.Vote.Vote
+		sb, err := v.SignBytes(n.cfg.ChainID)
+		if err != nil {
+			return
+		}
+		o = evidence.Observed{Validator: v.Validator, Kind: v.Kind, Height: v.Height, Round: v.Round, SignBytes: sb, Sig: in.Vote.Sig}
+	default:
+		return
+	}
+	if ev, ok := n.det.Observe(cur, o); ok {
+		n.d.Log.Warn("equivocation detected", "event", "equivocation_detected", "node", n.cfg.Self, "evidence", ev)
+	}
+}
+
+// Evidence returns a copy of the Evidence that this node made since the process
+// started, in detection order (C7). Changes to the copy do not reach the node.
+// Like each call of the node, it runs on the node goroutine.
+func (n *Node) Evidence() []evidence.Evidence { return n.det.List() }
+
+// EvidenceCount is the length of Evidence(), without a copy.
+func (n *Node) EvidenceCount() int { return n.det.Len() }
 
 // decodeUnhandled decodes the body of a frame type that this task does not act
 // on. It returns the reason text of the log event with the error.
@@ -622,6 +669,7 @@ func (n *Node) commit(d consensus.Decide) {
 	n.own = nil                                        // retransmission A-04: the own proposals of the height end with it
 	n.pool.Commit(d.Block.Txs)                         // mempool A-08: after step 3, before step 6
 	n.guard.reset()                                    // the recorded intents of H end with the height
+	n.det.Advance(d.H + 1)                             // the detector state of H ends; the kept h+1 messages are now of the current height
 	if err := n.d.WAL.DropBelow(d.H + 1); err != nil { // step 4: the node continues (restart step 3 ignores old segments)
 		n.d.Log.Warn("drop below failed", "event", "wal_drop_below_failed", "node", n.cfg.Self, "height", d.H+1, "err", err)
 	}

@@ -1,0 +1,8 @@
+--- FAIL: TestEV_AC02_NoEvidenceCases (0.00s)
+    --- FAIL: TestEV_AC02_NoEvidenceCases/j_height_below_h_after_the_commit (0.00s)
+        evidence_test.go:269: 1 new Evidence, want 0
+    --- FAIL: TestEV_AC02_NoEvidenceCases/k_height_h+2 (0.00s)
+        evidence_test.go:269: 1 new Evidence, want 0
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.277s
+FAIL

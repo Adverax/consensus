@@ -43,3 +43,23 @@ Verdict: PASS (no blocker, no major). All round 1 remedies EV-C-01..EV-C-10 corr
 | EV-C2-13 | note | JSON "one form" unclear. | Fixed: key order and white space free; authority in the raw sign bytes. |
 
 Result: goal r3 = r2 plus these minor remedies and notes only; `ready` under the issue rule (section 5.4 item 6).
+
+## Code review (final, candidate 9983be4)
+
+### Round 1 — 2026-12-12
+Reviewers: two new `proven:reviewer` (Opus), independent, read-only, in parallel: (1) general review (goal r3, contracts r19, ADRs, full diff, evidence); (2) security review (TB-1, TB-5; T-01, T-05..T-09, T-17, T-22, T-30, T-33). Inputs: `review-evidence/` (diff 0916b98..9983be4, identity, C-02 check), `evidence.json` and logs (baseline, candidate checks, nine regression steps exit 0 at 30af050 = code 9983be4), mutants 19 of 19 killed, `explanation.md`. Long checks: all done before the review (factory mode).
+Verdict: general PASS (0 blocker, 0 major); security PASS (0 blocker, 0 major). Combined: PASS.
+
+| ID | Severity | Finding (short) | Disposition |
+|---|---|---|---|
+| EV-R1-01 | minor | AC-05 (b): the recorded run is only the `diff` of the two digest files; the generator command and source commits are in `state.md` prose only. | Accepted as recorded: the files are kept in `evidence/`; the crash-free configurations are also covered by `TestWS_AC10_CrashFreeDigestsEqualBase` (REG test-race exit 0). A temporary test file changes the recorded identity, so `proven-check run` cannot record the generator (wal-signguard practice, WS-R1B-02). Method recorded in `state.md`. |
+| EV-R1-02 | minor | contracts r19 does not give the number ranges (u16 validator, 0..MaxRound round, u64 height) or that they fail the `json` check. | Known item for the next C7 revision (consumer: client-api `evidence list`); recorded in `explanation.md`. No behavior change. |
+| EV-R1-03 / EV-S1-01 | note / minor | The verifier compares raw sign bytes; this equals "different decoded values" (T-07, DR-4) only because the C3 decoder is canonical (`FuzzDecodeSignBytes` in `internal/types`). | Dependency recorded in `explanation.md` (R-06). Code comment deferred: a code change for a comment would make the review and the regression run stale. |
+| EV-R1-04 / EV-S1-03 | note | Escaped key names are accepted; invalid UTF-8 in `chain_id` becomes U+FFFD. | Not refused by R-07; `fields` and `chain` checks stop forgery (ASCII genesis chain ID). Recorded. |
+| EV-R1-05 | note | Second deep copy in `Runtime.Evidence`; exported `Conflict`; `Records` wrapper. | Safe; kept (small). |
+| EV-R1-06 | note | AC-10 non-vacuity injects a validator-1 pair after a run, not the AC-01 (a) messages. | Intent met (same observer, same kind of equivocation). |
+| EV-S1-02 | minor | No CLI case for a = proposal, b = prevote (same validator, H, R). | Not required by AC-08 (4); code refuses it at `same-key` (inspection by both reviewers). Carried to byzantine-nodes test work as an optional case. |
+| EV-S1-04 | note | `LoadGenesis` (C9, not changed) has no size limit and accepts weak public keys; `--genesis` is the trust anchor. | Recorded in `explanation.md`: the genesis must come from a trusted source. C9 hardening is outside this task. |
+| EV-S1-05 | note | E7 mutant covered the vote branch only. | AC-02 (h), (h2) cover the proposal branch by inspection; no change. |
+
+Unresolved risks: RISK-32, RISK-33 (owner at the release gate).

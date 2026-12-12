@@ -1,0 +1,6 @@
+--- FAIL: TestEV_AC02_NoEvidenceCases (0.00s)
+    --- FAIL: TestEV_AC02_NoEvidenceCases/b_other_kind (0.00s)
+        evidence_test.go:269: 1 new Evidence, want 0
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.283s
+FAIL

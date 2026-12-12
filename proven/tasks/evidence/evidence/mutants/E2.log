@@ -1,0 +1,6 @@
+--- FAIL: TestEV_AC01_EquivocationAtTheCurrentHeightMakesOneEvidence (0.00s)
+    --- FAIL: TestEV_AC01_EquivocationAtTheCurrentHeightMakesOneEvidence/d_proposal_valid_round (0.00s)
+        evidence_test.go:166: 0 Evidence, want 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.206s
+FAIL

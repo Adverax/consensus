@@ -1,0 +1,5 @@
+--- FAIL: TestEV_AC15_SameSignBytesOtherSignatureMakeNoEvidence (0.00s)
+    evidence_test.go:79: same sign bytes with another signature made Evidence
+FAIL
+FAIL	github.com/adverax/consensus/internal/evidence	0.204s
+FAIL

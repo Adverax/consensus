@@ -1,0 +1,13 @@
+diff --git a/internal/evidence/codec.go b/internal/evidence/codec.go
+index 60dbc14..a1d4343 100644
+--- a/internal/evidence/codec.go
++++ b/internal/evidence/codec.go
+@@ -112,7 +112,7 @@ func EncodeList(list []Evidence) ([]byte, error) {
+ // Read reads at most MaxSize+1 bytes from r and decodes one Evidence object. A
+ // longer input gives the check "size" and a bad form the check "json".
+ func Read(r io.Reader) (Evidence, error) {
+-	data, err := io.ReadAll(io.LimitReader(r, MaxSize+1))
++	data, err := io.ReadAll(r)
+ 	if err != nil {
+ 		return Evidence{}, err // a read error is not a check
+ 	}

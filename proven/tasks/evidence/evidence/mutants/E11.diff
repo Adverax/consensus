@@ -1,0 +1,13 @@
+diff --git a/internal/evidence/verify.go b/internal/evidence/verify.go
+index 5b1875e..deb2cd2 100644
+--- a/internal/evidence/verify.go
++++ b/internal/evidence/verify.go
+@@ -50,7 +50,7 @@ func Verify(ev Evidence, chainID string, vs types.ValidatorSet) (Result, *CheckE
+ 	if a.chainID != ev.ChainID || a.validator != ev.Validator || a.kind != ev.Kind || a.height != ev.Height || a.round != ev.Round {
+ 		return Result{}, fail(CheckFields, "the JSON fields differ from the signed fields")
+ 	}
+-	if a.chainID != chainID {
++	if false && a.chainID != chainID {
+ 		return Result{}, fail(CheckChain, "the chain ID is not the genesis chain ID")
+ 	}
+ 	pub, ok := vs.Key(a.validator)

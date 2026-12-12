@@ -12,15 +12,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/adverax/consensus/internal/evidence"
 	"github.com/adverax/consensus/internal/types"
 )
 
 type fakeSource struct {
 	st  Status
 	err error
+	ev  []evidence.Evidence
 }
 
 func (f fakeSource) Status(context.Context) (Status, error) { return f.st, f.err }
+
+// Evidence is the method that api.Source got for GET /evidence (C-04 (a)).
+func (f fakeSource) Evidence(context.Context) ([]evidence.Evidence, error) { return f.ev, f.err }
 
 // AC-12: GET /status returns 200 with exactly the four fields of C6.
 func TestStatusFields(t *testing.T) {

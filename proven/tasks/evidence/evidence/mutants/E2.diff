@@ -1,0 +1,20 @@
+diff --git a/internal/evidence/evidence.go b/internal/evidence/evidence.go
+index 0247c9b..7f48210 100644
+--- a/internal/evidence/evidence.go
++++ b/internal/evidence/evidence.go
+@@ -55,7 +55,14 @@ func (m Message) equal(o Message) bool {
+ // signature is not part of the comparison. The detector and the verifier use
+ // this one rule, so the detector never makes an Evidence that the verifier
+ // refuses for this reason.
+-func Conflict(a, b []byte) bool { return !bytes.Equal(a, b) }
++func Conflict(a, b []byte) bool {
++	x, e1 := types.DecodeSignBytes(a)
++	y, e2 := types.DecodeSignBytes(b)
++	if e1 == nil && e2 == nil && x.Proposal != nil && y.Proposal != nil {
++		return x.Proposal.Value != y.Proposal.Value
++	}
++	return !bytes.Equal(a, b)
++}
+ 
+ // Observed is a message that passed C2 ingress steps 1 and 2.
+ type Observed struct {

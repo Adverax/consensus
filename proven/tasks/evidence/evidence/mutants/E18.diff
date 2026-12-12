@@ -1,0 +1,13 @@
+diff --git a/internal/evidence/evidence.go b/internal/evidence/evidence.go
+index 0247c9b..eaf70e7 100644
+--- a/internal/evidence/evidence.go
++++ b/internal/evidence/evidence.go
+@@ -140,7 +140,7 @@ func (d *Detector) Observe(cur types.Height, o Observed) (Evidence, bool) {
+ 		}
+ 		return Evidence{}, false
+ 	}
+-	if !Conflict(prev.SignBytes, msg.SignBytes) {
++	if prev.Sig == msg.Sig {
+ 		return Evidence{}, false
+ 	}
+ 	ev := Evidence{ChainID: d.chainID, Validator: o.Validator, Kind: o.Kind, Height: o.Height, Round: o.Round, A: prev, B: msg}
