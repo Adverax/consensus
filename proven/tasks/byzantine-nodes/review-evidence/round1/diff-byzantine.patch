@@ -1,0 +1,1509 @@
+diff --git a/internal/byzantine/actor.go b/internal/byzantine/actor.go
+new file mode 100644
+index 0000000..bc2c535
+--- /dev/null
++++ b/internal/byzantine/actor.go
+@@ -0,0 +1,369 @@
++// Package byzantine holds the Byzantine actors of the sim and of the later
++// cmd/byznode (byzantine-nodes R-02, A-03). An actor sits between a node that
++// runs the product code and its node.Network port: it gets the frames that the
++// node sends and gives frames to the real Network. It can drop, change, re-sign,
++// split and add frames, with the key of its own validator.
++//
++// The package is deterministic (ADR-0002): no goroutine, no wall-clock time, no
++// I/O, no global random source. Each choice that depends on a message (the
++// groups of a split, the changed bit, the second block) is derived from the
++// run seed and the identity of the message, so that each copy of one signed
++// message (a retransmission) gets the same treatment.
++//
++// Common rule (A-03): only proposal and vote frames that the validator itself
++// signed are changed. A relayed vote of another validator and the frames of
++// other types pass unchanged, except under Silent, which drops each frame.
++package byzantine
++
++import (
++	"crypto/ed25519"
++	"crypto/sha256"
++	"encoding/binary"
++	"math/rand/v2"
++	"slices"
++
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// Behavior is a set of attack modes. They can be combined.
++type Behavior uint32
++
++// The attack modes of A-03.
++const (
++	// EquivocatingProposer: each own proposal gets a second valid block with
++	// another hash; the honest validators get one or the other (see Split).
++	EquivocatingProposer Behavior = 1 << iota
++	// DoubleVote: each own prevote and precommit becomes a pair of votes of the
++	// same (H, R, kind) for two different block hashes (see VoteDelivery).
++	DoubleVote
++	// Silent: each frame is dropped, also each Reply.
++	Silent
++	// BadSignature: each own proposal and vote frame has one bit of its
++	// signature changed; at each send of an own vote frame, two more vote frames
++	// with an invalid signature go to the same peers: one that claims the index
++	// of an honest validator, and one with an index outside the set.
++	BadSignature
++	// SyncServer: each BlockResponse with a block is replaced (see SyncKind).
++	SyncServer
++	// InvalidProposal: each own proposal is replaced by a re-signed proposal of
++	// a block that fails the application check (see InvalidKind).
++	InvalidProposal
++)
++
++// Split says how EquivocatingProposer shares the two blocks among the peers.
++type Split uint8
++
++const (
++	// SplitGroups (S-F1): the peers are split by seed into two non-empty groups,
++	// one block for each group; one peer (X) gets both blocks.
++	SplitGroups Split = iota
++	// SplitToX (AC-04 (b)): the original block goes to X and the second block
++	// to each other peer.
++	SplitToX
++)
++
++// VoteDelivery says where the two votes of a DoubleVote pair go.
++type VoteDelivery uint8
++
++const (
++	// VotesToAll (S-F2): both votes go to each peer.
++	VotesToAll VoteDelivery = iota
++	// VotesSplitToX (AC-04 (b)): the first vote goes to X and the second vote to
++	// each other peer.
++	VotesSplitToX
++)
++
++// SyncKind is the forged answer of a SyncServer (A-03, A-01 "answer kind").
++type SyncKind uint8
++
++const (
++	// SyncMixedRound (kind 0, DRV-01): the block with a certificate of 2f+1
++	// entries whose last entry is a precommit of the actor for another round.
++	SyncMixedRound SyncKind = iota
++	// SyncBodyMismatch (kind 1, R2-02): the stored certificate with a block whose
++	// transaction list does not match its header TxsHash.
++	SyncBodyMismatch
++	// SyncNoAnswer (kind 2): each Reply is dropped.
++	SyncNoAnswer
++)
++
++// InvalidKind is the change of an InvalidProposal.
++type InvalidKind uint8
++
++const (
++	// InvalidBySeed: one of the two kinds below, chosen for each (H, R) by seed.
++	InvalidBySeed InvalidKind = iota
++	// InvalidStateHash: the block has a wrong StateHash.
++	InvalidStateHash
++	// InvalidTx: the block has one more transaction that is not in the kv-app
++	// A-01 form (TxsHash made to match, StateHash of the original block).
++	InvalidTx
++)
++
++// FarFutureOffset is the height distance of the far-future votes (T-09).
++const FarFutureOffset types.Height = 1_000_000_000
++
++// Config is the input of an actor.
++type Config struct {
++	ChainID    string
++	Validators types.ValidatorSet
++	Self       types.ValidatorIndex // the index of the Byzantine validator
++	Key        ed25519.PrivateKey   // the key of Self
++	// Rand is a seeded source. New takes one value from it; no other draw is
++	// made, so that the choices depend on the seed and the message only.
++	Rand *rand.Rand
++	// StateHash is the read-only state hash of a block (the Execute of the node
++	// application, C2 r16). EquivocatingProposer and InvalidProposal need it; an
++	// error makes the actor pass the proposal unchanged.
++	StateHash func(types.Block) (types.Hash, error)
++
++	Behaviors    Behavior
++	Split        Split
++	VoteDelivery VoteDelivery
++	SyncKind     SyncKind
++	InvalidKind  InvalidKind
++}
++
++// FrameCounts counts frames by frame type. Index 0 is a frame with no valid type.
++type FrameCounts [7]uint64
++
++// Counts are the counts of A-05 that the sim reads. A count of "copies" has one
++// unit for each recipient.
++type Counts struct {
++	Sent     FrameCounts // calls of the inner Network that the actor made (a Broadcast is one call)
++	Dropped  FrameCounts // copies of the frames of the node that were not sent
++	Changed  FrameCounts // copies sent whose bytes differ from the frame of the node
++	Added    FrameCounts // extra frames sent
++	Forged   uint64      // forged BlockResponse frames sent (SyncMixedRound, SyncBodyMismatch)
++	Answered uint64      // Reply calls of the node that went to the inner Network (changed or not)
++}
++
++// Alteration is a block that the actor made in place of, or beside, an own block.
++type Alteration struct {
++	Height   types.Height
++	Round    types.Round
++	Original types.Hash // the hash of the block of the node
++	Hash     types.Hash // the hash of the block that the actor made
++	Kind     string     // "second", "state-hash" or "tx"
++}
++
++type altKey struct {
++	h    types.Height
++	r    types.Round
++	orig types.Hash
++	kind string
++}
++
++type altBlock struct {
++	frame []byte
++	hash  types.Hash
++	ok    bool
++}
++
++type roundKey struct {
++	h types.Height
++	r types.Round
++}
++
++// Actor is a node.Network that wraps the real Network of a Byzantine validator.
++type Actor struct {
++	cfg   Config
++	inner node.Network
++	seed  uint64
++
++	peers []types.ValidatorIndex // each index but Self, ascending
++	perm  []types.ValidatorIndex // peers in the order of the seed; perm[0] is X
++	aIsV  bool                   // SplitGroups: group A gets the original block
++
++	alt    map[altKey]altBlock
++	second map[roundKey]types.Hash // the hash of the second block of (H, R)
++	log    []Alteration
++	counts Counts
++}
++
++var _ node.Network = (*Actor)(nil)
++
++// New makes the actor of cfg on the real Network inner.
++func New(cfg Config, inner node.Network) *Actor {
++	a := &Actor{cfg: cfg, inner: inner, seed: cfg.Rand.Uint64(),
++		alt: map[altKey]altBlock{}, second: map[roundKey]types.Hash{}}
++	for i := 0; i < cfg.Validators.N(); i++ {
++		if types.ValidatorIndex(i) != cfg.Self {
++			a.peers = append(a.peers, types.ValidatorIndex(i))
++		}
++	}
++	a.perm = slices.Clone(a.peers)
++	slices.SortStableFunc(a.perm, func(x, y types.ValidatorIndex) int {
++		hx, hy := a.derive("perm", uint64(x)), a.derive("perm", uint64(y))
++		return slices.Compare(hx[:], hy[:])
++	})
++	a.aIsV = a.pick(2, "flip") == 0
++	return a
++}
++
++// X is the peer that gets both blocks (SplitGroups), or the original block and
++// the first vote (SplitToX, VotesSplitToX). It is chosen by seed.
++func (a *Actor) X() types.ValidatorIndex {
++	if len(a.perm) == 0 {
++		return a.cfg.Self
++	}
++	return a.perm[0]
++}
++
++// Counts returns a copy of the counts.
++func (a *Actor) Counts() Counts { return a.counts }
++
++// Alterations returns a copy of the list of blocks that the actor made, in the
++// order of making.
++func (a *Actor) Alterations() []Alteration { return slices.Clone(a.log) }
++
++// derive is a hash of the seed, a tag and numbers: the source of each choice.
++func (a *Actor) derive(tag string, parts ...uint64) [32]byte {
++	b := append([]byte("byz|"), tag...)
++	b = binary.BigEndian.AppendUint64(b, a.seed)
++	for _, p := range parts {
++		b = binary.BigEndian.AppendUint64(b, p)
++	}
++	return sha256.Sum256(b)
++}
++
++// pick is a value in 0..n-1 derived from the seed, a tag and numbers.
++func (a *Actor) pick(n int, tag string, parts ...uint64) int {
++	d := a.derive(tag, parts...)
++	return int(binary.BigEndian.Uint64(d[:8]) % uint64(n))
++}
++
++func frameType(frame []byte) int {
++	if len(frame) > 4 && frame[4] >= 1 && frame[4] <= 6 {
++		return int(frame[4])
++	}
++	return 0
++}
++
++func (a *Actor) has(b Behavior) bool { return a.cfg.Behaviors&b != 0 }
++
++// out is one frame for one peer.
++type out struct {
++	to      types.ValidatorIndex
++	frame   []byte
++	changed bool
++	added   bool
++}
++
++// Send implements node.Network.
++func (a *Actor) Send(to types.ValidatorIndex, frame []byte) {
++	if !slices.Contains(a.peers, to) {
++		a.counts.Sent[frameType(frame)]++
++		a.inner.Send(to, frame)
++		return
++	}
++	outs := a.route(frame, []types.ValidatorIndex{to})
++	if len(outs) == 0 {
++		a.counts.Dropped[frameType(frame)]++
++	}
++	for _, o := range outs {
++		a.emit(o)
++	}
++}
++
++// Broadcast implements node.Network.
++func (a *Actor) Broadcast(frame []byte) {
++	outs := a.route(frame, a.peers)
++	if a.unchangedForAll(outs) {
++		a.counts.Sent[frameType(frame)]++
++		a.inner.Broadcast(frame)
++		return
++	}
++	for _, p := range a.peers {
++		if !slices.ContainsFunc(outs, func(o out) bool { return o.to == p }) {
++			a.counts.Dropped[frameType(frame)]++
++		}
++	}
++	for _, o := range outs {
++		a.emit(o)
++	}
++}
++
++// unchangedForAll reports whether outs is the original frame once for each peer.
++func (a *Actor) unchangedForAll(outs []out) bool {
++	if len(outs) != len(a.peers) {
++		return false
++	}
++	for i, o := range outs {
++		if o.changed || o.added || o.to != a.peers[i] {
++			return false
++		}
++	}
++	return true
++}
++
++func (a *Actor) emit(o out) {
++	t := frameType(o.frame)
++	a.counts.Sent[t]++
++	switch {
++	case o.added:
++		a.counts.Added[t]++
++	case o.changed:
++		a.counts.Changed[t]++
++	}
++	a.inner.Send(o.to, o.frame)
++}
++
++// Reply implements node.Network. A Reply is the answer to a BlockRequest.
++func (a *Actor) Reply(conn node.ConnID, frame []byte) {
++	t := frameType(frame)
++	if a.has(Silent) || (a.has(SyncServer) && a.cfg.SyncKind == SyncNoAnswer) {
++		a.counts.Dropped[t]++
++		return
++	}
++	if a.has(SyncServer) {
++		if nf, ok := a.forgeAnswer(frame); ok {
++			a.counts.Sent[t]++
++			a.counts.Changed[t]++
++			a.counts.Forged++
++			a.counts.Answered++
++			a.inner.Reply(conn, nf)
++			return
++		}
++	}
++	a.counts.Sent[t]++
++	a.counts.Answered++
++	a.inner.Reply(conn, frame)
++}
++
++// route gives the frames for the peers in to, for one frame of the node. Each
++// frame is for a peer once, unless the behavior sends two. An empty result for a
++// peer means a drop.
++func (a *Actor) route(frame []byte, to []types.ValidatorIndex) []out {
++	if a.has(Silent) {
++		return nil
++	}
++	typ, body, err := types.DecodeFrame(frame)
++	if err != nil {
++		return a.same(frame, to)
++	}
++	switch typ {
++	case types.FrameProposal:
++		m, err := types.DecodeProposal(body)
++		if err != nil || m.ChainID != a.cfg.ChainID || m.Proposal.Proposal.Validator != a.cfg.Self {
++			return a.same(frame, to)
++		}
++		return a.routeProposal(frame, m, to)
++	case types.FrameVote:
++		m, err := types.DecodeVote(body)
++		if err != nil || m.ChainID != a.cfg.ChainID || m.Vote.Vote.Validator != a.cfg.Self {
++			return a.same(frame, to)
++		}
++		return a.routeVote(frame, m, to)
++	}
++	return a.same(frame, to)
++}
++
++func (a *Actor) same(frame []byte, to []types.ValidatorIndex) []out {
++	outs := make([]out, 0, len(to))
++	for _, p := range to {
++		outs = append(outs, out{to: p, frame: frame})
++	}
++	return outs
++}
+diff --git a/internal/byzantine/actor_test.go b/internal/byzantine/actor_test.go
+new file mode 100644
+index 0000000..788cbb3
+--- /dev/null
++++ b/internal/byzantine/actor_test.go
+@@ -0,0 +1,726 @@
++package byzantine
++
++import (
++	"bytes"
++	"crypto/ed25519"
++	"crypto/sha256"
++	"fmt"
++	"math/rand/v2"
++	"reflect"
++	"slices"
++	"testing"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++const (
++	testChain = "byz-test"
++	self      = types.ValidatorIndex(3)
++	nVals     = 4
++)
++
++func testKeys() (types.ValidatorSet, []ed25519.PrivateKey) {
++	vs := types.ValidatorSet{Keys: make([]types.PublicKey, nVals)}
++	keys := make([]ed25519.PrivateKey, nVals)
++	for i := range keys {
++		seed := sha256.Sum256([]byte(fmt.Sprintf("byz-test-key-%d", i)))
++		keys[i] = ed25519.NewKeyFromSeed(seed[:])
++		copy(vs.Keys[i][:], keys[i].Public().(ed25519.PublicKey))
++	}
++	return vs, keys
++}
++
++// call is one call of the fake Network.
++type call struct {
++	kind  string // send, broadcast, reply
++	to    types.ValidatorIndex
++	conn  node.ConnID
++	frame []byte
++}
++
++func (c call) String() string { return fmt.Sprintf("%s %d %d %x", c.kind, c.to, c.conn, c.frame) }
++
++type fakeNet struct{ calls []call }
++
++func (f *fakeNet) Send(to types.ValidatorIndex, frame []byte) {
++	f.calls = append(f.calls, call{kind: "send", to: to, frame: frame})
++}
++func (f *fakeNet) Broadcast(frame []byte) {
++	f.calls = append(f.calls, call{kind: "broadcast", frame: frame})
++}
++func (f *fakeNet) Reply(conn node.ConnID, frame []byte) {
++	f.calls = append(f.calls, call{kind: "reply", conn: conn, frame: frame})
++}
++
++// testStateHash is the read-only state hash of a block in the tests.
++func testStateHash(b types.Block) (types.Hash, error) {
++	for _, tx := range b.Txs {
++		if _, err := app.DecodeTx(tx); err != nil {
++			return types.Hash{}, err
++		}
++	}
++	th := types.TxsHash(b.Txs)
++	return types.HashBytes(append([]byte("state"), th[:]...)), nil
++}
++
++type rig struct {
++	t    *testing.T
++	vs   types.ValidatorSet
++	keys []ed25519.PrivateKey
++	net  *fakeNet
++	a    *Actor
++}
++
++func newRig(t *testing.T, seed uint64, mod func(*Config)) *rig {
++	vs, keys := testKeys()
++	cfg := Config{ChainID: testChain, Validators: vs, Self: self, Key: keys[self],
++		Rand: rand.New(rand.NewPCG(seed, 7)), StateHash: testStateHash}
++	mod(&cfg)
++	n := &fakeNet{}
++	return &rig{t: t, vs: vs, keys: keys, net: n, a: New(cfg, n)}
++}
++
++func (r *rig) block(h types.Height, nonce byte) types.Block {
++	txs := [][]byte{}
++	tx, _ := app.Tx{Key: []byte("k"), Value: []byte{nonce}}.Encode()
++	txs = append(txs, tx)
++	b := types.Block{Header: types.Header{ChainID: testChain, Height: h, TxsHash: types.TxsHash(txs)}, Txs: txs}
++	b.Header.StateHash, _ = testStateHash(b)
++	return b
++}
++
++func (r *rig) proposalFrame(h types.Height, round types.Round, b types.Block) []byte {
++	sp, err := types.SignProposal(r.keys[self], testChain, types.Proposal{Height: h, Round: round, ValidRound: types.NoRound, Value: b.Hash(), Validator: self})
++	if err != nil {
++		r.t.Fatal(err)
++	}
++	body, err := types.ProposalMsg{ChainID: testChain, Proposal: sp, Block: b}.Encode()
++	if err != nil {
++		r.t.Fatal(err)
++	}
++	f, err := types.EncodeFrame(types.FrameProposal, body)
++	if err != nil {
++		r.t.Fatal(err)
++	}
++	return f
++}
++
++func (r *rig) voteFrameOf(signer types.ValidatorIndex, kind types.Kind, h types.Height, round types.Round, val types.Value) []byte {
++	sv, err := types.SignVote(r.keys[signer], testChain, types.Vote{Kind: kind, Height: h, Round: round, Value: val, Validator: signer})
++	if err != nil {
++		r.t.Fatal(err)
++	}
++	body, err := types.VoteMsg{ChainID: testChain, Vote: sv}.Encode()
++	if err != nil {
++		r.t.Fatal(err)
++	}
++	f, err := types.EncodeFrame(types.FrameVote, body)
++	if err != nil {
++		r.t.Fatal(err)
++	}
++	return f
++}
++
++func (r *rig) txFrame() []byte {
++	body, _ := types.TxMsg{Tx: []byte("tx")}.Encode()
++	f, _ := types.EncodeFrame(types.FrameTx, body)
++	return f
++}
++
++func (r *rig) requestFrame(h types.Height) []byte {
++	body, _ := types.BlockRequestMsg{Height: h}.Encode()
++	f, _ := types.EncodeFrame(types.FrameBlockRequest, body)
++	return f
++}
++
++// commitOf is a commit of block b at round 0 signed by validators 0, 1, 2.
++func (r *rig) commitOf(b types.Block) types.Commit {
++	c := types.Commit{Height: b.Header.Height, Round: 0, BlockHash: b.Hash()}
++	for _, i := range []types.ValidatorIndex{0, 1, 3} {
++		sv, _ := types.SignVote(r.keys[i], testChain, types.Vote{Kind: types.KindPrecommit, Height: c.Height, Round: 0, Value: types.ValueOf(c.BlockHash), Validator: i})
++		c.Sigs = append(c.Sigs, types.CommitSig{Validator: i, Sig: sv.Sig})
++	}
++	return c
++}
++
++func (r *rig) responseFrame(b types.Block) []byte {
++	body, err := types.BlockResponseMsg{Height: b.Header.Height, Found: true, Block: b, Commit: r.commitOf(b)}.Encode()
++	if err != nil {
++		r.t.Fatal(err)
++	}
++	f, _ := types.EncodeFrame(types.FrameBlockResponse, body)
++	return f
++}
++
++func (r *rig) notFoundFrame() []byte {
++	body, _ := types.BlockResponseMsg{Height: 5}.Encode()
++	f, _ := types.EncodeFrame(types.FrameBlockResponse, body)
++	return f
++}
++
++// input is the fixed input sequence of the determinism tests: two own proposals,
++// own votes for a block and for nil, a relayed vote, other frames and a Reply.
++// Each own message goes two times (a retransmission).
++func (r *rig) input() {
++	b0, b1 := r.block(1, 1), r.block(1, 2)
++	p0, p1 := r.proposalFrame(1, 0, b0), r.proposalFrame(1, 1, b1)
++	pv := r.voteFrameOf(self, types.KindPrevote, 1, 0, types.ValueOf(b0.Hash()))
++	pc := r.voteFrameOf(self, types.KindPrecommit, 1, 0, types.Value{})
++	rel := r.voteFrameOf(0, types.KindPrevote, 1, 0, types.ValueOf(b0.Hash()))
++	for i := 0; i < 2; i++ {
++		for _, f := range [][]byte{p0, p1, pv, pc, rel, r.txFrame()} {
++			r.a.Broadcast(f)
++		}
++	}
++	r.a.Send(1, r.requestFrame(4))
++	r.a.Send(2, pv)
++	r.a.Reply(9, r.responseFrame(b0))
++	r.a.Reply(9, r.notFoundFrame())
++}
++
++func modes() map[string]func(*Config) {
++	return map[string]func(*Config){
++		"equivocating-proposer": func(c *Config) { c.Behaviors = EquivocatingProposer },
++		"equivocating-split-x":  func(c *Config) { c.Behaviors = EquivocatingProposer; c.Split = SplitToX },
++		"double-vote":           func(c *Config) { c.Behaviors = DoubleVote },
++		"double-vote-split": func(c *Config) {
++			c.Behaviors = DoubleVote | EquivocatingProposer
++			c.Split = SplitToX
++			c.VoteDelivery = VotesSplitToX
++		},
++		"silent":        func(c *Config) { c.Behaviors = Silent },
++		"bad-signature": func(c *Config) { c.Behaviors = BadSignature },
++		"sync-mixed":    func(c *Config) { c.Behaviors = SyncServer; c.SyncKind = SyncMixedRound },
++		"sync-mismatch": func(c *Config) { c.Behaviors = SyncServer; c.SyncKind = SyncBodyMismatch },
++		"sync-none":     func(c *Config) { c.Behaviors = SyncServer; c.SyncKind = SyncNoAnswer },
++		"invalid-state": func(c *Config) { c.Behaviors = InvalidProposal; c.InvalidKind = InvalidStateHash },
++		"invalid-tx":    func(c *Config) { c.Behaviors = InvalidProposal; c.InvalidKind = InvalidTx },
++		"invalid-seed":  func(c *Config) { c.Behaviors = InvalidProposal },
++	}
++}
++
++func dump(calls []call) []string {
++	var s []string
++	for _, c := range calls {
++		s = append(s, c.String())
++	}
++	return s
++}
++
++// AC-02 (b): the same input and seed give the same frames in two runs.
++func TestDeterministic(t *testing.T) {
++	for name, mod := range modes() {
++		t.Run(name, func(t *testing.T) {
++			var runs [2][]string
++			var counts [2]Counts
++			for i := range runs {
++				r := newRig(t, 11, mod)
++				r.input()
++				runs[i], counts[i] = dump(r.net.calls), r.a.Counts()
++			}
++			if !slices.Equal(runs[0], runs[1]) || counts[0] != counts[1] {
++				t.Errorf("two runs differ")
++			}
++			// A far-future vote and a conflicting pair are deterministic too.
++			var extra [2][]string
++			for i := range extra {
++				r := newRig(t, 11, mod)
++				r.a.SendFarFuture(3)
++				r.a.SendConflictingPrevotes(1, 4, 0)
++				extra[i] = dump(r.net.calls)
++			}
++			if !slices.Equal(extra[0], extra[1]) {
++				t.Errorf("two runs of the direct sends differ")
++			}
++		})
++	}
++}
++
++// A copy of one signed message (a retransmission) gets the same treatment.
++func TestRetransmissionSameTreatment(t *testing.T) {
++	for name, mod := range modes() {
++		t.Run(name, func(t *testing.T) {
++			r := newRig(t, 5, mod)
++			b := r.block(1, 1)
++			for _, f := range [][]byte{r.proposalFrame(1, 0, b), r.voteFrameOf(self, types.KindPrevote, 1, 0, types.ValueOf(b.Hash())),
++				r.voteFrameOf(self, types.KindPrecommit, 1, 0, types.Value{})} {
++				before := len(r.net.calls)
++				r.a.Broadcast(f)
++				mid := len(r.net.calls)
++				r.a.Broadcast(f)
++				first, second := dump(r.net.calls[before:mid]), dump(r.net.calls[mid:])
++				if !slices.Equal(first, second) {
++					t.Errorf("the copies got different treatment:\n%v\n%v", first, second)
++				}
++			}
++		})
++	}
++}
++
++// decoded is a frame of a call as the receiver decodes it.
++type decoded struct {
++	to   types.ValidatorIndex
++	typ  types.FrameType
++	prop *types.ProposalMsg
++	vote *types.VoteMsg
++}
++
++func decode(t *testing.T, c call) decoded {
++	t.Helper()
++	typ, body, err := types.DecodeFrame(c.frame)
++	if err != nil {
++		t.Fatalf("frame: %v", err)
++	}
++	d := decoded{to: c.to, typ: typ}
++	switch typ {
++	case types.FrameProposal:
++		m, err := types.DecodeProposal(body)
++		if err != nil {
++			t.Fatal(err)
++		}
++		d.prop = &m
++	case types.FrameVote:
++		m, err := types.DecodeVote(body)
++		if err != nil {
++			t.Fatal(err)
++		}
++		d.vote = &m
++	}
++	return d
++}
++
++// sentTo gives the decoded frames of type typ that went to peer p. A Broadcast
++// goes to each peer.
++func sentTo(t *testing.T, calls []call, p types.ValidatorIndex, typ types.FrameType) []decoded {
++	var out []decoded
++	for _, c := range calls {
++		if c.kind == "send" && c.to != p {
++			continue
++		}
++		if d := decode(t, c); d.typ == typ {
++			out = append(out, d)
++		}
++	}
++	return out
++}
++
++func TestEquivocatingProposerGroups(t *testing.T) {
++	for seed := uint64(1); seed <= 10; seed++ {
++		r := newRig(t, seed, func(c *Config) { c.Behaviors = EquivocatingProposer })
++		b := r.block(1, 1)
++		r.a.Broadcast(r.proposalFrame(1, 0, b))
++		hashes := map[types.Hash]bool{}
++		groups := map[types.Hash][]types.ValidatorIndex{}
++		var both []types.ValidatorIndex
++		for _, p := range []types.ValidatorIndex{0, 1, 2} {
++			ps := sentTo(t, r.net.calls, p, types.FrameProposal)
++			if len(ps) == 0 || len(ps) > 2 {
++				t.Fatalf("seed %d: peer %d got %d proposals", seed, p, len(ps))
++			}
++			if len(ps) == 2 {
++				both = append(both, p)
++			}
++			for _, d := range ps {
++				m := d.prop
++				hashes[m.Block.Hash()] = true
++				groups[m.Block.Hash()] = append(groups[m.Block.Hash()], p)
++				// Each frame is valid for ingress: signature, hash binding, own index.
++				if !m.Proposal.Verify(testChain, r.vs) || m.Block.Hash() != m.Proposal.Proposal.Value || m.Proposal.Proposal.Validator != self {
++					t.Errorf("seed %d: peer %d: proposal does not pass the C3 check", seed, p)
++				}
++			}
++		}
++		if len(hashes) != 2 {
++			t.Errorf("seed %d: %d block hashes, want 2", seed, len(hashes))
++		}
++		if len(both) != 1 || both[0] != r.a.X() {
++			t.Errorf("seed %d: peers with both proposals %v, want only X = %d", seed, both, r.a.X())
++		}
++		for h, g := range groups {
++			if len(g) == 0 {
++				t.Errorf("seed %d: block %x has an empty group", seed, h[:4])
++			}
++		}
++		// The second block is valid: TxsHash and StateHash match, the rest is the original.
++		alts := r.a.Alterations()
++		if len(alts) != 1 || alts[0].Kind != "second" || alts[0].Original != b.Hash() {
++			t.Fatalf("seed %d: alterations %+v", seed, alts)
++		}
++		for h := range hashes {
++			if h == b.Hash() {
++				continue
++			}
++			var second types.Block
++			for _, d := range sentTo(t, r.net.calls, 0, types.FrameProposal) {
++				if d.prop.Block.Hash() == h {
++					second = d.prop.Block
++				}
++			}
++			for _, d := range sentTo(t, r.net.calls, 1, types.FrameProposal) {
++				if d.prop.Block.Hash() == h {
++					second = d.prop.Block
++				}
++			}
++			if second.Header.TxsHash != types.TxsHash(second.Txs) || second.Header.PrevHash != b.Header.PrevHash || second.Header.Height != 1 {
++				t.Errorf("seed %d: second block header does not match its body", seed)
++			}
++			if sh, err := testStateHash(second); err != nil || sh != second.Header.StateHash {
++				t.Errorf("seed %d: second block StateHash does not match", seed)
++			}
++			if len(second.Txs) != len(b.Txs)+1 {
++				t.Errorf("seed %d: %d transactions, want %d", seed, len(second.Txs), len(b.Txs)+1)
++			}
++		}
++	}
++}
++
++func TestEquivocatingProposerSplitToX(t *testing.T) {
++	r := newRig(t, 3, func(c *Config) { c.Behaviors = EquivocatingProposer; c.Split = SplitToX })
++	b := r.block(1, 1)
++	r.a.Broadcast(r.proposalFrame(1, 0, b))
++	for _, p := range []types.ValidatorIndex{0, 1, 2} {
++		ps := sentTo(t, r.net.calls, p, types.FrameProposal)
++		if len(ps) != 1 {
++			t.Fatalf("peer %d got %d proposals, want 1", p, len(ps))
++		}
++		if isV := ps[0].prop.Block.Hash() == b.Hash(); isV != (p == r.a.X()) {
++			t.Errorf("peer %d: original block %v, X = %d", p, isV, r.a.X())
++		}
++	}
++}
++
++func TestDoubleVotePairs(t *testing.T) {
++	for _, delivery := range []VoteDelivery{VotesToAll, VotesSplitToX} {
++		r := newRig(t, 8, func(c *Config) { c.Behaviors = DoubleVote; c.VoteDelivery = delivery })
++		b := r.block(1, 1)
++		pv := r.voteFrameOf(self, types.KindPrevote, 1, 0, types.ValueOf(b.Hash()))
++		pn := r.voteFrameOf(self, types.KindPrecommit, 1, 2, types.Value{})
++		r.a.Broadcast(pv)
++		mid := len(r.net.calls)
++		r.a.Broadcast(pn)
++		for k, calls := range [][]call{r.net.calls[:mid], r.net.calls[mid:]} {
++			for _, p := range []types.ValidatorIndex{0, 1, 2} {
++				vs := sentTo(t, calls, p, types.FrameVote)
++				wantN := 2
++				if delivery == VotesSplitToX {
++					wantN = 1
++				}
++				if len(vs) != wantN {
++					t.Fatalf("delivery %d peer %d vote %d: %d frames, want %d", delivery, p, k, len(vs), wantN)
++				}
++				seen := map[types.Hash]bool{}
++				for _, d := range vs {
++					v := d.vote.Vote
++					if !v.Verify(testChain, r.vs) || v.Vote.Validator != self || !v.Vote.Value.Present {
++						t.Errorf("vote %d: not a signed vote of b for a block hash: %+v", k, v.Vote)
++					}
++					seen[v.Vote.Value.Hash] = true
++				}
++				if delivery == VotesToAll && len(seen) != 2 {
++					t.Errorf("vote %d peer %d: %d different hashes, want 2", k, p, len(seen))
++				}
++				if delivery == VotesSplitToX {
++					first := vs[0].vote.Vote.Vote.Value.Hash
++					// X gets the first vote, id(v) for a vote for v; the others get the second.
++					if k == 0 && (first == b.Hash()) != (p == r.a.X()) {
++						t.Errorf("peer %d got the first vote: %v, X = %d", p, first == b.Hash(), r.a.X())
++					}
++				}
++			}
++		}
++	}
++}
++
++// The pair of a round of b (equivocating proposer on) uses the second block hash.
++func TestDoubleVoteUsesSecondBlock(t *testing.T) {
++	r := newRig(t, 2, func(c *Config) {
++		c.Behaviors = DoubleVote | EquivocatingProposer
++		c.Split = SplitToX
++		c.VoteDelivery = VotesSplitToX
++	})
++	b := r.block(1, 1)
++	r.a.Broadcast(r.proposalFrame(1, 0, b))
++	second := r.a.Alterations()[0].Hash
++	r.a.Broadcast(r.voteFrameOf(self, types.KindPrevote, 1, 0, types.ValueOf(b.Hash())))
++	for _, p := range []types.ValidatorIndex{0, 1, 2} {
++		vs := sentTo(t, r.net.calls[3:], p, types.FrameVote)
++		if len(vs) != 1 {
++			t.Fatalf("peer %d: %d votes", p, len(vs))
++		}
++		want := second
++		if p == r.a.X() {
++			want = b.Hash()
++		}
++		if got := vs[0].vote.Vote.Vote.Value.Hash; got != want {
++			t.Errorf("peer %d: vote for %x, want %x", p, got[:4], want[:4])
++		}
++	}
++}
++
++func TestSilent(t *testing.T) {
++	r := newRig(t, 1, func(c *Config) { c.Behaviors = Silent })
++	r.input()
++	if len(r.net.calls) != 0 {
++		t.Errorf("silent actor sent %d calls", len(r.net.calls))
++	}
++	c := r.a.Counts()
++	var sent uint64
++	for _, n := range c.Sent {
++		sent += n
++	}
++	if sent != 0 || c.Dropped[types.FrameProposal] == 0 || c.Dropped[types.FrameBlockResponse] != 2 || c.Forged != 0 || c.Answered != 0 {
++		t.Errorf("counts %+v", c)
++	}
++}
++
++func TestBadSignature(t *testing.T) {
++	for seed := uint64(1); seed <= 5; seed++ {
++		r := newRig(t, seed, func(c *Config) { c.Behaviors = BadSignature })
++		b := r.block(1, 1)
++		pf := r.proposalFrame(1, 0, b)
++		vf := r.voteFrameOf(self, types.KindPrevote, 1, 0, types.ValueOf(b.Hash()))
++		rel := r.voteFrameOf(0, types.KindPrevote, 1, 0, types.ValueOf(b.Hash()))
++		r.a.Broadcast(pf)
++		r.a.Broadcast(vf)
++		r.a.Broadcast(rel)
++		r.a.Broadcast(r.txFrame())
++		for _, p := range []types.ValidatorIndex{0, 1, 2} {
++			props := sentTo(t, r.net.calls, p, types.FrameProposal)
++			if len(props) != 1 || props[0].prop.Proposal.Verify(testChain, r.vs) {
++				t.Errorf("seed %d peer %d: want one proposal that fails the signature check", seed, p)
++			}
++			var own, claimed, outside, relayed int
++			for _, d := range sentTo(t, r.net.calls, p, types.FrameVote) {
++				v := d.vote.Vote
++				switch {
++				case v.Vote.Validator == 0 && v.Verify(testChain, r.vs):
++					relayed++ // the relayed vote of an honest validator passes unchanged
++				case v.Vote.Validator == self && !v.Verify(testChain, r.vs):
++					own++
++					if diff := bitDiff(vf, voteBytes(t, d)); diff != 1 {
++						t.Errorf("seed %d: own vote differs in %d bits, want 1", seed, diff)
++					}
++				case v.Vote.Validator != self && int(v.Vote.Validator) < nVals && !v.Verify(testChain, r.vs):
++					claimed++
++				case int(v.Vote.Validator) >= nVals && !v.Verify(testChain, r.vs):
++					outside++
++				default:
++					t.Errorf("seed %d peer %d: unexpected vote %+v", seed, p, v.Vote)
++				}
++			}
++			if own != 1 || claimed != 1 || outside != 1 || relayed != 1 {
++				t.Errorf("seed %d peer %d: own %d, claimed %d, outside %d, relayed %d; want 1 each", seed, p, own, claimed, outside, relayed)
++			}
++		}
++		c := r.a.Counts()
++		if c.Added[types.FrameVote] != 6 || c.Changed[types.FrameProposal] != 3 || c.Changed[types.FrameVote] != 3 {
++			t.Errorf("seed %d: counts %+v", seed, c)
++		}
++	}
++}
++
++func voteBytes(t *testing.T, d decoded) []byte {
++	body, err := d.vote.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	f, _ := types.EncodeFrame(types.FrameVote, body)
++	return f
++}
++
++func bitDiff(a, b []byte) int {
++	if len(a) != len(b) {
++		return -1
++	}
++	n := 0
++	for i := range a {
++		for x := a[i] ^ b[i]; x != 0; x &= x - 1 {
++			n++
++		}
++	}
++	return n
++}
++
++func TestSyncServer(t *testing.T) {
++	for kind, name := range map[SyncKind]string{SyncMixedRound: "mixed", SyncBodyMismatch: "mismatch", SyncNoAnswer: "none"} {
++		t.Run(name, func(t *testing.T) {
++			r := newRig(t, 4, func(c *Config) { c.Behaviors = SyncServer; c.SyncKind = kind })
++			b := r.block(1, 1)
++			r.a.Reply(7, r.responseFrame(b))
++			r.a.Reply(7, r.notFoundFrame())
++			r.a.Broadcast(r.proposalFrame(1, 0, b)) // consensus frames are not changed
++			if kind == SyncNoAnswer {
++				if len(r.net.calls) != 1 || r.net.calls[0].kind != "broadcast" || r.a.Counts().Dropped[types.FrameBlockResponse] != 2 {
++					t.Errorf("calls %v, counts %+v", dump(r.net.calls), r.a.Counts())
++				}
++				return
++			}
++			if len(r.net.calls) != 3 || r.net.calls[0].kind != "reply" || r.net.calls[0].conn != 7 || !bytes.Equal(r.net.calls[1].frame, r.notFoundFrame()) {
++				t.Fatalf("calls %v", dump(r.net.calls))
++			}
++			if !bytes.Equal(r.net.calls[2].frame, r.proposalFrame(1, 0, b)) {
++				t.Errorf("the proposal changed")
++			}
++			_, body, _ := types.DecodeFrame(r.net.calls[0].frame)
++			m, err := types.DecodeBlockResponse(body)
++			if err != nil || !m.Found {
++				t.Fatalf("answer: %v", err)
++			}
++			if m.Block.Hash() != b.Hash() || m.Commit.BlockHash != b.Hash() {
++				t.Errorf("the block hash changed")
++			}
++			if c := r.a.Counts(); c.Forged != 1 || c.Answered != 2 {
++				t.Errorf("counts %+v", c)
++			}
++			switch kind {
++			case SyncMixedRound:
++				if len(m.Commit.Sigs) != r.vs.Quorum() || chain.VerifyCommit(r.vs, testChain, 1, b.Hash(), m.Commit) {
++					t.Fatalf("%d entries; the certificate must fail VerifyCommit", len(m.Commit.Sigs))
++				}
++				rounds := map[types.Round]int{}
++				for _, s := range m.Commit.Sigs {
++					for _, round := range []types.Round{0, 1} {
++						sb, _ := types.Vote{Kind: types.KindPrecommit, Height: 1, Round: round, Value: types.ValueOf(b.Hash()), Validator: s.Validator}.SignBytes(testChain)
++						if types.VerifySig(r.vs.Keys[s.Validator], sb, s.Sig) {
++							rounds[round]++
++							if (s.Validator == self) != (round != m.Commit.Round) {
++								t.Errorf("entry %d is for round %d", s.Validator, round)
++							}
++						}
++					}
++				}
++				if rounds[m.Commit.Round] != 2 || rounds[m.Commit.Round+1] != 1 {
++					t.Errorf("entries by round %v, want 2 honest in round %d and 1 of b in another round", rounds, m.Commit.Round)
++				}
++			case SyncBodyMismatch:
++				if !chain.VerifyCommit(r.vs, testChain, 1, b.Hash(), m.Commit) {
++					t.Errorf("the certificate must be the stored one")
++				}
++				if m.Block.Header.TxsHash == types.TxsHash(m.Block.Txs) {
++					t.Errorf("the body must not match TxsHash")
++				}
++			}
++		})
++	}
++}
++
++func TestFarFuture(t *testing.T) {
++	r := newRig(t, 6, func(c *Config) {})
++	r.a.SendFarFuture(7)
++	if len(r.net.calls) != 3 {
++		t.Fatalf("%d calls, want one for each peer", len(r.net.calls))
++	}
++	for i, c := range r.net.calls {
++		d := decode(t, c)
++		v := d.vote.Vote
++		if c.kind != "send" || c.to != types.ValidatorIndex(i) || v.Vote.Height != 7+FarFutureOffset || v.Vote.Kind != types.KindPrevote || !v.Verify(testChain, r.vs) {
++			t.Errorf("call %d: %v %+v", i, c.kind, v.Vote)
++		}
++	}
++	if r.a.Counts().Added[types.FrameVote] != 3 {
++		t.Errorf("counts %+v", r.a.Counts())
++	}
++}
++
++func TestConflictingPrevotes(t *testing.T) {
++	r := newRig(t, 6, func(c *Config) {})
++	r.a.SendConflictingPrevotes(2, 9, 1)
++	if len(r.net.calls) != 2 {
++		t.Fatalf("%d calls", len(r.net.calls))
++	}
++	var hs []types.Hash
++	for _, c := range r.net.calls {
++		v := decode(t, c).vote.Vote
++		if c.to != 2 || v.Vote.Height != 9 || v.Vote.Round != 1 || !v.Verify(testChain, r.vs) {
++			t.Errorf("bad call %v", c)
++		}
++		hs = append(hs, v.Vote.Value.Hash)
++	}
++	if hs[0] == hs[1] {
++		t.Errorf("the two prevotes name the same block")
++	}
++}
++
++func TestInvalidProposal(t *testing.T) {
++	kinds := map[string]bool{}
++	for seed := uint64(1); seed <= 12; seed++ {
++		r := newRig(t, seed, func(c *Config) { c.Behaviors = InvalidProposal })
++		b := r.block(1, 1)
++		r.a.Broadcast(r.proposalFrame(1, 0, b))
++		alts := r.a.Alterations()
++		if len(alts) != 1 {
++			t.Fatalf("alterations %+v", alts)
++		}
++		kinds[alts[0].Kind] = true
++		for _, p := range []types.ValidatorIndex{0, 1, 2} {
++			ps := sentTo(t, r.net.calls, p, types.FrameProposal)
++			if len(ps) != 1 {
++				t.Fatalf("peer %d: %d proposals", p, len(ps))
++			}
++			m := ps[0].prop
++			// It passes ingress step 2 and the header binding.
++			if !m.Proposal.Verify(testChain, r.vs) || m.Block.Hash() != m.Proposal.Proposal.Value || m.Block.Hash() == b.Hash() || m.Block.Header.TxsHash != types.TxsHash(m.Block.Txs) {
++				t.Errorf("seed %d: the invalid proposal does not pass ingress", seed)
++			}
++			_, err := testStateHash(m.Block)
++			switch alts[0].Kind {
++			case "state-hash":
++				if err != nil || m.Block.Header.StateHash == b.Header.StateHash {
++					t.Errorf("seed %d: StateHash is not wrong", seed)
++				}
++			case "tx":
++				if err == nil || m.Block.Header.StateHash != b.Header.StateHash {
++					t.Errorf("seed %d: the block must fail execution and keep the StateHash", seed)
++				}
++			}
++		}
++	}
++	if !kinds["state-hash"] || !kinds["tx"] {
++		t.Errorf("kinds over the seeds: %v, want both", kinds)
++	}
++}
++
++// Relayed votes of other validators and other frame types pass unchanged, as a
++// Broadcast (except under Silent).
++func TestPassThrough(t *testing.T) {
++	for name, mod := range modes() {
++		if name == "silent" {
++			continue
++		}
++		t.Run(name, func(t *testing.T) {
++			r := newRig(t, 9, mod)
++			b := r.block(1, 1)
++			rel := r.voteFrameOf(1, types.KindPrecommit, 1, 0, types.ValueOf(b.Hash()))
++			other := r.txFrame()
++			req := r.requestFrame(3)
++			r.a.Broadcast(rel)
++			r.a.Broadcast(other)
++			r.a.Send(2, req)
++			want := []call{{kind: "broadcast", frame: rel}, {kind: "broadcast", frame: other}, {kind: "send", to: 2, frame: req}}
++			if !reflect.DeepEqual(r.net.calls, want) {
++				t.Errorf("calls %v", dump(r.net.calls))
++			}
++		})
++	}
++}
++
++// Each frame of an own message goes only to the peers of A-03: never to Self.
++func TestNeverToSelf(t *testing.T) {
++	for name, mod := range modes() {
++		t.Run(name, func(t *testing.T) {
++			r := newRig(t, 12, mod)
++			r.input()
++			for _, c := range r.net.calls {
++				if c.kind == "send" && c.to == self {
++					t.Errorf("frame to self: %v", c)
++				}
++				if c.kind == "send" && int(c.to) >= nVals {
++					t.Errorf("frame to %d", c.to)
++				}
++			}
++		})
++	}
++}
+diff --git a/internal/byzantine/proposal.go b/internal/byzantine/proposal.go
+new file mode 100644
+index 0000000..8a792dd
+--- /dev/null
++++ b/internal/byzantine/proposal.go
+@@ -0,0 +1,157 @@
++package byzantine
++
++import (
++	"encoding/hex"
++	"slices"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// routeProposal handles an own proposal frame of the node (A-03: equivocating
++// proposer, invalid proposal, and the bit change of BadSignature).
++func (a *Actor) routeProposal(frame []byte, m types.ProposalMsg, to []types.ValidatorIndex) []out {
++	var outs []out
++	switch {
++	case a.has(InvalidProposal):
++		alt := a.invalidBlock(m)
++		if !alt.ok {
++			return a.finishBad(a.same(frame, to))
++		}
++		for _, p := range to {
++			outs = append(outs, out{to: p, frame: alt.frame, changed: true})
++		}
++	case a.has(EquivocatingProposer) && len(a.peers) >= 2:
++		alt := a.secondBlock(m)
++		if !alt.ok {
++			return a.finishBad(a.same(frame, to))
++		}
++		for _, p := range to {
++			for _, f := range a.proposalsFor(p, frame, alt.frame) {
++				outs = append(outs, out{to: p, frame: f, changed: !slices.Equal(f, frame)})
++			}
++		}
++	default:
++		outs = a.same(frame, to)
++	}
++	return a.finishBad(outs)
++}
++
++// finishBad applies BadSignature to the own proposal frames in outs.
++func (a *Actor) finishBad(outs []out) []out {
++	if !a.has(BadSignature) {
++		return outs
++	}
++	for i := range outs {
++		outs[i].frame = a.flipped(outs[i].frame)
++		outs[i].changed = true
++	}
++	return outs
++}
++
++// proposalsFor gives the proposal frames that peer p gets, v the frame of the
++// node and w the frame of the second block.
++func (a *Actor) proposalsFor(p types.ValidatorIndex, v, w []byte) [][]byte {
++	if a.cfg.Split == SplitToX {
++		if p == a.X() {
++			return [][]byte{v}
++		}
++		return [][]byte{w}
++	}
++	k := 1 + (len(a.perm)-1)/2 // the size of group A, the first k peers of perm
++	blockA, blockB := v, w
++	if !a.aIsV {
++		blockA, blockB = w, v
++	}
++	if i := slices.Index(a.perm, p); i >= 0 && i < k {
++		if p == a.X() {
++			return [][]byte{blockA, blockB} // X gets both blocks
++		}
++		return [][]byte{blockA}
++	}
++	return [][]byte{blockB}
++}
++
++// secondBlock is the second valid block of the equivocating proposer: the
++// original block plus one valid kv-app transaction, TxsHash and StateHash made
++// to match, re-signed (A-03).
++func (a *Actor) secondBlock(m types.ProposalMsg) altBlock {
++	p := m.Proposal.Proposal
++	return a.makeAlt("second", m, func(b *types.Block) bool {
++		if a.cfg.StateHash == nil || len(b.Txs) >= app.MaxTxsPerBlock {
++			return false
++		}
++		d := a.derive("tx", uint64(p.Height), uint64(p.Round))
++		tx, err := app.Tx{Key: []byte("byz-" + hex.EncodeToString(d[:6])), Value: d[6:14]}.Encode()
++		if err != nil {
++			return false
++		}
++		b.Txs = append(b.Txs, tx)
++		b.Header.TxsHash = types.TxsHash(b.Txs)
++		sh, err := a.cfg.StateHash(*b)
++		if err != nil {
++			return false
++		}
++		b.Header.StateHash = sh
++		return true
++	})
++}
++
++// invalidBlock is the block of an invalid proposal (A-03, T-11).
++func (a *Actor) invalidBlock(m types.ProposalMsg) altBlock {
++	p := m.Proposal.Proposal
++	kind := a.cfg.InvalidKind
++	if kind == InvalidBySeed {
++		kind = InvalidStateHash + InvalidKind(a.pick(2, "inv", uint64(p.Height), uint64(p.Round)))
++	}
++	if kind == InvalidTx {
++		return a.makeAlt("tx", m, func(b *types.Block) bool {
++			b.Txs = append(b.Txs, []byte{0xFF, 'b', 'y', 'z'}) // not in the A-01 form
++			b.Header.TxsHash = types.TxsHash(b.Txs)
++			return true
++		})
++	}
++	return a.makeAlt("state-hash", m, func(b *types.Block) bool {
++		b.Header.StateHash = types.Hash(a.derive("badstate", uint64(p.Height), uint64(p.Round)))
++		if b.Header.StateHash == m.Block.Header.StateHash {
++			b.Header.StateHash[0] ^= 1
++		}
++		return true
++	})
++}
++
++// makeAlt makes (once for each original block) the changed block of kind and
++// its re-signed proposal frame. A copy of the same proposal gets the same result.
++func (a *Actor) makeAlt(kind string, m types.ProposalMsg, mutate func(*types.Block) bool) altBlock {
++	p := m.Proposal.Proposal
++	orig := m.Block.Hash()
++	k := altKey{p.Height, p.Round, orig, kind}
++	if v, ok := a.alt[k]; ok {
++		return v
++	}
++	res := altBlock{}
++	nb := m.Block
++	nb.Txs = slices.Clone(m.Block.Txs)
++	if mutate(&nb) {
++		sp := p
++		sp.Value = nb.Hash()
++		signed, err := types.SignProposal(a.cfg.Key, a.cfg.ChainID, sp)
++		if err == nil {
++			var body []byte
++			if body, err = (types.ProposalMsg{ChainID: a.cfg.ChainID, Proposal: signed, Block: nb}).Encode(); err == nil {
++				var f []byte
++				if f, err = types.EncodeFrame(types.FrameProposal, body); err == nil {
++					res = altBlock{frame: f, hash: sp.Value, ok: true}
++				}
++			}
++		}
++	}
++	a.alt[k] = res
++	if res.ok {
++		a.log = append(a.log, Alteration{Height: p.Height, Round: p.Round, Original: orig, Hash: res.hash, Kind: kind})
++		if kind == "second" {
++			a.second[roundKey{p.Height, p.Round}] = res.hash
++		}
++	}
++	return res
++}
+diff --git a/internal/byzantine/sync.go b/internal/byzantine/sync.go
+new file mode 100644
+index 0000000..a301a6e
+--- /dev/null
++++ b/internal/byzantine/sync.go
+@@ -0,0 +1,65 @@
++package byzantine
++
++import (
++	"slices"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// forgeAnswer replaces a BlockResponse that carries a block (A-03 sync server,
++// kinds 0 and 1). Any other frame, and a response that it cannot change, give
++// ok false and go on unchanged.
++func (a *Actor) forgeAnswer(frame []byte) ([]byte, bool) {
++	typ, body, err := types.DecodeFrame(frame)
++	if err != nil || typ != types.FrameBlockResponse {
++		return nil, false
++	}
++	m, err := types.DecodeBlockResponse(body)
++	if err != nil || !m.Found {
++		return nil, false
++	}
++	switch a.cfg.SyncKind {
++	case SyncMixedRound:
++		// Two honest precommit signatures of round r from the stored commit, and a
++		// precommit of the actor for another round r' (DRV-01). The entries stay in
++		// ascending order of the validator index.
++		var sigs []types.CommitSig
++		for _, s := range m.Commit.Sigs {
++			if s.Validator != a.cfg.Self && len(sigs) < a.cfg.Validators.Quorum()-1 {
++				sigs = append(sigs, s)
++			}
++		}
++		if len(sigs) < a.cfg.Validators.Quorum()-1 {
++			return nil, false
++		}
++		other := m.Commit.Round + 1
++		if m.Commit.Round >= types.MaxRound {
++			other = m.Commit.Round - 1
++		}
++		sv, err := types.SignVote(a.cfg.Key, a.cfg.ChainID, types.Vote{Kind: types.KindPrecommit,
++			Height: m.Commit.Height, Round: other, Value: types.ValueOf(m.Commit.BlockHash), Validator: a.cfg.Self})
++		if err != nil {
++			return nil, false
++		}
++		sigs = append(sigs, types.CommitSig{Validator: a.cfg.Self, Sig: sv.Sig})
++		slices.SortFunc(sigs, func(x, y types.CommitSig) int { return int(x.Validator) - int(y.Validator) })
++		m.Commit.Sigs = sigs
++	case SyncBodyMismatch:
++		// The header, so the block hash, stays; the transaction list changes.
++		d := a.derive("synctx", uint64(m.Height))
++		tx, err := app.Tx{Key: []byte("sync-" + string(rune('a'+d[0]%26))), Value: d[1:9]}.Encode()
++		if err != nil {
++			return nil, false
++		}
++		m.Block.Txs = append(slices.Clone(m.Block.Txs), tx)
++	default:
++		return nil, false
++	}
++	nb, err := m.Encode()
++	if err != nil {
++		return nil, false
++	}
++	nf, err := types.EncodeFrame(types.FrameBlockResponse, nb)
++	return nf, err == nil
++}
+diff --git a/internal/byzantine/vote.go b/internal/byzantine/vote.go
+new file mode 100644
+index 0000000..1b5aea6
+--- /dev/null
++++ b/internal/byzantine/vote.go
+@@ -0,0 +1,162 @@
++package byzantine
++
++import (
++	"crypto/sha256"
++	"encoding/binary"
++	"slices"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// flipped returns a copy of a proposal or vote frame with one bit of the
++// signature changed (the signature is the last 64 bytes of both bodies). The bit
++// depends on the seed and the bytes of the frame, so that each copy of one
++// message gets the same change.
++func (a *Actor) flipped(frame []byte) []byte {
++	if len(frame) < 5+len(types.Signature{}) {
++		return frame
++	}
++	h := sha256.New()
++	h.Write(binary.BigEndian.AppendUint64([]byte("byz|flip"), a.seed))
++	h.Write(frame)
++	d := h.Sum(nil)
++	bit := int(binary.BigEndian.Uint16(d[:2])) % (8 * len(types.Signature{}))
++	f := slices.Clone(frame)
++	f[len(f)-len(types.Signature{})+bit/8] ^= 1 << (bit % 8)
++	return f
++}
++
++// voteFrame signs v with key of the validator that v names (the actor key; it
++// is invalid for each other index) and encodes the frame.
++func (a *Actor) voteFrame(v types.Vote) ([]byte, bool) {
++	sb, err := v.SignBytes(a.cfg.ChainID)
++	if err != nil {
++		return nil, false
++	}
++	body, err := (types.VoteMsg{ChainID: a.cfg.ChainID, Vote: types.SignedVote{Vote: v, Sig: types.Sign(a.cfg.Key, sb)}}).Encode()
++	if err != nil {
++		return nil, false
++	}
++	f, err := types.EncodeFrame(types.FrameVote, body)
++	return f, err == nil
++}
++
++// routeVote handles an own vote frame of the node (A-03: double vote, and the
++// bit change and the added frames of BadSignature).
++func (a *Actor) routeVote(frame []byte, m types.VoteMsg, to []types.ValidatorIndex) []out {
++	v := m.Vote.Vote
++	first, second := frame, frame
++	if a.has(DoubleVote) {
++		var ok bool
++		if first, second, ok = a.votePair(frame, v); !ok {
++			first, second = frame, frame
++		}
++	}
++	var extras [][]byte
++	if a.has(BadSignature) {
++		extras = a.badVotes(v)
++	}
++	var outs []out
++	add := func(p types.ValidatorIndex, f []byte) {
++		o := out{to: p, frame: f, changed: !slices.Equal(f, frame)}
++		if a.has(BadSignature) {
++			o.frame, o.changed = a.flipped(f), true
++		}
++		outs = append(outs, o)
++	}
++	for _, p := range to {
++		switch {
++		case !a.has(DoubleVote):
++			add(p, frame)
++		case a.cfg.VoteDelivery == VotesSplitToX && p == a.X():
++			add(p, first)
++		case a.cfg.VoteDelivery == VotesSplitToX:
++			add(p, second)
++		default:
++			add(p, first)
++			add(p, second)
++		}
++		for _, e := range extras {
++			outs = append(outs, out{to: p, frame: e, added: true})
++		}
++	}
++	return outs
++}
++
++// votePair is the pair of votes of one own vote (A-03): the two values are two
++// different block hashes. For a vote for block v the pair is id(v) and id(w);
++// for a nil vote it is id(w) and id(w'). In a round where the equivocating
++// proposer made a second block, w is the hash of that block.
++func (a *Actor) votePair(frame []byte, v types.Vote) (first, second []byte, ok bool) {
++	w := types.Hash(a.derive("w", uint64(v.Height), uint64(v.Round)))
++	if h, has := a.second[roundKey{v.Height, v.Round}]; has {
++		w = h
++	}
++	w2 := types.Hash(a.derive("w2", uint64(v.Height), uint64(v.Round)))
++	fv, sv := v, v
++	if v.Value.Present {
++		if v.Value.Hash == w {
++			w = w2
++		}
++		first = frame
++		sv.Value = types.ValueOf(w)
++	} else {
++		fv.Value, sv.Value = types.ValueOf(w), types.ValueOf(w2)
++		if first, ok = a.voteFrame(fv); !ok {
++			return nil, nil, false
++		}
++	}
++	second, ok = a.voteFrame(sv)
++	return first, second, ok
++}
++
++// badVotes gives the two added frames of BadSignature for one own vote: a vote
++// that claims the index of an honest validator, and a vote with an index outside
++// the set. Both have the content of the own vote and the signature of the actor
++// key, which is invalid for these indexes.
++func (a *Actor) badVotes(v types.Vote) [][]byte {
++	var fs [][]byte
++	id := []uint64{uint64(v.Height), uint64(v.Round), uint64(v.Kind)}
++	if len(a.peers) > 0 {
++		c := v
++		c.Validator = a.peers[a.pick(len(a.peers), "claim", id...)]
++		if f, ok := a.voteFrame(c); ok {
++			fs = append(fs, f)
++		}
++	}
++	if n := a.cfg.Validators.N(); n < 256 {
++		o := v
++		o.Validator = types.ValidatorIndex(n + a.pick(256-n, "outside", id...))
++		if f, ok := a.voteFrame(o); ok {
++			fs = append(fs, f)
++		}
++	}
++	return fs
++}
++
++// SendFarFuture sends to each peer one prevote of height h+FarFutureOffset,
++// round 0, signed by the actor (T-09). h is the height that the node is in. The
++// sim decides when to call it.
++func (a *Actor) SendFarFuture(h types.Height) {
++	v := types.Vote{Kind: types.KindPrevote, Height: h + FarFutureOffset, Round: 0,
++		Value: types.ValueOf(types.Hash(a.derive("far", uint64(h)))), Validator: a.cfg.Self}
++	f, ok := a.voteFrame(v)
++	if !ok {
++		return
++	}
++	for _, p := range a.peers {
++		a.emit(out{to: p, frame: f, added: true})
++	}
++}
++
++// SendConflictingPrevotes sends to peer `to` two prevotes of (h, r) for two
++// different block hashes, signed by the actor (AC-04 (c), R2-06).
++func (a *Actor) SendConflictingPrevotes(to types.ValidatorIndex, h types.Height, r types.Round) {
++	for i, tag := range []string{"pair1", "pair2"} {
++		v := types.Vote{Kind: types.KindPrevote, Height: h, Round: r,
++			Value: types.ValueOf(types.Hash(a.derive(tag, uint64(h), uint64(r), uint64(i)))), Validator: a.cfg.Self}
++		if f, ok := a.voteFrame(v); ok {
++			a.emit(out{to: to, frame: f, added: true})
++		}
++	}
++}

@@ -1,0 +1,103 @@
+diff --git a/cmd/sim/main_test.go b/cmd/sim/main_test.go
+index e9c0057..d5bb847 100644
+--- a/cmd/sim/main_test.go
++++ b/cmd/sim/main_test.go
+@@ -64,6 +64,30 @@ func TestReportPaths(t *testing.T) {
+ 	}
+ }
+ 
++// AC-01 (d) of task byzantine-nodes: a result with the failure name of the
++// expected-result check (A-02) is printed in the C8 FAIL form and exits 1 (C-01:
++// no output change, only a new value of invariant=).
++func TestReportScenarioFailure(t *testing.T) {
++	var out, errb bytes.Buffer
++	detail := "scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1"
++	code := report(&out, &errb, []sim.Result{{Seed: 7, Scenario: sim.ScenarioSF2, Failure: sim.InvScenario, Detail: detail}}, sim.ScenarioSF2)
++	got := out.String()
++	if code != 1 || errb.Len() != 0 || !strings.HasPrefix(got, "FAIL seed=7 scenario=sf2-double-vote invariant=scenario\n  "+detail+"\n") ||
++		!strings.Contains(got, "repeat: go run -buildvcs=true ./cmd/sim -seed 7 -scenario sf2-double-vote (go") || !strings.Contains(got, "commit ") {
++		t.Errorf("exit %d, out %q, err %q", code, got, errb.String())
++	}
++	// Each named scenario passes with one seed and prints the PASS line in its current form.
++	for _, name := range []string{sim.ScenarioSF3, sim.ScenarioSF5} {
++		code, out, _ := exec("-seed", "2", "-scenario", name)
++		if code != 0 || !strings.HasPrefix(out, "PASS seed=2 scenario="+name+" heights=[") {
++			t.Errorf("%s: exit %d, out %q", name, code, out)
++		}
++	}
++	if code, _, _ := exec("-seed", "2", "-scenario", "sf9-nosuch"); code != 2 {
++		t.Errorf("unknown scenario: exit %d, want 2", code)
++	}
++}
++
+ // WS-R2-03: the revision comes from the build info; "unknown" only if it has none.
+ func TestRevision(t *testing.T) {
+ 	bi := &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs", Value: "git"}, {Key: "vcs.revision", Value: "abc123"}}}
+diff --git a/internal/archtest/arch_test.go b/internal/archtest/arch_test.go
+index fe0b279..7eaf0e3 100644
+--- a/internal/archtest/arch_test.go
++++ b/internal/archtest/arch_test.go
+@@ -28,6 +28,7 @@ const modPath = "github.com/adverax/consensus"
+ var deterministic = []string{
+ 	"internal/consensus", "internal/node", "internal/app", "internal/chain",
+ 	"internal/evidence", "internal/mempool", "internal/wal", "internal/sim",
++	"internal/byzantine", // the actors run in the sim path (byzantine-nodes A-06)
+ }
+ 
+ const simRunner = "internal/sim/runner"
+@@ -339,6 +340,8 @@ func TestCheckerRules(t *testing.T) {
+ 		{"time.NewTicker", "internal/wal", `package p; import "time"; func f() { time.NewTicker(1) }`, "time.NewTicker"},
+ 		{"time.Duration is fine", "internal/consensus", `package p; import "time"; func f(d time.Duration) time.Duration { return d * time.Second }`, ""},
+ 		{"local name shadows time", "internal/consensus", `package p; import "time"; var _ time.Duration; func f() { time := struct{ Now int }{}; _ = time.Now }`, ""},
++		{"time.Now in internal/byzantine", "internal/byzantine", `package p; import "time"; func f() { _ = time.Now() }`, "time.Now"},
++		{"go statement in internal/byzantine", "internal/byzantine", `package p; func f() { go func() {}() }`, "go statement"},
+ 		{"time.Now in runner", "internal/sim/runner", `package p; import "time"; func f() { _ = time.Now() }`, ""},
+ 		{"time.Now in transport", "internal/transport", `package p; import "time"; func f() { _ = time.Now() }`, ""},
+ 		{"dot import of time", "internal/consensus", `package p; import . "time"; func f() { _ = Now() }`, "dot import"},
+diff --git a/internal/sim/runner/runner_test.go b/internal/sim/runner/runner_test.go
+index e9a807d..3aea216 100644
+--- a/internal/sim/runner/runner_test.go
++++ b/internal/sim/runner/runner_test.go
+@@ -45,6 +45,42 @@ func TestAC06_ParallelFaultRuns(t *testing.T) {
+ 	}
+ }
+ 
++// AC-01 (e) of task byzantine-nodes: Run with a named scenario and 5 seeds gives 5
++// results whose scenario is that name and whose NonHonest is the one of the
++// scenario (b = seed mod 4 for S-F1..S-F4; for S-F6, c = seed mod 4 and
++// b = (c + 1 + (seed / 4) mod 3) mod 4), and each result equals the run of that seed alone.
++func TestAC01e_NamedScenarios(t *testing.T) {
++	cases := []struct {
++		name string
++		b    func(seed uint64) int
++	}{
++		{sim.ScenarioSF2, func(seed uint64) int { return int(seed % 4) }},
++		{sim.ScenarioSF6, func(seed uint64) int { return (int(seed%4) + 1 + int(seed/4%3)) % 4 }},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			t.Parallel()
++			const first, count = 1, 5
++			results := Run(first, count, sim.Config{Scenario: c.name, TargetHeight: 10})
++			if len(results) != count {
++				t.Fatalf("%d results", len(results))
++			}
++			for i, r := range results {
++				seed := uint64(first + i)
++				if r.Seed != seed || r.Scenario != c.name || r.Failure != "" {
++					t.Errorf("seed %d: result seed %d scenario %q failure %q (%s)", seed, r.Seed, r.Scenario, r.Failure, r.Detail)
++				}
++				if len(r.NonHonest) != 1 || r.NonHonest[0] != c.b(seed) {
++					t.Errorf("seed %d: NonHonest %v, want [%d]", seed, r.NonHonest, c.b(seed))
++				}
++				if single := sim.Run(sim.Config{Seed: seed, Scenario: c.name, TargetHeight: 10}); !reflect.DeepEqual(single, r) {
++					t.Errorf("seed %d: parallel and single runs differ", seed)
++				}
++			}
++		})
++	}
++}
++
+ func b2i(b bool) int {
+ 	if b {
+ 		return 1
