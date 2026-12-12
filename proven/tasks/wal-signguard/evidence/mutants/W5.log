@@ -1,0 +1,5 @@
+--- FAIL: TestWS_AC06_g_LeftoverTempsOfThreeHeights (0.01s)
+    ws_restart_test.go:312: temps left: [wal/1.wal.tmp wal/3.wal.tmp blocks/2.blk.tmp blocks/3.blk.tmp]
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.229s
+FAIL

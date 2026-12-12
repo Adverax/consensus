@@ -1,0 +1,12 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..86298e4 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -134,6 +134,7 @@ func (n *Node) resign(i wal.Intent) error {
+ 	if fresh {
+ 		return errors.New("a loaded intent is not in the guard")
+ 	}
++	_ = n.d.WAL.Persist(i)
+ 	sig := n.d.Signer.Sign(i.SignBytes)
+ 	body, _ := types.DecodeSignBytes(i.SignBytes) // checked by A-07
+ 	if body.Proposal != nil {

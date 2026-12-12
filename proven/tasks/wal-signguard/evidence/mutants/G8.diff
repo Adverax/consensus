@@ -1,0 +1,13 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..f3879da 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -140,7 +140,7 @@ func (n *Node) resign(i wal.Intent) error {
+ 		sp := types.SignedProposal{Proposal: *body.Proposal, Sig: sig}
+ 		n.q = append(n.q, consensus.ProposalIn{Proposal: sp, Block: *i.ProposalBlock})
+ 		if frame := n.encode(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: *i.ProposalBlock}); frame != nil {
+-			n.keepOwn(ownProposal{round: body.Proposal.Round, frame: frame})
++			_ = frame
+ 		}
+ 		return nil
+ 	}

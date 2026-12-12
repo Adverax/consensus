@@ -1,0 +1,38 @@
+diff --git a/internal/wal/atomic.go b/internal/wal/atomic.go
+index 8a14bc1..ca0e482 100644
+--- a/internal/wal/atomic.go
++++ b/internal/wal/atomic.go
+@@ -15,8 +15,10 @@ import (
+ // neither a canonical name (A-08) nor a *.tmp file.
+ var ErrBadName = errors.New("wal: entry with a name that is not canonical")
+ 
++var _ = fs.ErrNotExist
++
+ const (
+-	walDir    = "wal"
++	walDir   = "wal"
+ 	blocksDir = "blocks"
+ 	walExt    = ".wal"
+ 	blockExt  = ".blk"
+@@ -28,10 +30,7 @@ const (
+ // and the handles stay as they are: the caller stops the node.
+ func writeAtomic(d Disk, dir, name string, content []byte) error {
+ 	tmp := name + tmpExt
+-	if err := d.Remove(dir, tmp); err != nil && !errors.Is(err, fs.ErrNotExist) { // step 1
+-		return err
+-	}
+-	f, err := d.CreateExcl(dir, tmp) // step 2
++	f, err := d.OpenWrite(dir, tmp, true) // step 2
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -110,6 +109,9 @@ func listHeights(d Disk, dir, ext string) ([]types.Height, error) {
+ 
+ // cleanTemps removes each *.tmp entry of dir.
+ func cleanTemps(d Disk, dir string) error {
++	if dir != "" {
++		return nil
++	}
+ 	names, err := d.ReadDir(dir)
+ 	if err != nil {
+ 		return err

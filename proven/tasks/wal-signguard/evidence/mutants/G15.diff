@@ -1,0 +1,17 @@
+diff --git a/internal/sim/sim.go b/internal/sim/sim.go
+index 7990fab..b727b78 100644
+--- a/internal/sim/sim.go
++++ b/internal/sim/sim.go
+@@ -325,8 +325,10 @@ func (s *sim) observe(o Observation) {
+ // (R-06). It reads nothing from the disk; Start does.
+ func (s *sim) build(i int) *node.Node {
+ 	s.apps[i] = app.NewKV()
+-	s.wals[i] = wal.NewFileWAL(s.disks[i])
+-	s.stores[i] = wal.NewFileBlocks(s.disks[i], s.gen)
++	if s.wals[i] == nil {
++		s.wals[i] = wal.NewFileWAL(s.disks[i])
++		s.stores[i] = wal.NewFileBlocks(s.disks[i], s.gen)
++	}
+ 	n := s.newNode(i)
+ 	if s.onBuild != nil {
+ 		s.onBuild(i, n, s.wals[i], s.stores[i])

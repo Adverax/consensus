@@ -1,0 +1,12 @@
+--- FAIL: TestWS_AC23_NoStoreReadBeforeRestartStep1 (0.07s)
+    ws_test.go:460: Status() before node.Start: height 0, hash ; want 0 and the genesis hash 31b4023fdf87e0616542d4f7101d779e2044c5fec68cc03a42f0072e9436143e
+    ws_test.go:460: GET /status before node.Start: height 0, hash ; want 0 and the genesis hash 31b4023fdf87e0616542d4f7101d779e2044c5fec68cc03a42f0072e9436143e
+    ws_test.go:476: call log has syncs -1 -1 and first read 1: [ReadDir blocks ReadFile blocks/1.blk ReadFile blocks/2.blk]
+--- FAIL: TestWS_AC23_NewReadsNothing (0.06s)
+    ws_test.go:506: New made the call "ReadDir blocks"
+    ws_test.go:506: New made the call "ReadFile blocks/1.blk"
+    ws_test.go:506: New made the call "ReadFile blocks/2.blk"
+    ws_test.go:511: status after New: {ValidatorIndex:0 Height:2 LastBlockHash:2a1a6eccd87ed6480c41ef899b18711795f00f6f6adbc3b6cc3f4e330fa90889 StateHash:c65a42757e673b7443a470c5401472dab79d01b825a74afbcda570bc9d5642f9}
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	0.425s
+FAIL

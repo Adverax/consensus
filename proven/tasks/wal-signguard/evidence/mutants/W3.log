@@ -1,0 +1,25 @@
+--- FAIL: TestWS_AC03_PersistSecondIntent (0.00s)
+    crash_test.go:158: boundary 3, PC, plan map[], torn {Form:0 K:0}: segment holds other content (0 bytes)
+    crash_test.go:158: boundary 4, PL, plan map[], torn {Form:0 K:0}: segment holds other content (1100 bytes)
+    crash_test.go:175: 10 boundaries, 10 PC states, 10 PL states
+    crash_test.go:177: enumeration is too small: prev true next true pc 10 pl 10 boundaries 10
+--- FAIL: TestWS_AC03_PersistFirstIntentNewSegment (0.00s)
+    crash_test.go:213: boundary 3, PC, plan map[], torn {Form:0 K:0}: segment holds other content (0 bytes)
+    crash_test.go:216: boundary 3, PC, plan map[], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: segment of 0 bytes
+    crash_test.go:213: boundary 3, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (0 bytes)
+    crash_test.go:216: boundary 3, PL, plan map[wal:[0]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: segment of 0 bytes
+    crash_test.go:213: boundary 4, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:216: boundary 4, PL, plan map[wal:[0]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:219: 10 boundaries, 10 PC states, 15 PL states
+--- FAIL: TestWS_AC03_PersistWithLeftoverTemp (0.00s)
+    crash_test.go:240: boundary 3, PC, plan map[], torn {Form:0 K:0}: segment holds other content (0 bytes)
+    crash_test.go:240: boundary 4, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (1100 bytes)
+    crash_test.go:240: boundary 4, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (1100 bytes)
+--- FAIL: TestWS_AC03_Append (0.00s)
+    crash_test.go:262: boundary 4, PC, plan map[], torn {Form:0 K:0}: Height: 2.blk: wal: damaged file: block file of 0 bytes
+    crash_test.go:262: boundary 4, PL, plan map[blocks:[0]], torn {Form:0 K:0}: Height: 2.blk: wal: damaged file: block file of 0 bytes
+    crash_test.go:262: boundary 5, PL, plan map[blocks:[0]], torn {Form:0 K:0}: Height: 2.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:290: 11 boundaries, 11 PC states, 16 PL states
+FAIL
+FAIL	github.com/adverax/consensus/internal/wal	0.217s
+FAIL

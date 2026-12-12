@@ -37,6 +37,147 @@
       "duration_ms": 2080,
       "recorder": "proven-check",
       "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "REG.static",
+      "kind": "full-regression",
+      "step": "static",
+      "command": "make check",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.static.log",
+      "at": "2026-12-12T07:51:38.834Z",
+      "duration_ms": 1003,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "REG.vuln",
+      "kind": "full-regression",
+      "step": "vuln",
+      "command": "make vuln",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.vuln.log",
+      "at": "2026-12-12T07:51:41.515Z",
+      "duration_ms": 1907,
+      "recorder": "proven-check",
+      "log_sha256": "8ab522a426c2484da7a6e5d139353b2b5e1d0945647a8ce0615f77d17d3d1614"
+    },
+    {
+      "id": "REG.secrets",
+      "kind": "full-regression",
+      "step": "secrets",
+      "command": "make secrets",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.secrets.log",
+      "at": "2026-12-12T07:51:45.009Z",
+      "duration_ms": 2777,
+      "recorder": "proven-check",
+      "log_sha256": "31adb40878db561078f2e37140767793bb49d5356701be695e16e9a71378b961"
+    },
+    {
+      "id": "REG.test-race",
+      "kind": "full-regression",
+      "step": "test-race",
+      "command": "go test -race ./...",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.test-race.log",
+      "at": "2026-12-12T07:51:50.450Z",
+      "duration_ms": 247768,
+      "recorder": "proven-check",
+      "log_sha256": "320f5429933e89ffa40cd783fbd8cc5c07c0145228802a7db767564b13438e6f"
+    },
+    {
+      "id": "REG.test-linux",
+      "kind": "full-regression",
+      "step": "test-linux",
+      "command": "make test-linux",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.test-linux.log",
+      "at": "2026-12-12T07:55:59.809Z",
+      "duration_ms": 268963,
+      "recorder": "proven-check",
+      "log_sha256": "27d1c4ecbe9aaea0662efd1cc1fe59cfdefe00d5326405e5eaa85a68b5e3d7f9"
+    },
+    {
+      "id": "REG.sim-full",
+      "kind": "full-regression",
+      "step": "sim-full",
+      "command": "make sim-full",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.sim-full.log",
+      "at": "2026-12-12T08:00:30.406Z",
+      "duration_ms": 3458,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "REG.fuzz",
+      "kind": "full-regression",
+      "step": "fuzz",
+      "command": "make fuzz FUZZTIME=30s",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.fuzz.log",
+      "at": "2026-12-12T08:00:35.552Z",
+      "duration_ms": 529224,
+      "recorder": "proven-check",
+      "log_sha256": "e3f5120dc0a24bb7d3f1294a0fef817327b3c487817f104d3171268d3aefe7f2"
+    },
+    {
+      "id": "REG.demo-smoke",
+      "kind": "full-regression",
+      "step": "demo-smoke",
+      "command": "make demo-smoke",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.demo-smoke.log",
+      "at": "2026-12-12T08:09:26.678Z",
+      "duration_ms": 19146,
+      "recorder": "proven-check",
+      "log_sha256": "30e015fdd47ab15c1595751dc504a1f222d0052d1e7799943036b61d4c77cfb8"
+    },
+    {
+      "id": "REG.compose-smoke",
+      "kind": "full-regression",
+      "step": "compose-smoke",
+      "command": "make compose-smoke",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/REG.compose-smoke.log",
+      "at": "2026-12-12T08:09:47.640Z",
+      "duration_ms": 7893,
+      "recorder": "proven-check",
+      "log_sha256": "a1f9c1f5859a08e9c1b0713a00119edaefdd394ce0994d588b3d639cc98023cd"
+    },
+    {
+      "id": "AC18-fscheck",
+      "kind": "check",
+      "command": "make fscheck",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/AC18-fscheck.log",
+      "at": "2026-12-12T08:09:57.207Z",
+      "duration_ms": 1513,
+      "recorder": "proven-check",
+      "log_sha256": "90d0d870fafae8e9608a432ddaab7ddcc88112537ef61e6ac575c377054db12a"
+    },
+    {
+      "id": "AC16-sim-quick",
+      "kind": "check",
+      "command": "go run -race ./cmd/sim -mode quick -base 1",
+      "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/AC16-sim-quick.log",
+      "at": "2026-12-12T08:10:00.745Z",
+      "duration_ms": 3505,
+      "recorder": "proven-check",
+      "log_sha256": "7fc0c973f696e6d8eb8fda098fdb27c6a8e379cf2839cd19aea5025ca966c628"
     }
   ],
   "base": {
@@ -45,5 +186,9 @@
   "contract": {
     "revision": 5,
     "approval": "mandate r10, issue rule, contract review round 4"
+  },
+  "candidate": {
+    "commit": "a090e2456958c48a5ccc27e066ed0db165e20706",
+    "tree": "462fa8fc2ebb7027c7dbdaebc8ae27c473da5ec7"
   }
 }

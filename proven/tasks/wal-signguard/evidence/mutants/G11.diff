@@ -1,0 +1,13 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..d5a4eb0 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -71,7 +71,7 @@ func (n *Node) Start() error {
+ 			return n.refuseStart("restart step 3", fmt.Errorf("segment %d is above B+1 = %d", s, b+1))
+ 		}
+ 	}
+-	if err := n.d.WAL.DropBelow(b + 1); err != nil {
++	if err := n.d.WAL.DropBelow(b + 2); err != nil {
+ 		n.d.Log.Warn("drop below failed", "event", "wal_drop_below_failed", "node", n.cfg.Self, "height", b+1, "err", err)
+ 	}
+ 	// Step 4: segment B+1. Damage refuses the start (no truncation).

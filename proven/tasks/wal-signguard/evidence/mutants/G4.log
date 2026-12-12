@@ -1,0 +1,9 @@
+--- FAIL: TestWS_AC05_g_ProcessCrashAfterBlockRenameRestartThenPowerLoss (0.14s)
+    ws_guard_test.go:561: boundary 15, PC, plan map[], torn {Form:0 K:0} before the first h+1 Persist boundary 15, PL, plan map[blocks:[] wal:[0]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:561: boundary 15, PC, plan map[], torn {Form:0 K:0} before the first h+1 Persist boundary 15, PL, plan map[blocks:[] wal:[0]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 3)
+    ws_guard_test.go:561: boundary 15, PC, plan map[], torn {Form:0 K:0} before the first h+1 Persist boundary 15, PL, plan map[blocks:[0] wal:[0]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:561: boundary 15, PC, plan map[], torn {Form:0 K:0} before the first h+1 Persist boundary 15, PL, plan map[blocks:[0] wal:[0]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 3)
+    ws_guard_test.go:561: boundary 15, PC, plan map[], torn {Form:0 K:0} after the first h+1 Persist boundary 15, PL, plan map[blocks:[]], torn {Form:0 K:0}: the start failed: node: stopped: restart step 3: segment 2 is above B+1 = 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.351s
+FAIL

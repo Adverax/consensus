@@ -1,0 +1,12 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 155d42e..0788ccd 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -615,6 +615,7 @@ func (n *Node) commit(d consensus.Decide) {
+ 	if d.H != n.Height()+1 { // step 1: H <= Height() is ignored
+ 		return
+ 	}
++	_ = n.d.WAL.DropBelow(d.H + 1)
+ 	if err := n.d.Store.Append(d.Block, d.Commit); err != nil { // step 2
+ 		n.fail("block store append", err)
+ 		return

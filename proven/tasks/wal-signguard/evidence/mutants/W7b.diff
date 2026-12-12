@@ -1,0 +1,59 @@
+diff --git a/internal/wal/codec.go b/internal/wal/codec.go
+index ea44176..562b23e 100644
+--- a/internal/wal/codec.go
++++ b/internal/wal/codec.go
+@@ -347,40 +347,32 @@ func decodeSegment(data []byte) (types.Height, []Intent, consensus.Snapshot, err
+ 	if len(data) < headerLen+trailerLen {
+ 		return fail(corrupt("segment of %d bytes", len(data)))
+ 	}
+-	body := data[:len(data)-trailerLen]
+-	count := binary.BigEndian.Uint32(data[len(data)-8:])
+-	if crc(body) != binary.BigEndian.Uint32(data[len(data)-4:]) {
+-		return fail(corrupt("bad trailer CRC"))
+-	}
+-	r := &rd{b: body}
++	r := &rd{b: data}
+ 	h := readHeader(r, segMagic)
+ 	if r.err != nil {
+ 		return fail(r.err)
+ 	}
+-	if count == 0 {
+-		return fail(corrupt("trailer count is 0"))
+-	}
+-	// Each intent record needs its head and the minimum payload.
+-	if uint64(count) > uint64(len(r.b))/(recordHeadLen+minIntentLen) {
+-		return fail(corrupt("trailer count %d does not fit in the file", count))
+-	}
+-	intents := make([]Intent, 0, count)
+-	for k := uint32(0); k < count; k++ {
+-		p := r.readRecord(minIntentLen, "intent record")
++	var recs [][]byte
++	for len(r.b) >= recordHeadLen {
++		p := r.readRecord(0, "record")
+ 		if r.err != nil {
+-			return fail(r.err)
++			r.err = nil
++			break
+ 		}
++		recs = append(recs, p)
++	}
++	if len(recs) < 2 {
++		return fail(corrupt("no records"))
++	}
++	intents := make([]Intent, 0, len(recs))
++	for _, p := range recs[:len(recs)-1] {
+ 		i, err := decodeIntentPayload(h, p)
+ 		if err != nil {
+ 			return fail(err)
+ 		}
+ 		intents = append(intents, i)
+ 	}
+-	sp := r.readRecord(0, "Snap record")
+-	r.end("the Snap record (trailer count differs from the number of records)")
+-	if r.err != nil {
+-		return fail(r.err)
+-	}
++	sp := recs[len(recs)-1]
+ 	snap, err := decodeSnapPayload(sp)
+ 	if err != nil {
+ 		return fail(err)

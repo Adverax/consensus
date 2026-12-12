@@ -1,0 +1,8 @@
+--- FAIL: TestWS_AC04_d_StepZeroHeightChecks (0.00s)
+    ws_guard_test.go:144: H != Height()+1: 10 disk operations after a refusal: [{Op:8 Path:wal/2.wal To: Failed:true} {Op:7 Path:wal/2.wal.tmp To: Failed:true} {Op:1 Path:wal/2.wal.tmp To: Failed:false} {Op:3 Path:wal/2.wal.tmp To: Failed:false} {Op:4 Path:wal/2.wal.tmp To: Failed:false} {Op:5 Path:wal/2.wal.tmp To: Failed:false} {Op:6 Path:wal/2.wal.tmp To:wal/2.wal Failed:false} {Op:10 Path:wal To: Failed:false} {Op:11 Path:wal To: Failed:false} {Op:12 Path:wal To: Failed:false}]
+    ws_guard_test.go:144: H != Height()+1: Sign called
+    ws_guard_test.go:144: H != Height()+1: frame sent
+    ws_guard_test.go:144: H != Height()+1: 0 new Error lines, want 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.279s
+FAIL

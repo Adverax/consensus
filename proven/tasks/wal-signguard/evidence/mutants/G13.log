@@ -1,0 +1,28 @@
+--- FAIL: TestWS_AC07_e_IntentBreaksAnA07Rule (0.01s)
+    --- FAIL: TestWS_AC07_e_IntentBreaksAnA07Rule/sign_bytes_do_not_decode (0.00s)
+        ws_restart_test.go:617: error lines [{level:8 msg:intent refused attrs:map[event:intent_refused height:1 node:1 reason:step 0: sign bytes]} {level:8 msg:start refused attrs:map[err:0xc000110a30 event:start_refused node:1 reason:restart step 6]}], want one with a reason
+    --- FAIL: TestWS_AC07_e_IntentBreaksAnA07Rule/proposal_with_hasBlock_=_0 (0.00s)
+panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+[signal SIGSEGV: segmentation violation code=0x2 addr=0x0 pc=0x1045c0e60]
+
+goroutine 25 [running]:
+testing.tRunner.func1.2({0x1048d8d78, 0x104927bf0})
+	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2125 +0x2b8
+testing.tRunner.func1()
+	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2128 +0x438
+panic({0x1048d8d78?, 0x104927bf0?})
+	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/runtime/panic.go:859 +0x120
+github.com/adverax/consensus/internal/node.(*Node).resign(0xc00015c600, {0x1, {0xc0002a6190, 0x4e, 0x50}, 0x0, {0x1, 0x0, 0x1, 0xffffffff, ...}})
+	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/restart.go:141 +0x270
+github.com/adverax/consensus/internal/node.(*Node).Start(0xc00015c600)
+	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/restart.go:113 +0x1220
+github.com/adverax/consensus/internal/node_test.refusesStart(0xc00016e6c8, {0x1049055a0, 0xc000116460}, 0x1)
+	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/ws_restart_test.go:462 +0xa8
+github.com/adverax/consensus/internal/node_test.TestWS_AC07_e_IntentBreaksAnA07Rule.func4(0xc00016e6c8)
+	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/ws_restart_test.go:617 +0x70
+testing.tRunner(0xc00016e6c8, 0xc000129800)
+	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2195 +0x168
+created by testing.(*T).Run in goroutine 22
+	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2260 +0x7c0
+FAIL	github.com/adverax/consensus/internal/node	0.239s
+FAIL

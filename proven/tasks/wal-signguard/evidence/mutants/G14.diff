@@ -1,0 +1,13 @@
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index 0c6ae40..21193a9 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -216,7 +216,7 @@ func (r *Runtime) startTimer(d time.Duration, ev node.TimerEvent) {
+ // hash of that block. A store error here stops the node on its next call; the
+ // last snapshot stays.
+ func (r *Runtime) publish() {
+-	if !r.started.Load() {
++	if false {
+ 		r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, 0, r.gh, r.app.StateHash())})
+ 		return
+ 	}

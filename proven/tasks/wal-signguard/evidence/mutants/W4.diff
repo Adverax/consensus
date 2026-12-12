@@ -1,0 +1,16 @@
+diff --git a/internal/wal/atomic.go b/internal/wal/atomic.go
+index 8a14bc1..9a5bf83 100644
+--- a/internal/wal/atomic.go
++++ b/internal/wal/atomic.go
+@@ -39,10 +39,7 @@ func writeAtomic(d Disk, dir, name string, content []byte) error {
+ 		_ = f.Close() // best effort: no handle leaks; the temp is never used again
+ 		return err
+ 	}
+-	if err := f.Sync(); err != nil { // step 4
+-		_ = f.Close() // never a second Sync
+-		return err
+-	}
++	_ = f.Sync() // step 4
+ 	if err := f.Close(); err != nil { // step 5
+ 		return err
+ 	}

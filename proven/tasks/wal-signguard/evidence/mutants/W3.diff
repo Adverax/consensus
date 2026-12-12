@@ -1,0 +1,23 @@
+diff --git a/internal/wal/atomic.go b/internal/wal/atomic.go
+index 8a14bc1..0846cd5 100644
+--- a/internal/wal/atomic.go
++++ b/internal/wal/atomic.go
+@@ -31,7 +31,7 @@ func writeAtomic(d Disk, dir, name string, content []byte) error {
+ 	if err := d.Remove(dir, tmp); err != nil && !errors.Is(err, fs.ErrNotExist) { // step 1
+ 		return err
+ 	}
+-	f, err := d.CreateExcl(dir, tmp) // step 2
++	f, err := d.OpenWrite(dir, name, true) // step 2
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -46,9 +46,6 @@ func writeAtomic(d Disk, dir, name string, content []byte) error {
+ 	if err := f.Close(); err != nil { // step 5
+ 		return err
+ 	}
+-	if err := d.Rename(dir, tmp, name); err != nil { // step 6
+-		return err
+-	}
+ 	return syncDir(d, dir) // step 7
+ }
+ 

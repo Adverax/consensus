@@ -1,0 +1,14 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..16e482b 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -85,9 +85,6 @@ func (n *Node) Start() error {
+ 		if snap.H != b+1 {
+ 			return n.refuseStart("restart step 4", fmt.Errorf("segment snapshot height %d, want %d", snap.H, b+1))
+ 		}
+-		if rule := consensus.CheckSnapshot(&snap); rule != "" { // A-03
+-			return n.refuseStart("restart step 4: snapshot", fmt.Errorf("%s", rule))
+-		}
+ 		if err := n.checkIntents(in, snap, b+1); err != nil { // A-07
+ 			return n.refuseStart("restart step 4: intent", err)
+ 		}

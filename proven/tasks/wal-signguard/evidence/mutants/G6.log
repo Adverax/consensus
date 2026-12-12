@@ -1,0 +1,5 @@
+--- FAIL: TestWS_AC06_h_TwoSendsOfOneHandleThenCrashBetweenPersists (0.01s)
+    ws_restart_test.go:340: Start: node: stopped: restart step 4: intent: snapshot (R 0, step 3) is below the last intent (R 0, step 2)
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.229s
+FAIL

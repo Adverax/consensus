@@ -1,0 +1,13 @@
+--- FAIL: TestWS_AC05_e_ProcessCrashRestartResignsThenPowerLoss (0.20s)
+    ws_guard_test.go:481: boundary 15, PC, plan map[], torn {Form:0 K:0} then boundary 15, PL, plan map[wal:[]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:481: boundary 15, PC, plan map[], torn {Form:0 K:0} then boundary 15, PL, plan map[wal:[]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 2)
+    ws_guard_test.go:481: boundary 15, PC, plan map[], torn {Form:0 K:0} then boundary 15, PL, plan map[wal:[0]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:481: boundary 15, PC, plan map[], torn {Form:0 K:0} then boundary 15, PL, plan map[wal:[0]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 2)
+    ws_guard_test.go:481: boundary 16, PC, plan map[], torn {Form:0 K:0} then boundary 16, PL, plan map[wal:[]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:481: boundary 16, PC, plan map[], torn {Form:0 K:0} then boundary 16, PL, plan map[wal:[]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 2)
+    ws_guard_test.go:481: boundary 16, PC, plan map[], torn {Form:0 K:0} then boundary 16, PL, plan map[wal:[0]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:481: boundary 16, PC, plan map[], torn {Form:0 K:0} then boundary 16, PL, plan map[wal:[0]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 2)
+    ws_guard_test.go:484: 19 process crashes, 43 later power losses
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.434s
+FAIL
