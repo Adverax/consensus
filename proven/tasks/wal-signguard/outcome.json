@@ -7,5 +7,5 @@
   "candidate": null,
   "owner_queue": [],
   "ratification": ["RAT-89", "RAT-90", "RAT-91", "RAT-92", "RAT-93", "RAT-94", "RAT-95", "RAT-96", "RAT-97", "RAT-98"],
-  "reason": "The contract for the write-ahead log and the sign guard is written and passed an independent review in round 4, so the delivery can start."
+  "reason": "The contract for the write-ahead log and the sign guard passed an independent review in round 4 and is now on the main branch, so the delivery can start."
 }

@@ -2,8 +2,8 @@
 
 Status: ready
 Previous status: planned (plan; M4 after sim-faults and chain-commit)
-Last updated: 2026-12-12 (factory issue session, `/proven:elicit wal-signguard --factory`)
-Branch: `factory/wal-signguard` from `main` e9faf55 (code = retransmission merge b5b0431). The delivery session continues on this branch.
+Last updated: 2026-12-12 (second factory issue session, `/proven:elicit wal-signguard --factory`: records merged into `main` db4a755)
+Branch: `factory/wal-signguard` from `main` e9faf55 (code = retransmission merge b5b0431). The delivery session continues on this branch. The issue records are also on `main` (merge db4a755); `main` after e9faf55 has only `proven/` records (code unchanged).
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
 Model confirmation: this session `pending (driver)` (coordinator; 4 × proven:reviewer, Opus, contract review rounds 1–4).
@@ -30,4 +30,5 @@ Base commit for delivery: e9faf55
 Next: `/proven:deliver wal-signguard --factory` (the driver).
 
 ## Change history
+- 2026-12-12 — second issue session: the first session committed the records only on `factory/wal-signguard` (427cb2f), so the driver found no run outcome on `main` (report 2026-12-12T00-13-17). The goal r5 contract was not issued again: it is approved under the mandate, and the code base is the same (`main` e9abb36 adds only `proven/factory/` records). Records merged into `main` (db4a755); `proven-check project` PASS; run outcome written again. No change of the contract, the registers or the status.
 - 2026-12-12 — issue session: goal r1 draft; review round 1 FAIL; r2; round 2 FAIL; r3; round 3 FAIL; r4; round 4 PASS; r5 `ready` under the mandate. Registers: RAT-89..RAT-98, Q-105, Q-106, requirement rows, RISK-30, RISK-31 and history; plan row `ready` and carried checks.
