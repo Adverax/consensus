@@ -1,0 +1,1 @@
+PASS seed=42 scenario=sf6-crash-restart heights=[100 100 100 100] events=3388 digest=45eb1afe902ab016ca2364697992a964c8d1589e6dc0c852564b70466c00548d
