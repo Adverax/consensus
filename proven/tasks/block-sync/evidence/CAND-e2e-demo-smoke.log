@@ -1,22 +1,22 @@
 go test -tags e2e -count=1 -timeout 10m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$' ./e2e
 === RUN   TestDemoSmoke
-    e2e_test.go:236: start order seed 1797093577197531000
-    e2e_test.go:262: start node 0 after 1.342s
-    e2e_test.go:262: start node 2 after 2.434s
-    e2e_test.go:262: start node 1 after 1.155s
-    e2e_test.go:262: start node 3 after 761ms
---- PASS: TestDemoSmoke (6.82s)
+    e2e_test.go:236: start order seed 1797096370589825000
+    e2e_test.go:262: start node 1 after 221ms
+    e2e_test.go:262: start node 0 after 1.633s
+    e2e_test.go:262: start node 2 after 1.441s
+    e2e_test.go:262: start node 3 after 2.022s
+--- PASS: TestDemoSmoke (7.07s)
 === RUN   TestWS_AC13a_NoDataFlag
---- PASS: TestWS_AC13a_NoDataFlag (0.80s)
+--- PASS: TestWS_AC13a_NoDataFlag (0.79s)
 === RUN   TestWS_AC13b_KillRestart
     restart_test.go:151: attempt 1: height before the kill 3, restart_done B=3 intents=2
---- PASS: TestWS_AC13b_KillRestart (6.81s)
+--- PASS: TestWS_AC13b_KillRestart (6.84s)
 === RUN   TestAC12b_ThreeOfFourProcessesProgress
-    threeofour_test.go:21: start order seed 1797093591622817000, order [2 0 3] (node 1 never starts)
-    threeofour_test.go:45: start node 2 after 301ms
-    threeofour_test.go:45: start node 0 after 1.097s
-    threeofour_test.go:45: start node 3 after 5ms
-    threeofour_test.go:59: height 3 on the three processes 4.605s after the last start
---- PASS: TestAC12b_ThreeOfFourProcessesProgress (6.66s)
+    threeofour_test.go:21: start order seed 1797096385292394000, order [1 3 0] (node 2 never starts)
+    threeofour_test.go:45: start node 1 after 1.638s
+    threeofour_test.go:45: start node 3 after 1.302s
+    threeofour_test.go:45: start node 0 after 1.542s
+    threeofour_test.go:59: height 3 on the three processes 6.841s after the last start
+--- PASS: TestAC12b_ThreeOfFourProcessesProgress (12.00s)
 PASS
-ok  	github.com/adverax/consensus/e2e	21.231s
+ok  	github.com/adverax/consensus/e2e	26.948s
