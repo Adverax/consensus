@@ -49,7 +49,12 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
 - W2 `proven:integrator` (Sonnet), same checkout, sole writer of `internal/transport` (code and tests). Items: TT-R1-01, TT-S1-01 (RAT-115), TT-S1-03 (+ mutants T10a, T10b), TT-R1-04, TT-R1-07. Then a new candidate, CAND-* runs again, mutant run again for the touched pairings, the full regression run on the last candidate, review round 2.
 - Backlog (pre-existing, outside the scope): TT-S1-05 accept loop stops on any `Accept` error.
 
-Next: W2 repairs; then the gate and review round 2.
+- W2 result: code candidate 9daa027 (evidence commit 75434f0). TT-R1-01 test `TestTT_R1_01_FullFrameDeliveredAfterConnectionFails` (failed on the old reader: 4097 of 4098 frames), TT-S1-01 `TestTT_S1_01_StalledBodyReleasesBudget` (n = 10, 16 stalled connections, timeout lowered to 1 s; failed without the deadline), TT-S1-03 `TestTT_S1_03_OversizeHeaderAllocatesNothing`, TT-R1-04 AC-04 (d) stronger, TT-R1-07 comment. W2 also removed the `<-broken` wait of the outbound session exit (a session after a failed write no longer waits for a reader that is blocked on a full inbox; it redials) — no test yet. CAND-test-race 0, CAND-check 0, AC09-time-cand 0 (13.8 s), AC09-digest-compare 0, regress 9 steps 0 (test-race step 14 s: Go test cache of the same code after CAND-test-race `-count=1`; W2 ran extra `go test` load during the fuzz, demo-smoke and compose-smoke steps — the steps passed; the last candidate gets a clean run). Mutants: T3–T8, T10, T11, T10a, T13, T14 killed; T10b (allocate after the check, before the reservation) survives.
+
+## Repair round 2 (W3)
+- W3 `proven:integrator` (Sonnet), same checkout, sole writer of `internal/transport/**`: a test that kills T10b (allocation bound while the budget is full); a test for the redial of an outbound connection while the inbox is full (the removed `<-broken` wait). Then CAND-* again, the full regression run alone, review round 2.
+
+Next: W3; then the gate and review round 2.
 
 ## Change history
 - 2026-12-12 — delivery start: branch, base, contracts r20 section (A-01), state.
