@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "block-sync",
+  "evidence": [],
+  "base": {
+    "commit": "4395f4308ea43e3a949c12cd1b1b3334d347a052"
+  },
+  "contract": {
+    "revision": 5,
+    "approval": "mandate r10"
+  }
+}

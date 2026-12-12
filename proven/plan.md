@@ -23,7 +23,7 @@ Parked by: `OQ-` IDs, or `-`.
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | done | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | done | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | done | - |
-| block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | ready | - |
+| block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | in-progress | - |
 | invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | planned | - |
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | planned | - |
 | mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | planned | - |
