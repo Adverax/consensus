@@ -80,3 +80,29 @@ Verdict: PASS (0 blocker, 0 major; 4 minor, 4 notes). Round 3 dispositions: fixe
 | WS-C4-08 | note | G15 hook cannot see a guard inside the node. | Fixed: "or the new node object". |
 
 Contract result: r5 = r4 plus these minor remedies and notes only; `ready` under the mandate (issue rule, section 5.4 item 6).
+
+## Code review (delivery)
+
+### Round 1 — candidate 193ff0579b (2026-12-12)
+Reviewers: two new `proven:reviewer` (Opus), concern areas that do not overlap. Part A: `internal/wal`, `internal/consensus`, the contracts diff. Part B: `internal/node`, `internal/sim`, `internal/runtime`, `cmd/node`, `e2e/`, build files. Input: `review-evidence/` (full diff e9faf55..193ff0579b by concern, README with identities), goal r5, contracts r18, ADRs, threat model, evidence logs, mutants, changed tests, explanation note. No author rationale.
+Part A verdict: INSUFFICIENT_EVIDENCE (only WS-R1A-03); else PASS. Part B verdict: CHANGES_REQUIRED. Consolidated verdict (coordinator): CHANGES_REQUIRED, blocker 0, major 2.
+
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| WS-R1A-01 | minor | `osdisk.go:58-66`: the AC-11 test hook runs before the real `syncPath`, not around it; a mutant that removes only `syncPath` survives. | Open: route the real sync through the hook; add the mutant G12b. |
+| WS-R1A-02 | minor | `atomic.go:56-65` `syncDir`: no `Close` of the directory handle after a `Sync` error. | Open: close on the error path; no second `Sync`. |
+| WS-R1A-03 | minor | Mutants ran on a090e24, not on the candidate. | Coordinator check: `git diff --stat a090e24 193ff0579b -- . ':!proven'` lists only `internal/node/export_test.go`, `retransmit_test.go`, `ws_gap_test.go` (test files). Open until a recorded run (`proven-check run`) keeps it. |
+| WS-R1A-04 | note | `REG.test-race` used cached results (no `-count=1`). | The profile command is `go test -race ./...`; the cache is keyed on the inputs. No change of the step table (profile revision). A `-count=1` run of `internal/runtime` and `internal/sim` is added as a check item. |
+| WS-R1A-05 | note | Golden files come from test builders, not literal hex. | Accepted as is: the builders use only `encoding/binary`, `hash/crc32` and the frozen C3/C10 encoders; the reviewer compared them with r18. |
+| WS-R1A-06 | note | `ReadFile` reads a whole file without a size limit (TB-3, write access needed). | Deferred: candidate for a later threat model revision; no C5 rule. |
+| WS-R1A-07 | note | Block file validation does not check the commit against the block or the hash chain. | Deferred: C-01 does not permit more validation items; candidate for a later C5 revision. |
+| WS-R1B-01 | major | `TestWS_AC12_RestartResignsLoadedIntents` is flaky (Linux failure, exit 2 in `runs.jsonl`; log overwritten by the passing re-run): node 3 can decide B+1 before its first retransmission tick, then the re-signed frames are never sent. Test at fault; code agrees with the contract. | Open: deterministic test; keep the failure evidence in `state.md`. |
+| WS-R1B-02 | major | No evidence shows how the AC-10 (b) base digests in `internal/sim/testdata/ws_base_digests.txt` were made at e9faf55. | Open: recorded base run in a worktree at e9faf55 that prints the digests, and a diff against the file. |
+| WS-R1B-03 | minor | After a start refused in step 1, the runtime status calls `Node.Height()`, which reads the block files (R-04 literal text). | Open: `Node.Height()` returns the last height when `n.err` is set, or the runtime publishes store values only after `Start` returned nil; runtime test with a step-1 fault. |
+| WS-R1B-04 | minor | AC-12 compares the hash at B only when node 3 is at B. | Open: compare the hash of block file B after the final stop. |
+| WS-R1B-05 | note | `runtime.go:224-227` discards a `LastHash` error. | Open: take the error (R-02 "no caller discards it"). |
+| WS-R1B-06 | note | `node.go:615-619`: a `Height()` error in the commit path does not end the commit. | Open: return after the error. |
+| WS-R1B-07 | note | `node.go:6-15` package comment is out of date. | Open: one sentence. |
+| WS-R1B-08 | note | Evidence files name a090e24. | Fixed in the explanation note and changed-tests header (193ff0579b); mutants file: see WS-R1A-03. |
+
+Minimality (both parts): no code without an approved item; the unexported test hooks in product files are nil in the product and each serves an AC test.
