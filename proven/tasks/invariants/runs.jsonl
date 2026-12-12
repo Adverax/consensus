@@ -1,0 +1,12 @@
+{"at":"2026-12-12T18:28:00.165Z","id":"BASE-test-race","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":162936,"commit":"c0619527b66c804751e9d1c0407e8a05fdbf8dd1"}
+{"at":"2026-12-12T18:30:46.120Z","id":"BASE-sim-test-race","kind":"baseline","command":"go test -race -count=1 ./internal/sim/...","exit":0,"duration_ms":164421,"commit":"c0619527b66c804751e9d1c0407e8a05fdbf8dd1"}
+{"at":"2026-12-12T18:33:30.725Z","id":"BASE-quick","kind":"baseline","command":"go test -race -count=1 -run TestQuickMode ./internal/sim/runner/","exit":0,"duration_ms":2914,"commit":"c0619527b66c804751e9d1c0407e8a05fdbf8dd1"}
+{"at":"2026-12-12T18:33:35.704Z","id":"BASE-sim-full","kind":"baseline","command":"make sim-full","exit":0,"duration_ms":1956,"commit":"c0619527b66c804751e9d1c0407e8a05fdbf8dd1"}
+{"at":"2026-12-12T19:13:15.247Z","id":"CAND-test-race","kind":"check","command":"go test -race ./...","exit":0,"duration_ms":196216,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
+{"at":"2026-12-12T19:16:34.182Z","id":"CAND-sim-test-race","kind":"check","command":"go test -race -count=1 ./internal/sim/...","exit":0,"duration_ms":188741,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
+{"at":"2026-12-12T19:19:43.149Z","id":"CAND-quick","kind":"check","command":"go test -race -count=1 -run TestQuickMode ./internal/sim/runner/","exit":0,"duration_ms":3145,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
+{"at":"2026-12-12T19:19:50.607Z","id":"CAND-sim-full","kind":"check","command":"make sim-full","exit":0,"duration_ms":2175,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
+{"at":"2026-12-12T19:19:56.865Z","id":"CAND-check","kind":"check","command":"make check","exit":0,"duration_ms":586,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
+{"at":"2026-12-12T19:19:57.638Z","id":"CAND-seed42","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":266,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
+{"at":"2026-12-12T19:19:58.130Z","id":"CAND-golden-diff","kind":"check","command":"git diff --exit-code 970c7b0 HEAD -- internal/sim/testdata/ws_base_digests.txt","exit":0,"duration_ms":10,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
+{"at":"2026-12-12T19:19:58.329Z","id":"CAND-ac06a-table","kind":"check","command":"go test -count=1 -v -run TestINV_AC06a_GoldenRows ./internal/sim/","exit":0,"duration_ms":712,"commit":"ca7ea65a5c3c0ddeb4011401ce6c4e31c80785da"}
