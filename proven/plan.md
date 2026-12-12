@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-12, wal-signguard issue session (ready)
+Last updated: 2026-12-12, wal-signguard delivery session 1 (in-progress)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -20,7 +20,7 @@ Parked by: `OQ-` IDs, or `-`.
 | mempool | M3 | F-08; S-05 | kv-app | done | - |
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | done | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | done | - |
-| wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | ready | - |
+| wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | in-progress | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | planned | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | planned | - |
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard | planned | - |

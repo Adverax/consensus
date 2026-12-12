@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "wal-signguard",
+  "evidence": [],
+  "base": {
+    "commit": "e9faf55eead0c77d7b5b9b2f760c05b9b31fe154"
+  },
+  "contract": {
+    "revision": 5,
+    "approval": "mandate r10, issue rule, contract review round 4"
+  }
+}

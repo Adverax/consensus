@@ -1,34 +1,46 @@
 # Task state: wal-signguard
 
-Status: ready
+Status: in-progress
+Previous status: ready (issue session, goal r5 under the mandate)
 Previous status: planned (plan; M4 after sim-faults and chain-commit)
-Last updated: 2026-12-12 (second factory issue session, `/proven:elicit wal-signguard --factory`: records merged into `main` db4a755)
-Branch: `factory/wal-signguard` from `main` e9faf55 (code = retransmission merge b5b0431). The delivery session continues on this branch. The issue records are also on `main` (merge db4a755); `main` after e9faf55 has only `proven/` records (code unchanged).
+Last updated: 2026-12-12 (delivery session 1, `/proven:deliver wal-signguard --factory`)
+Branch: `factory/wal-signguard`, fast-forwarded to `main` 2dbfbfc at the session start (2dbfbfc adds only `proven/` records after e9faf55). Merge into local `main` after `done` by `proven:integrator`, then the smoke set.
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
-Model confirmation: this session `pending (driver)` (coordinator; 4 × proven:reviewer, Opus, contract review rounds 1–4).
-Contract: `goal.md` revision 5; approval: mandate r10, issue rule, contract review round 4 (PASS on r4; r5 = r4 plus the round 4 minor remedies and notes only); `review.md`. The owner approved the mandate, not this contract.
+Model confirmation: previous session (`/proven:elicit wal-signguard --factory`, b462d760): driver record `proven/factory/sessions/b462d760-….json`, coordinator claude-opus-5-5, modelsOk true. Earlier issue session d869b827: four `proven:reviewer` on claude-opus-5-5, models confirmed (Q-107). This session: `pending (driver)`.
+Contract: `goal.md` revision 5; approval: mandate r10, issue rule, contract review round 4 (`review.md`). The owner approved the mandate, not this contract.
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
-Normative input identities: contracts.md r17 (C1, C2, C3, C5, C6, C11); ADR-0005 r10; ADR-0006 r6; ADR-0008 r2; threat model T-08, T-14..T-17; skeleton.md §Test strategy ("Crash/restart", "Review-driven sims", "Fuzz"); `proven/plan.md` §Carried checks (consensus-core → wal-signguard, RAT-35)
-Base commit for delivery: e9faf55
+Normative input identities: contracts.md r18 (written this session: r17 plus "C5 record layouts (revision 18)" and one C6 line, A-01, A-09, C-01); ADR-0005 r10; ADR-0006 r6; ADR-0008 r2; threat model T-08, T-14..T-17; skeleton.md §Test strategy
+Base commit for delivery: e9faf55 (`evidence.json` base)
+Candidate: none
 
 ## Design and contracts
-- No architect session in the issue session. The contract fixes the decisions (A-01..A-09); the Go names, the place of the guard and the test helpers are delegated to the implementer.
-- Contract text at delivery: contracts r18 = r17 plus the section "C5 record layouts" (A-01) and one C6 line (A-09); nothing else (C-01).
+- Interface contracts: contracts.md r18 "C5 record layouts" (A-01; minimum intent record length 40 = 4 + 35 + 1, from C3: a vote with a 1-byte chain ID and a nil Value) and the C6 line for a node that has not started (A-09). Accepted (mandate) under RAT-89 and RAT-97 (the issue session recorded them); the text adds no decision beyond A-01 and A-09. CLI `-data` flag: A-02 (RAT-90). Internal Go interfaces: delegated to the implementer (goal §Interface contracts).
+- Architect: not started. Goal r5 fixes the decisions (A-01..A-09) after four contract review rounds; the Go names, the place of the guard and the test helpers are delegated (goal §Delegated choices). No new ADR: the work implements ADR-0005 r10 and ADR-0006 r6.
+- Threat model: no new trust boundary, asset or untrusted input beyond TB-3, T-08, T-14..T-17 (goal §Security); no update.
+
+## Baseline evidence
+- Executable inputs of e9faf55 = da81dd6 (retransmission candidate; `git diff --stat da81dd6 e9faf55 -- . ':!proven'` is empty). The retransmission full regression run on da81dd6 ended 2026-12-11T23:31Z (less than one day before this session): vuln and e2e records are current ("Without CI" rule).
+- Baseline run for this task: worktree `bin/ws-base` at e9faf55 (detached), `proven-check run --kind baseline --checkout` (pending).
+
+## Work plan (sequential, one writer: `proven:integrator` in this checkout)
+- Phase 1: `internal/wal` — record codec (A-01), file WAL, file block store, OS adapter, fuzz targets; AC-01, AC-02, AC-03, AC-11, AC-14, AC-15 (a).
+- Phase 2: `internal/node` (+ A-03 check in `internal/consensus`) — ports, sign guard, step 0, restart steps 1–6, A-07, A-08; AC-04..AC-08, AC-21, AC-22.
+- Phase 3: `internal/sim`, `internal/runtime`, `cmd/node`, `Makefile`, `docker-compose.yml`, `e2e/` — AC-09, AC-10, AC-12, AC-13, AC-15 (b), AC-16, AC-23.
+- Phase 4: AC-17 changed-test list, AC-19 mutants, AC-20 explanation note, regression run (AC-18).
+- Why sequential: phases 2 and 3 use the phase 1 types and the node interfaces; parallel work would need a frozen Go API first, and the cost of that is higher than the gain.
 
 ## Work and refs
-- Issue session: goal r1 → r5; contract review rounds 1–3 FAIL (majors WS-C-01..06, WS-C2-01..02, WS-C3-01..02), round 4 PASS; r5 = r4 plus the round 4 minor remedies.
-- Records commits on `factory/wal-signguard`: bc2567c (r3), 41ca524 (r4), and the `ready` commit of this session.
+- (none yet)
 
 ## Registers
-- Requirements: wal-signguard/R-01..R-10, C-01..C-06, A-01..A-09 (approved / assumed, goal r5); F-09 contract ready, delivery unknown. Answers log Q-105, Q-106.
+- Requirements: wal-signguard/R-01..R-10 delivery `in progress` (this session).
 - Mandate decisions: RAT-89..RAT-98 pending.
-- Risks: RISK-30 and RISK-31 new; RISK-10, RISK-14, RISK-20, RISK-29 reviewed. No blocking risk (RISK-31 decide-by: release gate).
-- Plan: row `ready`; carried check RAT-35 taken (A-03); new carried check wal-signguard → readme (RAT-98).
-- Open questions: none. Parked by: none.
+- Risks: RISK-10, RISK-14, RISK-20, RISK-23, RISK-29, RISK-30, RISK-31 connected; no blocking risk.
 
-Next: `/proven:deliver wal-signguard --factory` (the driver).
+Next: phase 1 by `proven:integrator`.
 
 ## Change history
-- 2026-12-12 — second issue session: the first session committed the records only on `factory/wal-signguard` (427cb2f), so the driver found no run outcome on `main` (report 2026-12-12T00-13-17). The goal r5 contract was not issued again: it is approved under the mandate, and the code base is the same (`main` e9abb36 adds only `proven/factory/` records). Records merged into `main` (db4a755); `proven-check project` PASS; run outcome written again. No change of the contract, the registers or the status.
-- 2026-12-12 — issue session: goal r1 draft; review round 1 FAIL; r2; round 2 FAIL; r3; round 3 FAIL; r4; round 4 PASS; r5 `ready` under the mandate. Registers: RAT-89..RAT-98, Q-105, Q-106, requirement rows, RISK-30, RISK-31 and history; plan row `ready` and carried checks.
+- 2026-12-12 — delivery session 1 start: branch fast-forwarded to 2dbfbfc; `proven-check project` PASS (0 fail); `evidence.json` base e9faf55, contract 5; contracts.md r18 written.
+- 2026-12-12 — second issue session: records merged into `main` (db4a755); `proven-check project` PASS; run outcome written again. No change of the contract, the registers or the status.
+- 2026-12-12 — issue session: goal r1 draft; review rounds 1–3 FAIL; r4 round 4 PASS; r5 `ready` under the mandate. Registers: RAT-89..RAT-98, Q-105, Q-106, RISK-30, RISK-31; plan row `ready`.
