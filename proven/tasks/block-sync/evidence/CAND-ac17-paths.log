@@ -1,0 +1,17 @@
+ Makefile                                  |   2 +-
+ e2e/threeofour_test.go                    |  73 +++
+ internal/node/node.go                     | 117 ++--
+ internal/node/risk19_test.go              |  77 +++
+ internal/node/sync.go                     | 276 ++++++++++
+ internal/node/sync_test.go                | 837 +++++++++++++++++++++++++++++
+ internal/runtime/runtime.go               |  71 ++-
+ internal/runtime/runtime_test.go          | 112 ++--
+ internal/runtime/sync_test.go             | 624 ++++++++++++++++++++++
+ internal/sim/faults.go                    |   3 +
+ internal/sim/sim.go                       | 125 ++++-
+ internal/sim/sync_test.go                 | 855 ++++++++++++++++++++++++++++++
+ internal/sim/testdata/ws_base_digests.txt |  94 ++--
+ internal/sim/ws_test.go                   |  17 +-
+ internal/transport/transport.go           |  48 +-
+ internal/transport/tt_test.go             |  36 ++
+ 16 files changed, 3167 insertions(+), 200 deletions(-)
