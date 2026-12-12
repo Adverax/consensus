@@ -948,3 +948,39 @@ func TestTT_R2_RedialWithFullInbox(t *testing.T) {
 	waitWithin(t, 5*time.Second, "the budget to be free", func() bool { return a.heldBytes() == 0 })
 	ttNothing(t, a, 50*time.Millisecond) // each frame once
 }
+
+// TT-S1-02, TT-R1-03 (R-06, A-04, AC-10 (a)): after each redial CurrentConn(p) is
+// a new, larger ID, and the Conn of the first frame that the reader of the new
+// outbound connection delivers equals CurrentConn(p) (the view changes before the
+// reader starts). The fake peer writes a frame as soon as it accepts the
+// connection, then closes the connection after the check.
+func TestTT_S1_02_CurrentConnAfterRedial(t *testing.T) {
+	ln, lnPeer := ttListen(t), ttListen(t)
+	tr, _ := ttStart(t, 0, ln, map[types.ValidatorIndex]string{1: lnPeer.Addr().String()}, ttLog(io.Discard))
+	hello := ttHello(t)
+	var prev node.ConnID
+	for i := 1; i <= 40; i++ {
+		lnPeer.(*net.TCPListener).SetDeadline(time.Now().Add(10 * time.Second))
+		c, err := lnPeer.Accept()
+		if err != nil {
+			t.Fatalf("redial %d: no outbound connection: %v", i, err)
+		}
+		if _, err := io.ReadFull(c, make([]byte, len(hello))); err != nil {
+			t.Fatalf("redial %d: no Hello: %v", i, err)
+		}
+		if _, err := c.Write(ttVote(t, i)); err != nil {
+			t.Fatalf("redial %d: write: %v", i, err)
+		}
+		m := ttRecv(t, tr)
+		cur, ok := tr.CurrentConn(1)
+		if !ok || m.From != 1 || m.Conn != cur {
+			t.Fatalf("redial %d: frame from %d on conn %d, CurrentConn = %d (ok %v), want equal", i, m.From, m.Conn, cur, ok)
+		}
+		if cur <= prev {
+			t.Fatalf("redial %d: CurrentConn %d, want larger than the old %d", i, cur, prev)
+		}
+		prev = cur
+		c.Close()
+		waitWithin(t, 5*time.Second, "the session to end", func() bool { return tr.Up() == 0 })
+	}
+}

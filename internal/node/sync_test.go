@@ -360,7 +360,13 @@ func TestSyncAC02_TriggerAAndTheRotation(t *testing.T) {
 	// (d) a far-future vote: one rotation, then the end.
 	r = newSyncRig(t, 4)
 	r.msg(Unknown, 1, farVote(t, 3, 1+1_000_000_000))
-	r.msg(Unknown, 1, farVote(t, 1, 1)) // a vote of the current height during the attempt
+	// the first answer (found = 0 from 3), then a vote of the current height between two requests
+	r.respond(3, notFound(1))
+	r.answered = 1
+	if got := r.requests(); !slices.Equal(got, []request{{3, 1}, {1, 1}}) {
+		t.Errorf("(d) requests after the first answer %v, want [{3 1} {1 1}]", got)
+	}
+	r.msg(Unknown, 1, farVote(t, 1, 1))
 	if len(r.core.inputs) != 1 {
 		t.Errorf("(d) core inputs %d, want 1 (the vote of height 1 during the attempt)", len(r.core.inputs))
 	}
@@ -637,6 +643,43 @@ func TestSyncAC05_OnlyTheCurrentPeerCounts(t *testing.T) {
 	if len(r.store.appended) != 0 || len(r.net.sends) != n || len(r.log.lines("sync_rejected")) != rejected {
 		t.Errorf("(e) the response after the end had an effect")
 	}
+}
+
+// A frame that the decoder refuses counts as an invalid response only from the
+// current peer (BS-S1-01, T-29, R-04).
+func TestSyncAC05_UndecodableFrameOfAnotherPeerHasNoEffect(t *testing.T) {
+	tc := buildChain(t, 2)
+	b1 := tc.blocks[0]
+	dup := func() []byte {
+		c := commitWith(t, 1, b1.Hash(), 0, commitEntry{1, 0}, commitEntry{2, 0}, commitEntry{3, 0})
+		c.Sigs = []types.CommitSig{c.Sigs[0], c.Sigs[0], c.Sigs[1]}
+		return rawResponse(t, b1, c)
+	}()
+	for _, c := range []struct {
+		name string
+		from Peer
+	}{{"Unknown", Unknown}, {"validator 3", 3}} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newSyncRig(t, 4)
+			r.startA(2)
+			r.msg(c.from, 77, dup)
+			if len(r.log.lines("sync_rejected")) != 0 || !slices.Equal(r.requests(), []request{{2, 1}}) {
+				t.Errorf("rejected %d requests %v, want no effect", len(r.log.lines("sync_rejected")), r.requests())
+			}
+			r.timer(r.timeoutOfOutstanding()) // the request to 2 is still outstanding: its timeout moves it to 1
+			if got := r.requests(); !slices.Equal(got, []request{{2, 1}, {1, 1}}) {
+				t.Errorf("after the timeout requests %v, want the request to move to 1", got)
+			}
+		})
+	}
+	t.Run("control: the current peer", func(t *testing.T) {
+		r := newSyncRig(t, 4)
+		r.startA(2)
+		r.msg(2, 77, dup)
+		if ls := r.log.lines("sync_rejected"); len(ls) != 1 || ls[0]["reason"] != "undecodable" {
+			t.Errorf("sync_rejected lines %v, want one undecodable", ls)
+		}
+	})
 }
 
 // ---- AC-06 -------------------------------------------------------------------

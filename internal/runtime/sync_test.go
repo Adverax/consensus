@@ -447,7 +447,7 @@ func TestAC11_ImpostorResponseHasNoEffectOverTCP(t *testing.T) {
 
 	// (d) Fake peer 2 answers on the connection of the runtime to it.
 	peers[2].write(t, sc.response(t, 1))
-	c.waitFor("(d) status height 1", func() bool { return rt.Diag().Height >= 1 })
+	waitCond(t, "(d) status height 1", 2*time.Second, func() bool { return rt.Diag().Height >= 1 })
 	if r := peers[2].next(t, "(d) the next request to fake peer 2", 2*time.Second); r.h != 2 {
 		t.Errorf("(d) fake peer 2 read BlockRequest{%d}, want 2", r.h)
 	}
@@ -462,6 +462,51 @@ func TestAC11_ImpostorResponseHasNoEffectOverTCP(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if imp.n.Load() != 3 || imp.other.Load() != 0 {
 		t.Errorf("the impostor read %d frames (%d of another type), want 3 BlockResponse frames", imp.n.Load(), imp.other.Load())
+	}
+}
+
+// BS-S1-02, BS-R1-03 (R-06, A-04): the fake peer 1 closes the outbound connection of
+// the runtime. After the redial, the request goes on the new connection and the valid
+// response that the fake peer writes on it is accepted (height + 1). The transport
+// view (CurrentConn) is the real one here.
+func TestAC11_ResponseOnTheRedialedConnectionIsAccepted(t *testing.T) {
+	ln0 := listen(t, "127.0.0.1:0")
+	var addrs [nodes]string
+	addrs[0] = ln0.Addr().String()
+	var peers [nodes]*tcpPeer
+	for i := 1; i < nodes; i++ {
+		peers[i] = newTCPPeer(t)
+		addrs[i] = peers[i].ln.Addr().String()
+	}
+	c := newCluster(t, addrs)
+	sc := makeChain(t, c, 1)
+	hello := helloFrame(t, c)
+	c.start(0, ln0, nil)
+	rt := c.nodes[0].rt
+	waitCond(t, "3 outbound connections up", 5*time.Second, func() bool { return rt.Diag().Up == nodes-1 })
+
+	peers[1].mu.Lock()
+	old := peers[1].conn
+	peers[1].mu.Unlock()
+	if old == nil {
+		t.Fatal("fake peer 1 has no connection")
+	}
+	old.Close()
+	waitCond(t, "the redialed connection of fake peer 1", 5*time.Second, func() bool {
+		peers[1].mu.Lock()
+		defer peers[1].mu.Unlock()
+		return peers[1].conn != old && rt.Diag().Up == nodes-1
+	})
+
+	in1 := dialRaw(t, addrs[0], hello)
+	in1.send(t, signedVoteFrame(t, c, 1, types.KindPrevote, 3))
+	if r := peers[1].next(t, "the request to fake peer 1 on the new connection", 2*time.Second); r.h != 1 {
+		t.Fatalf("fake peer 1 read BlockRequest{%d}, want 1", r.h)
+	}
+	peers[1].write(t, sc.response(t, 1))
+	waitCond(t, "status height 1", 2*time.Second, func() bool { return rt.Diag().Height >= 1 })
+	if r := peers[1].next(t, "the next request to fake peer 1", 2*time.Second); r.h != 2 {
+		t.Errorf("fake peer 1 read BlockRequest{%d}, want 2", r.h)
 	}
 }
 

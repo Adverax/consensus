@@ -107,7 +107,7 @@ func (n *Node) startDelay(signer types.ValidatorIndex) {
 	if delay <= 0 {
 		delay = defaultSyncDelay
 	}
-	n.d.Timers.After(delay, SyncDelay{H: n.height + 1, ID: d.id})
+	n.d.Timers.After(delay, SyncDelay{H: n.Height() + 1, ID: d.id})
 }
 
 // onSyncDelay is sync trigger (b) when the event is the current start and the

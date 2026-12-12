@@ -36,8 +36,9 @@ const (
 	inboxSize = 4096 // received frames that wait for the runtime
 	// replyQueue is the number of BlockResponse frames that wait for each
 	// connection; a full queue drops. The answers of one process are bounded by
-	// (L + n − 1) × replyQueue × MaxFrameSize bytes of public stored data: L inbound
-	// connections and n − 1 outbound connections, 4 queued replies each.
+	// (L + n − 1) × (replyQueue + 1) × MaxFrameSize bytes of public stored data: L
+	// inbound connections and n − 1 outbound connections, each with 4 queued replies
+	// and 1 more frame that its writer holds while it writes (up to writeTimeout).
 	replyQueue   = 4
 	recvBudget   = 16 * types.MaxFrameSize // payload bytes of received frames that are held for the runtime (A-03)
 	helloTimeout = 5 * time.Second         // an inbound peer must say Hello within this time
@@ -493,12 +494,12 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
 		return
 	}
 	cn := t.open(c)
-	defer t.closeConn(cn)
 	t.mu.Lock()
 	t.cur[p.Index] = cn.id // before the reader starts: its frames see the new ID
 	t.mu.Unlock()
-	t.markUp(p.Index)
-	defer t.up.Add(-1)
+	t.markUp(p.Index)  // after cur: Up counts a peer only when its view is set (AC-11 (b))
+	defer t.up.Add(-1) // registered before closeConn, as in the base: it runs after it
+	defer t.closeConn(cn)
 	broken := make(chan struct{})
 	t.wg.Add(1)
 	go func() { // the peer sends only replies, but a read ends when it closes

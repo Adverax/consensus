@@ -7,6 +7,7 @@ package sim
 import (
 	"context"
 	"crypto/ed25519"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -758,6 +759,7 @@ func TestAC14h_DecideAndSyncOfOneHeight(t *testing.T) {
 		sync  bool          // the answer comes first
 	}{{"decide first", ms, false}, {"answer first", 100 * ms, true}} {
 		t.Run(tc.name, func(t *testing.T) {
+			var rejected []string // "height/reason" of each sync_rejected line of node 3 (last run)
 			c := runTwice(t, func() *syncCase {
 				type held struct {
 					from  int
@@ -765,7 +767,13 @@ func TestAC14h_DecideAndSyncOfOneHeight(t *testing.T) {
 				}
 				var hold []held
 				released := false
+				rejected = nil
 				c := &syncCase{seed: 51, target: target, faults: Faults{TimeLimit: 10 * time.Second}}
+				c.onLog = func(l logEv) {
+					if l.node == 3 && l.event == "sync_rejected" {
+						rejected = append(rejected, fmt.Sprintf("%v/%v", l.attrs["height"], l.attrs["reason"]))
+					}
+				}
 				c.setup = func(c *syncCase, s *sim) {
 					s.filter = func(from, to int, f []byte, _ bool) bool {
 						if v, ok := decodeVote(f); ok && to == 3 && v.Kind == types.KindPrecommit && v.Height == 2 && !released {
@@ -791,6 +799,15 @@ func TestAC14h_DecideAndSyncOfOneHeight(t *testing.T) {
 			}
 			if _, isSync := c.src.sync[3][2]; isSync != tc.sync {
 				t.Errorf("height 2 of node 3 committed by sync = %v, want %v", isSync, tc.sync)
+			}
+			if !tc.sync { // the answer of height 2 reached node 3 after the Decide, and the node refused it (BS-R1-04)
+				found := false
+				for _, r := range rejected {
+					found = found || r == "2/height"
+				}
+				if !found {
+					t.Errorf("node 3 sync_rejected lines %v, want one with height 2 and reason height", rejected)
+				}
 			}
 			for i := range c.s.stores { // the state of each node is the state of its top block
 				top, _ := c.s.stores[i].Height()
