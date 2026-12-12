@@ -1,0 +1,5 @@
+--- FAIL: TestEV_AC08_VerifyFiles (0.01s)
+    evidence_test.go:233: 8 chain ID is not the genesis chain ID: exit 0, want 1 (stdout "valid: validator 2 kind prevote height 7 round 3\n", stderr "")
+FAIL
+FAIL	github.com/adverax/consensus/cmd/consensusctl	0.219s
+FAIL

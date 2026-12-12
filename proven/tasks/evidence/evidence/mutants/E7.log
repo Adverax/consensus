@@ -1,0 +1,10 @@
+--- FAIL: TestEV_AC02_NoEvidenceCases (0.00s)
+    --- FAIL: TestEV_AC02_NoEvidenceCases/f_bad_signature (0.00s)
+        evidence_test.go:269: 1 new Evidence, want 0
+    --- FAIL: TestEV_AC02_NoEvidenceCases/g_key_of_another_validator (0.00s)
+        evidence_test.go:269: 1 new Evidence, want 0
+    --- FAIL: TestEV_AC02_NoEvidenceCases/i_other_chain_ID (0.00s)
+        evidence_test.go:269: 1 new Evidence, want 0
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.220s
+FAIL

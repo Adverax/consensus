@@ -1,0 +1,14 @@
+--- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne (0.01s)
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/a_two_messages_at_h+1,_then_the_commit (0.00s)
+        evidence_test.go:351: height 0, 0 Evidence, want 0 and 1 at the second message
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/b_second_message_after_the_commit (0.00s)
+        evidence_test.go:380: 0 Evidence at the second message, want 1
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/c_bound_of_the_h+1_state (0.01s)
+        evidence_test.go:413: 0 Evidence after (1, y), want 1
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/d_no_new_Evidence_after_the_commit (0.00s)
+        evidence_test.go:446: 0 Evidence, 0 lines after the commit, want 1 and 1
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/e_the_bound_never_removes_the_mark (0.00s)
+        evidence_test.go:460: 0 Evidence for (4, y), want 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.216s
+FAIL

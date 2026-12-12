@@ -1,0 +1,6 @@
+--- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne (0.01s)
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/b_second_message_after_the_commit (0.00s)
+        evidence_test.go:380: 0 Evidence at the second message, want 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.225s
+FAIL

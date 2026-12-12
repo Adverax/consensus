@@ -1,0 +1,5 @@
+--- FAIL: TestEV_AC05c_CommitRemovesTheRecordsOfTheOldHeight (0.00s)
+    evidence_test.go:578: 4 records of height 1 after the commit
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.212s
+FAIL

@@ -1,0 +1,8 @@
+--- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne (0.01s)
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/c_bound_of_the_h+1_state (0.01s)
+        evidence_test.go:418: a message of round 50 made Evidence
+    --- FAIL: TestEV_AC04_EquivocationAtHeightPlusOne/e_the_bound_never_removes_the_mark (0.00s)
+        evidence_test.go:464: 5 records, want 4 (rounds 0, 1, 2, 3)
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.223s
+FAIL

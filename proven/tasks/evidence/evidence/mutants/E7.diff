@@ -1,0 +1,12 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index e31950a..0b12df5 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -356,6 +356,7 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
+ 			return nil, false
+ 		}
+ 		if m.ChainID != n.cfg.ChainID || !m.Vote.Verify(n.cfg.ChainID, n.cfg.Validators) {
++			n.detect(n.Height()+1, consensus.VoteIn{Vote: m.Vote})
+ 			n.invalid(from, "vote check", nil)
+ 			return nil, false
+ 		}

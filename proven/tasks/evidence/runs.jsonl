@@ -1,1 +1,5 @@
 {"at":"2026-12-12T10:14:41.103Z","id":"BASE-test-race","kind":"baseline","command":"go test -race -count=1 ./...","exit":0,"duration_ms":208491,"commit":"f5771411fec9a219ac8a841a9e563039998e6eb9"}
+{"at":"2026-12-12T10:39:12.998Z","id":"CAND-test-race","kind":"check","command":"go test -race -count=1 ./...","exit":0,"duration_ms":219857,"commit":"3a07b5340b0563cc855423803cef2ae36872db94"}
+{"at":"2026-12-12T10:42:54.583Z","id":"CAND-check","kind":"check","command":"make check","exit":0,"duration_ms":860,"commit":"3a07b5340b0563cc855423803cef2ae36872db94"}
+{"at":"2026-12-12T10:42:57.394Z","id":"CAND-fuzz-short","kind":"security","command":"make fuzz FUZZTIME=10s","exit":0,"duration_ms":196499,"commit":"3a07b5340b0563cc855423803cef2ae36872db94"}
+{"at":"2026-12-12T10:46:41.619Z","id":"AC05b-digest-compare","kind":"check","command":"diff proven/tasks/evidence/evidence/AC05b-base-digests.txt proven/tasks/evidence/evidence/AC05b-cand-digests.txt","exit":0,"duration_ms":4,"commit":"3a07b5340b0563cc855423803cef2ae36872db94"}

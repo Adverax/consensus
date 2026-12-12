@@ -1,0 +1,6 @@
+--- FAIL: TestEV_AC08_VerifyFiles (0.01s)
+    evidence_test.go:233: 6b bad signature in b: exit 0, want 1 (stdout "valid: validator 2 kind prevote height 7 round 3\n", stderr "")
+    evidence_test.go:233: 7b signature of another validator in b: exit 0, want 1 (stdout "valid: validator 2 kind prevote height 7 round 3\n", stderr "")
+FAIL
+FAIL	github.com/adverax/consensus/cmd/consensusctl	0.224s
+FAIL

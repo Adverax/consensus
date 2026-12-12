@@ -1,0 +1,12 @@
+diff --git a/internal/evidence/evidence.go b/internal/evidence/evidence.go
+index 0247c9b..ada274d 100644
+--- a/internal/evidence/evidence.go
++++ b/internal/evidence/evidence.go
+@@ -169,6 +169,7 @@ func (d *Detector) keepBounded(k key, msg Message) {
+ 		for o := range d.next {
+ 			if o.validator == k.validator && o.round == highest {
+ 				delete(d.next, o)
++				delete(d.marks, o)
+ 			}
+ 		}
+ 	}

@@ -1,0 +1,13 @@
+diff --git a/internal/evidence/verify.go b/internal/evidence/verify.go
+index 5b1875e..f392058 100644
+--- a/internal/evidence/verify.go
++++ b/internal/evidence/verify.go
+@@ -57,7 +57,7 @@ func Verify(ev Evidence, chainID string, vs types.ValidatorSet) (Result, *CheckE
+ 	if !ok {
+ 		return Result{}, fail(CheckValidator, "validator %d is not in the genesis", a.validator)
+ 	}
+-	if !Conflict(ev.A.SignBytes, ev.B.SignBytes) {
++	if false && !Conflict(ev.A.SignBytes, ev.B.SignBytes) {
+ 		return Result{}, fail(CheckEqual, "the sign bytes of a and b are equal")
+ 	}
+ 	if !types.VerifySig(pub, ev.A.SignBytes, ev.A.Sig) {

@@ -1,0 +1,13 @@
+diff --git a/internal/evidence/evidence.go b/internal/evidence/evidence.go
+index 0247c9b..9500888 100644
+--- a/internal/evidence/evidence.go
++++ b/internal/evidence/evidence.go
+@@ -119,7 +119,7 @@ func (d *Detector) Advance(cur types.Height) {
+ // new Evidence, if the message makes one.
+ func (d *Detector) Observe(cur types.Height, o Observed) (Evidence, bool) {
+ 	d.Advance(cur)
+-	if cur != d.cur || (o.Height != cur && o.Height != cur+1) {
++	if cur != d.cur || o.Height != cur {
+ 		return Evidence{}, false
+ 	}
+ 	k := key{o.Validator, o.Height, o.Round, o.Kind}

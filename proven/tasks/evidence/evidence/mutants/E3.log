@@ -1,0 +1,5 @@
+--- FAIL: TestEV_AC03_OneEvidencePerKey (0.00s)
+    evidence_test.go:293: (a) 9 Evidence, 9 lines, want 1 and 1
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.265s
+FAIL

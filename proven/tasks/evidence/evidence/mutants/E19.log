@@ -1,0 +1,5 @@
+--- FAIL: TestEV_AC08_DecoderReadsNotMoreThanLimitPlusOne (0.73s)
+    evidence_test.go:289: the decoder read 1073741824 bytes, limit+1 = 65537
+FAIL
+FAIL	github.com/adverax/consensus/internal/evidence	0.981s
+FAIL

@@ -13,6 +13,54 @@
       "duration_ms": 208491,
       "recorder": "proven-check",
       "log_sha256": "94bd991e377b6e8d0733af1fa8641204e7252b7eccbd7fa3b19a945adfb2cab9"
+    },
+    {
+      "id": "CAND-test-race",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "3a07b5340b0563cc855423803cef2ae36872db94",
+      "exit": 0,
+      "log": "proven/tasks/evidence/evidence/CAND-test-race.log",
+      "at": "2026-12-12T10:39:12.998Z",
+      "duration_ms": 219857,
+      "recorder": "proven-check",
+      "log_sha256": "0ea4d4ac3aa497c306b1176fb4ef6cedc0d0928457ec8d84ee4a0182d70fd4ac"
+    },
+    {
+      "id": "CAND-check",
+      "kind": "check",
+      "command": "make check",
+      "commit": "3a07b5340b0563cc855423803cef2ae36872db94",
+      "exit": 0,
+      "log": "proven/tasks/evidence/evidence/CAND-check.log",
+      "at": "2026-12-12T10:42:54.583Z",
+      "duration_ms": 860,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "CAND-fuzz-short",
+      "kind": "security",
+      "command": "make fuzz FUZZTIME=10s",
+      "commit": "3a07b5340b0563cc855423803cef2ae36872db94",
+      "exit": 0,
+      "log": "proven/tasks/evidence/evidence/CAND-fuzz-short.log",
+      "at": "2026-12-12T10:42:57.394Z",
+      "duration_ms": 196499,
+      "recorder": "proven-check",
+      "log_sha256": "856607c20a45bcfd2b64cbc9e59e2559784d3c8953487dc4fa447cf6b08aaeea"
+    },
+    {
+      "id": "AC05b-digest-compare",
+      "kind": "check",
+      "command": "diff proven/tasks/evidence/evidence/AC05b-base-digests.txt proven/tasks/evidence/evidence/AC05b-cand-digests.txt",
+      "commit": "3a07b5340b0563cc855423803cef2ae36872db94",
+      "exit": 0,
+      "log": "proven/tasks/evidence/evidence/AC05b-digest-compare.log",
+      "at": "2026-12-12T10:46:41.619Z",
+      "duration_ms": 4,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   ],
   "base": {

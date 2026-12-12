@@ -1,0 +1,23 @@
+diff --git a/internal/evidence/codec.go b/internal/evidence/codec.go
+index 60dbc14..aa92e5b 100644
+--- a/internal/evidence/codec.go
++++ b/internal/evidence/codec.go
+@@ -8,6 +8,7 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"strconv"
++	"strings"
+ 
+ 	"github.com/adverax/consensus/internal/types"
+ )
+@@ -159,7 +160,9 @@ func (r jsonReader) object(names []string, f func(name string) error) error {
+ 		}
+ 		known := false
+ 		for _, n := range names {
+-			known = known || n == name
++			if strings.EqualFold(n, name) {
++				known, name = true, n
++			}
+ 		}
+ 		if !known {
+ 			return fmt.Errorf("unknown field %q", name)

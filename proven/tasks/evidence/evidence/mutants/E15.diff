@@ -1,0 +1,12 @@
+diff --git a/internal/evidence/evidence.go b/internal/evidence/evidence.go
+index 0247c9b..c7c1c1f 100644
+--- a/internal/evidence/evidence.go
++++ b/internal/evidence/evidence.go
+@@ -111,6 +111,7 @@ func (d *Detector) Advance(cur types.Height) {
+ 		d.kept = map[key]Message{}
+ 	}
+ 	d.next = map[key]Message{}
++	d.marks = map[key]struct{}{}
+ 	d.cur = cur
+ }
+ 

@@ -1,0 +1,13 @@
+diff --git a/internal/evidence/codec.go b/internal/evidence/codec.go
+index 60dbc14..994a0d5 100644
+--- a/internal/evidence/codec.go
++++ b/internal/evidence/codec.go
+@@ -164,7 +164,7 @@ func (r jsonReader) object(names []string, f func(name string) error) error {
+ 		if !known {
+ 			return fmt.Errorf("unknown field %q", name)
+ 		}
+-		if seen[name] {
++		if false && seen[name] {
+ 			return fmt.Errorf("duplicate field %q", name)
+ 		}
+ 		seen[name] = true
