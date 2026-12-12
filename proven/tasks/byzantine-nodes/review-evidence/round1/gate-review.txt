@@ -1,0 +1,3 @@
+proven-check task byzantine-nodes --gate review: FAIL (1 fail, 0 warn)
+  FAIL evidence.stale: evidence CAND-T27-golist ran on 2a99a5a5ec, not on the candidate
+exit=1

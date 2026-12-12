@@ -1,0 +1,109 @@
+--- FAIL: TestSF_AC01a_NamedScenariosPass (0.00s)
+    --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote (0.00s)
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/6 (0.74s)
+            scenario_test.go:59: sf2-double-vote seed 6: equivocation: validator 2 signs two prevotes of height 1 round 0: value 7b26234658c9 and value 1fd571d55654
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/2 (0.76s)
+            scenario_test.go:59: sf2-double-vote seed 2: equivocation: validator 2 signs two prevotes of height 1 round 0: value 94d4cd0199ec and value 5f432d2e5d64
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/4 (0.76s)
+            scenario_test.go:59: sf2-double-vote seed 4: equivocation: validator 0 signs two prevotes of height 1 round 0: value 7ba52154daa0 and value 3ab00eab94d8
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/3 (0.76s)
+            scenario_test.go:59: sf2-double-vote seed 3: equivocation: validator 3 signs two prevotes of height 1 round 0: value eecf0946ea59 and value 8a476a9a0f81
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/5 (1.27s)
+            scenario_test.go:59: sf2-double-vote seed 5: equivocation: validator 1 signs two prevotes of height 1 round 0: value 8743d33a84ba and value b4fe1098d75d
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/1099511627776 (0.68s)
+            scenario_test.go:59: sf2-double-vote seed 1099511627776: equivocation: validator 0 signs two prevotes of height 1 round 0: value 3abcebcaff61 and value 992cf8f8da56
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/42 (0.69s)
+            scenario_test.go:59: sf2-double-vote seed 42: equivocation: validator 2 signs two prevotes of height 1 round 0: value 020c6e03e308 and value 4a611fb42cf9
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/1000 (0.71s)
+            scenario_test.go:59: sf2-double-vote seed 1000: equivocation: validator 0 signs two prevotes of height 1 round 0: value 293dd92a5ef1 and value 943f383f8ceb
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/7 (0.68s)
+            scenario_test.go:59: sf2-double-vote seed 7: equivocation: validator 3 signs two prevotes of height 1 round 0: value cc35c8134854 and value 4e5495a413ef
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf2-double-vote/1 (0.72s)
+            scenario_test.go:59: sf2-double-vote seed 1: equivocation: validator 1 signs two prevotes of height 1 round 0: value 29b502b69665 and value ec22b5612035
+    --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent (0.00s)
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/2 (0.71s)
+            scenario_test.go:114: NonHonest [], want [2]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/7 (0.72s)
+            scenario_test.go:114: NonHonest [], want [3]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/1 (0.84s)
+            scenario_test.go:114: NonHonest [], want [1]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/4 (0.84s)
+            scenario_test.go:114: NonHonest [], want [0]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/5 (0.91s)
+            scenario_test.go:114: NonHonest [], want [1]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/3 (0.65s)
+            scenario_test.go:114: NonHonest [], want [3]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/6 (0.65s)
+            scenario_test.go:114: NonHonest [], want [2]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/1000 (0.78s)
+            scenario_test.go:114: NonHonest [], want [0]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/42 (0.70s)
+            scenario_test.go:114: NonHonest [], want [2]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf3-silent/1099511627776 (0.80s)
+            scenario_test.go:114: NonHonest [], want [0]
+    --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures (0.00s)
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/7 (1.34s)
+            scenario_test.go:59: sf4-bad-signatures seed 7: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 3
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/42 (1.38s)
+            scenario_test.go:59: sf4-bad-signatures seed 42: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 2
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/1 (1.65s)
+            scenario_test.go:59: sf4-bad-signatures seed 1: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/5 (1.68s)
+            scenario_test.go:59: sf4-bad-signatures seed 5: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/1099511627776 (1.70s)
+            scenario_test.go:59: sf4-bad-signatures seed 1099511627776: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 0
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/1000 (1.68s)
+            scenario_test.go:59: sf4-bad-signatures seed 1000: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 0
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/6 (1.37s)
+            scenario_test.go:59: sf4-bad-signatures seed 6: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 2
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/4 (1.68s)
+            scenario_test.go:59: sf4-bad-signatures seed 4: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 0
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/3 (1.34s)
+            scenario_test.go:59: sf4-bad-signatures seed 3: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 3
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf4-bad-signatures/2 (1.34s)
+            scenario_test.go:59: sf4-bad-signatures seed 2: scenario: scenario sf4-bad-signatures: expected result missing: no bad frame reached node 2
+    --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer (0.00s)
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/6 (0.95s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 6: equivocation: validator 2 signs two proposals of height 3 round 0: value 1718ba2124c8 valid round -1 and value 035b8acf3aaa valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/3 (0.98s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 3: equivocation: validator 3 signs two proposals of height 4 round 0: value 04dfde34d7b6 valid round -1 and value 3111676faf34 valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/1099511627776 (1.42s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 1099511627776: equivocation: validator 0 signs two proposals of height 1 round 0: value 3abcebcaff61 valid round -1 and value bb8f1f24925f valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/1000 (1.28s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 1000: equivocation: validator 0 signs two proposals of height 1 round 0: value 293dd92a5ef1 valid round -1 and value e4ed26ef7f5b valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/42 (1.24s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 42: equivocation: validator 2 signs two proposals of height 3 round 0: value 8bb31a4d06ca valid round -1 and value bd90cccb4d58 valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/7 (1.22s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 7: equivocation: validator 3 signs two proposals of height 4 round 0: value 6aea38fe0638 valid round -1 and value 9fdbfcd25a6d valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/2 (1.24s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 2: equivocation: validator 2 signs two proposals of height 3 round 0: value 9bfe27394ea0 valid round -1 and value 756e06b30e28 valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/5 (1.50s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 5: equivocation: validator 1 signs two proposals of height 2 round 0: value d1bf3e7f5bc8 valid round -1 and value 46eece3936a5 valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/1 (1.54s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 1: equivocation: validator 1 signs two proposals of height 2 round 0: value 3405fec93b9b valid round -1 and value 9224265cb547 valid round -1
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf1-equivocating-proposer/4 (1.78s)
+            scenario_test.go:59: sf1-equivocating-proposer seed 4: equivocation: validator 0 signs two proposals of height 1 round 0: value 7ba52154daa0 valid round -1 and value 846385baef91 valid round -1
+    --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart (0.00s)
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/4 (5.96s)
+            scenario_test.go:114: NonHonest [], want [2]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/5 (5.99s)
+            scenario_test.go:114: NonHonest [], want [3]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/42 (6.02s)
+            scenario_test.go:114: NonHonest [], want [0]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/1000 (6.03s)
+            scenario_test.go:114: NonHonest [], want [2]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/3 (6.03s)
+            scenario_test.go:114: NonHonest [], want [0]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/6 (6.04s)
+            scenario_test.go:114: NonHonest [], want [0]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/1099511627776 (6.07s)
+            scenario_test.go:114: NonHonest [], want [2]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/7 (6.07s)
+            scenario_test.go:114: NonHonest [], want [1]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/2 (5.89s)
+            scenario_test.go:114: NonHonest [], want [3]
+        --- FAIL: TestSF_AC01a_NamedScenariosPass/sf6-crash-restart/1 (5.92s)
+            scenario_test.go:114: NonHonest [], want [2]
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	6.943s
+FAIL

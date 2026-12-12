@@ -1,0 +1,6 @@
+--- FAIL: TestSF_AC11a_MissingResult (0.00s)
+    --- FAIL: TestSF_AC11a_MissingResult/7-sf6-crash-restart (2.74s)
+        scenario_test.go:627: failure "" (), want "scenario"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	2.986s
+FAIL

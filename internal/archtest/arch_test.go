@@ -28,6 +28,7 @@ const modPath = "github.com/adverax/consensus"
 var deterministic = []string{
 	"internal/consensus", "internal/node", "internal/app", "internal/chain",
 	"internal/evidence", "internal/mempool", "internal/wal", "internal/sim",
+	"internal/byzantine", // the actors run in the sim path (byzantine-nodes A-06)
 }
 
 const simRunner = "internal/sim/runner"
@@ -339,6 +340,8 @@ func TestCheckerRules(t *testing.T) {
 		{"time.NewTicker", "internal/wal", `package p; import "time"; func f() { time.NewTicker(1) }`, "time.NewTicker"},
 		{"time.Duration is fine", "internal/consensus", `package p; import "time"; func f(d time.Duration) time.Duration { return d * time.Second }`, ""},
 		{"local name shadows time", "internal/consensus", `package p; import "time"; var _ time.Duration; func f() { time := struct{ Now int }{}; _ = time.Now }`, ""},
+		{"time.Now in internal/byzantine", "internal/byzantine", `package p; import "time"; func f() { _ = time.Now() }`, "time.Now"},
+		{"go statement in internal/byzantine", "internal/byzantine", `package p; func f() { go func() {}() }`, "go statement"},
 		{"time.Now in runner", "internal/sim/runner", `package p; import "time"; func f() { _ = time.Now() }`, ""},
 		{"time.Now in transport", "internal/transport", `package p; import "time"; func f() { _ = time.Now() }`, ""},
 		{"dot import of time", "internal/consensus", `package p; import . "time"; func f() { _ = Now() }`, "dot import"},

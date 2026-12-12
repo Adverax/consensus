@@ -45,6 +45,42 @@ func TestAC06_ParallelFaultRuns(t *testing.T) {
 	}
 }
 
+// AC-01 (e) of task byzantine-nodes: Run with a named scenario and 5 seeds gives 5
+// results whose scenario is that name and whose NonHonest is the one of the
+// scenario (b = seed mod 4 for S-F1..S-F4; for S-F6, c = seed mod 4 and
+// b = (c + 1 + (seed / 4) mod 3) mod 4), and each result equals the run of that seed alone.
+func TestAC01e_NamedScenarios(t *testing.T) {
+	cases := []struct {
+		name string
+		b    func(seed uint64) int
+	}{
+		{sim.ScenarioSF2, func(seed uint64) int { return int(seed % 4) }},
+		{sim.ScenarioSF6, func(seed uint64) int { return (int(seed%4) + 1 + int(seed/4%3)) % 4 }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			const first, count = 1, 5
+			results := Run(first, count, sim.Config{Scenario: c.name, TargetHeight: 10})
+			if len(results) != count {
+				t.Fatalf("%d results", len(results))
+			}
+			for i, r := range results {
+				seed := uint64(first + i)
+				if r.Seed != seed || r.Scenario != c.name || r.Failure != "" {
+					t.Errorf("seed %d: result seed %d scenario %q failure %q (%s)", seed, r.Seed, r.Scenario, r.Failure, r.Detail)
+				}
+				if len(r.NonHonest) != 1 || r.NonHonest[0] != c.b(seed) {
+					t.Errorf("seed %d: NonHonest %v, want [%d]", seed, r.NonHonest, c.b(seed))
+				}
+				if single := sim.Run(sim.Config{Seed: seed, Scenario: c.name, TargetHeight: 10}); !reflect.DeepEqual(single, r) {
+					t.Errorf("seed %d: parallel and single runs differ", seed)
+				}
+			}
+		})
+	}
+}
+
 func b2i(b bool) int {
 	if b {
 		return 1

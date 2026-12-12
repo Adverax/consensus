@@ -221,6 +221,53 @@ func TestWS_AC09_NoEquivocationAcrossRestarts(t *testing.T) {
 	}
 }
 
+// wsFailureAllowed is the rule of AC-09 for Result.Failure (byzantine-nodes
+// R-12, AC-12 (a)): the empty failure and `liveness` (logged by logLiveness)
+// pass; each other failure name fails the test.
+func wsFailureAllowed(failure string) bool {
+	return failure == "" || failure == InvLiveness
+}
+
+// TestWS_AC12a_FailureRule shows the rule of wsFailureAllowed: it refuses each
+// failure name other than "" and liveness.
+func TestWS_AC12a_FailureRule(t *testing.T) {
+	t.Parallel()
+	for _, f := range []string{"", InvLiveness} {
+		if !wsFailureAllowed(f) {
+			t.Errorf("failure %q refused", f)
+		}
+	}
+	for _, f := range []string{InvAgreement, InvIntegrity, InvValidity, InvEquivocation, InvNodeAlive, "usage", "internal", "scenario", "nosuch"} {
+		if wsFailureAllowed(f) {
+			t.Errorf("failure %q accepted", f)
+		}
+	}
+}
+
+// TestWS_AC12b_RestartAfterEnd (R-12, AC-12 (b), INV-R2-04): node 1 crashes at
+// 300 ms and its restart time (20 s) is after the end of the run (the time limit
+// is 10 s). The node is down at the end, so it is not in the checked set, and
+// T0 is the crash time, not the restart time.
+func TestWS_AC12b_RestartAfterEnd(t *testing.T) {
+	t.Parallel()
+	f := Faults{TimeLimit: 10 * time.Second,
+		Crashes: []Crash{{Node: 1, At: 300 * ms, Type: CrashProcess, RestartAt: 20 * time.Second}}}
+	for _, seed := range fixedSeeds[:3] {
+		_, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 1000, Faults: f}, nil)
+		logLiveness(t, fmt.Sprintf("seed %d", seed), res)
+		if res.Failure != InvLiveness {
+			t.Errorf("seed %d: failure %q (%s), want %q", seed, res.Failure, res.Detail, InvLiveness)
+		}
+		b := res.Checks.Bound
+		if !slices.Equal(b.Checked, []int{0, 2, 3}) {
+			t.Errorf("seed %d: checked set %v, want [0 2 3]", seed, b.Checked)
+		}
+		if b.T0 != 300*ms {
+			t.Errorf("seed %d: T0 %v, want 300ms", seed, b.T0)
+		}
+	}
+}
+
 func wsAC09Variant(t *testing.T, vname string, f Faults, seeds []uint64) {
 	var withSeg, restartsSeen int
 	{
@@ -231,7 +278,8 @@ func wsAC09Variant(t *testing.T, vname string, f Faults, seeds []uint64) {
 			}{vname, f}
 			r := wsRunHooked(t, seed, v.f)
 			name := fmt.Sprintf("%s seed %d", v.name, seed)
-			if r.res.Failure == InvNodeAlive || r.res.Failure == InvAgreement || r.res.Failure == "usage" || r.res.Failure == "internal" {
+			logLiveness(t, name, r.res)
+			if !wsFailureAllowed(r.res.Failure) {
 				t.Errorf("%s: failure %s: %s", name, r.res.Failure, r.res.Detail)
 			}
 			for _, c := range r.conflict {

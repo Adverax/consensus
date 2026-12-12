@@ -1,0 +1,623 @@
+=== RUN   TestBN_AC04b_SplitDelivery
+=== PAUSE TestBN_AC04b_SplitDelivery
+=== RUN   TestBN_AC04c_R206
+=== PAUSE TestBN_AC04c_R206
+=== RUN   TestBN_AC09_FarFuture
+=== PAUSE TestBN_AC09_FarFuture
+=== RUN   TestBN_AC10_InvalidProposal
+=== PAUSE TestBN_AC10_InvalidProposal
+=== RUN   TestBN_ScenarioTable
+=== PAUSE TestBN_ScenarioTable
+=== CONT  TestBN_AC04c_R206
+=== CONT  TestBN_AC09_FarFuture
+=== CONT  TestBN_ScenarioTable
+=== CONT  TestBN_AC04b_SplitDelivery
+=== CONT  TestBN_AC10_InvalidProposal
+=== RUN   TestBN_AC04c_R206/seeds
+=== RUN   TestBN_AC09_FarFuture/target20
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer
+=== RUN   TestBN_AC04b_SplitDelivery/seeds
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds
+=== RUN   TestBN_AC10_InvalidProposal/seeds
+=== RUN   TestBN_AC04c_R206/seeds/1
+=== PAUSE TestBN_AC04c_R206/seeds/1
+=== RUN   TestBN_AC09_FarFuture/target20/seeds
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/1
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/1
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1
+=== RUN   TestBN_AC10_InvalidProposal/seeds/1
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/1
+=== RUN   TestBN_AC04c_R206/seeds/2
+=== PAUSE TestBN_AC04c_R206/seeds/2
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/1
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/1
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/2
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/2
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/2
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/2
+=== RUN   TestBN_AC10_InvalidProposal/seeds/2
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/2
+=== RUN   TestBN_AC04c_R206/seeds/3
+=== PAUSE TestBN_AC04c_R206/seeds/3
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/2
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/2
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/3
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/3
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/3
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/3
+=== RUN   TestBN_AC10_InvalidProposal/seeds/3
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/3
+=== RUN   TestBN_AC04c_R206/seeds/4
+=== PAUSE TestBN_AC04c_R206/seeds/4
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/3
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/3
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/4
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/4
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/4
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/4
+=== RUN   TestBN_AC10_InvalidProposal/seeds/4
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/4
+=== RUN   TestBN_AC04c_R206/seeds/5
+=== PAUSE TestBN_AC04c_R206/seeds/5
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/4
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/4
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/5
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/5
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/5
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/5
+=== RUN   TestBN_AC10_InvalidProposal/seeds/5
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/5
+=== RUN   TestBN_AC04c_R206/seeds/6
+=== PAUSE TestBN_AC04c_R206/seeds/6
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/5
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/5
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/6
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/6
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/6
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/6
+=== RUN   TestBN_AC10_InvalidProposal/seeds/6
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/6
+=== RUN   TestBN_AC04c_R206/seeds/7
+=== PAUSE TestBN_AC04c_R206/seeds/7
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/6
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/6
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/7
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/7
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/7
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/7
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/42
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/42
+=== RUN   TestBN_AC10_InvalidProposal/seeds/7
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/7
+=== RUN   TestBN_AC04c_R206/seeds/42
+=== PAUSE TestBN_AC04c_R206/seeds/42
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/7
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/7
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/42
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/42
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/1000
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/1000
+=== RUN   TestBN_AC10_InvalidProposal/seeds/42
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/42
+=== RUN   TestBN_AC04c_R206/seeds/1000
+=== PAUSE TestBN_AC04c_R206/seeds/1000
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/42
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/42
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1000
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1000
+=== RUN   TestBN_AC04b_SplitDelivery/seeds/1099511627776
+=== PAUSE TestBN_AC04b_SplitDelivery/seeds/1099511627776
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/4
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/42
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/6
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/1
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/3
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/2
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/5
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/1099511627776
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/7
+=== RUN   TestBN_AC10_InvalidProposal/seeds/1000
+=== CONT  TestBN_AC04b_SplitDelivery/seeds/1000
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/1000
+=== RUN   TestBN_AC04c_R206/seeds/1099511627776
+=== PAUSE TestBN_AC04c_R206/seeds/1099511627776
+=== CONT  TestBN_AC04c_R206/seeds/1
+=== CONT  TestBN_AC04c_R206/seeds/6
+=== CONT  TestBN_AC04c_R206/seeds/1099511627776
+=== RUN   TestBN_AC10_InvalidProposal/seeds/1099511627776
+=== PAUSE TestBN_AC10_InvalidProposal/seeds/1099511627776
+=== CONT  TestBN_AC04c_R206/seeds/1000
+=== CONT  TestBN_AC04c_R206/seeds/42
+=== CONT  TestBN_AC10_InvalidProposal/seeds/1
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/1000
+=== RUN   TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1099511627776
+=== PAUSE TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1099511627776
+=== CONT  TestBN_AC10_InvalidProposal/seeds/1000
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/1000
+=== RUN   TestBN_AC09_FarFuture/target20/seeds/1099511627776
+=== PAUSE TestBN_AC09_FarFuture/target20/seeds/1099511627776
+=== CONT  TestBN_AC10_InvalidProposal/seeds/1099511627776
+=== CONT  TestBN_AC10_InvalidProposal/seeds/42
+=== CONT  TestBN_AC10_InvalidProposal/seeds/7
+=== CONT  TestBN_AC10_InvalidProposal/seeds/6
+=== CONT  TestBN_AC10_InvalidProposal/seeds/4
+=== CONT  TestBN_AC10_InvalidProposal/seeds/3
+=== CONT  TestBN_AC10_InvalidProposal/seeds/2
+=== CONT  TestBN_AC10_InvalidProposal/seeds/5
+=== CONT  TestBN_AC04c_R206/seeds/7
+=== CONT  TestBN_AC04c_R206/seeds/3
+=== CONT  TestBN_AC04c_R206/seeds/5
+=== CONT  TestBN_AC04c_R206/seeds/2
+=== CONT  TestBN_AC04c_R206/seeds/4
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/6
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1000
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/42
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/7
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/3
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/4
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/5
+=== CONT  TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/2
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/3
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/6
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/5
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/1099511627776
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/4
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/2
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/1
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/7
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/42
+=== CONT  TestBN_AC09_FarFuture/target20/seeds/1000
+=== NAME  TestBN_AC10_InvalidProposal
+    carried_test.go:507: AC10 seed=1 result=pass b=1 altered_rounds=3 state_hash=1 tx=2 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=3 highest_commit_round=1 bound=short ratio=0.033
+    carried_test.go:507: AC10 seed=2 result=pass b=2 altered_rounds=3 state_hash=0 tx=3 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=2 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:507: AC10 seed=3 result=pass b=3 altered_rounds=2 state_hash=1 tx=1 rounds_with_honest_prevotes=2 rounds_with_three_nil_prevotes=2 highest_commit_round=1 bound=short ratio=0.033
+    carried_test.go:507: AC10 seed=4 result=pass b=0 altered_rounds=3 state_hash=1 tx=2 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=3 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:507: AC10 seed=5 result=pass b=1 altered_rounds=3 state_hash=1 tx=2 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=3 highest_commit_round=1 bound=short ratio=0.033
+    carried_test.go:507: AC10 seed=6 result=pass b=2 altered_rounds=3 state_hash=1 tx=2 rounds_with_honest_prevotes=2 rounds_with_three_nil_prevotes=2 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:507: AC10 seed=7 result=pass b=3 altered_rounds=2 state_hash=1 tx=1 rounds_with_honest_prevotes=2 rounds_with_three_nil_prevotes=2 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:507: AC10 seed=42 result=pass b=2 altered_rounds=3 state_hash=2 tx=1 rounds_with_honest_prevotes=2 rounds_with_three_nil_prevotes=2 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:507: AC10 seed=1000 result=pass b=0 altered_rounds=3 state_hash=1 tx=2 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=3 highest_commit_round=1 bound=short ratio=0.033
+    carried_test.go:507: AC10 seed=1099511627776 result=pass b=0 altered_rounds=3 state_hash=3 tx=0 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=3 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:559: AC10 total altered_rounds=28 kinds=map[state-hash:12 tx:16] rounds_with_honest_prevotes=26 rounds_with_three_nil_prevotes=25
+--- PASS: TestBN_AC10_InvalidProposal (3.66s)
+    --- PASS: TestBN_AC10_InvalidProposal/seeds (0.00s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/1000 (1.39s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/1 (1.40s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/1099511627776 (1.44s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/6 (1.06s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/7 (1.08s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/42 (1.09s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/3 (1.09s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/4 (1.36s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/2 (1.09s)
+        --- PASS: TestBN_AC10_InvalidProposal/seeds/5 (1.37s)
+=== NAME  TestBN_AC04c_R206
+    carried_test.go:322: AC04C seed=1 result=pass b=1 X=2 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=114.398971ms
+    carried_test.go:322: AC04C seed=2 result=pass b=2 X=3 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=124.500105ms
+    carried_test.go:322: AC04C seed=3 result=pass b=3 X=0 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=116.765548ms
+    carried_test.go:322: AC04C seed=4 result=pass b=0 X=1 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=120.35322ms
+    carried_test.go:322: AC04C seed=5 result=pass b=1 X=2 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=132.903323ms
+    carried_test.go:322: AC04C seed=6 result=pass b=2 X=3 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=113.028382ms
+    carried_test.go:322: AC04C seed=7 result=pass b=3 X=0 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=124.065916ms
+    carried_test.go:322: AC04C seed=42 result=pass b=2 X=3 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=115.882191ms
+    carried_test.go:322: AC04C seed=1000 result=pass b=0 X=1 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=103.334707ms
+    carried_test.go:322: AC04C seed=1099511627776 result=pass b=0 X=1 committed_height_at_deliveries=[3 3] prevote_evidence_h5=1 pair_at=92.523488ms
+--- PASS: TestBN_AC04c_R206 (3.66s)
+    --- PASS: TestBN_AC04c_R206/seeds (0.00s)
+        --- PASS: TestBN_AC04c_R206/seeds/1000 (0.60s)
+        --- PASS: TestBN_AC04c_R206/seeds/42 (0.60s)
+        --- PASS: TestBN_AC04c_R206/seeds/6 (0.60s)
+        --- PASS: TestBN_AC04c_R206/seeds/1 (0.86s)
+        --- PASS: TestBN_AC04c_R206/seeds/1099511627776 (0.91s)
+        --- PASS: TestBN_AC04c_R206/seeds/5 (0.55s)
+        --- PASS: TestBN_AC04c_R206/seeds/2 (0.56s)
+        --- PASS: TestBN_AC04c_R206/seeds/7 (0.84s)
+        --- PASS: TestBN_AC04c_R206/seeds/3 (0.84s)
+        --- PASS: TestBN_AC04c_R206/seeds/4 (0.95s)
+=== NAME  TestBN_ScenarioTable/sf1-equivocating-proposer
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=1 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=103 dropped=0 changed=14 added=0 forged=0 answered=1} evidence{entries=3 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=2 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=90 dropped=0 changed=14 added=0 forged=0 answered=1} evidence{entries=2 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=3 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=71 dropped=0 changed=12 added=0 forged=0 answered=1} evidence{entries=2 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=4 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=159 dropped=0 changed=30 added=0 forged=0 answered=0} evidence{entries=3 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=5 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=105 dropped=0 changed=14 added=0 forged=0 answered=3} evidence{entries=3 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=6 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=77 dropped=0 changed=14 added=0 forged=0 answered=2} evidence{entries=2 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=6 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=7 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=85 dropped=0 changed=12 added=0 forged=0 answered=1} evidence{entries=2 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=42 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=88 dropped=0 changed=12 added=0 forged=0 answered=1} evidence{entries=2 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=1 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=1000 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=93 dropped=0 changed=14 added=0 forged=0 answered=1} evidence{entries=3 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf1-equivocating-proposer seed=1099511627776 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=117 dropped=0 changed=22 added=0 forged=0 answered=1} evidence{entries=3 nodes=1} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+=== RUN   TestBN_ScenarioTable/sf2-double-vote
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/1
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/1
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/2
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/2
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/3
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/3
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/4
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/4
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/5
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/5
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/6
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/6
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/7
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/7
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/42
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/42
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/1000
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/1000
+=== RUN   TestBN_ScenarioTable/sf2-double-vote/seeds/1099511627776
+=== PAUSE TestBN_ScenarioTable/sf2-double-vote/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/1
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/7
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/1000
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/42
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/2
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/4
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/5
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/6
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/3
+=== CONT  TestBN_ScenarioTable/sf2-double-vote/seeds/1099511627776
+=== NAME  TestBN_AC04b_SplitDelivery
+    carried_test.go:206: AC04B seed=1 result=pass b=1 X=3 rounds_of_b_with_second_block=3 shape_rounds=2 evidence_nodes=3 highest_commit_round=0 bound=short ratio=0.074
+    carried_test.go:206: AC04B seed=2 result=pass b=2 X=1 rounds_of_b_with_second_block=3 shape_rounds=3 evidence_nodes=3 highest_commit_round=1 bound=short ratio=0.151
+    carried_test.go:206: AC04B seed=3 result=pass b=3 X=2 rounds_of_b_with_second_block=3 shape_rounds=3 evidence_nodes=3 highest_commit_round=1 bound=short ratio=0.181
+    carried_test.go:206: AC04B seed=4 result=pass b=0 X=2 rounds_of_b_with_second_block=3 shape_rounds=3 evidence_nodes=3 highest_commit_round=1 bound=short ratio=0.074
+    carried_test.go:206: AC04B seed=5 result=pass b=1 X=0 rounds_of_b_with_second_block=4 shape_rounds=4 evidence_nodes=3 highest_commit_round=1 bound=short ratio=0.123
+    carried_test.go:206: AC04B seed=6 result=pass b=2 X=0 rounds_of_b_with_second_block=3 shape_rounds=2 evidence_nodes=3 highest_commit_round=1 bound=short ratio=0.075
+    carried_test.go:206: AC04B seed=7 result=pass b=3 X=1 rounds_of_b_with_second_block=2 shape_rounds=2 evidence_nodes=3 highest_commit_round=0 bound=short ratio=0.076
+    carried_test.go:206: AC04B seed=42 result=pass b=2 X=3 rounds_of_b_with_second_block=3 shape_rounds=2 evidence_nodes=3 highest_commit_round=1 bound=short ratio=0.123
+    carried_test.go:206: AC04B seed=1000 result=pass b=0 X=3 rounds_of_b_with_second_block=3 shape_rounds=3 evidence_nodes=3 highest_commit_round=0 bound=short ratio=0.073
+    carried_test.go:206: AC04B seed=1099511627776 result=pass b=0 X=3 rounds_of_b_with_second_block=3 shape_rounds=3 evidence_nodes=3 highest_commit_round=0 bound=short ratio=0.072
+    carried_test.go:234: AC04B total shape_rounds=27 seeds_without_evidence=0
+--- PASS: TestBN_AC04b_SplitDelivery (4.36s)
+    --- PASS: TestBN_AC04b_SplitDelivery/seeds (0.00s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/7 (2.14s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/1 (2.50s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/1099511627776 (2.56s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/1000 (2.58s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/4 (2.64s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/6 (2.67s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/42 (3.26s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/2 (3.88s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/3 (3.93s)
+        --- PASS: TestBN_AC04b_SplitDelivery/seeds/5 (4.36s)
+=== NAME  TestBN_AC09_FarFuture/target20
+    carried_test.go:432: AC09 target=20 seed=1 result=pass end=595.132776ms n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=2 result=pass end=615.232519ms n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=3 result=pass end=648.80784ms n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=4 result=pass end=619.751538ms n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=5 result=pass end=637.38465ms n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=6 result=pass end=604.12005ms n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=7 result=pass end=609.042694ms n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=42 result=pass end=556.441798ms n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=1000 result=pass end=594.015546ms n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+    carried_test.go:432: AC09 target=20 seed=1099511627776 result=pass end=549.867287ms n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=0}
+=== RUN   TestBN_AC09_FarFuture/target100
+=== RUN   TestBN_AC09_FarFuture/target100/seeds
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/1
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/1
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/2
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/2
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/3
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/3
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/4
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/4
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/5
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/5
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/6
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/6
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/7
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/7
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/42
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/42
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/1000
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/1000
+=== RUN   TestBN_AC09_FarFuture/target100/seeds/1099511627776
+=== PAUSE TestBN_AC09_FarFuture/target100/seeds/1099511627776
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/1
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/42
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/1099511627776
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/2
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/6
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/5
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/3
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/1000
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/7
+=== CONT  TestBN_AC09_FarFuture/target100/seeds/4
+=== NAME  TestBN_ScenarioTable/sf2-double-vote
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=1 result=pass bound="short" ratio=0.001 T0=0s highest_commit_round=0 actor{sent=123 dropped=0 changed=60 added=0 forged=0 answered=0} evidence{entries=38 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=2 result=pass bound="short" ratio=0.001 T0=0s highest_commit_round=0 actor{sent=129 dropped=0 changed=63 added=0 forged=0 answered=0} evidence{entries=37 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=3 result=pass bound="short" ratio=0.001 T0=0s highest_commit_round=0 actor{sent=122 dropped=0 changed=60 added=0 forged=0 answered=0} evidence{entries=39 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=4 result=pass bound="short" ratio=0.002 T0=0s highest_commit_round=0 actor{sent=123 dropped=0 changed=60 added=0 forged=0 answered=0} evidence{entries=42 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=5 result=pass bound="short" ratio=0.092 T0=0s highest_commit_round=1 actor{sent=191 dropped=0 changed=108 added=0 forged=0 answered=1} evidence{entries=42 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=6 result=pass bound="short" ratio=0.001 T0=0s highest_commit_round=0 actor{sent=129 dropped=0 changed=63 added=0 forged=0 answered=0} evidence{entries=34 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=7 result=pass bound="short" ratio=0.002 T0=0s highest_commit_round=0 actor{sent=122 dropped=0 changed=60 added=0 forged=0 answered=0} evidence{entries=34 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=42 result=pass bound="short" ratio=0.002 T0=0s highest_commit_round=0 actor{sent=129 dropped=0 changed=63 added=0 forged=0 answered=0} evidence{entries=34 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=1000 result=pass bound="short" ratio=0.002 T0=0s highest_commit_round=0 actor{sent=123 dropped=0 changed=60 added=0 forged=0 answered=0} evidence{entries=39 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf2-double-vote seed=1099511627776 result=pass bound="short" ratio=0.001 T0=0s highest_commit_round=0 actor{sent=117 dropped=0 changed=57 added=0 forged=0 answered=0} evidence{entries=32 nodes=3} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+=== RUN   TestBN_ScenarioTable/sf3-silent
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/1
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/1
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/2
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/2
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/3
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/3
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/4
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/4
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/5
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/5
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/6
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/6
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/7
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/7
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/42
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/42
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/1000
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/1000
+=== RUN   TestBN_ScenarioTable/sf3-silent/seeds/1099511627776
+=== PAUSE TestBN_ScenarioTable/sf3-silent/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/5
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/7
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/3
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/1
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/2
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/42
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/4
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/1000
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf3-silent/seeds/6
+=== NAME  TestBN_ScenarioTable/sf3-silent
+    carried_test.go:604: TABLE scenario=sf3-silent seed=1 result=pass bound="short" ratio=0.063 T0=0s highest_commit_round=1 actor{sent=0 dropped=288 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=2 result=pass bound="short" ratio=0.063 T0=0s highest_commit_round=1 actor{sent=0 dropped=216 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=3 result=pass bound="short" ratio=0.063 T0=0s highest_commit_round=1 actor{sent=0 dropped=210 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=4 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=0 dropped=288 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=5 result=pass bound="short" ratio=0.063 T0=0s highest_commit_round=1 actor{sent=0 dropped=327 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=6 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=0 dropped=216 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=7 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=0 dropped=210 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=42 result=pass bound="short" ratio=0.063 T0=0s highest_commit_round=1 actor{sent=0 dropped=216 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=1000 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=0 dropped=285 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf3-silent seed=1099511627776 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=0 dropped=285 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/1
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/1
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/2
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/2
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/3
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/3
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/4
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/4
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/5
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/5
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/6
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/6
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/7
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/7
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/42
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/42
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/1000
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/1000
+=== RUN   TestBN_ScenarioTable/sf4-bad-signatures/seeds/1099511627776
+=== PAUSE TestBN_ScenarioTable/sf4-bad-signatures/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/1
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/5
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/3
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/42
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/1000
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/2
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/4
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/7
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/6
+=== CONT  TestBN_ScenarioTable/sf4-bad-signatures/seeds/1099511627776
+=== NAME  TestBN_ScenarioTable/sf4-bad-signatures
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=1 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=477 dropped=0 changed=177 added=264 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=441 bad_delivered=441 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=2 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=390 dropped=0 changed=144 added=222 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=358 bad_delivered=358 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=3 result=pass bound="short" ratio=0.063 T0=0s highest_commit_round=1 actor{sent=378 dropped=0 changed=138 added=216 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=354 bad_delivered=354 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=4 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=477 dropped=0 changed=177 added=264 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=441 bad_delivered=441 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=5 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=477 dropped=0 changed=177 added=264 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=441 bad_delivered=441 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=6 result=pass bound="short" ratio=0.063 T0=0s highest_commit_round=1 actor{sent=390 dropped=0 changed=144 added=222 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=364 bad_delivered=364 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=7 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=378 dropped=0 changed=138 added=216 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=354 bad_delivered=354 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=42 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=390 dropped=0 changed=144 added=222 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=363 bad_delivered=363 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=1000 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=477 dropped=0 changed=177 added=264 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=436 bad_delivered=436 sync_discards=0 buffer_drops=0
+    carried_test.go:604: TABLE scenario=sf4-bad-signatures seed=1099511627776 result=pass bound="short" ratio=0.062 T0=0s highest_commit_round=1 actor{sent=486 dropped=0 changed=180 added=270 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=441 bad_delivered=441 sync_discards=0 buffer_drops=0
+=== RUN   TestBN_ScenarioTable/sf5-partition
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/1
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/1
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/2
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/2
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/3
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/3
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/4
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/4
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/5
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/5
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/6
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/6
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/7
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/7
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/42
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/42
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/1000
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/1000
+=== RUN   TestBN_ScenarioTable/sf5-partition/seeds/1099511627776
+=== PAUSE TestBN_ScenarioTable/sf5-partition/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/1
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/5
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/7
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/1000
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/3
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/2
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/4
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/42
+=== CONT  TestBN_ScenarioTable/sf5-partition/seeds/6
+=== NAME  TestBN_ScenarioTable/sf5-partition
+    carried_test.go:604: TABLE scenario=sf5-partition seed=1 result=pass bound="short" ratio=0.031 T0=5s highest_commit_round=0 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=6 top=7}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=2 result=pass bound="short" ratio=0.001 T0=5s highest_commit_round=0 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=6 top=0}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=3 result=pass bound="short" ratio=0.093 T0=5s highest_commit_round=1 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=6 top=7}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=4 result=pass bound="short" ratio=0.001 T0=5s highest_commit_round=0 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=6 top=0}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=5 result=pass bound="short" ratio=0.062 T0=5s highest_commit_round=1 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=6 top=6}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=6 result=pass bound="short" ratio=0.001 T0=5s highest_commit_round=0 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=7 top=0}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=7 result=pass bound="short" ratio=0.001 T0=5s highest_commit_round=0 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=6 top=0}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=42 result=pass bound="short" ratio=0.031 T0=5s highest_commit_round=1 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=6 top=0}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=1000 result=pass bound="short" ratio=0.061 T0=5s highest_commit_round=1 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=7 top=0}
+    carried_test.go:604: TABLE scenario=sf5-partition seed=1099511627776 result=pass bound="short" ratio=0.001 T0=5s highest_commit_round=0 actor{sent=0 dropped=0 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=0 buffer_drops=0 f5{hs=7 top=0}
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/1
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/1
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/2
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/2
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/3
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/3
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/4
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/4
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/5
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/5
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/6
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/6
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/7
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/7
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/42
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/42
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/1000
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/1000
+=== RUN   TestBN_ScenarioTable/sf6-crash-restart/seeds/1099511627776
+=== PAUSE TestBN_ScenarioTable/sf6-crash-restart/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/1
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/42
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/6
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/5
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/3
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/4
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/7
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/1099511627776
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/1000
+=== CONT  TestBN_ScenarioTable/sf6-crash-restart/seeds/2
+=== NAME  TestBN_AC09_FarFuture/target100
+    carried_test.go:432: AC09 target=100 seed=1 result=pass end=2.963115738s n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=2 result=pass end=3.029213165s n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=3 result=pass end=3.022876797s n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=4 result=pass end=3.005191837s n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=5 result=pass end=3.025922578s n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=6 result=pass end=2.9722175s n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=7 result=pass end=2.948602486s n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=42 result=pass end=3.005100295s n0{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=1000 result=pass end=2.87072921s n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+    carried_test.go:432: AC09 target=100 seed=1099511627776 result=pass end=3.021445387s n1{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n2{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3} n3{discards=3 far=3 drops=0 started=3 ended=3 started_2s_before_end=3}
+--- PASS: TestBN_AC09_FarFuture (12.96s)
+    --- PASS: TestBN_AC09_FarFuture/target20 (5.21s)
+        --- PASS: TestBN_AC09_FarFuture/target20/seeds (0.00s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/3 (1.54s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/6 (1.52s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/5 (1.56s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/1099511627776 (1.49s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/4 (1.56s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/2 (1.54s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/7 (1.46s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/1 (1.54s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/42 (1.55s)
+            --- PASS: TestBN_AC09_FarFuture/target20/seeds/1000 (1.56s)
+    --- PASS: TestBN_AC09_FarFuture/target100 (7.75s)
+        --- PASS: TestBN_AC09_FarFuture/target100/seeds (0.00s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/6 (7.60s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/1099511627776 (7.62s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/42 (7.65s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/5 (7.65s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/3 (7.66s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/7 (7.66s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/2 (7.71s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/4 (7.71s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/1 (7.72s)
+            --- PASS: TestBN_AC09_FarFuture/target100/seeds/1000 (7.75s)
+=== NAME  TestBN_ScenarioTable/sf6-crash-restart
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=1 result=pass bound="short" ratio=0.050 T0=3s highest_commit_round=1 actor{sent=278 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=5 buffer_drops=0 f6{sent_before=23 sent_after=203 first_sync_peer=2 requests_to_b=2 rejected_b=2 sync_commits=7 from_b=0 kind=1 crash=PC}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=2 result=pass bound="short" ratio=0.051 T0=3s highest_commit_round=1 actor{sent=277 dropped=2 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=22 buffer_drops=0 f6{sent_before=24 sent_after=202 first_sync_peer=3 requests_to_b=2 rejected_b=0 sync_commits=8 from_b=0 kind=2 crash=PC}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=3 result=pass bound="short" ratio=0.049 T0=3s highest_commit_round=1 actor{sent=277 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=4 buffer_drops=0 f6{sent_before=22 sent_after=208 first_sync_peer=0 requests_to_b=2 rejected_b=2 sync_commits=5 from_b=0 kind=0 crash=PL}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=4 result=pass bound="short" ratio=0.049 T0=3s highest_commit_round=1 actor{sent=270 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=3 buffer_drops=0 f6{sent_before=23 sent_after=204 first_sync_peer=2 requests_to_b=2 rejected_b=2 sync_commits=7 from_b=0 kind=1 crash=PL}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=5 result=pass bound="short" ratio=0.050 T0=3s highest_commit_round=1 actor{sent=268 dropped=2 changed=0 added=0 forged=0 answered=0} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=21 buffer_drops=0 f6{sent_before=23 sent_after=207 first_sync_peer=3 requests_to_b=2 rejected_b=0 sync_commits=8 from_b=0 kind=2 crash=PL}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=6 result=pass bound="short" ratio=0.051 T0=3s highest_commit_round=1 actor{sent=281 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=4 buffer_drops=0 f6{sent_before=24 sent_after=203 first_sync_peer=0 requests_to_b=2 rejected_b=2 sync_commits=8 from_b=0 kind=0 crash=PC}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=7 result=pass bound="short" ratio=0.049 T0=3s highest_commit_round=1 actor{sent=279 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=4 buffer_drops=0 f6{sent_before=22 sent_after=206 first_sync_peer=1 requests_to_b=2 rejected_b=2 sync_commits=5 from_b=0 kind=1 crash=PC}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=42 result=pass bound="short" ratio=0.047 T0=3s highest_commit_round=1 actor{sent=267 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=4 buffer_drops=0 f6{sent_before=22 sent_after=213 first_sync_peer=0 requests_to_b=2 rejected_b=2 sync_commits=5 from_b=0 kind=0 crash=PC}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=1000 result=pass bound="short" ratio=0.049 T0=3s highest_commit_round=1 actor{sent=264 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=5 buffer_drops=0 f6{sent_before=25 sent_after=204 first_sync_peer=2 requests_to_b=2 rejected_b=2 sync_commits=5 from_b=0 kind=1 crash=PL}
+    carried_test.go:604: TABLE scenario=sf6-crash-restart seed=1099511627776 result=pass bound="short" ratio=0.046 T0=3s highest_commit_round=1 actor{sent=270 dropped=0 changed=1 added=0 forged=1 answered=2} evidence{entries=0 nodes=0} invalid_message=0 bad_delivered=0 sync_discards=3 buffer_drops=0 f6{sent_before=26 sent_after=208 first_sync_peer=2 requests_to_b=2 rejected_b=2 sync_commits=5 from_b=0 kind=1 crash=PL}
+--- PASS: TestBN_ScenarioTable (18.52s)
+    --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer (4.28s)
+        --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds (0.00s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/6 (0.95s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/3 (0.99s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1000 (1.28s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/42 (1.25s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1099511627776 (1.40s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/1 (1.52s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/7 (1.24s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/2 (1.25s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/5 (1.50s)
+            --- PASS: TestBN_ScenarioTable/sf1-equivocating-proposer/seeds/4 (1.77s)
+    --- PASS: TestBN_ScenarioTable/sf2-double-vote (1.22s)
+        --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds (0.00s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/6 (0.69s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/7 (0.69s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/42 (0.70s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/3 (0.71s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/2 (0.72s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/4 (0.72s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/1000 (0.73s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/1 (0.73s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/1099511627776 (0.69s)
+            --- PASS: TestBN_ScenarioTable/sf2-double-vote/seeds/5 (1.22s)
+    --- PASS: TestBN_ScenarioTable/sf3-silent (1.38s)
+        --- PASS: TestBN_ScenarioTable/sf3-silent/seeds (0.00s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/3 (0.63s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/42 (0.64s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/7 (0.65s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/2 (0.65s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/1000 (0.76s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/4 (0.77s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/1 (0.78s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/5 (0.83s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/6 (0.62s)
+            --- PASS: TestBN_ScenarioTable/sf3-silent/seeds/1099511627776 (0.75s)
+    --- PASS: TestBN_ScenarioTable/sf4-bad-signatures (2.96s)
+        --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds (0.00s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/3 (1.33s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/2 (1.34s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/7 (1.35s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/42 (1.36s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/1 (1.67s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/1000 (1.68s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/5 (1.68s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/4 (1.68s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/6 (1.30s)
+            --- PASS: TestBN_ScenarioTable/sf4-bad-signatures/seeds/1099511627776 (1.62s)
+    --- PASS: TestBN_ScenarioTable/sf5-partition (1.47s)
+        --- PASS: TestBN_ScenarioTable/sf5-partition/seeds (0.00s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/1099511627776 (0.64s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/2 (0.64s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/4 (0.71s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/7 (0.73s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/1 (0.78s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/1000 (0.87s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/5 (0.88s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/3 (1.05s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/6 (0.61s)
+            --- PASS: TestBN_ScenarioTable/sf5-partition/seeds/42 (0.83s)
+    --- PASS: TestBN_ScenarioTable/sf6-crash-restart (7.20s)
+        --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds (0.00s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/5 (5.87s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/4 (5.88s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/1 (5.91s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/1099511627776 (5.91s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/42 (5.91s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/3 (5.92s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/7 (5.92s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/6 (5.93s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/2 (5.67s)
+            --- PASS: TestBN_ScenarioTable/sf6-crash-restart/seeds/1000 (5.70s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	19.699s
