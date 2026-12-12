@@ -30,6 +30,7 @@ type synth struct {
 type chainSpec struct {
 	n       int
 	round   types.Round                                    // the round of each certificate
+	roundAt func(h types.Height) types.Round               // if set, the round of the certificate of height h
 	signers func(h types.Height) []int                     // the validators of the certificate of height h (default 0, 1, 2)
 	edit    func(s *synth, h types.Height, b *types.Block) // changes the block before it is certified
 }
@@ -75,7 +76,11 @@ func newSynth(seed uint64, spec chainSpec) *synth {
 		if spec.signers != nil {
 			idx = spec.signers(h)
 		}
-		s.commits = append(s.commits, s.cert(h, spec.round, b.Hash(), idx))
+		round := spec.round
+		if spec.roundAt != nil {
+			round = spec.roundAt(h)
+		}
+		s.commits = append(s.commits, s.cert(h, round, b.Hash(), idx))
 		s.blocks = append(s.blocks, b)
 		_ = s.kv.Apply(b) // a block that the application refuses leaves the state as it was
 		prev = b.Hash()
@@ -132,6 +137,31 @@ func wantVerdict(t *testing.T, in oracleInput, name string, parts ...string) ver
 	return v
 }
 
+// wantOnly is wantVerdict, and requires that each other name holds (INV-R1-06):
+// a changed certificate is signed in a round that the honest precommits of the
+// synthetic chain do not use, so it does not set `equivocation`.
+func wantOnly(t *testing.T, in oracleInput, name string, parts ...string) verdict {
+	t.Helper()
+	v := wantVerdict(t, in, name, parts...)
+	for i, d := range v.detail {
+		if d != "" && invOrder[i] != name {
+			t.Errorf("name %q also fails: %s", invOrder[i], d)
+		}
+	}
+	return v
+}
+
+// altRound is the round of the certificates of the changed chain from height at on
+// (the honest chain uses round 0; the changed chain has other sign bytes).
+func altRound(at types.Height) func(types.Height) types.Round {
+	return func(h types.Height) types.Round {
+		if h >= at {
+			return 1
+		}
+		return 0
+	}
+}
+
 // altBlock is an edit that gives block h one transaction that the normal chain does not have.
 func altBlock(at types.Height) func(*synth, types.Height, *types.Block) {
 	return func(s *synth, h types.Height, b *types.Block) {
@@ -146,7 +176,9 @@ func TestINV_AC02_Agreement(t *testing.T) {
 	const seed = 5
 	base := newSynth(seed, chainSpec{n: 3})
 	// The node 1 chain that differs from height `at`: the changed block has a valid certificate.
-	alt := func(at types.Height) *synth { return newSynth(seed, chainSpec{n: 3, edit: altBlock(at)}) }
+	alt := func(at types.Height) *synth {
+		return newSynth(seed, chainSpec{n: 3, edit: altBlock(at), roundAt: altRound(at)})
+	}
 	swap := func(in *oracleInput, n int, a *synth, from types.Height) {
 		for h := from; h <= 3; h++ {
 			r := in.rec(n, h)
@@ -161,25 +193,25 @@ func TestINV_AC02_Agreement(t *testing.T) {
 	t.Run("a: a height in 1..target", func(t *testing.T) {
 		in := base.input()
 		swap(&in, 1, alt(2), 2)
-		wantVerdict(t, in, InvAgreement, "height 2", "node 0", "node 1")
+		wantOnly(t, in, InvAgreement, "height 2", "node 0", "node 1")
 	})
 	t.Run("b: a height above the target", func(t *testing.T) {
 		in := base.input() // the target of the run is 2; the oracle looks at height 3 too
 		swap(&in, 1, alt(3), 3)
-		wantVerdict(t, in, InvAgreement, "height 3")
+		wantOnly(t, in, InvAgreement, "height 3")
 	})
 	t.Run("c: two instances of one node, the final stores are equal", func(t *testing.T) {
 		in := base.input()
 		a := alt(3)
 		bad := commitRec{node: 1, at: 3*synthStep - 1, b: a.blocks[2], c: a.commits[2]} // the first instance
 		in.commits = append(in.commits[:8], append([]commitRec{bad}, in.commits[8:]...)...)
-		wantVerdict(t, in, InvAgreement, "height 3")
+		wantOnly(t, in, InvAgreement, "height 3")
 	})
 	t.Run("d: a node that is down at the end", func(t *testing.T) {
 		in := base.input()
 		swap(&in, 1, alt(2), 2)
 		in.stored[1] = nil
-		wantVerdict(t, in, InvAgreement, "height 2")
+		wantOnly(t, in, InvAgreement, "height 2")
 	})
 	t.Run("e: the changed node is not honest", func(t *testing.T) {
 		in := base.input()
@@ -203,7 +235,7 @@ func TestINV_AC03_CertificateFaults(t *testing.T) {
 		{"ii: an invalid signature", func(s *synth, c *types.Commit) { c.Sigs[1].Sig[7] ^= 1 }},
 		{"iii: an index that is not in the set", func(s *synth, c *types.Commit) { c.Sigs[2].Validator = 7 }},
 		{"iv: indexes not ascending", func(s *synth, c *types.Commit) { c.Sigs[2] = c.Sigs[1] }},
-		{"v: a certificate of another block hash", func(s *synth, c *types.Commit) { *c = s.cert(c.Height, c.Round, other, []int{0, 1, 2}) }},
+		{"v: a certificate of another block hash", func(s *synth, c *types.Commit) { *c = s.cert(c.Height, c.Round+1, other, []int{0, 1, 2}) }},
 		{"vi: a certificate height that is not H", func(s *synth, c *types.Commit) { c.Height++ }},
 	}
 	for _, tc := range cases {
@@ -212,7 +244,7 @@ func TestINV_AC03_CertificateFaults(t *testing.T) {
 			r := in.rec(1, 2)
 			r.c = cloneCommit(r.c)
 			tc.fault(base, &r.c)
-			wantVerdict(t, in, InvIntegrity, "node 1", "height 2")
+			wantOnly(t, in, InvIntegrity, "node 1", "height 2")
 		})
 	}
 	t.Run("xi: a sync commit, the final store is correct", func(t *testing.T) {
@@ -220,7 +252,7 @@ func TestINV_AC03_CertificateFaults(t *testing.T) {
 		r := in.rec(1, 2)
 		r.sync, r.c = true, cloneCommit(r.c)
 		r.c.Sigs = r.c.Sigs[:2]
-		v := wantVerdict(t, in, InvIntegrity, "node 1", "height 2", "sync commit")
+		v := wantOnly(t, in, InvIntegrity, "node 1", "height 2", "sync commit")
 		if v.checks.Nodes[1].SyncCommits != 1 {
 			t.Errorf("%d sync commits counted, want 1", v.checks.Nodes[1].SyncCommits)
 		}
@@ -231,7 +263,7 @@ func TestINV_AC03_CertificateFaults(t *testing.T) {
 		cs[1] = cloneCommit(cs[1])
 		cs[1].Sigs = cs[1].Sigs[:2]
 		in.stored[2] = &stored{blocks: base.blocks, commits: cs}
-		wantVerdict(t, in, InvIntegrity, "node 2", "height 2", "stored block")
+		wantOnly(t, in, InvIntegrity, "node 2", "height 2", "stored block")
 	})
 }
 
@@ -257,7 +289,7 @@ func TestINV_AC03_BlockFaults(t *testing.T) {
 		})},
 		{"viii: a PrevHash and a LastCommit of a block other than block 2", last(func(s *synth, b *types.Block) {
 			b.Header.PrevHash = other
-			b.LastCommit = s.cert(2, 0, other, []int{0, 1, 2})
+			b.LastCommit = s.cert(2, 1, other, []int{0, 1, 2})
 		})},
 		{"ix: a LastCommitHash that is not the hash of the LastCommit", chainSpec{n: 3, edit: func(s *synth, h types.Height, b *types.Block) {
 			if h == 3 {
@@ -267,12 +299,12 @@ func TestINV_AC03_BlockFaults(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			wantVerdict(t, newSynth(3, tc.spec).input(), InvIntegrity, "height 3")
+			wantOnly(t, newSynth(3, tc.spec).input(), InvIntegrity, "height 3")
 		})
 	}
 	t.Run("x: height 1, a LastCommit that is not empty", func(t *testing.T) {
 		s := newSynth(3, chainSpec{n: 1, edit: func(s *synth, h types.Height, b *types.Block) { b.LastCommit = types.Commit{Round: 1} }})
-		wantVerdict(t, s.input(), InvIntegrity, "height 1")
+		wantOnly(t, s.input(), InvIntegrity, "height 1")
 	})
 	t.Run("xii: certificates with 3 and with 4 entries of a round other than 0", func(t *testing.T) {
 		for _, signers := range [][]int{{0, 1, 2}, {0, 1, 2, 3}, {1, 2, 3}} {
@@ -337,7 +369,7 @@ func TestINV_AC04_Validity(t *testing.T) {
 					tc.edit(s, b)
 				}
 			}})
-			wantVerdict(t, s.input(), InvValidity, "node 0", "height 3")
+			wantOnly(t, s.input(), InvValidity, "node 0", "height 3")
 		})
 	}
 	t.Run("a chain with transactions passes", func(t *testing.T) {

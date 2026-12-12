@@ -431,6 +431,7 @@ func TestAC07_CrashRestart(t *testing.T) {
 				firstKind = kind
 			}
 		})
+		logLiveness(t, fmt.Sprintf("%s seed %d restart", t.Name(), seed), res)
 		if res.Failure != "" && res.Failure != InvLiveness {
 			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
 		}

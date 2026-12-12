@@ -400,11 +400,14 @@ func (s *sim) build(i int) *node.Node {
 
 func (s *sim) newNode(i int) *node.Node {
 	return node.New(
-		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
-			ProposeBase: toBase, ProposeDelta: toDelta,
-			PrevoteBase: toBase, PrevoteDelta: toDelta,
-			PrecommitBase: toBase, PrecommitDelta: toDelta,
-		}},
+		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds,
+			// P, the sync delay and the sync request timeout of the liveness bound (A-05): the node gets them from the sim, not from its defaults.
+			RetransmitPeriod: retransmitP, SyncDelay: syncDelay, SyncRequestTimeout: syncReqTimeout,
+			Consensus: consensus.Config{
+				ProposeBase: toBase, ProposeDelta: toDelta,
+				PrevoteBase: toBase, PrevoteDelta: toDelta,
+				PrecommitBase: toBase, PrecommitDelta: toDelta,
+			}},
 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
 			Store: &recStore{FileBlocks: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: s.logger(i)})
 }

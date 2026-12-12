@@ -28,8 +28,8 @@ const (
 var invOrder = [...]string{InvAgreement, InvIntegrity, InvValidity, InvEquivocation, InvNodeAlive, InvLiveness}
 
 // Timings of the node that the liveness bound uses (A-05). They are the values
-// of the sim nodes (newNode); the node package keeps its own defaults for P, the
-// sync delay and the sync request timeout.
+// of the sim nodes: newNode gives them to the node as P, the sync delay and the
+// sync request timeout (they equal the node defaults, so no run changes).
 const (
 	toBase         = time.Second
 	toDelta        = 500 * time.Millisecond
@@ -52,6 +52,7 @@ type NodeChecks struct {
 	Commits     int // commit records checked by Agreement (both sources)
 	SyncCommits int // of these, the commits of the sync source
 	Integrity   int // commit records and stored blocks checked by Integrity
+	SyncIntegr  int // of these, the commit records of the sync source
 	Executed    int // blocks executed by Validity
 	NonEmpty    int // of these, blocks with transactions
 }
@@ -266,6 +267,7 @@ func (in *oracleInput) integrity(ck *Checks) (detail string) {
 		source := "commit"
 		if r.sync {
 			source = "sync commit"
+			ck.Nodes[r.node].SyncIntegr++
 		}
 		prevOK := func(p types.Hash) bool { return committed[[2]uint64{uint64(r.node), uint64(h - 1)}][p] }
 		if p := in.blockProblem(h, r.b, r.c, prevOK); p != "" {
@@ -455,8 +457,13 @@ func (in *oracleInput) liveness(ck *Checks) string {
 	}
 	down := map[int]bool{} // down at the end: a crash with no restart
 	for _, c := range f.Crashes {
-		b.T0 = max(b.T0, c.At, c.RestartAt)
-		if c.RestartAt == 0 {
+		if c.At > in.end { // the crash did not happen in this run
+			continue
+		}
+		b.T0 = max(b.T0, c.At)
+		if c.RestartAt != 0 && c.RestartAt <= in.end {
+			b.T0 = max(b.T0, c.RestartAt)
+		} else {
 			down[c.Node] = true
 		}
 	}

@@ -416,12 +416,17 @@ func TestINV_AC06e_RoundsAboveZeroAtT0(t *testing.T) {
 func TestINV_AC06f_RestartMovesT0(t *testing.T) {
 	t.Parallel()
 	f := Faults{HasGST: true, GST: 2 * time.Second, Delta: 20 * ms, TimeLimit: 60 * time.Second,
-		Crashes: []Crash{{Node: 1, At: 9 * time.Second, Type: CrashProcess, RestartAt: 10 * time.Second}}}
+		// The second crash is after the end of the run: it moves neither T0 nor the checked set (INV-R1-10).
+		Crashes: []Crash{{Node: 1, At: 9 * time.Second, Type: CrashProcess, RestartAt: 10 * time.Second},
+			{Node: 2, At: 50 * time.Second, Type: CrashProcess}}}
 	s, res := runSim(Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 400, Faults: f}, nil)
 	wantRun(t, res, "")
 	b := res.Checks.Bound
-	if b.T0 != 10*time.Second || s.now <= b.T0 {
-		t.Errorf("T0 %v, end %v: want T0 = 10 s and a run that ends after it", b.T0, s.now)
+	if b.T0 != 10*time.Second || s.now <= b.T0 || s.now >= 50*time.Second {
+		t.Errorf("T0 %v, end %v: want T0 = 10 s and a run that ends after it and before 50 s", b.T0, s.now)
+	}
+	if !slices.Equal(b.Checked, []int{0, 1, 2, 3}) {
+		t.Errorf("checked set %v, want [0 1 2 3]", b.Checked)
 	}
 	t.Logf("end %v, status %q, ratio %.4f", s.now, b.Status, b.Ratio)
 }
@@ -559,7 +564,7 @@ func TestINV_AC09b_SyncCommitIsChecked(t *testing.T) {
 			setup: func(c *syncCase, s *sim) { s.filter = dropPrecommits(3, 2) }}
 	})
 	c.wantPass(t)
-	if n := c.res.Checks.Nodes[3]; n.SyncCommits < 1 || n.Integrity < n.Commits || n.Commits < 10 {
+	if n := c.res.Checks.Nodes[3]; n.SyncCommits < 1 || n.SyncIntegr != n.SyncCommits || n.Integrity < n.Commits || n.Commits < 10 {
 		t.Errorf("node 3 counts %+v, want a sync commit among the commits that Agreement and Integrity check", n)
 	}
 }
