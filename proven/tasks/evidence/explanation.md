@@ -16,8 +16,8 @@ This note maps each rule of R-01..R-07 to the code and to the tests. Test names 
 
 ## R-03 Memory list, read without a race, `GET /evidence`
 - Node: `evidence.go:182-188` (`List`, deep copy); `node.go:436` (`Evidence`) and `:439` (`EvidenceCount`).
-- Runtime: `internal/runtime/runtime.go:249-257` (`publishEvidence`) stores a new immutable snapshot only when the count changes. `runtime.go:259-265` gives a copy to the API goroutine (ADR-0002).
-- API: `internal/api/api.go:57-68`: `GET /evidence` gives the C7 array from `evidence.EncodeList`; `[]` for an empty list.
+- Runtime: `internal/runtime/runtime.go:249-257` (`publishEvidence`) stores a new immutable snapshot only when the count changes. `runtime.go:259-268` gives a copy to the API goroutine (ADR-0002).
+- API: `internal/api/api.go:57-70`: `GET /evidence` gives the C7 array from `evidence.EncodeList`; `[]` for an empty list.
 - Tests: `TestEV_AC06a_EmptyList`, `TestEV_AC06b_TwoObjectsInSourceOrder`, `TestEV_AC06_SourceErrorGivesProblem` (`internal/api`); `TestEV_AC07_RuntimeMakesVerifiableEvidenceOverTCP` (`internal/runtime`, real TCP, under `-race`).
 
 ## R-04 Log line `equivocation_detected`
