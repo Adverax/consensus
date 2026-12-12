@@ -6,7 +6,7 @@ Last updated: 2026-12-12 (delivery session, `/proven:deliver tcp-transport --fac
 Branch: `factory/tcp-transport` from `main` 8621673
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
-Model confirmation: previous session (`/proven:elicit tcp-transport --factory`, driver record `proven/factory/sessions/dd600025-dd0b-474a-8ac9-edd991e3ecf1.json`): coordinator ok, `proven:reviewer` claude-opus-5-5 ok, modelsOk true. This session: `pending (driver)`.
+Model confirmation: issue session (`/proven:elicit tcp-transport --factory`, driver record `proven/factory/sessions/dd600025-dd0b-474a-8ac9-edd991e3ecf1.json`): coordinator ok, `proven:reviewer` claude-opus-5-5 ok, modelsOk true. Delivery session 1 (about 11:35Z–13:16Z, W1..W3, review round 1, clerk): NO driver record (`proven/factory/sessions/` has none; the driver stopped with the Claude Code restart, commit 4ed4d4e) — its work is not confirmed (delivery policy section 13). Delivery session 2 (this session, coordinator claude-opus-5-5 from the runtime): `pending (driver)`.
 Contract: `goal.md` revision 2; approval: mandate r10, issue rule, contract review round 1 (PASS on r1; r2 = r1 plus the round 1 minor remedies and notes only; `review.md`). The owner approved the mandate, not this contract.
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (r19 plus the section "C4 maximum frame size (revision 20)", A-01, RAT-107, written by the coordinator before the code); ADR-0002; ADR-0003 r2; ADR-0007 r4; threat model r10 (T-08, T-23, T-29)
@@ -54,7 +54,14 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
 ## Repair round 2 (W3)
 - W3 `proven:integrator` (Sonnet), same checkout, sole writer of `internal/transport/**`: a test that kills T10b (allocation bound while the budget is full); a test for the redial of an outbound connection while the inbox is full (the removed `<-broken` wait). Then CAND-* again, the full regression run alone, review round 2.
 
-Next: W3; then the gate and review round 2.
+- W3 result (session 1): code candidate f28541a (evidence commits ab87433, 9b48064): tests for T10b and the redial with a full inbox (T15); CAND-test-race, CAND-check, AC09-time-cand, AC09-digest-compare, regress 9 steps all exit 0 on f28541a; review package `review-evidence/diff-full.patch`, `diff-round2.patch`. Review round 2 not started.
+
+## Delivery session 2 (resume, 2026-12-12)
+- Reconcile: checkout switched to `factory/tcp-transport` (HEAD 9b48064, code = f28541a, clean); `proven-check project` PASS (19 warn: nested and stale worktrees, old tasks); `proven-check task --gate review` PASS on f28541a.
+- Decision (coordinator): session 1 has no model confirmation, so its evidence and its review round 1 are not confirmed. The code f28541a stays the candidate input, but this session does again all work that depends on a model: every recorded run (baseline, CAND-*, AC-08 mutants, AC-09 digests and time, the full regression run with `--fresh`) by a new `proven:integrator` (W4), the review package by a new `proven:clerk`, and a full independent code review of the whole diff 9983be4..f28541a by new `proven:reviewer` agents (general and security). The authorship of the code by session 1 stays unconfirmed; the full review of the whole diff in this session is the control. Round 1 findings stay in `review.md` as history; the new reviewers check them again.
+- W4 `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus` on `factory/tcp-transport`, no code change; worktrees: new `bin/tt-base2` at 8621673 (baseline run), `bin/tt-base` (9983be4) and `bin/tt-cand` (f28541a) for digests, `bin/tt-mut` (f28541a) for mutants, never committed. Acceptance AC-01..AC-09.
+
+Next: W4 runs; then the clerk package and the pre-review gate; then review (general + security).
 
 ## Change history
 - 2026-12-12 — delivery start: branch, base, contracts r20 section (A-01), state.
