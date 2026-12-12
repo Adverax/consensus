@@ -105,6 +105,24 @@ type tapNet struct {
 func (n tapNet) Send(to types.ValidatorIndex, frame []byte) { n.tap(frame); n.Network.Send(to, frame) }
 func (n tapNet) Broadcast(frame []byte)                     { n.tap(frame); n.Network.Broadcast(frame) }
 
+// muteNet drops the frames of its node while mute is set (a test hook around node.Network).
+type muteNet struct {
+	node.Network
+	mute *atomic.Bool
+}
+
+func (n muteNet) Send(to types.ValidatorIndex, frame []byte) {
+	if !n.mute.Load() {
+		n.Network.Send(to, frame)
+	}
+}
+
+func (n muteNet) Broadcast(frame []byte) {
+	if !n.mute.Load() {
+		n.Network.Broadcast(frame)
+	}
+}
+
 // signedPart returns the sign bytes and the signature of a vote or proposal frame of validator self.
 func signedPart(frame []byte, self types.ValidatorIndex) (signBytes []byte, sig types.Signature, ok bool) {
 	typ, body, err := types.DecodeFrame(frame)
@@ -190,8 +208,19 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	signed := map[string]types.Signature{}
 	var cancel3 atomic.Pointer[context.CancelFunc]
 	var frames = map[string]bool{} // sign bytes + signature that node 3 sent after the last start
+	// Node 3 sends a loaded intent again only at its retransmission tick, and only
+	// while it is at height B+1 (the own proposals and the known votes end with the
+	// height). The nodes 0..2 keep a quorum of 3 and go on without node 3. If they
+	// send their votes to the new runtime of node 3, it can commit height B+1 before
+	// its first tick, and the frames of the intents never appear: a race of the
+	// test (seen once on Linux). So the outbound consensus frames of the nodes 0..2
+	// stop when node 3 makes the signature that stops it (their links stay up, so
+	// the start barrier of the new runtime passes), and they resume only before a
+	// repeat of the start (the repeat rule of AC-12 needs a node 3 that can sign).
+	var mute atomic.Bool
 	c.hook = func(i int, cfg *Config) {
 		if i != 3 {
+			cfg.wrapNet = func(n node.Network) node.Network { return muteNet{Network: n, mute: &mute} }
 			return
 		}
 		cfg.signHook = func(sb []byte, sig types.Signature) {
@@ -211,6 +240,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 			}
 			if h >= 3 {
 				if f := cancel3.Load(); f != nil {
+					mute.Store(true)
 					(*f)()
 				}
 			}
@@ -281,6 +311,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	// start node 3 again and stop it again, not more than 3 times.
 	for attempt := 1; len(intents) == 0 && attempt <= 3; attempt++ {
 		t.Logf("attempt %d: no intent in segment %d; start node 3 again", attempt, blockB+1)
+		mute.Store(false)
 		var ln net.Listener
 		c.waitFor("node 3 binds its port", func() bool {
 			var err error
@@ -310,7 +341,10 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	frames = map[string]bool{}
 	mu.Unlock()
 
-	// The new runtime for node 3: same directory, same address.
+	// The new runtime for node 3: same directory, same address. The tap (wrapNet) is
+	// in the configuration before Start, and the frame map was cleared above. The
+	// peers are still muted (see the hook), so node 3 stays at height B+1 until it
+	// sends its frames.
 	cancel3.Store(nil)
 	var ln net.Listener
 	c.waitFor("node 3 binds its port", func() bool {
