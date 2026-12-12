@@ -428,8 +428,8 @@
     "approval": "mandate r10, issue rule, contract review round 5"
   },
   "candidate": {
-    "commit": "99c19e8323f9269c5454b7cd4e68a6e23302f5e0",
-    "tree": "8ba52fe0083db311f63739d05e0a69331b54c802"
+    "commit": "dc827867f3963a1608d1c3b73c69fe03f248178c",
+    "tree": "10af61630459f814094acf28942ed96222d5234f"
   },
   "review": {
     "verdict": "PASS",

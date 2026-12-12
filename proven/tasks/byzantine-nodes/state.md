@@ -11,7 +11,8 @@ Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (no change, C-01); ADR-0002 r4; ADR-0003 r2; ADR-0007 r4; skeleton.md §NFR coverage, §Test strategy, row 15; threat model r12 (no change)
 Base commit for delivery: ca37c23 (`main`; code outside `proven/` = a848662)
 Branch: `factory/byzantine-nodes` (from ca37c23), checkout `~/factory/consensus`
-Candidate: 99c19e8 (code commit of slice 3; evidence d04f678)
+Candidate: dc82786 (repair round 1; evidence ca1b2b4, fc8725d)
+Previous candidate: 99c19e8 (slices 1–3; code review round 1 PASS; stale after repair round 1)
 Machine record: `evidence.json` (base ca37c23, contract 6)
 Candidate identity exclusions: none
 Linked risks: RISK-32 (open, monitor; response in this contract), RISK-37 (open, monitor), RISK-13 (open; no change), RISK-23 (test time), RISK-24 (closed; AC-04 (b) regression)
@@ -51,6 +52,11 @@ Sequential: each slice uses the actor API of slice 1 and the sim hook of slice 2
 - Full regression on 99c19e8 (`proven-check regress`, steps one at a time, agent a3eac81da916ccae1; evidence 73ab42a): static, vuln, secrets, test-race (192 s), test-linux (202 s), sim-full, fuzz (554 s), demo-smoke (22 s), compose-smoke (8 s), all exit 0. CAND-T27-golist re-run on the candidate code (9887ca5), exit 0, no `internal/byzantine`. Review gate: PASS.
 - Code review round 1 (`review.md`): PASS, 0 blocker, 0 major, 4 minor (BN-R1-01..-04), 6 notes. Recorded with `proven-check set --review PASS --round 1`. Repair round 1 fixes BN-R1-01..-05, -08, -10 (removal of unused code is required by policy §2); this makes a new candidate, so the round 1 verdict and the candidate evidence become stale.
 
+- Repair round 1 (`proven:integrator`, agent aa64fd4b1546de80c; model `pending (driver)`): code dc82786 (`actor.go`, `actor_test.go`, `scenario.go`, `scenario_test.go`, `carried_test.go`, `sim.go`; no product package). BN-R1-01 (count > 0 in the AC-09 target-100 group), BN-R1-02 (kind 2: request 0 to b, request 1 to another peer not before `At` + sync request timeout), BN-R1-03 (`ScenarioCounts.SentByB` from the sim send records; S-F3 requires 0; new AC-11 case), BN-R1-04 (removed `SyncStartedC`, `retired`, `addCounts`, `addFrames`, `actorCounts`, `SyncFromB`; one `SyncCommitSrc`), BN-R1-05 (Silent first; `TestSilentSendToNonPeer`), BN-R1-10 (comment moved).
+- Mutants on dc82786 (`evidence-notes/mutants.md`, logs `evidence-notes/mut-M<k>.log`; run with `go test -C bin/bn-mut-1`, because the driver denied `proven-check run --checkout` for an expected failure): M1..M10 killed (exit 1). M11 (`Valid` ignores the `Execute` error) survives as an equivalent mutant: `KV.Execute` gives the zero hash on error, and `CheckBlock` refuses the block with that hash. M11b (on an `Execute` error, take the header StateHash) is killed by AC-10. Coordinator decision: M11b replaces M11 for BN-R1-08 (a note; A-04 has no M11).
+- Candidate checks on dc82786 (evidence ca1b2b4), all exit 0: CAND-test-race 193.8 s, CAND-sim-test-race-1 194.0 s, CAND-sim-test-race-2 194.8 s (AC-15: candidate median 194.4 s, base median 217.9 s; limit +120 s), CAND-quick, CAND-sim-full, CAND-seed42 (equal to BASE-seed42), CAND-golden-diff, CAND-sf1..CAND-sf6, CAND-sf2-repeat, CAND-quick-sf2, CAND-quick-sf6, CAND-evidence-table, CAND-check, CAND-T27-golist.
+- Full regression on dc82786 (evidence fc8725d): static, vuln, secrets, test-race (192 s), test-linux (202 s), sim-full, fuzz (553 s), demo-smoke (23 s), compose-smoke (8 s), all exit 0.
+
 ## Blockers and next action
-No blocker. Next: repair round 1 (integrator), candidate checks and full regression on the new candidate, code review round 2 of the changed areas.
+No blocker. Next: review gate, code review round 2 (the repair diff 99c19e8..dc82786 and the round 1 findings).
 Resume: `/proven:deliver byzantine-nodes --factory` (the driver), or `/proven:deliver byzantine-nodes` from a new Opus session in `~/factory/consensus`.
