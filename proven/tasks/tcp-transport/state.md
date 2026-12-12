@@ -11,7 +11,7 @@ Contract: `goal.md` revision 2; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (r19 plus the section "C4 maximum frame size (revision 20)", A-01, RAT-107, written by the coordinator before the code); ADR-0002; ADR-0003 r2; ADR-0007 r4; threat model r10 (T-08, T-23, T-29)
 Base commit: 8621673 (code outside `proven/` = 9983be4)
-Candidate: 6ef2295bd940f4090b60d1c75c5b8227d8cdf693
+Candidate: f28541a16c10bf31e9c8de8f016d8f9ae7c194df
 
 ## Interface contracts
 - C4 MaxFrameSize: `proven/architecture/contracts.md` r20, section "C4 maximum frame size (revision 20)", accepted (mandate), RAT-107. The text is the A-01 text of goal r2 (reviewed in contract review round 1).

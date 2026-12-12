@@ -1,0 +1,438 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index afce126..208038b 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -7,12 +7,13 @@
+ // comes from the C3 signatures, not from the transport.
+ //
+ // Loss rules: a frame for a peer whose queue is full is dropped and counted
+-// (the fault model permits loss). A frame that arrived is never dropped: the
+-// reader waits until the runtime has room for it, so TCP back-pressure holds
+-// the sender. Memory is bounded (T-08): a limit on inbound connections, and a
+-// byte budget for the received frames that wait for the runtime. The walking
+-// skeleton has no retransmission or sync, so the runtime uses Ready as its
+-// start barrier (RAT-10).
++// (the fault model permits loss). A frame that the reader has read in full is
++// delivered once, in the order of its connection: the reader waits until the
++// runtime has room for it, so TCP back-pressure holds the sender. A partial
++// frame of a connection that closes or times out is not a received frame.
++// Memory is bounded (T-08): a limit on inbound connections, a byte budget for
++// the received frames that wait for the runtime, and a deadline for the read of
++// a frame body. The runtime uses Ready as its start barrier (RAT-10).
+ package transport
+ 
+ import (
+@@ -41,6 +42,12 @@ const (
+ 	maxBackoff   = time.Second
+ )
+ 
++// bodyReadTimeout bounds the read of a frame body after the reservation
++// (RAT-115): the value of the write timeout, so an honest sender that writes
++// the whole frame within its own write timeout is not refused. It is a
++// variable only so that a test can lower it.
++var bodyReadTimeout = writeTimeout
++
+ // Peer is another validator and the address that the genesis gives for it.
+ type Peer struct {
+ 	Index types.ValidatorIndex
+@@ -412,22 +419,25 @@ func (t *Transport) read(ctx context.Context, cn *conn, from node.Peer) {
+ 		}
+ 		frame := make([]byte, 4+int(n)) // the frame as C4 encodes it: header and payload
+ 		copy(frame, hdr[:])
++		// A peer that sends a header and no body must not hold its reservation
++		// for ever (RAT-115). A partial frame is not a received frame.
++		cn.c.SetReadDeadline(time.Now().Add(bodyReadTimeout))
+ 		if _, err := io.ReadFull(cn.c, frame[4:]); err != nil {
+ 			t.recv.release(int(n))
+ 			return
+ 		}
++		cn.c.SetReadDeadline(time.Time{})
+ 		typ, _, err := types.DecodeFrame(frame)
+ 		if err != nil || typ == types.FrameHello {
+ 			t.recv.release(int(n))
+ 			return
+ 		}
++		// The frame was read in full: it is delivered even when the connection
++		// has ended since (R-03, R-04 (f)). Only the stop of the transport ends the wait.
+ 		select {
+ 		case t.inbox <- Inbound{From: from, Conn: cn.id, Frame: frame}:
+ 		case <-ctx.Done():
+ 			return
+-		case <-cn.done:
+-			t.recv.release(int(n))
+-			return
+ 		}
+ 	}
+ }
+@@ -475,7 +485,9 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
+ 		defer close(broken)
+ 		t.read(ctx, cn, node.Peer(p.Index))
+ 	}()
+-	defer func() { cn.close(); <-broken }()
++	// The session does not wait for the reader when it ends: the reader can still
++	// wait for room in the inbox with a frame that it has read in full (R-03).
++	// It ends on its own, and Wait covers it.
+ 
+ 	for {
+ 		select {
+diff --git a/internal/transport/tt_test.go b/internal/transport/tt_test.go
+index 849bb9d..4dbe1ae 100644
+--- a/internal/transport/tt_test.go
++++ b/internal/transport/tt_test.go
+@@ -12,6 +12,7 @@ import (
+ 	"io"
+ 	"log/slog"
+ 	"net"
++	"runtime"
+ 	"strings"
+ 	"sync"
+ 	"sync/atomic"
+@@ -50,6 +51,22 @@ func (t *Transport) openConns() int {
+ 	return len(t.conns)
+ }
+ 
++// connEnded reports whether the connection is closed (its reader can still run).
++func (t *Transport) connEnded(id node.ConnID) bool {
++	t.mu.Lock()
++	cn := t.conns[id]
++	t.mu.Unlock()
++	if cn == nil {
++		return true
++	}
++	select {
++	case <-cn.done:
++		return true
++	default:
++		return false
++	}
++}
++
+ // Helpers.
+ 
+ type logBuf struct {
+@@ -83,9 +100,15 @@ func ttListen(t *testing.T) net.Listener {
+ // ttStart starts validator self of a cluster of 4. addrs gives the address of
+ // each peer that runs; the other peers get an address where nothing listens.
+ func ttStart(t *testing.T, self types.ValidatorIndex, ln net.Listener, addrs map[types.ValidatorIndex]string, log *slog.Logger) (*Transport, context.CancelFunc) {
++	t.Helper()
++	return ttStartN(t, 4, self, ln, addrs, log)
++}
++
++// ttStartN starts validator self of a cluster of n (L = 2 × (n − 1)).
++func ttStartN(t *testing.T, n int, self types.ValidatorIndex, ln net.Listener, addrs map[types.ValidatorIndex]string, log *slog.Logger) (*Transport, context.CancelFunc) {
+ 	t.Helper()
+ 	var peers []Peer
+-	for i := types.ValidatorIndex(0); i < 4; i++ {
++	for i := types.ValidatorIndex(0); int(i) < n; i++ {
+ 		if i == self {
+ 			continue
+ 		}
+@@ -543,6 +566,10 @@ func TestTT_AC04_Reply(t *testing.T) {
+ 
+ 	// (d) an unknown conn, and a closed conn whose slot is free.
+ 	a.Reply(node.ConnID(1<<40), f)
++	time.Sleep(200 * time.Millisecond) // a late frame would show here
++	if got := impBytes.get(); !bytes.Equal(got, f) {
++		t.Fatalf("after Reply on an unknown ConnID the impostor read %d bytes, want exactly the BlockResponse (%d bytes)", len(got), len(f))
++	}
+ 	imp.Close()
+ 	waitWithin(t, 5*time.Second, "the impostor's slot to be free", func() bool { return a.inboundSlots() == 1 }) // B's connection stays
+ 	a.Reply(impID, f)
+@@ -627,3 +654,297 @@ func TestTT_AC06_Reconnect(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// TT-R1-01 (R-03, R-04 (f)): a frame that the reader has read in full is
++// delivered once, also when its connection fails while the reader waits for
++// room in the inbox. An impostor sends a request and more Vote frames than the
++// inbox and the pump hold, A replies, the reply write fails, and the runtime
++// reads afterwards. Every frame that A read in full is delivered, in order.
++func TestTT_R1_01_FullFrameDeliveredAfterConnectionFails(t *testing.T) {
++	var read atomic.Int64
++	ln := ttListen(t)
++	a, _ := ttStart(t, 0, countListener{ln, &read}, nil, ttLog(io.Discard))
++	imp := ttRawHello(t, ln.Addr().String())
++	req := ttRequest(t, 5)
++	imp.Write(req)
++	m := ttRecv(t, a)
++	impID := m.Conn
++
++	const votes = inboxSize + 2 + 300 // the inbox, the pump, the reader, and a surplus in the socket
++	var buf []byte
++	for i := 0; i < votes; i++ {
++		buf = append(buf, ttVote(t, i+1)...) // Height 0 is invalid
++	}
++	voteLen := len(ttVote(t, 1))
++	imp.SetWriteDeadline(time.Now().Add(10 * time.Second))
++	if _, err := imp.Write(buf); err != nil {
++		t.Fatal(err)
++	}
++	// The reader holds a full frame and waits for the inbox: the inbox, the pump and the reader hold 4098 frames.
++	waitWithin(t, 10*time.Second, "the reader to wait with a full frame", func() bool {
++		return a.heldBytes() == (inboxSize+2)*(voteLen-4)
++	})
++
++	f := ttResponse(t, 5)
++	a.Reply(impID, f)
++	imp.(*net.TCPConn).SetLinger(0) // close with a reset: the next write on A fails
++	imp.Close()
++	waitWithin(t, 10*time.Second, "the reply write to fail and close the connection", func() bool {
++		a.Reply(impID, f)
++		return a.connEnded(impID)
++	})
++	// A reader that gives up its frame frees its slot now; a correct reader keeps the slot until the frame is delivered.
++	deadline := time.Now().Add(300 * time.Millisecond)
++	for a.inboundSlots() != 0 && time.Now().Before(deadline) {
++		time.Sleep(2 * time.Millisecond)
++	}
++
++	var got [][]byte
++	for end := time.Now().Add(10 * time.Second); a.inboundSlots() != 0 || a.heldBytes() != 0; {
++		if time.Now().After(end) {
++			t.Fatalf("the reader did not end: %d slots, %d bytes held", a.inboundSlots(), a.heldBytes())
++		}
++		select {
++		case m := <-a.In():
++			got = append(got, m.Frame)
++		case <-time.After(5 * time.Millisecond):
++		}
++	}
++	// Frames that A read in full: the request, then whole Vote frames (at most one partial frame was read).
++	fromVotes := int(read.Load()) - len(ttHello(t)) - len(req)
++	want := fromVotes / voteLen
++	if len(got) != want {
++		t.Fatalf("delivered %d Vote frames, but A read %d bytes = %d whole frames", len(got), read.Load(), want)
++	}
++	for i, fr := range got {
++		if !bytes.Equal(fr, ttVote(t, i+1)) {
++			t.Fatalf("frame %d differs or is out of order", i)
++		}
++	}
++	ttNothing(t, a, 50*time.Millisecond) // each frame once
++}
++
++// TT-S1-01 (RAT-115, R-03): a connection that sends a frame header and no body
++// holds its reservation only until the body read deadline. 16 such
++// connections hold the whole budget; after the deadline the budget is free,
++// the connections are closed, and an honest frame is delivered. n = 10, so
++// that L = 18 holds the 16 stalled connections and one honest connection.
++func TestTT_S1_01_StalledBodyReleasesBudget(t *testing.T) {
++	old := bodyReadTimeout
++	bodyReadTimeout = time.Second
++	t.Cleanup(func() { bodyReadTimeout = old })
++	ln := ttListen(t)
++	a, _ := ttStartN(t, 10, 0, ln, nil, ttLog(io.Discard))
++
++	nStalled := (ttBudget + types.MaxFrameSize - 1) / types.MaxFrameSize // ceil(B / MaxFrameSize) = 16
++	var stalled []net.Conn
++	for i := 0; i < nStalled; i++ {
++		c := ttRawHello(t, ln.Addr().String())
++		if _, err := c.Write(be32(types.MaxFrameSize)); err != nil {
++			t.Fatal(err)
++		}
++		stalled = append(stalled, c)
++	}
++	waitWithin(t, 5*time.Second, "the stalled connections to hold the budget", func() bool { return a.heldBytes() == ttBudget })
++
++	honest := ttRawHello(t, ln.Addr().String())
++	vote := ttVote(t, 1)
++	if _, err := honest.Write(vote); err != nil {
++		t.Fatal(err)
++	}
++	// After the deadline only the honest frame is held (the vote did not fit before).
++	waitWithin(t, 5*time.Second, "the budget to return to the honest frame", func() bool { return a.heldBytes() == len(vote)-4 })
++	for i, c := range stalled {
++		if !ttClosed(c, 2*time.Second) {
++			t.Errorf("stalled connection %d is still open", i)
++		}
++	}
++	if m := ttRecv(t, a); !bytes.Equal(m.Frame, vote) {
++		t.Fatal("the honest frame differs")
++	}
++	waitWithin(t, 5*time.Second, "the budget to be free", func() bool { return a.heldBytes() == 0 })
++	waitWithin(t, 5*time.Second, "the stalled slots to be free", func() bool { return a.inboundSlots() == 1 })
++	ttNothing(t, a, 50*time.Millisecond)
++}
++
++// TT-S1-03, TT-R1-02 (R-01, T-08): a header above MaxFrameSize closes the
++// connection and the transport allocates nothing near the announced length.
++func TestTT_S1_03_OversizeHeaderAllocatesNothing(t *testing.T) {
++	ln := ttListen(t)
++	ttStart(t, 1, ln, nil, ttLog(io.Discard))
++	for _, n := range []uint32{0xFFFFFFFF, types.MaxFrameSize + 1} {
++		var before, after runtime.MemStats
++		runtime.ReadMemStats(&before)
++		c := ttRawHello(t, ln.Addr().String())
++		if _, err := c.Write(be32(n)); err != nil {
++			t.Fatal(err)
++		}
++		if !ttClosed(c, 2*time.Second) {
++			t.Fatalf("length %d: connection still open after 2 s", n)
++		}
++		runtime.ReadMemStats(&after)
++		if grew := after.TotalAlloc - before.TotalAlloc; grew > 64<<20 {
++			t.Errorf("length %d: the process allocated %d bytes", n, grew)
++		}
++	}
++}
++
++// waitingReaders counts the goroutines that wait in the budget (budget.acquire).
++// It reads the goroutine stacks into buf and allocates nothing.
++func waitingReaders(buf []byte) int {
++	n := runtime.Stack(buf, true)
++	return bytes.Count(buf[:n], []byte("(*budget).acquire("))
++}
++
++// blockedOnInbox counts the readers that hold a frame that they have read in
++// full and wait for room in the inbox.
++func blockedOnInbox(buf []byte) int {
++	n := runtime.Stack(buf, true)
++	c := 0
++	for _, g := range bytes.Split(buf[:n], []byte("\n\n")) {
++		if bytes.Contains(g, []byte("[select")) && bytes.Contains(g, []byte("(*Transport).read(")) && !bytes.Contains(g, []byte("acquire(")) {
++			c++
++		}
++	}
++	return c
++}
++
++// TT-S1-03b (R-01, T-08): a reader that waits for the byte budget holds no frame
++// buffer. 16 stalled connections hold the whole budget (the body deadline is
++// long here); two more connections send a valid Hello and a header of
++// MaxFrameSize and wait in the budget. The process must not allocate the
++// buffers of the waiting frames (2 × MaxFrameSize), only a small amount.
++func TestTT_S1_03b_NoAllocationWhileWaitingForBudget(t *testing.T) {
++	old := bodyReadTimeout
++	bodyReadTimeout = 30 * time.Second
++	t.Cleanup(func() { bodyReadTimeout = old })
++	ln := ttListen(t)
++	a, _ := ttStartN(t, 10, 0, ln, nil, ttLog(io.Discard)) // L = 18: 16 stalled + 2 waiting
++
++	for i := 0; i < ttBudget/types.MaxFrameSize; i++ {
++		c := ttRawHello(t, ln.Addr().String())
++		if _, err := c.Write(be32(types.MaxFrameSize)); err != nil {
++			t.Fatal(err)
++		}
++	}
++	waitWithin(t, 5*time.Second, "the stalled connections to hold the budget", func() bool { return a.heldBytes() == ttBudget })
++
++	stacks := make([]byte, 1<<20) // allocated before the first measure
++	runtime.GC()
++	var before, after runtime.MemStats
++	runtime.ReadMemStats(&before)
++	const waiting = 2
++	for i := 0; i < waiting; i++ {
++		c := ttRawHello(t, ln.Addr().String())
++		if _, err := c.Write(be32(types.MaxFrameSize)); err != nil {
++			t.Fatal(err)
++		}
++	}
++	waitWithin(t, 5*time.Second, "the readers to wait for the budget", func() bool { return waitingReaders(stacks) == waiting })
++	runtime.ReadMemStats(&after)
++	if grew := after.TotalAlloc - before.TotalAlloc; grew > 1<<20 {
++		t.Errorf("%d readers wait for the budget and the process allocated %d bytes (a frame buffer is %d bytes)", waiting, grew, types.MaxFrameSize)
++	}
++	if held := a.heldBytes(); held != ttBudget {
++		t.Errorf("held %d bytes, want %d", held, ttBudget)
++	}
++}
++
++// TT-R2 (R-03): the outbound connection of A to B breaks while A's inbox is full
++// and A's readers hold frames that they have read in full. The session ends and
++// redials without waiting for the readers; A sends again; no frame that A read
++// before the break is lost. A does not read In() until the end.
++func TestTT_R2_RedialWithFullInbox(t *testing.T) {
++	lnA, lnB := ttListen(t), ttListen(t)
++	addrA, addrB := lnA.Addr().String(), lnB.Addr().String()
++	a, _ := ttStart(t, 0, lnA, map[types.ValidatorIndex]string{1: addrB}, ttLog(io.Discard))
++	b, stopB := ttStart(t, 1, lnB, map[types.ValidatorIndex]string{0: addrA}, ttLog(io.Discard))
++	waitWithin(t, 10*time.Second, "both directions up", func() bool { return a.Up() == 1 && b.Up() == 1 })
++
++	// B -> A over B's outbound connection: the inbox (4096), the pump (1) and the
++	// reader (1) hold 4098 Vote frames; the reader waits for room.
++	const votes = inboxSize + 2
++	voteLen := len(ttVote(t, 1))
++	fill := time.Now().Add(10 * time.Second)
++	for i := 1; i <= votes; i++ {
++		for len(b.out[0]) > sendQueue/2 { // the send queue must not drop
++			if time.Now().After(fill) {
++				t.Fatal("timeout filling A's inbox")
++			}
++			time.Sleep(time.Millisecond)
++		}
++		b.Send(0, ttVote(t, i))
++	}
++	waitWithin(t, 10*time.Second, "A to hold 4098 Vote frames", func() bool { return a.heldBytes() == votes*(voteLen-4) })
++
++	// A's reader of its outbound connection to B holds a BlockResponse that it has read in full.
++	req := ttRequest(t, 5)
++	a.Send(1, req)
++	mreq := ttRecv(t, b)
++	if !bytes.Equal(mreq.Frame, req) {
++		t.Fatal("B did not get A's request intact")
++	}
++	resp := ttResponse(t, 5)
++	b.Reply(mreq.Conn, resp)
++	stacks := make([]byte, 1<<20)
++	waitWithin(t, 10*time.Second, "both readers to hold a full frame and wait for the inbox", func() bool {
++		return a.heldBytes() == votes*(voteLen-4)+len(resp)-4 && blockedOnInbox(stacks) == 2
++	})
++
++	// Break A's outbound connection. The reader cannot see it (it waits for the
++	// inbox), so A's writes show it.
++	stopB()
++	b.Wait()
++	for i := 0; a.Up() != 0; i++ {
++		if i > 500 {
++			t.Fatal("A's session did not end after the connection broke (timeout 5 s)")
++		}
++		a.Send(1, ttVote(t, 9000+i))
++		time.Sleep(10 * time.Millisecond)
++	}
++
++	ln, err := net.Listen("tcp", addrB)
++	if err != nil {
++		t.Fatal(err)
++	}
++	b2, _ := ttStart(t, 1, ln, map[types.ValidatorIndex]string{0: addrA}, ttLog(io.Discard))
++	waitWithin(t, 5*time.Second, "A's connection to the new B", func() bool { return a.Up() == 1 })
++	for i := 1; i <= 5; i++ {
++		a.Send(1, ttVote(t, 20000+i))
++	}
++	for next := 1; next <= 5; { // the filler frames of the loop above can come first
++		if m := ttRecv(t, b2); bytes.Equal(m.Frame, ttVote(t, 20000+next)) {
++			next++
++		}
++	}
++	if got := len(a.inbox); got != inboxSize {
++		t.Errorf("A's inbox holds %d frames, want %d (it must still be full)", got, inboxSize)
++	}
++
++	// Drain: all 4099 frames that A read before the break, each once, the Vote
++	// frames in order.
++	nextVote, responses := 1, 0
++	deadline := time.After(20 * time.Second)
++	for i := 0; i < votes+1; i++ {
++		select {
++		case m := <-a.In():
++			if bytes.Equal(m.Frame, resp) {
++				responses++
++				if m.From != 1 {
++					t.Errorf("the reply came from %d, want 1", m.From)
++				}
++			} else if bytes.Equal(m.Frame, ttVote(t, nextVote)) {
++				nextVote++
++			} else {
++				t.Fatalf("frame %d is neither the reply nor Vote %d", i, nextVote)
++			}
++		case <-deadline:
++			t.Fatalf("only %d of %d frames delivered", i, votes+1)
++		}
++	}
++	if nextVote != votes+1 || responses != 1 {
++		t.Errorf("delivered %d Vote frames and %d replies, want %d and 1", nextVote-1, responses, votes)
++	}
++	waitWithin(t, 5*time.Second, "the budget to be free", func() bool { return a.heldBytes() == 0 })
++	ttNothing(t, a, 50*time.Millisecond) // each frame once
++}
