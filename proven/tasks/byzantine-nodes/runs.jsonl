@@ -1,0 +1,6 @@
+{"at":"2026-12-12T21:51:07.170Z","id":"BASE-test-race","kind":"baseline","command":"go test -race -count=1 ./...","exit":0,"duration_ms":276437,"commit":"9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e"}
+{"at":"2026-12-12T21:55:47.200Z","id":"BASE-sim-test-race-1","kind":"baseline","command":"go test -race -count=1 ./internal/sim/...","exit":0,"duration_ms":231378,"commit":"9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e"}
+{"at":"2026-12-12T21:59:40.759Z","id":"BASE-sim-test-race-2","kind":"baseline","command":"go test -race -count=1 ./internal/sim/...","exit":0,"duration_ms":204315,"commit":"9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e"}
+{"at":"2026-12-12T22:03:07.193Z","id":"BASE-quick","kind":"baseline","command":"go test -race -count=1 -run TestQuickMode ./internal/sim/runner/","exit":0,"duration_ms":3801,"commit":"9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e"}
+{"at":"2026-12-12T22:03:13.756Z","id":"BASE-sim-full","kind":"baseline","command":"make sim-full","exit":0,"duration_ms":2858,"commit":"9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e"}
+{"at":"2026-12-12T22:03:18.941Z","id":"BASE-seed42","kind":"baseline","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":291,"commit":"9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e"}

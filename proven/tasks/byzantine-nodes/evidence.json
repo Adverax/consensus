@@ -1,7 +1,80 @@
 {
   "schema": 1,
   "task": "byzantine-nodes",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE-test-race",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./...",
+      "commit": "9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e",
+      "exit": 0,
+      "log": "proven/tasks/byzantine-nodes/evidence/BASE-test-race.log",
+      "at": "2026-12-12T21:51:07.170Z",
+      "duration_ms": 276437,
+      "recorder": "proven-check",
+      "log_sha256": "bc3077fe8c9c23ce0b1f317676e11b789a6f20deb2ac74cd75483772fb30664f"
+    },
+    {
+      "id": "BASE-sim-test-race-1",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./internal/sim/...",
+      "commit": "9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e",
+      "exit": 0,
+      "log": "proven/tasks/byzantine-nodes/evidence/BASE-sim-test-race-1.log",
+      "at": "2026-12-12T21:55:47.200Z",
+      "duration_ms": 231378,
+      "recorder": "proven-check",
+      "log_sha256": "3e64d1a4033d82c7c53d5bc9f1c6d953212dc35e378840ed68975180ebb2792c"
+    },
+    {
+      "id": "BASE-sim-test-race-2",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./internal/sim/...",
+      "commit": "9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e",
+      "exit": 0,
+      "log": "proven/tasks/byzantine-nodes/evidence/BASE-sim-test-race-2.log",
+      "at": "2026-12-12T21:59:40.759Z",
+      "duration_ms": 204315,
+      "recorder": "proven-check",
+      "log_sha256": "83d697a855586091ca47709517deba4c5d7e98a7ea2c6b7f3b0855bc0bc70d24"
+    },
+    {
+      "id": "BASE-quick",
+      "kind": "baseline",
+      "command": "go test -race -count=1 -run TestQuickMode ./internal/sim/runner/",
+      "commit": "9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e",
+      "exit": 0,
+      "log": "proven/tasks/byzantine-nodes/evidence/BASE-quick.log",
+      "at": "2026-12-12T22:03:07.193Z",
+      "duration_ms": 3801,
+      "recorder": "proven-check",
+      "log_sha256": "42e9a8e9b677bff2e0e2da8b6d375cbedfe37ab4d3ac924a708e807dc8e23621"
+    },
+    {
+      "id": "BASE-sim-full",
+      "kind": "baseline",
+      "command": "make sim-full",
+      "commit": "9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e",
+      "exit": 0,
+      "log": "proven/tasks/byzantine-nodes/evidence/BASE-sim-full.log",
+      "at": "2026-12-12T22:03:13.756Z",
+      "duration_ms": 2858,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "BASE-seed42",
+      "kind": "baseline",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "9ff92eb363c73a4ef3aa25bab0511f6b7b89fc0e",
+      "exit": 0,
+      "log": "proven/tasks/byzantine-nodes/evidence/BASE-seed42.log",
+      "at": "2026-12-12T22:03:18.941Z",
+      "duration_ms": 291,
+      "recorder": "proven-check",
+      "log_sha256": "0c07e160326677926fdcd34dfdcbfdca3bfa8d7d63ee4fb3b01f62e432d0cb3b"
+    }
+  ],
   "base": {
     "commit": "ca37c2386e57909d51ceee75c3f6bd4bdca7e2de"
   },
