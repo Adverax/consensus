@@ -115,19 +115,6 @@
       "log_sha256": "9738cd8b52d12f5aff5a148ba3926c6ac06421724b919a88d7adbfd2ccc2695e"
     },
     {
-      "id": "REG.test-linux",
-      "kind": "full-regression",
-      "step": "test-linux",
-      "command": "make test-linux",
-      "commit": "2e9d0e912a8126a0af31b227e76fa7bbe862ddc1",
-      "exit": 2,
-      "log": "proven/tasks/tcp-transport/evidence/REG.test-linux.log",
-      "at": "2026-12-12T13:32:16.277Z",
-      "duration_ms": 212,
-      "recorder": "proven-check",
-      "log_sha256": "19507c530b570c1800a145c8e8d96910bedce5df8dca026e0dbf56eb7e820226"
-    },
-    {
       "id": "REG.sim-full",
       "kind": "full-regression",
       "step": "sim-full",
@@ -167,17 +154,30 @@
       "log_sha256": "557c41f5de30bcc49e1f80d2b516cfa88f6a3df86edb3095b8e0d29c4ee2952b"
     },
     {
+      "id": "REG.test-linux",
+      "kind": "full-regression",
+      "step": "test-linux",
+      "command": "make test-linux",
+      "commit": "e4ae8a49e72114153e61783620ce089b6a5b616b",
+      "exit": 0,
+      "log": "proven/tasks/tcp-transport/evidence/REG.test-linux.log",
+      "at": "2026-12-12T13:50:26.040Z",
+      "duration_ms": 211842,
+      "recorder": "proven-check",
+      "log_sha256": "a9b7b4f31113af356c80871908ef4ef3150a45181f6d9cff90352e955fd8f628"
+    },
+    {
       "id": "REG.compose-smoke",
       "kind": "full-regression",
       "step": "compose-smoke",
       "command": "make compose-smoke",
-      "commit": "2e9d0e912a8126a0af31b227e76fa7bbe862ddc1",
-      "exit": 2,
+      "commit": "e4ae8a49e72114153e61783620ce089b6a5b616b",
+      "exit": 0,
       "log": "proven/tasks/tcp-transport/evidence/REG.compose-smoke.log",
-      "at": "2026-12-12T13:42:01.262Z",
-      "duration_ms": 61121,
+      "at": "2026-12-12T13:53:59.697Z",
+      "duration_ms": 4717,
       "recorder": "proven-check",
-      "log_sha256": "150ebade7e0d4d6530c00e643701cca06c20b1c831dbcfcf24bc0eaedd438465"
+      "log_sha256": "4f94d7de2ded264d54c78f5ea720b52930a0cf340c651ce54b40074e6c30ccd3"
     }
   ],
   "base": {
