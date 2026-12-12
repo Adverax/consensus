@@ -1,0 +1,27 @@
+A	cmd/sim/invariants_test.go
+M	internal/sim/chaincommit_test.go
+M	internal/sim/evidence_test.go
+M	internal/sim/faults_test.go
+M	internal/sim/lockprops_sim_test.go
+M	internal/sim/mempool_test.go
+A	internal/sim/oracle.go
+A	internal/sim/oracle_run_test.go
+A	internal/sim/oracle_test.go
+M	internal/sim/retransmit_test.go
+M	internal/sim/safety_test.go
+M	internal/sim/sim.go
+M	internal/sim/sync_test.go
+ cmd/sim/invariants_test.go         |  31 ++
+ internal/sim/chaincommit_test.go   |   1 +
+ internal/sim/evidence_test.go      |   5 +-
+ internal/sim/faults_test.go        |   5 +
+ internal/sim/lockprops_sim_test.go |   1 +
+ internal/sim/mempool_test.go       |   1 +
+ internal/sim/oracle.go             | 653 +++++++++++++++++++++++++++++++++++++
+ internal/sim/oracle_run_test.go    | 624 +++++++++++++++++++++++++++++++++++
+ internal/sim/oracle_test.go        | 413 +++++++++++++++++++++++
+ internal/sim/retransmit_test.go    |   2 +
+ internal/sim/safety_test.go        |   4 +
+ internal/sim/sim.go                |  81 +++--
+ internal/sim/sync_test.go          |   5 +-
+ 13 files changed, 1796 insertions(+), 30 deletions(-)
