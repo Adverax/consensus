@@ -788,3 +788,163 @@ func TestTT_S1_03_OversizeHeaderAllocatesNothing(t *testing.T) {
 		}
 	}
 }
+
+// waitingReaders counts the goroutines that wait in the budget (budget.acquire).
+// It reads the goroutine stacks into buf and allocates nothing.
+func waitingReaders(buf []byte) int {
+	n := runtime.Stack(buf, true)
+	return bytes.Count(buf[:n], []byte("(*budget).acquire("))
+}
+
+// blockedOnInbox counts the readers that hold a frame that they have read in
+// full and wait for room in the inbox.
+func blockedOnInbox(buf []byte) int {
+	n := runtime.Stack(buf, true)
+	c := 0
+	for _, g := range bytes.Split(buf[:n], []byte("\n\n")) {
+		if bytes.Contains(g, []byte("[select")) && bytes.Contains(g, []byte("(*Transport).read(")) && !bytes.Contains(g, []byte("acquire(")) {
+			c++
+		}
+	}
+	return c
+}
+
+// TT-S1-03b (R-01, T-08): a reader that waits for the byte budget holds no frame
+// buffer. 16 stalled connections hold the whole budget (the body deadline is
+// long here); two more connections send a valid Hello and a header of
+// MaxFrameSize and wait in the budget. The process must not allocate the
+// buffers of the waiting frames (2 × MaxFrameSize), only a small amount.
+func TestTT_S1_03b_NoAllocationWhileWaitingForBudget(t *testing.T) {
+	old := bodyReadTimeout
+	bodyReadTimeout = 30 * time.Second
+	t.Cleanup(func() { bodyReadTimeout = old })
+	ln := ttListen(t)
+	a, _ := ttStartN(t, 10, 0, ln, nil, ttLog(io.Discard)) // L = 18: 16 stalled + 2 waiting
+
+	for i := 0; i < ttBudget/types.MaxFrameSize; i++ {
+		c := ttRawHello(t, ln.Addr().String())
+		if _, err := c.Write(be32(types.MaxFrameSize)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitWithin(t, 5*time.Second, "the stalled connections to hold the budget", func() bool { return a.heldBytes() == ttBudget })
+
+	stacks := make([]byte, 1<<20) // allocated before the first measure
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	const waiting = 2
+	for i := 0; i < waiting; i++ {
+		c := ttRawHello(t, ln.Addr().String())
+		if _, err := c.Write(be32(types.MaxFrameSize)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitWithin(t, 5*time.Second, "the readers to wait for the budget", func() bool { return waitingReaders(stacks) == waiting })
+	runtime.ReadMemStats(&after)
+	if grew := after.TotalAlloc - before.TotalAlloc; grew > 1<<20 {
+		t.Errorf("%d readers wait for the budget and the process allocated %d bytes (a frame buffer is %d bytes)", waiting, grew, types.MaxFrameSize)
+	}
+	if held := a.heldBytes(); held != ttBudget {
+		t.Errorf("held %d bytes, want %d", held, ttBudget)
+	}
+}
+
+// TT-R2 (R-03): the outbound connection of A to B breaks while A's inbox is full
+// and A's readers hold frames that they have read in full. The session ends and
+// redials without waiting for the readers; A sends again; no frame that A read
+// before the break is lost. A does not read In() until the end.
+func TestTT_R2_RedialWithFullInbox(t *testing.T) {
+	lnA, lnB := ttListen(t), ttListen(t)
+	addrA, addrB := lnA.Addr().String(), lnB.Addr().String()
+	a, _ := ttStart(t, 0, lnA, map[types.ValidatorIndex]string{1: addrB}, ttLog(io.Discard))
+	b, stopB := ttStart(t, 1, lnB, map[types.ValidatorIndex]string{0: addrA}, ttLog(io.Discard))
+	waitWithin(t, 10*time.Second, "both directions up", func() bool { return a.Up() == 1 && b.Up() == 1 })
+
+	// B -> A over B's outbound connection: the inbox (4096), the pump (1) and the
+	// reader (1) hold 4098 Vote frames; the reader waits for room.
+	const votes = inboxSize + 2
+	voteLen := len(ttVote(t, 1))
+	fill := time.Now().Add(10 * time.Second)
+	for i := 1; i <= votes; i++ {
+		for len(b.out[0]) > sendQueue/2 { // the send queue must not drop
+			if time.Now().After(fill) {
+				t.Fatal("timeout filling A's inbox")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		b.Send(0, ttVote(t, i))
+	}
+	waitWithin(t, 10*time.Second, "A to hold 4098 Vote frames", func() bool { return a.heldBytes() == votes*(voteLen-4) })
+
+	// A's reader of its outbound connection to B holds a BlockResponse that it has read in full.
+	req := ttRequest(t, 5)
+	a.Send(1, req)
+	mreq := ttRecv(t, b)
+	if !bytes.Equal(mreq.Frame, req) {
+		t.Fatal("B did not get A's request intact")
+	}
+	resp := ttResponse(t, 5)
+	b.Reply(mreq.Conn, resp)
+	stacks := make([]byte, 1<<20)
+	waitWithin(t, 10*time.Second, "both readers to hold a full frame and wait for the inbox", func() bool {
+		return a.heldBytes() == votes*(voteLen-4)+len(resp)-4 && blockedOnInbox(stacks) == 2
+	})
+
+	// Break A's outbound connection. The reader cannot see it (it waits for the
+	// inbox), so A's writes show it.
+	stopB()
+	b.Wait()
+	for i := 0; a.Up() != 0; i++ {
+		if i > 500 {
+			t.Fatal("A's session did not end after the connection broke (timeout 5 s)")
+		}
+		a.Send(1, ttVote(t, 9000+i))
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	ln, err := net.Listen("tcp", addrB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, _ := ttStart(t, 1, ln, map[types.ValidatorIndex]string{0: addrA}, ttLog(io.Discard))
+	waitWithin(t, 5*time.Second, "A's connection to the new B", func() bool { return a.Up() == 1 })
+	for i := 1; i <= 5; i++ {
+		a.Send(1, ttVote(t, 20000+i))
+	}
+	for next := 1; next <= 5; { // the filler frames of the loop above can come first
+		if m := ttRecv(t, b2); bytes.Equal(m.Frame, ttVote(t, 20000+next)) {
+			next++
+		}
+	}
+	if got := len(a.inbox); got != inboxSize {
+		t.Errorf("A's inbox holds %d frames, want %d (it must still be full)", got, inboxSize)
+	}
+
+	// Drain: all 4099 frames that A read before the break, each once, the Vote
+	// frames in order.
+	nextVote, responses := 1, 0
+	deadline := time.After(20 * time.Second)
+	for i := 0; i < votes+1; i++ {
+		select {
+		case m := <-a.In():
+			if bytes.Equal(m.Frame, resp) {
+				responses++
+				if m.From != 1 {
+					t.Errorf("the reply came from %d, want 1", m.From)
+				}
+			} else if bytes.Equal(m.Frame, ttVote(t, nextVote)) {
+				nextVote++
+			} else {
+				t.Fatalf("frame %d is neither the reply nor Vote %d", i, nextVote)
+			}
+		case <-deadline:
+			t.Fatalf("only %d of %d frames delivered", i, votes+1)
+		}
+	}
+	if nextVote != votes+1 || responses != 1 {
+		t.Errorf("delivered %d Vote frames and %d replies, want %d and 1", nextVote-1, responses, votes)
+	}
+	waitWithin(t, 5*time.Second, "the budget to be free", func() bool { return a.heldBytes() == 0 })
+	ttNothing(t, a, 50*time.Millisecond) // each frame once
+}
