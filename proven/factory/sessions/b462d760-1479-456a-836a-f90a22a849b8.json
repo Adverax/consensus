@@ -1,0 +1,41 @@
+{
+  "prompt": "/proven:elicit wal-signguard --factory",
+  "startedAt": 1797034427930,
+  "endedAt": 1797034591876,
+  "coordinatorOk": true,
+  "subagents": [],
+  "modelsOk": true,
+  "costUsd": 2.491931,
+  "denials": [
+    {
+      "at": "2026-12-12T00:15:11.045Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -l \\\"wal-signguard\\\" proven/factory/sessions/*.json; for f in $(grep -l \\\"wal-signguard\\\" proven/factory/sessions/*.json); do head -c 1500 $f; echo; done; tail -25 proven/factory/denials.md\",\"description\":\"Read session records for wal-signguard\"}",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-12T00:15:34.112Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '/^| A-03/p;/^| A-07/p;/^| A-08/p;/^| C-01/p' /Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/b462d760-1479-456a-836a-f90a22a849b8/tool-results/b7wji29h3.txt\",\"description\":\"Read the start-refusal assumptions\"}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /^| A-03/p;/^| A-07/p;/^| A-08/p;/^| C-01/p"
+    },
+    {
+      "at": "2026-12-12T00:15:35.950Z",
+      "agent": "coordinator",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/b462d760-1479-456a-836a-f90a22a849b8/tool-results/b7wji29h3.txt\",\"offset\":53,\"limit\":25}",
+      "reason": "read outside the project: /Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/b462d760-1479-456a-836a-f90a22a849b8/tool-results/b7wji29h3.txt"
+    },
+    {
+      "at": "2026-12-12T00:15:36.998Z",
+      "agent": "coordinator",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/b462d760-1479-456a-836a-f90a22a849b8/tool-results/b7wji29h3.txt\",\"offset\":137,\"limit\":23}",
+      "reason": "read outside the project: /Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/b462d760-1479-456a-836a-f90a22a849b8/tool-results/b7wji29h3.txt"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "b462d760-1479-456a-836a-f90a22a849b8"
+}
