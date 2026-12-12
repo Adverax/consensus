@@ -45,3 +45,16 @@ Worktree `bin/tt-mut` (detached at 9daa027, clean before and after). Same method
 Notes:
 - T10b survives. The allocation of the buffer before the reservation lets a connection that waits for the budget hold one frame buffer (at most 2 MiB each, at most L connections, so at most L × MaxFrameSize in total) outside the byte bound B. No test measures it; AC-03 counts bytes taken from the sockets and the reservation, not allocation. Nothing was weakened. The finding goes to the coordinator (candidate for a new check or a recorded gap).
 - T10a was run only with `TestTT_S1_03` (the mutant writes one shared variable from several readers, so other tests would report a data race of the mutant).
+
+## Candidate f28541a16c10bf31e9c8de8f016d8f9ae7c194df (round 2, tests only)
+
+Worktree `bin/tt-mut` (detached at f28541a, clean before and after). The product code is the same as at 9daa027. Two new tests; the mutants were applied alone with Edit, the diff saved, and reverted with Edit.
+
+| Mutant | Change | Paired test | Result | First failing message |
+|---|---|---|---|---|
+| T10b | `transport.read` allocates the payload buffer after the check and before the reservation (diff `mutants/T10b.diff`, log `mutants/T10b.log`) | `TestTT_S1_03b_NoAllocationWhileWaitingForBudget` | FAIL (killed) | 2 readers wait for the budget and the process allocated 4218480 bytes |
+| T15 | the session exit waits for the reader (`defer func() { cn.close(); <-broken }()`, the code that round 1 removed) (diff `mutants/T15.diff`, log `mutants/T15.log`) | `TestTT_R2_RedialWithFullInbox` | FAIL (killed) | A's session did not end after the connection broke (timeout 5 s) |
+
+Notes:
+- With these two mutants all 14 mutants (T1..T15 without T9 changes) are killed on the current tests. T10b is no longer a gap.
+- The T10b test counts readers that wait in `budget.acquire` from the goroutine stacks (no change to product code), and bounds `TotalAlloc` growth to 1 MiB for 2 waiting readers (a mutant allocates 4 MiB).

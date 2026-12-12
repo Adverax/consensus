@@ -1,11 +1,22 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index 208038b..07ffbfe 100644
 --- a/internal/transport/transport.go
 +++ b/internal/transport/transport.go
-@@ read: the payload buffer is allocated after the length check and before the reservation
+@@ -48,6 +48,8 @@ const (
+ // variable only so that a test can lower it.
+ var bodyReadTimeout = writeTimeout
+ 
++var mutSink atomic.Pointer[[]byte]
++
+ // Peer is another validator and the address that the genesis gives for it.
+ type Peer struct {
+ 	Index types.ValidatorIndex
+@@ -414,6 +416,8 @@ func (t *Transport) read(ctx context.Context, cn *conn, from node.Peer) {
  		if n < 1 || n > types.MaxFrameSize {
  			return
  		}
 +		mb := make([]byte, 4+int(n))
 +		mutSink.Store(&mb)
  		if !t.recv.acquire(int(n), ctx.Done(), cn.done) {
-@@ package level
-+var mutSink atomic.Pointer[[]byte]
+ 			return
+ 		}

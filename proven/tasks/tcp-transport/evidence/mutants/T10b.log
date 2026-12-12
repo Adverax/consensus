@@ -1,4 +1,7 @@
-go test -race -count=1 ./internal/transport/ ./internal/types/   (bin/tt-mut at 9daa027 plus T10b)
-ok  	github.com/adverax/consensus/internal/transport	8.712s
-ok  	github.com/adverax/consensus/internal/types	2.607s
-T10b SURVIVES all tests (no test measures the allocation of a frame that waits for the budget).
+go test -race -count=1 -run TestTT_S1_03b ./internal/transport   (bin/tt-mut at f28541a plus T10b)
+--- FAIL: TestTT_S1_03b_NoAllocationWhileWaitingForBudget (0.01s)
+    tt_test.go:846: 2 readers wait for the budget and the process allocated 4218480 bytes (a frame buffer is 2097152 bytes)
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	0.338s
+FAIL
+T10b KILLED. (On the code at f28541a the same test passes, -race -count=5.)

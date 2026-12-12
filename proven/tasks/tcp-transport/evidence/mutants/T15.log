@@ -1,0 +1,7 @@
+go test -race -count=1 -run TestTT_R2 ./internal/transport   (bin/tt-mut at f28541a plus T15: the session exit waits for the reader, defer func() { cn.close(); <-broken }())
+--- FAIL: TestTT_R2_RedialWithFullInbox (5.97s)
+    tt_test.go:900: A's session did not end after the connection broke (timeout 5 s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	6.263s
+FAIL
+T15 KILLED. (On the code at f28541a the same test passes, -race -count=5, 0.14 s each.)
