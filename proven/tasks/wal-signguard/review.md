@@ -63,3 +63,20 @@ Verdict: FAIL (2 major, 0 blocker). Round 2 dispositions: fixed except WS-C2-02 
 | WS-C3-05 | minor | A-07 reason "not a C2 text change" not accurate (C2 step 0 alone would refuse one intent and continue). | Fixed: A-07 and RAT-95 restate the relation to C2. |
 | WS-C3-06 | note | A-01: block file validation items; minimum record length; step and round ranges. | Fixed in A-01; AC-01 variants length 0, step 4, round 2^31. |
 | WS-C3-07 | note | A-07 lacks the proposal block height rule. | Fixed. |
+
+### Round 4 — goal r4 (2026-12-12; commit 41ca524, blob af5590c)
+Reviewer: new `proven:reviewer` (Opus), read-only.
+Verdict: PASS (0 blocker, 0 major; 4 minor, 4 notes). Round 3 dispositions: fixed, except WS-C3-05 partly (WS-C4-02). A-07 refuses no segment that an honest node can write (guard rules and core step and round order, `rules.go:62-235`; `stamp`, `consensus.go:438-451`); G17 is killable; A-01 ranges agree with `types.Round int32` and `checkSnapshot`; A-09 agrees with `runtime_test.go:383-388`. Trace: each R and AC cites an approved clause; no scope creep; A-01..A-09 touch no reserved item.
+
+| ID | Severity | Finding (short) | Disposition (goal r5) |
+|---|---|---|---|
+| WS-C4-01 | minor | RAT-93 says G1–G16. | Fixed: G1–G17. |
+| WS-C4-02 | minor | A-07 sentence on C2 wrong (step 0 checks only H and Snap.H; the other cases are signed or panic); "rules (2) and (3)" permit a duplicate. | Fixed in A-07; RAT-95 unchanged in meaning. |
+| WS-C4-03 | minor | The A-09 status rule is not in C6. | Fixed: one C6 line in contracts r18 (C-01, §Interface contracts, AC-18, A-09). |
+| WS-C4-04 | minor | No record of the deletion or rollback of a data directory (double signature by an operator action). | Fixed as a record: RISK-31 (owner decides the residual at the release gate); carried check to readme (RAT-98). No new requirement. |
+| WS-C4-05 | note | AC-23 start barrier and wait. | Fixed: Hello-only or fresh peers; wait for status height 2. |
+| WS-C4-06 | note | R-06 for a node that is down at the end; error class. | Fixed: last reported values; store read error → `node_alive` (exit 1). |
+| WS-C4-07 | note | AC-01 lacks LockedRound −2, flag 2 on hasValid, minimum length − 1. | Fixed. |
+| WS-C4-08 | note | G15 hook cannot see a guard inside the node. | Fixed: "or the new node object". |
+
+Contract result: r5 = r4 plus these minor remedies and notes only; `ready` under the mandate (issue rule, section 5.4 item 6).
