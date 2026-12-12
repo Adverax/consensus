@@ -48,8 +48,15 @@ Reason for sequential work: the node sync, the sim network and the runtime filte
 - Repair 42d4bdc; records 051b84a (all on code 42d4bdc, all exit 0): `CAND-unit-acceptance`, `CAND-quick-mode`, `CAND-seed-1328081`, `CAND-e2e-demo-smoke`, `CAND-ac17-contracts-unchanged` (empty), `CAND-ac17-base-code-equal` (empty), `CAND-ac17-paths`, `CAND-flake-ac13` (`go test -race -count=30 -run TestAC13`, 199 s; also `-count=10 -cpu 1,2` ok). Regression steps: static 1 s, vuln 2 s, secrets 2 s, test-race 21 s, test-linux 172 s, sim-full 2 s, fuzz 553 s, demo-smoke 24 s, compose-smoke 7 s.
 - `proven-check set --candidate current` → 051b84a.
 
+- Code review round 2 on 051b84a (code 42d4bdc; one new `proven:reviewer`, Opus): PASS, 0 blocker, 0 major, 3 minor, 2 notes; all round 1 findings closed; `proven-check set --review PASS --blocker 0 --major 0 --round 2`. Dispositions in `review.md`: BS-R2-01 goal r7 (AC-13 (b) setup statement, RAT-130) and RISK-36; BS-R2-02 RISK-36 (monitor); BS-R2-03 reruns below; BS-R2-04, BS-R2-05 no change.
+- BS-R2-03 reruns on the candidate (integrator): `CAND-ac13-measure` (`go test -race -count=1 -v -run TestAC13 ./internal/runtime/`) exit 0: (a) H0 = 6, catch-up 946 ms, rejoin (first `decide` above H0) 1.031 s, 4 sync lines, logs 1983/2247/1980/3178 B; (b) H0 = 8, catch-up 226 ms, rejoin 334 ms, 8 sync lines, logs 3038/3304/3305/3484 B. Mutants on 42d4bdc (worktree `bin/bs-mut2`, clean): S10, S13, S15, S22, S23, S25a all killed (`evidence/mutants.md` §Rerun on candidate 42d4bdc). The other mutants (S1–S9, S11, S12, S14, S17, S19–S21, S24) are in code that the repairs did not change after their run (the repairs changed only `startDelay`, `session` and tests).
+- Contract: goal r7 (`proven-check set --contract 7`); r6 and r7 are revisions without material change (RAT-129, RAT-130, pending ratification).
+- Registers: requirements block-sync/R, C, A rows `verified`; risks RISK-15, RISK-17, RISK-21 closed, RISK-36 new, RISK-12, RISK-19, RISK-34 evidence; threat model r12 (RAT-128); owner queue OQ-65 (ratification RAT-118..RAT-130), OQ-66 (remove worktrees `bin/bs-mut`, `bin/bs-mut2`).
+- Security areas not applicable: ASVS (Q-022, no HTTP change); injection, SSRF, LLM text, CSRF, authorization matrix, personal data (no such surface). Security tooling baseline (static, vuln, secrets, fuzz, race, Linux) PASS on 42d4bdc.
+- No ADR: no new architecture decision (see §Design and contracts). Interface contracts: C2, C4, C10 unchanged (`CAND-ac17-contracts-unchanged`); internal Go interfaces delegated (goal §Interface contracts).
+
 ## Next
-Code review round 2 (new `proven:reviewer`): the repairs (`review-evidence/round2/diff-repairs.patch`, 9ecfdaf → 42d4bdc) and the full candidate.
+Done gate; merge `factory/block-sync` into `main` and the smoke set (integrator).
 
 ## Change history
 - 2026-12-12 — delivery session 1: branch `factory/block-sync`; base 4395f43; status `in-progress`.

@@ -1,0 +1,17 @@
+=== RUN   TestAC13a_LateRuntimeCatchesUpOverTCP
+    sync_test.go:596: AC-13 evidence: node 3 H0=6, catch-up time 946.085208ms, rejoin time 1.030619125s, sync lines 4, highest decide height 8
+    sync_test.go:596: AC-13 evidence: log size of runtime 0: 1983 bytes, height 7
+    sync_test.go:596: AC-13 evidence: log size of runtime 1: 2247 bytes, height 8
+    sync_test.go:596: AC-13 evidence: log size of runtime 2: 1980 bytes, height 7
+    sync_test.go:596: AC-13 evidence: log size of runtime 3: 3178 bytes, height 8
+--- PASS: TestAC13a_LateRuntimeCatchesUpOverTCP (3.59s)
+=== RUN   TestAC13b_RestartedRuntimeCatchesUpOverTCP
+    sync_test.go:684: AC-13 (b): the runtime stopped at height 3
+    sync_test.go:685: AC-13 evidence: node 3 H0=8, catch-up time 225.774375ms, rejoin time 334.312625ms, sync lines 8, highest decide height 12
+    sync_test.go:685: AC-13 evidence: log size of runtime 0: 3038 bytes, height 11
+    sync_test.go:685: AC-13 evidence: log size of runtime 1: 3304 bytes, height 12
+    sync_test.go:685: AC-13 evidence: log size of runtime 2: 3305 bytes, height 12
+    sync_test.go:685: AC-13 evidence: log size of runtime 3: 3484 bytes, height 12
+--- PASS: TestAC13b_RestartedRuntimeCatchesUpOverTCP (3.05s)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	8.001s

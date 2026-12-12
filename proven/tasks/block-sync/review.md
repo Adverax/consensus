@@ -115,3 +115,17 @@ Two new `proven:reviewer` agents (Opus) in parallel, with no author rationale: a
 | BS-R1-05 | minor | AC-15, AC-17 | No raw output of the contracts.md diff and of the base code equality f28541a = 4395f43. | Accepted: recorded runs. |
 | BS-R1-06 | note | R-02 | `startDelay` uses cached `n.height+1`; correct now but fragile. | Accepted: use `Height()+1`. |
 | BS-R1-07 | note | AC-02 (d) | The height-1 vote arrives before any answer, not between requests. | Accepted: deliver it after the first `found` = 0 answer. |
+
+Repairs: code 2a36dd5 (all accepted findings), then 42d4bdc (AC-13 (b) flaky test: test sink, see `state.md`).
+
+### Round 2 — candidate 051b84a (code 42d4bdc; last review)
+One new `proven:reviewer` (Opus): the repairs (`review-evidence/round2/diff-repairs.patch`) and a final pass over the full candidate. Long checks: all nine regression steps passed on code 42d4bdc before the review (factory rule).
+Verdict: PASS, 0 blocker, 0 major, 3 minor, 2 notes. All round 1 findings closed (BS-R1-03 closed for S25a; the S25b weak kill stays recorded). No regression from the repairs; no new blocker or major in the full candidate. Recorded with `proven-check set --review PASS --blocker 0 --major 0 --round 2`.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| BS-R2-01 | minor | AC-13 (b), R-12 (g) | The test sink adds a setup step that the goal does not state; the AC as written is timing-dependent because of the tcp-transport send queue. | Fixed in the goal: r7 states the setup (RAT-130, revision without material change, for the owner); RISK-36. |
+| BS-R2-02 | minor | AC-13 (a) | The same backlog race exists; the test passes by timing (40 of 40 runs). | Recorded as RISK-36 (monitor; the test sink is the response if it fails once). Not reproduced. |
+| BS-R2-03 | minor | goal §Verification, AC-16 | AC-13 numbers and the mutants S1–S23 were from 9ecfdaf, before the last code changes. | Accepted: `CAND-ac13-measure` and a mutant rerun (S10, S13, S15, S22, S23, S25a) on 42d4bdc; results in `state.md` and `evidence/mutants.md`. |
+| BS-R2-04 | note | BS-R1-03 | The S25b test kill is weak (1 of 10); the code is correct by reading. | Accepted as recorded (weak kill); no change. |
+| BS-R2-05 | note | R-02 | `startDelay` checks `n.err` before `Height()`; `startAttempt` logs the cached height. | No change: no effect (`onSyncDelay` checks `n.err`; the cached value equals `Height()` at each call site). |

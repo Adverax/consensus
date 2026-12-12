@@ -250,26 +250,38 @@
       "duration_ms": 6910,
       "recorder": "proven-check",
       "log_sha256": "fb377daaeef7016a61176cef98ba6ededda82944ad234b1ad5e9954083db9f55"
+    },
+    {
+      "id": "CAND-ac13-measure",
+      "kind": "check",
+      "command": "go test -race -count=1 -v -run TestAC13 ./internal/runtime/",
+      "commit": "5b2e54586ff34c2d5c2568e663569e821b83c7df",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/CAND-ac13-measure.log",
+      "at": "2026-12-12T17:48:25.269Z",
+      "duration_ms": 8317,
+      "recorder": "proven-check",
+      "log_sha256": "174a97a24bd1ee13b3c6c8d377437195f94b0cab875ed932ebf4230bcc17712a"
     }
   ],
   "base": {
     "commit": "4395f4308ea43e3a949c12cd1b1b3334d347a052"
   },
   "contract": {
-    "revision": 6,
-    "approval": "mandate r10, issue rule, contract review round 4; r6 correction of a fact RAT-129"
+    "revision": 7,
+    "approval": "mandate r10, issue rule, contract review round 4; r6 RAT-129, r7 RAT-130 revisions without material change"
   },
   "candidate": {
     "commit": "051b84a87fbaa24167b5ed03f51acfa102210a4a",
     "tree": "732e647d16171cf75837007bb843ffc875eb8ec0"
   },
   "review": {
-    "verdict": "CHANGES_REQUIRED",
-    "commit": "9ecfdaf077c0e90cbfcac67af4b430a41abc796e",
-    "round": 1,
+    "verdict": "PASS",
+    "commit": "051b84a87fbaa24167b5ed03f51acfa102210a4a",
+    "round": 2,
     "open": {
       "blocker": 0,
-      "major": 1
+      "major": 0
     }
   }
 }

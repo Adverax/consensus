@@ -205,3 +205,16 @@ Form (b), the `t.cur` assignment moved after the start of the reader goroutine (
 +	(the same three lines after the `go func() { ... t.read(...) }()` statement)
 ```
 Result: the transport test failed in 1 of 10 runs (`-count=10 -race`, same message as form (a), a race window); the runtime test passed in 3 of 3 runs. Form (b) is a race, so no test can kill it each time; form (a) is killed each time. Without the mutants both tests pass (runtime 3 of 3, transport 10 of 10). Reverted with the Edit tool; `git diff` shows only the repairs.
+
+## Rerun on candidate 42d4bdc
+
+Worktree `bin/bs-mut2` (detached at 42d4bdc). One mutant at a time, applied and reverted with the Edit tool; `git -C bin/bs-mut2 diff --stat` was empty after each revert and at the end. Same diffs as above, adapted to the current code (`startDelay` uses `n.Height()+1`; `session` sets `cur` after `open` and before `markUp`). Result: 6 of 6 killed, 0 survivors.
+
+| Mutant | Applied diff | Paired test | Result |
+|---|---|---|---|
+| S10 | `endAttempt`: `n.startDelay(first)` -> `_ = first` | `TestSyncAC03_TriggerBAndTheSyncDelayTimer` (node) | killed by TestSyncAC03_TriggerBAndTheSyncDelayTimer: `sync_test.go:457: (d) SyncDelay timers 1, want a new one at the end of the attempt` |
+| S15 | `startDelay`: `if d.running` -> `if true \|\| d.running` | same | killed by TestSyncAC03_TriggerBAndTheSyncDelayTimer: `sync_test.go:396: (a) SyncDelay timers [] delays [], want one of 1 s for height 1` |
+| S22 | `endAttempt`: line `n.sync.delay.first = first` removed (the `return` kept) | same | killed by TestSyncAC03_TriggerBAndTheSyncDelayTimer: `sync_test.go:482: (e) the request after S1 fired [{1 1}], want one to validator 3` |
+| S23 | `commit`: line `n.sync.delay.running = false` (step 5) removed | same | killed by TestSyncAC03_TriggerBAndTheSyncDelayTimer: `sync_test.go:415: (c) SyncDelay timers [{1 1}], want a new one for height 2 at once` |
+| S13 | `deliver`: `if m.From != node.Unknown {` -> `if false && m.From != node.Unknown {` | `TestAC10a_OldConnectionFrameIsDroppedByTheRuntime` (runtime) | killed by TestAC10a.../old_then_current and /view_update_then_frame_in_one_pass: `sync_test.go:218: height 1 after the response on an old connection, want 0` |
+| S25a | `session`: `t.cur[p.Index] = cn.id` -> `if _, ok := t.cur[p.Index]; !ok { t.cur[p.Index] = cn.id }` | `TestTT_S1_02_CurrentConnAfterRedial` (transport), `TestAC11_ResponseOnTheRedialedConnectionIsAccepted` (runtime) | both killed: `tt_test.go:977: redial 2: frame from 1 on conn 2, CurrentConn = 1 (ok true), want equal`; `sync_test.go:507: timeout (2s) waiting for status height 1` |

@@ -49,3 +49,4 @@
 {"at":"2026-12-12T17:33:23.727Z","id":"REG.fuzz","kind":"full-regression","step":"fuzz","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":552958,"commit":"42d4bdc64bd684161fce1bf1a735629e2fe8feb5"}
 {"at":"2026-12-12T17:42:39.222Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":23575,"commit":"42d4bdc64bd684161fce1bf1a735629e2fe8feb5"}
 {"at":"2026-12-12T17:43:03.008Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":6910,"commit":"42d4bdc64bd684161fce1bf1a735629e2fe8feb5"}
+{"at":"2026-12-12T17:48:25.269Z","id":"CAND-ac13-measure","kind":"check","command":"go test -race -count=1 -v -run TestAC13 ./internal/runtime/","exit":0,"duration_ms":8317,"commit":"5b2e54586ff34c2d5c2568e663569e821b83c7df"}
