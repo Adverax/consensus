@@ -145,6 +145,30 @@
       "duration_ms": 712,
       "recorder": "proven-check",
       "log_sha256": "13b3d8d3e0e7e2087c2eb22af05face941a9611d4510e552d8b74744e6e82f36"
+    },
+    {
+      "id": "CAND-liveness-attribution",
+      "kind": "check",
+      "command": "go test -race -count=1 -v -run 'TestAC13|TestAC14|TestAC15|TestAC04b|TestAC05_TimeLimit$|TestAC07_CrashRestart|TestAC08_CrashDigest|TestCC_AC07|TestMP_AC1|TestEV_AC10|TestLP_AC05|TestRT_AC0' ./internal/sim/...",
+      "commit": "26872269a5acb9c123c02ad71889494ba2e94192",
+      "exit": 0,
+      "log": "proven/tasks/invariants/evidence/CAND-liveness-attribution.log",
+      "at": "2026-12-12T19:26:50.013Z",
+      "duration_ms": 133963,
+      "recorder": "proven-check",
+      "log_sha256": "dc9f785d9ea7e9e3233672448aa3e9f60775f10b5ebc0d6cf8fc96b4532fc87d"
+    },
+    {
+      "id": "CAND-fullmode-ratio",
+      "kind": "check",
+      "command": "go test -count=1 -v -run TestINV_FullModeRatio ./internal/sim/ -args -inv.fullratio",
+      "commit": "26872269a5acb9c123c02ad71889494ba2e94192",
+      "exit": 0,
+      "log": "proven/tasks/invariants/evidence/CAND-fullmode-ratio.log",
+      "at": "2026-12-12T19:29:09.867Z",
+      "duration_ms": 13660,
+      "recorder": "proven-check",
+      "log_sha256": "8c69f14d885b43619b5c258526de5d7a1d7cf55c8cd0a17b025b39817c005ab0"
     }
   ],
   "base": {
