@@ -1,7 +1,7 @@
 docker volume create consensus-gocache >/dev/null
 docker volume create consensus-fscheck >/dev/null
 === RUN   TestFilesystemAtomicReplace
-    fscheck_test.go:29: directory /fscheck/fscheck-2527993592, file system: ext4 on /fscheck (device /dev/vda1)
---- PASS: TestFilesystemAtomicReplace (0.00s)
+    fscheck_test.go:29: directory /fscheck/fscheck-1701073235, file system: ext4 on /fscheck (device /dev/vda1)
+--- PASS: TestFilesystemAtomicReplace (0.01s)
 PASS
-ok  	github.com/adverax/consensus/internal/wal	0.005s
+ok  	github.com/adverax/consensus/internal/wal	0.009s

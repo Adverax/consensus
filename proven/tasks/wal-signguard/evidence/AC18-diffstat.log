@@ -12,9 +12,9 @@
  internal/node/ingress_test.go             |   2 +-
  internal/node/kvapp_test.go               |   2 +-
  internal/node/mempool_test.go             |   2 +-
- internal/node/node.go                     | 179 +++++---
+ internal/node/node.go                     | 200 +++++----
  internal/node/node_test.go                |   2 +-
- internal/node/restart.go                  | 189 +++++++++
+ internal/node/restart.go                  | 189 ++++++++
  internal/node/retransmit_split_test.go    |   2 +-
  internal/node/retransmit_test.go          |  31 +-
  internal/node/ws_crash_test.go            |  93 ++++
@@ -23,28 +23,28 @@
  internal/node/ws_helpers_test.go          | 604 ++++++++++++++++++++++++++
  internal/node/ws_log_test.go              |  72 ++++
  internal/node/ws_os_test.go               | 139 ++++++
- internal/node/ws_restart_test.go          | 681 ++++++++++++++++++++++++++++++
+ internal/node/ws_restart_test.go          | 681 +++++++++++++++++++++++++++++
  internal/runtime/chaincommit_test.go      |  16 +-
- internal/runtime/runtime.go               |  71 +++-
+ internal/runtime/runtime.go               |  87 +++-
  internal/runtime/runtime_test.go          |  21 +-
- internal/runtime/ws_test.go               | 572 +++++++++++++++++++++++++
+ internal/runtime/ws_test.go               | 687 ++++++++++++++++++++++++++++++
  internal/sim/chaincommit_test.go          |   8 +-
  internal/sim/faults_test.go               |  40 +-
  internal/sim/helpers_test.go              |  14 +
  internal/sim/sim.go                       | 224 ++++++++--
  internal/sim/testdata/ws_base_digests.txt |  50 +++
  internal/sim/ws_test.go                   | 305 +++++++++++++
- internal/wal/atomic.go                    | 125 ++++++
+ internal/wal/atomic.go                    | 126 ++++++
  internal/wal/blocks.go                    | 134 ++++++
  internal/wal/blocks_test.go               | 295 +++++++++++++
- internal/wal/codec.go                     | 450 ++++++++++++++++++++
- internal/wal/crash_test.go                | 294 +++++++++++++
+ internal/wal/codec.go                     | 450 +++++++++++++++++++
+ internal/wal/crash_test.go                | 324 ++++++++++++++
  internal/wal/disk_test.go                 | 444 +++++++++++++++++++
- internal/wal/export_test.go               |  17 +
+ internal/wal/export_test.go               |  22 +
  internal/wal/file.go                      | 119 ++++++
- internal/wal/fixtures_test.go             | 282 +++++++++++++
+ internal/wal/fixtures_test.go             | 282 ++++++++++++
  internal/wal/fuzz_test.go                 |  98 +++++
  internal/wal/mem.go                       |  67 ++-
- internal/wal/osdisk.go                    | 214 ++++++++++
+ internal/wal/osdisk.go                    | 213 +++++++++
  internal/wal/segment_test.go              | 383 +++++++++++++++++
- 49 files changed, 7246 insertions(+), 160 deletions(-)
+ 49 files changed, 7419 insertions(+), 174 deletions(-)
