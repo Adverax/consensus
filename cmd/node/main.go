@@ -1,6 +1,11 @@
 // Command node runs one validator process.
 //
-//	node -genesis <file> -key <file> -index <i> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>]
+//	node -genesis <file> -key <file> -index <i> -data <dir> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>]
+//
+// -data is required (no default): the WAL and the block files of the node are in
+// <dir>/wal and <dir>/blocks (mode 0700, files 0600). The parent of <dir> must
+// exist. Two nodes must not share one directory. A node that starts again on
+// the same directory continues from its last durable state (F-09).
 //
 // By default the node listens on the addresses that the genesis gives for its
 // index. The HTTP address from the genesis must be a loopback address (threat
@@ -44,6 +49,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	p2p := fs.String("p2p-listen", "", "P2P listen address (default: p2p_addr of the genesis)")
 	httpAddr := fs.String("http-listen", "", "HTTP listen address (default: http_addr of the genesis, loopback only)")
 	interval := fs.Duration("block-interval", time.Second, "pause after each commit (the skeleton has no transactions)")
+	dataDir := fs.String("data", "", "data directory of this node for the WAL and the block files (required; one directory for each node)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -52,8 +58,8 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 		log.Error(msg, "event", "config_error", "err", err)
 		return 2
 	}
-	if fs.NArg() != 0 || *genesisPath == "" || *keyPath == "" || *index < 0 || *index > 0xFFFF {
-		fmt.Fprintln(stderr, "usage: node -genesis <file> -key <file> -index <i> [-p2p-listen <addr>] [-http-listen <addr>]")
+	if fs.NArg() != 0 || *genesisPath == "" || *keyPath == "" || *index < 0 || *index > 0xFFFF || *dataDir == "" {
+		fmt.Fprintln(stderr, "usage: node -genesis <file> -key <file> -index <i> -data <dir> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>]")
 		return 2
 	}
 	g, err := runtime.LoadGenesis(*genesisPath)
@@ -86,7 +92,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 		return fail("cannot listen for HTTP", err)
 	}
 	defer httpLn.Close()
-	rt, err := runtime.New(runtime.Config{Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval})
+	rt, err := runtime.New(runtime.Config{Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval, DataDir: *dataDir})
 	if err != nil {
 		p2pLn.Close()
 		return fail("cannot start the runtime", err)

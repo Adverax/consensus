@@ -11,6 +11,7 @@ import (
 	"github.com/adverax/consensus/internal/consensus"
 	"github.com/adverax/consensus/internal/node"
 	"github.com/adverax/consensus/internal/types"
+	"github.com/adverax/consensus/internal/wal"
 )
 
 const ms = time.Millisecond
@@ -400,8 +401,19 @@ func TestAC07_CrashRestart(t *testing.T) {
 		var heightAtCrash types.Height
 		crashed := false
 		var afterRestart bool
-		var firstKind byte // digest record kind of the first action of node 2 after the restart
+		var firstKind byte               // digest record kind of the first action of node 2 after the restart
+		var wantSnap *consensus.Snapshot // the Snap of the segment on the disk of node 2 at the restart, if any
+		var restoredB types.Height       // the blocks on that disk at the restart
 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, Faults: crashFaults(2, at, CrashProcess, restart),
+			onNew: func(s *sim) {
+				s.onRestart = func(i int, d *Disk) {
+					c := d.Clone() // reads on the clone leave the disk and its log unchanged
+					restoredB, _ = wal.NewFileBlocks(c, s.gen).Height()
+					if _, snap, err := wal.NewFileWAL(c).Load(restoredB + 1); err == nil {
+						wantSnap = &snap
+					}
+				}
+			},
 			Observer: func(o Observation) {
 				clock.observe(o)
 				obs = append(obs, o)
@@ -503,8 +515,8 @@ func TestAC07_CrashRestart(t *testing.T) {
 			t.Errorf("seed %d: store height %d below %d", seed, top, heightAtCrash)
 		}
 		for h := types.Height(1); h <= heightAtCrash; h++ {
-			if _, _, ok := s.stores[2].Load(h); !ok {
-				t.Errorf("seed %d: block %d of node 2 is not in its store", seed, h)
+			if _, _, err := s.stores[2].Load(h); err != nil {
+				t.Errorf("seed %d: block %d of node 2 is not in its store: %v", seed, h, err)
 			}
 		}
 		next := heightAtCrash + 1
@@ -530,12 +542,26 @@ func TestAC07_CrashRestart(t *testing.T) {
 			}
 		} else if firstKind != recSchedule {
 			t.Errorf("seed %d: first record kind %#x, want a timer schedule", seed, firstKind)
-		} else if ct, isTimeout := first.Timer.(node.ConsensusTimeout); first.Kind != ObsSchedule || !isTimeout || ct.In.H != next || ct.In.R < 0 ||
-			ct.In.Step < consensus.StepPropose || ct.In.Step > consensus.StepPrecommit {
-			// wal-signguard C-04 (a): with the segment of height next in the WAL, the restart
-			// restores its Snap, and the first timer is the one of the restored (R, step); the
-			// propose timer of round 0 is the case with no segment.
-			t.Errorf("seed %d: first action %+v, want a timer of height %d", seed, *first, next)
+		} else {
+			// wal-signguard C-04 (a), exact form: with the segment of height next on the disk, the
+			// restart restores its Snap (C2 restart step 4 and 5), and the first timer is the
+			// timer of the restored (H, R, step), with the delay of that step and round
+			// (1 s + R * 500 ms). With no segment the first timer is the propose timer of round 0.
+			wantR, wantStep, wantDelay := types.Round(0), consensus.StepPropose, time.Second
+			if wantSnap != nil {
+				if wantSnap.H != next {
+					t.Errorf("seed %d: segment snapshot of height %d, want %d", seed, wantSnap.H, next)
+				}
+				wantR, wantStep = wantSnap.R, wantSnap.Step
+				wantDelay = time.Second + time.Duration(wantR)*500*ms
+			}
+			want := node.ConsensusTimeout{In: consensus.TimeoutIn{H: next, R: wantR, Step: wantStep}}
+			if first.Kind != ObsSchedule || !reflect.DeepEqual(first.Timer, want) || first.DeliverAt != restart+wantDelay {
+				t.Errorf("seed %d: first action %+v, want timer %+v at %v (segment on the disk: %v)", seed, *first, want, restart+wantDelay, wantSnap != nil)
+			}
+		}
+		if restoredB != heightAtCrash {
+			t.Errorf("seed %d: the disk of node 2 holds %d blocks at the restart, want %d", seed, restoredB, heightAtCrash)
 		}
 		agree(t, s)
 

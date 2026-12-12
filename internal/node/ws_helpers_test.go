@@ -235,7 +235,23 @@ type opts struct {
 	double bool // a test-double core
 	sig    *sigLog
 	app    node.App
+	extra  slog.Handler // a second log handler (for example the JSON handler of the runtime); nil: none
 }
+
+// tee gives each record to two handlers.
+type tee struct{ a, b slog.Handler }
+
+func (t tee) Enabled(ctx context.Context, l slog.Level) bool {
+	return t.a.Enabled(ctx, l) || t.b.Enabled(ctx, l)
+}
+func (t tee) Handle(ctx context.Context, r slog.Record) error {
+	if err := t.a.Handle(ctx, r.Clone()); err != nil {
+		return err
+	}
+	return t.b.Handle(ctx, r)
+}
+func (t tee) WithAttrs(as []slog.Attr) slog.Handler { return tee{t.a.WithAttrs(as), t.b.WithAttrs(as)} }
+func (t tee) WithGroup(g string) slog.Handler       { return tee{t.a.WithGroup(g), t.b.WithGroup(g)} }
 
 type rig struct {
 	t        tbi
@@ -270,11 +286,15 @@ func newRig(t tbi, d wal.Disk, o opts) *rig {
 		a = o.app
 	}
 	vs := validators()
+	var lh slog.Handler = r.log
+	if o.extra != nil {
+		lh = tee{r.log, o.extra}
+	}
 	r.n = node.New(
 		node.Config{ChainID: chainID, Self: types.ValidatorIndex(o.self), BufferRounds: 4, Validators: vs,
 			Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
 		node.Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: r.w, Store: r.bs, App: a,
-			Signer: signer{k: key(o.self), log: r.sig, d: r.sd}, Log: slog.New(r.log)})
+			Signer: signer{k: key(o.self), log: r.sig, d: r.sd}, Log: slog.New(lh)})
 	if o.double {
 		r.script = &script{}
 		node.SetCore(r.n, r.script)

@@ -96,6 +96,7 @@ sim-full:
 # `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
 # processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.
 # Status: curl 127.0.0.1:27000/status (ports 27000..27003).
+# Data: .demo/node<i> holds the WAL and the blocks of node i (ignored by Git).
 demo:
 	$(GO) build -o $(BIN_DIR)/node ./cmd/node
 	$(GO) build -o $(BIN_DIR)/consensusctl ./cmd/consensusctl
@@ -103,7 +104,7 @@ demo:
 	$(BIN_DIR)/consensusctl keygen --n 4 --out .demo
 	@pids=""; trap 'kill $$pids 2>/dev/null; wait' INT TERM EXIT; \
 	for i in 0 1 2 3; do \
-		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i 2> .demo/node$$i.log & \
+		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i -data .demo/node$$i 2> .demo/node$$i.log & \
 		pids="$$pids $$!"; \
 	done; \
 	echo "4 nodes run; logs in .demo/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
@@ -111,7 +112,7 @@ demo:
 
 # Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
 demo-smoke:
-	$(GO) test $(TAGS) -count=1 -timeout 5m -v -run '^TestDemoSmoke$$' ./e2e
+	$(GO) test $(TAGS) -count=1 -timeout 5m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart)$$' ./e2e
 
 # Compose end-to-end test (AC-13): build, up, poll /status, check ports and volumes, down -v.
 compose-smoke:

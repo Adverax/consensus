@@ -36,10 +36,13 @@ func TestResolveHTTP(t *testing.T) {
 func TestUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	for name, args := range map[string][]string{
-		"no flags":       {},
-		"bad flag":       {"-nope"},
-		"missing files":  {"-genesis", filepath.Join(dir, "g.json"), "-key", filepath.Join(dir, "k"), "-index", "0"},
-		"negative index": {"-genesis", "g", "-key", "k", "-index", "-1"},
+		"no flags": {},
+		"bad flag": {"-nope"},
+		// wal-signguard C-04 (b): -data is required now, so the cases that test another
+		// error give it (the old forms have no -data and would test the missing flag).
+		"missing files":  {"-genesis", filepath.Join(dir, "g.json"), "-key", filepath.Join(dir, "k"), "-index", "0", "-data", filepath.Join(dir, "d")},
+		"negative index": {"-genesis", "g", "-key", "k", "-index", "-1", "-data", filepath.Join(dir, "d")},
+		"no data flag":   {"-genesis", "g", "-key", "k", "-index", "0"},
 	} {
 		var out bytes.Buffer
 		if code := run(context.Background(), args, &out); code != 2 {
@@ -60,7 +63,7 @@ func TestKeyNotLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if code := run(context.Background(), []string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", key, "-index", "0"}, &out); code != 2 {
+	if code := run(context.Background(), []string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", key, "-index", "0", "-data", filepath.Join(dir, "d")}, &out); code != 2 {
 		t.Fatalf("exit %d, want 2: %s", code, out.String())
 	}
 	if strings.Contains(out.String(), seed) || !strings.Contains(out.String(), "0600") {
@@ -80,4 +83,16 @@ func keygenFor(t *testing.T, dir string) int {
 		t.Fatal(err)
 	}
 	return 0
+}
+
+// A-02 (wal-signguard): without -data the program prints the usage line and exits with code 2.
+func TestWS_NoDataFlagUsage(t *testing.T) {
+	var out bytes.Buffer
+	args := []string{"-genesis", "g", "-key", "k", "-index", "0"}
+	if code := run(context.Background(), args, &out); code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+	if !strings.Contains(out.String(), "usage: node") || !strings.Contains(out.String(), "-data <dir>") {
+		t.Errorf("no usage line with -data: %q", out.String())
+	}
 }

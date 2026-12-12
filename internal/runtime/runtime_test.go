@@ -123,7 +123,17 @@ type cluster struct {
 	keys  []ed25519.PrivateKey
 	nodes [nodes]*testNode
 
-	interval time.Duration // Config.BlockInterval of the nodes
+	interval time.Duration            // Config.BlockInterval of the nodes
+	dirs     [nodes]string            // the data directory of each node (wal-signguard C-04 (b)); made on first use
+	hook     func(i int, cfg *Config) // a test hook that changes the Config of node i before New
+}
+
+// dir is the data directory of node i; a restart of node i uses the same one.
+func (c *cluster) dir(i int) string {
+	if c.dirs[i] == "" {
+		c.dirs[i] = c.t.TempDir()
+	}
+	return c.dirs[i]
 }
 
 // newCluster makes the keys and the genesis for addresses that are already known.
@@ -146,14 +156,19 @@ func newCluster(t *testing.T, addrs [nodes]string) *cluster {
 func (c *cluster) start(i int, ln net.Listener, onStart func(*Runtime)) {
 	dec := newDecisions()
 	tn := &testNode{dec: dec, done: make(chan error, 1)}
-	rt, err := New(Config{
+	cfg := Config{
 		Genesis: c.g, Self: types.ValidatorIndex(i), Key: c.keys[i], Listener: ln, Log: slog.New(dec), BlockInterval: c.interval,
+		DataDir: c.dir(i),
 		OnStart: func() {
 			if onStart != nil {
 				onStart(tn.rt)
 			}
 		},
-	})
+	}
+	if c.hook != nil {
+		c.hook(i, &cfg)
+	}
+	rt, err := New(cfg)
 	if err != nil {
 		c.t.Fatal(err)
 	}
