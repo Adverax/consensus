@@ -36,7 +36,10 @@ Candidate: 9983be4
 - New-test time under `-race` (worker figures, loaded machine): node +12 s, runtime +1.4 s, sim +5.6 s wall, evidence 1.3 s; about 20–25 s in total, under the A-05 limit of 60 s.
 - AC-13: `explanation.md` written by the coordinator.
 
-Next: W3 runs the regression steps on 9983be4 in the foreground, then the review gate; then the independent review.
+- W3 result (commit e7f3065): regression run on 9983be4 (recorded at 30af050), each step of the profile table exit 0: static 2 s, vuln 2 s, secrets 4 s, test-race 220 s, test-linux 246 s (golang container), sim-full 4 s, fuzz 557 s (30 s per target), demo-smoke 15 s, compose-smoke 11 s. Review gate `proven-check task evidence --gate review`: PASS (0 fail). Review package `review-evidence/` (diff, paths, identity, C-02 check: all 16 paths in C-02; contracts diff only the r19 section and the Status text; explanation references correct, two ranges extended in bb2d45d).
+- Review round 1 (started): two new `proven:reviewer` (Opus) in parallel, general review and security review (trust boundaries TB-1 and TB-5), on candidate 9983be4.
+
+Next: review round 1 verdicts; repairs if necessary.
 
 ## Change history
 - 2026-12-12 — delivery session start: branch `factory/evidence`; `proven-check set` base 0916b98, contract 3; contracts.md r19 (A-01).
