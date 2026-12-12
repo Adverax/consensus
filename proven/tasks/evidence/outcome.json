@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "evidence",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-99", "RAT-100", "RAT-101", "RAT-102", "RAT-103", "RAT-104", "RAT-105", "RAT-106"],
+  "reason": "The evidence contract r3 is ready under the mandate after contract review round 2 PASS."
+}

@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-12, wal-signguard delivery session 1 (done)
+Last updated: 2026-12-12, evidence issue session (ready)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -21,7 +21,7 @@ Parked by: `OQ-` IDs, or `-`.
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | done | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | done | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | done | - |
-| evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | planned | - |
+| evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | ready | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | planned | - |
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard | planned | - |
 | invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | planned | - |
@@ -40,7 +40,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 |---|---|---|---|
 | T-09 simulation check: a vote at height h+10^9 from a Byzantine sender gives no core input and no buffer entry, and the honest nodes keep their progress | message-validation (goal r3, non-goals) | byzantine-nodes | threat model T-09; RAT-17 |
 | T-01 / S-F4 simulation check: a Byzantine validator sends messages with bad signatures; the honest core gets no input from them and the honest state does not change | message-validation (goal r4, non-goals) | byzantine-nodes | threat model T-01; profile S-F4; RAT-17 |
-| T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 |
+| T-33 check: a proposal whose block does not match the signed hash makes no Evidence | message-validation (goal r3, non-goals) | evidence | threat model T-33; RAT-17 (taken: evidence goal r3 AC-02 (h)) |
 | The C2 revision with read-only `App.Execute(block)` and `App.Get(key)` (the behavior change of the frozen C2 is approved by the owner, Q-094); `Valid` and `GetValue` use `Execute` (C10) | kv-app (OQ-48) | kv-app; `Get` used by client-api | C2, C10, RISK-26 |
 | `GetValue` with transactions: the proposer puts only transactions that `App.Execute` accepts into the block, so `Execute` of the proposed block gives no error (C2 r16 item 3 gives no error path for `GetValue`); no panic and no zero StateHash; the A-01 limit of 1000 transactions per block | kv-app (goal r4, review KV-CR-05) | mempool | C2 r16 item 3; kv-app/A-01; RAT-58 |
 | T-11 simulation check: a Byzantine proposer sends blocks with a wrong StateHash and with an invalid transaction; the honest nodes prevote nil, commit no such block, and keep equal state hashes | kv-app (goal r4, review KV-CR-09) | byzantine-nodes | threat model T-11 ("sim with an invalid-proposal variant"); RAT-58 |
@@ -55,9 +55,13 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Node-level check that the RISK-24 split (one Byzantine validator sends different prevotes of one round to different honest nodes) decides with the real retransmission; the node relays `KnownVotes` with the stored conflicting votes (C1 r17) | vote-conflicts (goal r3, non-goals; design-note §6) | retransmission | RISK-24; C1 r17; RAT-80 (taken: retransmission goal r5 R-08, AC-07) |
 | S-F2 double-vote node with split delivery: honest nodes make progress after GST and Agreement holds; runs that combine a restart and a Byzantine node only after wal-signguard | vote-conflicts (goal r3, non-goals; design-note §8) | byzantine-nodes | S-F2; RISK-29; RAT-80 |
 | Record the C1 r17 deviation: a conflicting vote without f+1 other supporters is refused (Algorithm 1 counts all messages); liveness argument in vote-conflicts design-note §5 | vote-conflicts (design-note §6) | spec-map | F-19; C1 r17; RAT-80 |
+| `consensusctl evidence list` reads `GET /evidence`; the C6 common rules (421 for a non-loopback Host, RFC 9457 errors) also cover `GET /evidence` | evidence (goal r3, A-04, A-07 (1)) | client-api | C6, C7; RAT-102, RAT-105 |
+| S-F2 double-vote: one or more honest nodes have Evidence for the Byzantine validator; a double-proposal case where one honest node receives both proposals gives proposal Evidence on that node; `consensusctl evidence verify` accepts each; no Evidence names an honest validator; the ADR-0007 R2-06 simulation "equivocation through the h+1 buffer — Evidence made" with a Byzantine node | evidence (goal r3, A-07 (2)) | byzantine-nodes | F-05, S-F2, S-F1; ADR-0007; RISK-32; RAT-105 |
+| The demo logs show the `equivocation_detected` line (attributes `node`, `evidence`) of the Byzantine validator | evidence (goal r3, R-04, A-07 (3)) | demo | NFR-07, F-15; RAT-105 |
 | README limits: a node's data directory must not be shared, deleted or restored from an older copy while the validator is in the set (the node can then sign again at the height of the lost segment) | wal-signguard (goal r5, review WS-C4-04) | readme | RISK-31; F-16 (limits); S-F6; RAT-98 |
 
 ## Change history
+- 2026-12-12 — evidence `ready` (goal r3, issued under the mandate; contract review round 2 PASS; RAT-99..RAT-106); it takes the carried check message-validation → evidence (T-33, RAT-17) as AC-02 (h); new carried checks evidence → client-api, byzantine-nodes, demo (RAT-105; RISK-32); no sequence or dependency change.
 - 2026-12-12 — wal-signguard `ready` (goal r5, issued under the mandate; contract review round 4 PASS; RAT-89..RAT-98); it takes the carried check consensus-core → wal-signguard (RAT-35) as A-03; new carried check wal-signguard → readme (RAT-98, RISK-31); no sequence or dependency change.
 - 2026-12-12 — retransmission `done` (candidate da81dd6; review rounds 1 and 2 PASS; full regression pass); carried check vote-conflicts → retransmission (RAT-80 (1)) done by AC-07; RISK-24 closed. No sequence or dependency change.
 - 2026-12-11 — retransmission `ready` (goal r5, issued under the mandate; contract review round 4 PASS; RAT-81..RAT-88); it takes the carried check vote-conflicts → retransmission (RAT-80 (1)) as R-08 / AC-07; no new carried check; no sequence or dependency change.
