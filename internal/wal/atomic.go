@@ -24,8 +24,9 @@ const (
 )
 
 // writeAtomic is C5 WriteAtomic(dir, name, content), steps 1-7. Any error is
-// returned at once. After an error of Sync, nothing syncs the same file again,
-// and the handles stay as they are: the caller stops the node.
+// returned at once. After an error of Write or Sync, nothing syncs the same
+// file again, and the function closes the handle before it returns: the caller
+// stops the node.
 func writeAtomic(d Disk, dir, name string, content []byte) error {
 	tmp := name + tmpExt
 	if err := d.Remove(dir, tmp); err != nil && !errors.Is(err, fs.ErrNotExist) { // step 1

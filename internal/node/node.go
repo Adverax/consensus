@@ -224,9 +224,6 @@ func (n *Node) Err() error { return n.err }
 // Height is the last committed height. A block store error stops the node
 // (fail-stop); the result is then the last height that the store gave.
 func (n *Node) Height() types.Height {
-	if n.err != nil { // stopped: no store call, the last known height
-		return n.height
-	}
 	h, err := n.d.Store.Height()
 	if err != nil {
 		n.fail("block store height", err)
