@@ -12,7 +12,7 @@ Contract: `goal.md` revision 5; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r18 (written this session: r17 plus "C5 record layouts (revision 18)" and one C6 line, A-01, A-09, C-01); ADR-0005 r10; ADR-0006 r6; ADR-0008 r2; threat model T-08, T-14..T-17; skeleton.md §Test strategy
 Base commit for delivery: e9faf55 (`evidence.json` base)
-Candidate: none
+Candidate: 193ff0579b (merge of `ws-fix` 4f4a7b5 into a090e24; code paths only C-02)
 
 ## Design and contracts
 - Interface contracts: contracts.md r18 "C5 record layouts" (A-01; minimum intent record length 40 = 4 + 35 + 1, from C3: a vote with a 1-byte chain ID and a nil Value) and the C6 line for a node that has not started (A-09). Accepted (mandate) under RAT-89 and RAT-97 (the issue session recorded them); the text adds no decision beyond A-01 and A-09. CLI `-data` flag: A-02 (RAT-90). Internal Go interfaces: delegated to the implementer (goal §Interface contracts).
@@ -36,14 +36,19 @@ Candidate: none
 - Coordinator notes on phase 1 interpretations: the record CRC covers the payload (C5 "`u32 len | u32 CRC-32C | payload`"); the trailer CRC covers the header, the records and the Snap record (not the count), as C5 says; the decoders also refuse a non-canonical C10 block or commit encoding (follows from "one canonical encoding", R-08). No contract text change. The reviewer examines these.
 - Phase 2 (`proven:integrator`, commit d3a4509): `internal/node` `guard.go`, `restart.go`, `node.go`; `internal/consensus` `CheckSnapshot` exported (A-03; `New` uses it); `wal.Mem` adapted and `wal.MemBlocks` (memory test double); `writeAtomic` closes the temp handle on an error path. Log events `intent_refused`, `start_refused`, `node_stopped`, `wal_drop_below_failed`, `restart_done` (B, intents). Tests `TestWS_AC04_*`..`TestWS_AC08_*`, `TestWS_AC21_*` (44 boundaries, 162 crash states), `TestWS_AC22_*`. AC-04 (h): `Height()`/`LastHash()` read no disk after the open (asserted); `Load` read and `Append` faults tested. Worker checks: `make check` clean; `go test -race` of node, wal, consensus, archtest, sim, runtime, cmd ok; node 12.1 s (base 8.8 s).
 - C-04 list (phase 2): (1) five node test files use `&wal.MemBlocks{MemStore: …}` — (b); (2) `retransmit_test.go` `TestRT_AC01_TickSendsOwnProposalsThenKnownVotes`: the test-double core script order changed from (proposal r1, proposal r0, prevote r0) to (proposal r0, prevote r0, proposal r1), frame indexes adjusted, all assertions kept — coordinator ruling: permitted as (b) (the old script is an input that an honest core never gives and that guard rule (2) of R-03 now refuses; no assertion changed); (3) `sim/faults_test.go` `TestAC07_CrashRestart` assertion loosened from "propose timer (H+1, 0, propose)" to "a timeout of H+1" — not permitted as it stands (C-04: no weaker assertion); phase 3 must restore an exact assertion; (4) `consensus/restore_test.go` one added test — (c).
-- Phase 3 (`proven:integrator`): sim on the sim disk, runtime file stores and A-09, `-data`, demo, compose, e2e; AC-09, AC-10, AC-12, AC-13, AC-15 (b), AC-23 — started.
+- Phase 3 (`proven:integrator`, commit a090e24): sim on one `sim.Disk` per node (PC `ProcessCrash`, PL one seeded `PowerLossPlan`; new objects at restart); runtime `Config.DataDir` with `OSDisk` and file stores, no store read before `Start` (A-09); `cmd/node -data` required (exit 2); `make demo` `.demo/node<i>`; compose `-data /data`. Tests `TestWS_AC09_*` (22 seeds × mixed, all-PL, all-PC; no cut), `TestWS_AC10_*` (base digests in `internal/sim/testdata/ws_base_digests.txt`, 5 crash-free configs × 10 seeds, all equal, C-06), `TestWS_AC12_*`, `TestWS_AC13a/b_*`, `TestWS_AC15b_*`, `TestWS_AC23_*`. `TestAC07_CrashRestart` now asserts the exact restored timer (stronger than base). Added test time about 26 s under `-race` (A-04 budget 90 s).
+- Candidate a090e24 (superseded): regression steps all exit 0 (`REG.*`; test-race 248 s, test-linux 269 s, fuzz 529 s, demo-smoke 19 s, compose-smoke 8 s); AC18-fscheck 0; AC16-sim-quick 0 (3.5 s). CPU shared with the mutant run.
+- Phase 4: AC-19 mutants in worktree `bin/ws-mut` (detached a090e24; never committed): 26 of 26 killed (`evidence/mutants/mutants.md`, `<ID>.diff`, `<ID>.log`); W7 first form (CRC compare only) was killed only by the bad-CRC case, so W7b (no trailer check) was added: killed, also by the "trailer removed" variant.
+- Clerk drafts: `explanation.md` (AC-20; coordinator review pending) and `evidence/changed-tests.md` (AC-17). The draft found test gaps: the C-04 weakening of `TestRT_AC01_TickSendsOwnProposalsThenKnownVotes` (sort by round no longer checked), no test for undecodable sign bytes, for restart step 4 Snap.H ≠ B+1, and for "no second `Sync`".
+- Repairs (`proven:integrator`, branch `ws-fix` 4f4a7b5 in `bin/ws-mut`, merged as 193ff05): `TestRT_AC01_b_TickSendsOwnProposalsSortedByRound` (fails when the sort is removed), `TestWS_AC04_i_UndecodableSignBytesRefused` (through the `PersistAndSign` test hook: the node builds sign bytes with the C3 encoder, so the branch is defensive), `TestWS_AC07_g_SegmentSnapHeightIsNotBPlusOneWithMemWAL`, `TestWS_AC04_j_NoSecondSyncOnAFailedFile` (fails with a second `Sync`). Test files only; no product defect.
+- Not applicable for this task (explanation note): C2 commit path step 3 `App.Apply` failure (no change in this task; kv-app) and step 5 `SyncDelay` (block-sync).
 
 ## Registers
 - Requirements: wal-signguard/R-01..R-10 delivery `in progress` (this session).
 - Mandate decisions: RAT-89..RAT-98 pending.
 - Risks: RISK-10, RISK-14, RISK-20, RISK-23, RISK-29, RISK-30, RISK-31 connected; no blocking risk.
 
-Next: phase 2 by `proven:integrator`, then phase 3.
+Next: regression run on 193ff0579b, then the review gate and the independent review.
 
 ## Change history
 - 2026-12-12 — delivery session 1 start: branch fast-forwarded to 2dbfbfc; `proven-check project` PASS (0 fail); `evidence.json` base e9faf55, contract 5; contracts.md r18 written.
