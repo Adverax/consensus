@@ -12,12 +12,15 @@
 // node.Start does, after restart step 1, and until it returns the status is
 // height 0 with the genesis hash (C6, A-09).
 //
-// Start barrier (RAT-10, task constraint C-02): there is no block sync, so a
-// frame sent before a peer is connected is lost until a tick sends it again.
-// The loop therefore calls node.Start only after the outbound connection to
-// every peer has been up once. Frames that arrive
-// earlier wait in the transport inbox, which the loop does not read before
-// the start. The tcp-transport task removes the barrier or keeps it as an option.
+// No start barrier (block-sync A-05): the loop calls node.Start at once, with no
+// wait for the connections to the peers. The transport queues a frame for a peer
+// that is not connected yet; a frame that is lost, and a frame for a peer process
+// that starts later, are covered by the retransmission (F-22) and by block sync.
+// So three validator processes of four progress when the fourth is not started.
+//
+// Current connection (block-sync A-04): the loop gives the node no frame whose
+// From is a peer p and whose Conn is not the current outbound connection to p
+// (the view of the transport). Frames of the current connection are never dropped.
 package runtime
 
 import (
@@ -46,7 +49,7 @@ type Config struct {
 	Listener net.Listener // the P2P listener, bound by the caller
 	Log      *slog.Logger
 	// OnStart, if set, is called on the loop goroutine just before node.Start.
-	// Tests use it to observe the start barrier.
+	// Tests use it to observe the start.
 	OnStart func()
 	// DataDir is the data directory of the node (A-02, required): the WAL and the
 	// block files are in DataDir/wal and DataDir/blocks, through the OS adapter.
@@ -86,6 +89,12 @@ type Runtime struct {
 	snap    atomic.Pointer[snapshot]
 	ev      atomic.Pointer[evSnapshot] // the Evidence list, published when its length changes
 	evCount int                        // length of the published list; only the loop (and New) use it
+
+	// connView gives the current outbound connection to a peer (A-04): the view of
+	// the transport. inject (test only; nil in the product, so it never fires) gives
+	// the loop a received frame. A test sets both before Run.
+	connView func(node.Peer) (node.ConnID, bool)
+	inject   chan transport.Inbound
 }
 
 type snapshot struct{ status api.Status }
@@ -137,6 +146,7 @@ func New(cfg Config) (*Runtime, error) {
 	}); err != nil {
 		return nil, err
 	}
+	r.connView = r.tr.CurrentConn
 	var nw node.Network = r.tr
 	if cfg.wrapNet != nil {
 		nw = cfg.wrapNet(nw)
@@ -158,32 +168,31 @@ func (r *Runtime) Run(ctx context.Context) error {
 	defer r.tr.Wait()
 	defer cancel()
 
-	ready := r.tr.Ready()
-	var in <-chan transport.Inbound // nil until the start: a nil channel never fires
-	var resume <-chan time.Time     // fires at the end of a pause after a commit
+	in := r.tr.In()             // the frames wait in the transport during a pause
+	var resume <-chan time.Time // fires at the end of a pause after a commit
 	var committed types.Height
 	var resumeAt time.Time // end of the active pause
-	for {
+	for starting := true; ; starting = false {
 		var err error
-		starting := false
-		select {
-		case <-ready:
-			starting = true
-			ready = nil
+		if starting { // no wait for the peers (A-05)
 			if r.cfg.OnStart != nil {
 				r.cfg.OnStart()
 			}
 			r.started.Store(true)
-			in = r.tr.In()
 			err = r.node.Start()
-		case m := <-in:
-			err = r.node.OnMessage(m.From, m.Conn, m.Frame)
-		case ev := <-r.timerCh:
-			err = r.node.OnTimer(ev)
-		case <-resume:
-			resume, in = nil, r.tr.In()
-		case <-ctx.Done():
-			return nil
+		} else {
+			select {
+			case m := <-in:
+				err = r.deliver(m)
+			case m := <-r.inject:
+				err = r.deliver(m)
+			case ev := <-r.timerCh:
+				err = r.node.OnTimer(ev)
+			case <-resume:
+				resume, in = nil, r.tr.In()
+			case <-ctx.Done():
+				return nil
+			}
 		}
 		if starting && err != nil {
 			return err // a refused start: no store entry is read for the status
@@ -211,6 +220,18 @@ func (r *Runtime) Run(ctx context.Context) error {
 		}
 		r.pending = r.pending[:0]
 	}
+}
+
+// deliver gives a received frame to the node. A frame from peer p on a connection
+// that is not the current outbound connection to p is dropped (A-04); a frame of
+// an inbound connection (From = node.Unknown) is not.
+func (r *Runtime) deliver(m transport.Inbound) error {
+	if m.From != node.Unknown {
+		if cur, ok := r.connView(m.From); !ok || cur != m.Conn {
+			return nil
+		}
+	}
+	return r.node.OnMessage(m.From, m.Conn, m.Frame)
 }
 
 // startTimer posts the event to the loop after d. The time.AfterFunc callback

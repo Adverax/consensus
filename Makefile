@@ -112,7 +112,7 @@ demo:
 
 # Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
 demo-smoke:
-	$(GO) test $(TAGS) -count=1 -timeout 5m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart)$$' ./e2e
+	$(GO) test $(TAGS) -count=1 -timeout 10m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$$' ./e2e
 
 # Compose end-to-end test (AC-13): build, up, poll /status, check ports and volumes, down -v.
 compose-smoke:

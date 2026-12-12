@@ -13,7 +13,8 @@
 // frame of a connection that closes or times out is not a received frame.
 // Memory is bounded (T-08): a limit on inbound connections, a byte budget for
 // the received frames that wait for the runtime, and a deadline for the read of
-// a frame body. The runtime uses Ready as its start barrier (RAT-10).
+// a frame body. CurrentConn is a read-only view of the current outbound
+// connection to each peer (block-sync A-04).
 package transport
 
 import (
@@ -31,9 +32,14 @@ import (
 )
 
 const (
-	sendQueue    = 4096                    // frames per peer; a full queue drops
-	inboxSize    = 4096                    // received frames that wait for the runtime
-	replyQueue   = 4                       // BlockResponse frames per connection (A-04); a full queue drops
+	sendQueue = 4096 // frames per peer; a full queue drops
+	inboxSize = 4096 // received frames that wait for the runtime
+	// replyQueue is the number of BlockResponse frames that wait for each
+	// connection; a full queue drops. The answers of one process are bounded by
+	// (L + n − 1) × (replyQueue + 1) × MaxFrameSize bytes of public stored data: L
+	// inbound connections and n − 1 outbound connections, each with 4 queued replies
+	// and 1 more frame that its writer holds while it writes (up to writeTimeout).
+	replyQueue   = 4
 	recvBudget   = 16 * types.MaxFrameSize // payload bytes of received frames that are held for the runtime (A-03)
 	helloTimeout = 5 * time.Second         // an inbound peer must say Hello within this time
 	writeTimeout = 5 * time.Second
@@ -138,9 +144,10 @@ type Transport struct {
 
 	mu       sync.Mutex
 	everUp   map[types.ValidatorIndex]bool
-	conns    map[node.ConnID]*conn // open connections that Reply can reach
-	inbound  int                   // inbound connections that hold a slot
-	up       atomic.Int32          // peers whose outbound connection is up now
+	cur      map[types.ValidatorIndex]node.ConnID // the current outbound connection to each peer
+	conns    map[node.ConnID]*conn                // open connections that Reply can reach
+	inbound  int                                  // inbound connections that hold a slot
+	up       atomic.Int32                         // peers whose outbound connection is up now
 	dropped  atomic.Uint64
 	refused  atomic.Uint64 // inbound peers refused by the Hello check
 	overLim  atomic.Uint64 // inbound connections refused by the connection limit
@@ -163,7 +170,7 @@ func New(cfg Config) (*Transport, error) {
 		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{},
 		inbox: make(chan Inbound, inboxSize), in: make(chan Inbound), ready: make(chan struct{}),
 		limit: 2 * len(cfg.Peers), recv: budget{wake: make(chan struct{})},
-		everUp: map[types.ValidatorIndex]bool{}, conns: map[node.ConnID]*conn{},
+		everUp: map[types.ValidatorIndex]bool{}, cur: map[types.ValidatorIndex]node.ConnID{}, conns: map[node.ConnID]*conn{},
 	}
 	for _, p := range cfg.Peers {
 		t.out[p.Index] = make(chan []byte, sendQueue)
@@ -190,9 +197,22 @@ func (t *Transport) Start(ctx context.Context) {
 func (t *Transport) Wait() { t.wg.Wait() }
 
 // Ready is closed when the outbound connection to every peer has been up once:
-// the connection is made and the Hello frame is written. The runtime starts
-// height 1 only after that (RAT-10).
+// the connection is made and the Hello frame is written. Nothing uses it now:
+// the runtime starts the node without a wait (block-sync A-05). It stays for
+// tests and for a later user.
 func (t *Transport) Ready() <-chan struct{} { return t.ready }
+
+// CurrentConn is a read-only view of the current outbound connection to peer p:
+// the ConnID of the newest connection that the transport dialed to p. The view
+// changes before the reader of the new connection starts, so each frame of the
+// current connection sees its own ID. A connection that has ended stays current
+// until a newer one is up. ok is false if no connection to p has been made yet.
+func (t *Transport) CurrentConn(p node.Peer) (id node.ConnID, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	id, ok = t.cur[types.ValidatorIndex(p)]
+	return id, ok
+}
 
 // In delivers the received frames. Hello frames stay inside the transport. A
 // frame keeps its share of the byte budget until the receiver takes it.
@@ -473,10 +493,12 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
 	if err := write(c, t.hello); err != nil {
 		return
 	}
-	t.markUp(p.Index)
-	defer t.up.Add(-1)
-
 	cn := t.open(c)
+	t.mu.Lock()
+	t.cur[p.Index] = cn.id // before the reader starts: its frames see the new ID
+	t.mu.Unlock()
+	t.markUp(p.Index)  // after cur: Up counts a peer only when its view is set (AC-11 (b))
+	defer t.up.Add(-1) // registered before closeConn, as in the base: it runs after it
 	defer t.closeConn(cn)
 	broken := make(chan struct{})
 	t.wg.Add(1)

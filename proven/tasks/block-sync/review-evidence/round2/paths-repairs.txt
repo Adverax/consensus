@@ -1,0 +1,7 @@
+ internal/node/sync.go           |   2 +-
+ internal/node/sync_test.go      |  45 +++++++++++++++-
+ internal/runtime/sync_test.go   | 111 +++++++++++++++++++++++++++++++++++++++-
+ internal/sim/sync_test.go       |  17 ++++++
+ internal/transport/transport.go |  11 ++--
+ internal/transport/tt_test.go   |  36 +++++++++++++
+ 6 files changed, 213 insertions(+), 9 deletions(-)

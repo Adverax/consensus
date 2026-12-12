@@ -1,0 +1,17 @@
+ok  	github.com/adverax/consensus/cmd/consensusctl	1.357s
+ok  	github.com/adverax/consensus/cmd/node	1.301s
+ok  	github.com/adverax/consensus/cmd/sim	1.857s
+ok  	github.com/adverax/consensus/internal/api	1.308s
+ok  	github.com/adverax/consensus/internal/app	5.298s
+ok  	github.com/adverax/consensus/internal/archtest	1.552s
+ok  	github.com/adverax/consensus/internal/chain	50.694s
+ok  	github.com/adverax/consensus/internal/consensus	38.283s
+ok  	github.com/adverax/consensus/internal/evidence	1.279s
+ok  	github.com/adverax/consensus/internal/mempool	1.255s
+ok  	github.com/adverax/consensus/internal/node	22.454s
+ok  	github.com/adverax/consensus/internal/runtime	13.761s
+ok  	github.com/adverax/consensus/internal/sim	198.321s
+ok  	github.com/adverax/consensus/internal/sim/runner	8.784s
+ok  	github.com/adverax/consensus/internal/transport	9.018s
+ok  	github.com/adverax/consensus/internal/types	2.917s
+ok  	github.com/adverax/consensus/internal/wal	2.016s

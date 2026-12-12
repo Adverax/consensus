@@ -1,0 +1,3 @@
+go run -buildvcs=true ./cmd/sim -mode full
+mode=full base=1 seeds=1000 (repeat: -mode full -base 1 -seeds 1000)
+1000 seeds, 267317 events (mean 267 per seed), exit 0

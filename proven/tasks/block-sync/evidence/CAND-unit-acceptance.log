@@ -1,0 +1,6 @@
+ok  	github.com/adverax/consensus/internal/node	27.110s
+ok  	github.com/adverax/consensus/internal/sim	174.913s
+ok  	github.com/adverax/consensus/internal/sim/runner	8.202s
+ok  	github.com/adverax/consensus/internal/runtime	20.517s
+ok  	github.com/adverax/consensus/internal/transport	9.672s
+ok  	github.com/adverax/consensus/internal/archtest	1.636s

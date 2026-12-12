@@ -135,6 +135,7 @@ const (
 	LossRate      LossReason = iota + 1 // the loss rate
 	LossPartition                       // a partition at the send time or at the delivery time
 	LossCrash                           // the receiver is crashed at the send time or at the delivery time
+	LossClosed                          // a Reply whose connection is closed at the delivery time (R-07)
 )
 
 func (r LossReason) String() string {
@@ -145,6 +146,8 @@ func (r LossReason) String() string {
 		return "partition"
 	case LossCrash:
 		return "crash"
+	case LossClosed:
+		return "closed"
 	}
 	return fmt.Sprintf("LossReason(%d)", byte(r))
 }

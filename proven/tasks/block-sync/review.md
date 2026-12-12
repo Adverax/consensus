@@ -89,3 +89,43 @@ Verdict: PASS (0 blocker, 0 major, 5 minor, 4 notes). All ten r4 changes hold; e
 | BS-C4-09 | note | AC-14 (d) | Retransmitted h+1 messages restart `SyncDelay` anyway; AC-03 (d) and S10 cover the restart rule. | No change. |
 
 Result: contract `ready` at r5 under the issue rule (input contract §5.4 item 6).
+
+## Code review
+
+### Round 1 — candidate 9ecfdaf (delivery session 1)
+Two new `proven:reviewer` agents (Opus) in parallel, with no author rationale: a general review (IDs `BS-R1-`) and a security review for TB-1, TB-2 (IDs `BS-S1-`). Package: `review-evidence/round1/`. Long checks: the full regression run passed on the same code before the review (factory rule).
+- General review: PASS, 0 blocker, 0 major, 5 minor, 2 notes.
+- Security review: CHANGES_REQUIRED, 0 blocker, 1 major, 4 minor, 3 notes. No path commits a block that the honest validators did not decide (T-12 check order safe).
+- Consolidated verdict: CHANGES_REQUIRED (1 major).
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| BS-S1-01 | major | T-29, R-04 | The guard "a frame that the decoder refuses is an invalid response only from the current peer" (`sync.go:220-225`) has no test: no test sends a malformed `BlockResponse` from `Unknown` or another peer during an attempt; a mutant that drops the `from` check survives by reading. An impostor could end each attempt with n − 1 malformed frames. | Accepted: node test + mutant S24 paired with it. |
+| BS-S1-02 | minor | R-06, A-04 | No test calls the transport `CurrentConn` after a redial; a mutant that keeps the first connection current survives by reading. | Accepted: real TCP redial test (with BS-R1-03). |
+| BS-S1-03 | minor | §Security memory, AC-17 | The reply bound is (L + n − 1) × (4 + 1) × MaxFrameSize: a writer holds one dequeued frame for up to 5 s while the queue fills again. The goal text "× 4" is wrong. | Accepted: comment corrected; goal r6 corrects the fact (no requirement change; ratification row). |
+| BS-S1-04 | minor | T-32, NG-06 | Each `BlockRequest{top}` from any Hello process costs a block load and encode on the node loop before `Reply` drops it on a full queue; the CPU and I/O cost is not recorded. | Accepted as a record: threat model r12 T-32 residual and RISK-34 history (NG-06; no code change; owner sees it in the ratification batch). |
+| BS-S1-05 | minor | T-13, A-07 | A replayed far-future vote starts attempts with no delay at any rate; each writes about n + 1 log lines; volume not bounded. | Accepted as a record: threat model r12 T-13 residual and RISK-34 history (NG-06). |
+| BS-S1-06 | note | R-01, A-03 (7) | A `BlockRequest` for a damaged height stops the node (literal C2). | Recorded in the RAT-120 row for the owner. |
+| BS-S1-07 | note | T-12 | No AC-04 case with another chain ID (blocked twice by `VerifyCommit` and `CheckBlock`). | No change (coverage note). |
+| BS-S1-08 | note | evidence | REG.test-race used the Go test cache; AC-15/AC-17 raw outputs missing. | With BS-R1-05. |
+| BS-R1-01 | minor | C-02 | `transport.go:495-501`: `markUp` and the `up` decrement moved relative to `open`; not a view or a comment. | Accepted: restore the old order, or keep only the part that the view needs, with a recorded reason. |
+| BS-R1-02 | minor | AC-11 (d) | The test waits 30 s, the AC says 2 s. | Accepted: 2 s limit. |
+| BS-R1-03 | minor | AC-10 (a), A-04 | The "frame of the new connection is never dropped" guarantee rests on `cur` being set before the reader starts; no test fails if it moves. | Accepted: transport test that `CurrentConn(p)` equals the `Conn` of the first frame read on a new outbound connection; mutant S25. |
+| BS-R1-04 | minor | AC-14 (h) | "Decide first" does not show that the sync answer of height 2 reached node 3. | Accepted: assert the `sync_rejected` line with `height` 2. |
+| BS-R1-05 | minor | AC-15, AC-17 | No raw output of the contracts.md diff and of the base code equality f28541a = 4395f43. | Accepted: recorded runs. |
+| BS-R1-06 | note | R-02 | `startDelay` uses cached `n.height+1`; correct now but fragile. | Accepted: use `Height()+1`. |
+| BS-R1-07 | note | AC-02 (d) | The height-1 vote arrives before any answer, not between requests. | Accepted: deliver it after the first `found` = 0 answer. |
+
+Repairs: code 2a36dd5 (all accepted findings), then 42d4bdc (AC-13 (b) flaky test: test sink, see `state.md`).
+
+### Round 2 — candidate 051b84a (code 42d4bdc; last review)
+One new `proven:reviewer` (Opus): the repairs (`review-evidence/round2/diff-repairs.patch`) and a final pass over the full candidate. Long checks: all nine regression steps passed on code 42d4bdc before the review (factory rule).
+Verdict: PASS, 0 blocker, 0 major, 3 minor, 2 notes. All round 1 findings closed (BS-R1-03 closed for S25a; the S25b weak kill stays recorded). No regression from the repairs; no new blocker or major in the full candidate. Recorded with `proven-check set --review PASS --blocker 0 --major 0 --round 2`.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| BS-R2-01 | minor | AC-13 (b), R-12 (g) | The test sink adds a setup step that the goal does not state; the AC as written is timing-dependent because of the tcp-transport send queue. | Fixed in the goal: r7 states the setup (RAT-130, revision without material change, for the owner); RISK-36. |
+| BS-R2-02 | minor | AC-13 (a) | The same backlog race exists; the test passes by timing (40 of 40 runs). | Recorded as RISK-36 (monitor; the test sink is the response if it fails once). Not reproduced. |
+| BS-R2-03 | minor | goal §Verification, AC-16 | AC-13 numbers and the mutants S1–S23 were from 9ecfdaf, before the last code changes. | Accepted: `CAND-ac13-measure` and a mutant rerun (S10, S13, S15, S22, S23, S25a) on 42d4bdc; results in `state.md` and `evidence/mutants.md`. |
+| BS-R2-04 | note | BS-R1-03 | The S25b test kill is weak (1 of 10); the code is correct by reading. | Accepted as recorded (weak kill); no change. |
+| BS-R2-05 | note | R-02 | `startDelay` checks `n.err` before `Height()`; `startAttempt` logs the cached height. | No change: no effect (`onSyncDelay` checks `n.err`; the cached value equals `Height()` at each call site). |

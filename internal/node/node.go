@@ -130,6 +130,12 @@ type Config struct {
 	// the default of 500 ms, so a configuration without P never turns
 	// retransmission off.
 	RetransmitPeriod time.Duration
+	// SyncDelay is the time between the first h+1 message and sync trigger (b)
+	// (C2 ingress step 5). A value of zero or less gives the default of 1 s.
+	SyncDelay time.Duration
+	// SyncRequestTimeout is the timeout of one BlockRequest (C2 §Sync). A value
+	// of zero or less gives the default of 500 ms.
+	SyncRequestTimeout time.Duration
 }
 
 // Deps are the ports of a node.
@@ -172,6 +178,8 @@ type Node struct {
 	noDetect bool                          // test hook: the detector gets no message
 	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
+	bufDrops uint64                        // h+1 messages that the buffer dropped (bound M rounds for each validator)
+	sync     syncState                     // the SyncDelay timer and the sync attempt (sync.go)
 
 	own []ownProposal // the own proposals of the current height, first broadcast frames, ascending round
 
@@ -191,8 +199,7 @@ type ownProposal struct {
 // keeps not more than one message per validator per (round, kind), and not more
 // than Config.BufferRounds lowest rounds per validator. The Evidence detector
 // (package evidence) sees each message of steps 4 and 5 first. The SyncDelay
-// timer of steps 5 and 6 is a later task (block-sync); the skeleton has only the
-// buffer and its replay (commit path step 6).
+// timer of step 5 and the sync triggers are in sync.go.
 type futureKey struct {
 	h         types.Height
 	round     types.Round
@@ -217,10 +224,15 @@ func New(cfg Config, d Deps) *Node {
 	return n
 }
 
-// SyncDiscards counts the messages of height h+2 or more that the node
-// discarded. C2 step 6 makes each of them sync trigger (a); the block-sync
-// task replaces the discard with the trigger.
+// SyncDiscards counts each authenticated message of height h+2 or more. C2
+// step 6 makes each of them sync trigger (a); the message itself gives no core
+// input and no buffer entry.
 func (n *Node) SyncDiscards() uint64 { return n.syncSeen }
+
+// BufferDrops counts the h+1 messages that the buffer dropped because of its
+// bound of M rounds for each validator (the new message, or an evicted one). It
+// is a read-only test view.
+func (n *Node) BufferDrops() uint64 { return n.bufDrops }
 
 // Err returns the fail-stop error, or nil.
 func (n *Node) Err() error { return n.err }
@@ -257,6 +269,10 @@ func (n *Node) OnTimer(ev TimerEvent) error {
 	case RetransmitTick:
 		n.scheduleTick()
 		n.retransmit()
+	case SyncDelay:
+		n.onSyncDelay(t)
+	case SyncRequestTimeout:
+		n.onRequestTimeout(t)
 	}
 	return n.drain()
 }
@@ -315,7 +331,7 @@ func (n *Node) OnMessage(from Peer, conn ConnID, frame []byte) error {
 	if n.err != nil {
 		return n.err
 	}
-	if in, ok := n.ingress(from, frame); ok {
+	if in, ok := n.ingress(from, conn, frame); ok {
 		n.q = append(n.q, in)
 	}
 	return n.drain()
@@ -325,8 +341,10 @@ func (n *Node) invalid(from Peer, why string, err error) {
 	n.d.Log.Warn("invalid message", "event", "invalid_message", "node", n.cfg.Self, "from", from, "reason", why, "err", err)
 }
 
-// ingress runs steps 1-4 of the ingress rule and returns the core input.
-func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
+// ingress runs the ingress rule (steps 1-6) and returns the core input. A
+// BlockRequest gets its answer here (R-01), and a BlockResponse goes to the sync
+// attempt.
+func (n *Node) ingress(from Peer, conn ConnID, frame []byte) (consensus.Input, bool) {
 	typ, body, err := types.DecodeFrame(frame) // step 1
 	if err != nil {
 		n.invalid(from, "frame", err)
@@ -372,13 +390,28 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 		}
 		n.admit(m.Tx)
 		return nil, false
+	case types.FrameBlockRequest:
+		m, err := types.DecodeBlockRequest(body)
+		if err != nil {
+			n.invalid(from, "block request body", err)
+			return nil, false
+		}
+		n.serve(conn, m.Height)
+		return nil, false
+	case types.FrameBlockResponse:
+		m, err := types.DecodeBlockResponse(body)
+		if err != nil {
+			n.invalid(from, "block response body", err)
+			n.onUndecodable(from)
+			return nil, false
+		}
+		n.onResponse(from, m)
+		return nil, false
 	default:
-		// Step 1 for the types without a handler in this task: Hello is the
-		// transport's; the use of BlockRequest and BlockResponse is for the
-		// block-sync task. A valid frame gives no core input, no buffer entry
-		// and no state change.
-		if what, err := decodeUnhandled(typ, body); err != nil {
-			n.invalid(from, what, err)
+		// Hello is the transport's: a valid frame gives no core input, no buffer
+		// entry and no state change.
+		if _, err := types.DecodeHello(body); err != nil {
+			n.invalid(from, "hello body", err)
 		}
 		return nil, false
 	}
@@ -386,13 +419,15 @@ func (n *Node) ingress(from Peer, frame []byte) (consensus.Input, bool) {
 	switch {
 	case key.h < cur: // step 3
 		return nil, false
-	case key.h > cur+1: // step 6: sync trigger (a), see SyncDiscards
+	case key.h > cur+1: // step 6: sync trigger (a)
 		n.syncSeen++
+		n.triggerA(key.validator)
 		return nil, false
 	}
 	n.detect(cur, in)   // steps 4 and 5: the Evidence detector first; it changes nothing else
 	if key.h == cur+1 { // step 5
 		n.buffer(key, in)
+		n.startDelay(key.validator)
 		return nil, false
 	}
 	return in, true // step 4
@@ -438,23 +473,6 @@ func (n *Node) Evidence() []evidence.Evidence { return n.det.List() }
 // EvidenceCount is the length of Evidence(), without a copy.
 func (n *Node) EvidenceCount() int { return n.det.Len() }
 
-// decodeUnhandled decodes the body of a frame type that this task does not act
-// on. It returns the reason text of the log event with the error.
-func decodeUnhandled(typ types.FrameType, body []byte) (string, error) {
-	var err error
-	switch typ {
-	case types.FrameBlockRequest:
-		_, err = types.DecodeBlockRequest(body)
-		return "block request body", err
-	case types.FrameBlockResponse:
-		_, err = types.DecodeBlockResponse(body)
-		return "block response body", err
-	default:
-		_, err = types.DecodeHello(body)
-		return "hello body", err
-	}
-}
-
 // buffer is the h+1 buffer of C2 step 5.
 func (n *Node) buffer(key futureKey, in consensus.Input) {
 	if _, dup := n.future[key]; dup {
@@ -473,11 +491,13 @@ func (n *Node) buffer(key futureKey, in consensus.Input) {
 			highest = max(highest, r)
 		}
 		if key.round > highest {
+			n.bufDrops++
 			return // not among the M lowest rounds
 		}
 		for k := range n.future { // evict the highest round to make room
 			if k.validator == key.validator && k.round == highest {
 				delete(n.future, k)
+				n.bufDrops++
 			}
 		}
 	}
@@ -518,7 +538,7 @@ func (n *Node) process(a consensus.Action) {
 	case consensus.ScheduleTimeout:
 		n.d.Timers.After(a.Delay, ConsensusTimeout{In: consensus.TimeoutIn{H: a.H, R: a.R, Step: a.Step}})
 	case consensus.Decide:
-		n.commit(a)
+		n.commit(a, nil)
 	}
 }
 
@@ -649,8 +669,10 @@ func (n *Node) encode(t types.FrameType, m bodyEncoder) []byte {
 	return nil
 }
 
-// commit is the commit path (C2): append, apply, drop the WAL, start H+1.
-func (n *Node) commit(d consensus.Decide) {
+// commit is the commit path (C2) for both sources: append, apply, drop the WAL,
+// stop SyncDelay, start H+1. via is nil for a Decide and the sync data for an
+// accepted block (log only).
+func (n *Node) commit(d consensus.Decide, via *syncVia) {
 	h := n.Height()
 	if n.err != nil { // the height read failed: no Append
 		return
@@ -673,14 +695,21 @@ func (n *Node) commit(d consensus.Decide) {
 	if err := n.d.WAL.DropBelow(d.H + 1); err != nil { // step 4: the node continues (restart step 3 ignores old segments)
 		n.d.Log.Warn("drop below failed", "event", "wal_drop_below_failed", "node", n.cfg.Self, "height", d.H+1, "err", err)
 	}
+	n.sync.delay.running = false          // step 5: a SyncDelay event of this start has no effect
 	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
-	n.d.Log.Info("decided", "event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
-		"block_hash", fmt.Sprintf("%x", d.Block.Hash()), "clock", n.d.Clock.Now())
+	args := []any{"event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
+		"block_hash", fmt.Sprintf("%x", d.Block.Hash()), "clock", n.d.Clock.Now()}
+	if via != nil {
+		args = append(args, "source", "sync", "peer", via.peer, "attempt", via.attempt)
+	} else {
+		args = append(args, "source", "decide")
+	}
+	n.d.Log.Info("decided", args...)
 }
 
-// replay returns StartHeight{h} followed by the buffered messages (all of
-// height h), sorted by round, kind and validator index, and clears the buffer.
-func (n *Node) replay(h types.Height) []consensus.Input {
+// bufferOrder returns the keys of the h+1 buffer sorted by round, kind and
+// validator index.
+func (n *Node) bufferOrder() []futureKey {
 	var keys []futureKey
 	for k := range n.future {
 		keys = append(keys, k)
@@ -694,8 +723,14 @@ func (n *Node) replay(h types.Height) []consensus.Input {
 		}
 		return int(a.validator) - int(b.validator)
 	})
+	return keys
+}
+
+// replay returns StartHeight{h} followed by the buffered messages (all of
+// height h), sorted by round, kind and validator index, and clears the buffer.
+func (n *Node) replay(h types.Height) []consensus.Input {
 	out := []consensus.Input{consensus.StartHeight{H: h}}
-	for _, k := range keys {
+	for _, k := range n.bufferOrder() {
 		out = append(out, n.future[k])
 	}
 	clear(n.future)

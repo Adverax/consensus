@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "block-sync",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-118", "RAT-119", "RAT-120", "RAT-121", "RAT-122", "RAT-123", "RAT-124", "RAT-125", "RAT-126", "RAT-127"],
-  "reason": "The block sync contract (goal r5) is issued under the mandate after four independent contract reviews; the last one found no blocker or major issue."
+  "status": "done",
+  "candidate": "051b84a87fbaa24167b5ed03f51acfa102210a4a",
+  "owner_queue": ["OQ-65", "OQ-66"],
+  "ratification": ["RAT-118", "RAT-119", "RAT-120", "RAT-121", "RAT-122", "RAT-123", "RAT-124", "RAT-125", "RAT-126", "RAT-127", "RAT-128", "RAT-129", "RAT-130"],
+  "reason": "A validator that falls behind now fetches and verifies the missed blocks by itself; all checks and the last independent review passed on the final code."
 }

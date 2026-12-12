@@ -42,10 +42,19 @@ func wsCrashFree() []wsCfg {
 }
 
 // TestWS_AC10_CrashFreeDigestsEqualBase (C-06): for each configuration with no
-// crash, the digest, the event count and the result equal the values that the
-// base e9faf55 gave for the same seed. The golden file was made at the base
-// (a detached worktree), never with this code. A later task that changes a
-// digest on purpose must write the file again and say why.
+// crash, the digest, the event count and the result equal the values in the
+// golden file. The file was first made at the base e9faf55 (a detached
+// worktree), never with this code. A later task that changes a digest on
+// purpose must write the file again and say why.
+//
+// Task block-sync (C-04 (b)) wrote the file again at its candidate; the base is
+// now f28541a (the tcp-transport candidate, main fad2015). Why: the node now
+// schedules SyncDelay timers (a SyncDelay schedule record and, if it fires, a
+// timer-fire record), sends BlockRequest frames, and the sim has Reply, so the
+// sync frames and timer events change the event digests (C8). Rule that the
+// change followed: each row has the base result, or changes from liveness to
+// pass; no row got a new failure. In 13 of the 50 rows the base result was
+// liveness and the candidate passes (the node catches up by sync).
 func TestWS_AC10_CrashFreeDigestsEqualBase(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("testdata/ws_base_digests.txt")
