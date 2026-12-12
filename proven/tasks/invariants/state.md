@@ -1,7 +1,7 @@
 # Task state: invariants
 
-Status: in-progress
-Previous status: ready (issue session 2026-12-12); planned (plan; M6 after sim-faults, kv-app)
+Status: done
+Previous status: in-progress (delivery session 1); ready (issue session 2026-12-12); planned (plan; M6 after sim-faults, kv-app)
 Last updated: 2026-12-12 (delivery session 1, `/proven:deliver invariants --factory`)
 Branch: `factory/invariants` from `main` 970c7b0 (code outside `proven/` = 42d4bdc)
 Plugin version: 3.15.0
@@ -23,7 +23,9 @@ Previous candidate: 8ba631f (code 2687226; code review round 1 INSUFFICIENT_EVID
 - Integrator repair round 1 (agent a75cdf92317b368b7): code a848662 (INV-R1-05, -06, -08, -10, -11), evidence 1af7cf3: M1..M19 killed on a848662 with patch and log each (`evidence-notes/mutants/`); CAND-ac06e, CAND-ac06i, BASE-ac06b-third (worktree `bin/inv-base2` at 970c7b0 with one temporary test file, never committed), BASE-sim-test-race again (clean worktree `bin/inv-base3`, 177.5 s). AC-11 candidate timings vary with host load (+4 s, +40 s, +147 s); a paired recorded measurement follows.
 - Clerk run 2 (agent ad49fdf9565c88d88), on code a848662: AC-11 pair on a quiet host — BASE-sim-test-race 189.7 s (worktree `bin/inv-base3` at 970c7b0), CAND-sim-test-race 203.2 s, +13.6 s (limit 90 s); CAND-test-race, CAND-quick (3.3 s; base 2.9 s), CAND-check, CAND-seed42, CAND-golden-diff, CAND-sim-full (1.8 s; base 2.0 s), CAND-ac06a-table, CAND-liveness-attribution, CAND-fullmode-ratio, CAND-ac06e, CAND-ac06i all exit 0. Full regression, steps one at a time: static, vuln, secrets, test-race (198 s, no cache), test-linux, sim-full, fuzz, demo-smoke, compose-smoke all exit 0. Evidence 9a279be; round 2 package `review-evidence/round2/` (1fcb404).
 - BASE-ac06b-third ran on the base plus one temporary test file (a dirty tree), so it is not a base run of the gate. The coordinator removed it from `evidence.json` (`proven-check set --drop`); its log `evidence/BASE-ac06b-third.log` and the test copy `evidence-notes/base-ac06b-third_test.go.txt` stay as the AC-06 (b) base calibration evidence (10/10 `liveness` with retransmission off, 10/10 pass with it on). Review gate: PASS.
-- Temporary worktrees of this task (not removable by the driver rules): `bin/inv-base`, `bin/inv-mut`, `bin/inv-mut2`, `bin/inv-base2`, `bin/inv-base3`.
+- Code review round 2 (new `proven:reviewer`, Opus; agent ae9a6fd2cc2463de7) on candidate 1af7cf3 (code a848662): PASS, 0 blocker, 0 major, 2 minor (INV-R2-01 open, carried to byzantine-nodes, RAT-140; INV-R2-02 fixed in the note), 3 notes (INV-R2-03 fixed; INV-R2-04 carried; INV-R2-05 open, design choice). Identity confirmed before and after: `git diff a848662 HEAD -- . ':!proven'` empty.
+- Completion: AC-01..AC-12 pass on the candidate (`evidence-notes/ac-evidence.md`, `mutants.md`); C-01 (no contract change), C-02 (paths `internal/sim`, `cmd/sim` tests), C-03 (golden diff empty, full mode 267317 events at base and candidate), C-04, C-05, C-06 (AC-11: sim package +13.6 s, quick 3.3 s, full mode 1.8 s; `go test -race ./...` exit 0). Security: no new trust boundary; untrusted frames into the equivocation oracle give no violation and no panic (AC-05 (d), M10); threat model unchanged (r12). No ADR (no architecture decision; the internal boundary is goal r3 §Interface contracts). Registers: invariants rows `verified`; F-13, NFR-01, NFR-02 `partial`; RISK-13 open (reduce delivered), RISK-37 monitor, no trigger; RAT-140, Q-119; OQ-67 (ratification RAT-131..RAT-140), OQ-68 (worktrees). `proven-check task invariants --gate done`: PASS.
+- Temporary worktrees of this task (not removable by the driver rules; OQ-68): `bin/inv-base`, `bin/inv-mut`, `bin/inv-mut2`, `bin/inv-base2`, `bin/inv-base3`.
 - Environment: macOS developer laptop, Go 1.27.5, local Docker; no CI (Q-038).
 
 ## Delivery plan (session 1)
@@ -38,7 +40,7 @@ Previous candidate: 8ba631f (code 2687226; code review round 1 INSUFFICIENT_EVID
 - Registers: requirements invariants/R, C, A rows (`approved` / `assumed`, delivery `not started`); answers Q-117, Q-118; RAT-131..RAT-139 pending; RISK-37 new (monitor); RISK-13 (response in progress), RISK-21 history entries; plan row `ready`, carried check block-sync → invariants marked taken, two new carried checks (byzantine-nodes, mass-runner); profile task sequence row `ready`.
 - Notes for the delivery: the reviewer of round 2 proposes two probes at the start (IN-C2-01: the AC-06 (b) third configuration; IN-C2-07: the AC-06 (e) faults that reach R0 ≥ 1); both are calibrations that the contract gives to the delivery (A-07).
 
-Next: `/proven:deliver invariants --factory` (the driver starts it).
+Next: merge `factory/invariants` into the local `main` and run the smoke set (`proven:integrator`); then the driver selects byzantine-nodes.
 
 ## Change history
 - 2026-12-12 — issue session: goal r1 draft; contract review round 1 FAIL (r1), round 2 PASS on r2; r3 `ready` under the mandate.
