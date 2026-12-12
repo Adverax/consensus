@@ -1,6 +1,7 @@
 # Task state: wal-signguard
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session 1)
 Previous status: ready (issue session, goal r5 under the mandate)
 Previous status: planned (plan; M4 after sim-faults and chain-commit)
 Last updated: 2026-12-12 (delivery session 1, `/proven:deliver wal-signguard --factory`)
@@ -53,9 +54,25 @@ Candidate: f5771411fe (f97599a2f9 plus the WS-R2-01 removal and the WS-R2-06 com
 - Mandate decisions: RAT-89..RAT-98 pending.
 - Risks: RISK-10, RISK-14, RISK-20, RISK-23, RISK-29, RISK-30, RISK-31 connected; no blocking risk.
 
-Next: regression run on f97599a2f9, review round 2 (delta), done gate, merge into `main`.
+- Candidate f5771411fe (final): WS-R2-01 early return removed, WS-R2-06 comment. Regression (run identity e0318d2): all nine steps exit 0 (test-race 199 s, test-linux 207 s, fuzz 525 s, demo-smoke 13 s, compose-smoke 9 s); AC18-fscheck, AC16-sim-quick (3.0 s), AC18-diffstat (49 files, +7417 −174, C-02 paths only), UNCACHED-runtime-sim (sim 197.8 s) all exit 0. The ID AC10b-base-diff was used again for `git diff --exit-code f97599a2f9 f5771411fe -- internal/sim` (exit 0); the round 2 base digest comparison record is in commit 8d66f9a. Review rounds 2 and 3: PASS. `--gate review` and `--gate done` PASS.
+
+## Acceptance evidence (candidate f5771411fe)
+- AC-01, AC-02, AC-03, AC-11, AC-14, AC-15 (a): `internal/wal` tests and fuzz targets (REG.test-race, REG.test-linux, REG.fuzz).
+- AC-04..AC-08, AC-21, AC-22: `internal/node` tests (also UNCACHED-runtime-sim).
+- AC-09, AC-10: `internal/sim` tests; AC-10 (b) base digests equal (round 2 record AC10b-base-diff in 8d66f9a; `TestWS_AC10_CrashFreeDigestsEqualBase`).
+- AC-12, AC-15 (b), AC-23: `internal/runtime` tests. AC-13: REG.demo-smoke, REG.compose-smoke.
+- AC-16: quick mode 3.0 s (≤ 2 min), full mode 2–5 s (≤ 10 min); base 3.1 s and 2.1 s; per-package durations in the logs.
+- AC-17: `evidence/changed-tests.md` (no test removed; the one weaker check is restored by `TestRT_AC01_b_…`; `TestAC07_CrashRestart` stronger).
+- AC-18: regression steps, AC18-fscheck, AC18-diffstat; `contracts.md` differs from r17 only by the r18 section, the C6 line and the status line (review round 1 part A).
+- AC-19: `evidence/mutants/mutants.md`: round 2 on 1932023 (= f97599a2f9 code): 29 of 29 killed; the round 3 delta removes 3 lines of `Node.Height()` only.
+- AC-20: `explanation.md`.
+- Security: TB-3 (AC-01, AC-02, AC-07, AC-14), T-14/T-15 (AC-03..AC-06, AC-21, mutants), T-16 (AC-06, AC-08), T-17 (AC-11, AC-15). `make vuln`, `make secrets`, `make check` exit 0. ASVS not applicable (Q-022). Not available: real-hardware power loss (RISK-16, accepted residual).
+- Open minor items and notes: `review.md` rounds 1–3 (WS-R2-02, WS-R2-03, WS-R2-04, WS-R2-05, WS-R3-01, WS-R1A-06, WS-R1A-07).
+
+Next: `proven:integrator` merges `factory/wal-signguard` into local `main` and runs the smoke set; then the driver starts the next task.
 
 ## Change history
+- 2026-12-12 — delivery session 1: phases 1–4, regression on a090e24, 193ff0579b, f97599a2f9, f5771411fe; code review rounds 1 (CHANGES_REQUIRED, 2 major), 2 and 3 (PASS); done gate PASS; `done`. Models: `pending (driver)`.
 - 2026-12-12 — delivery session 1 start: branch fast-forwarded to 2dbfbfc; `proven-check project` PASS (0 fail); `evidence.json` base e9faf55, contract 5; contracts.md r18 written.
 - 2026-12-12 — second issue session: records merged into `main` (db4a755); `proven-check project` PASS; run outcome written again. No change of the contract, the registers or the status.
 - 2026-12-12 — issue session: goal r1 draft; review rounds 1–3 FAIL; r4 round 4 PASS; r5 `ready` under the mandate. Registers: RAT-89..RAT-98, Q-105, Q-106, RISK-30, RISK-31; plan row `ready`.

@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "wal-signguard",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
+  "status": "done",
+  "candidate": "f5771411fe",
+  "owner_queue": ["OQ-58", "OQ-59"],
   "ratification": ["RAT-89", "RAT-90", "RAT-91", "RAT-92", "RAT-93", "RAT-94", "RAT-95", "RAT-96", "RAT-97", "RAT-98"],
-  "reason": "The contract for the write-ahead log and the sign guard passed an independent review in round 4 and is now on the main branch, so the delivery can start."
+  "reason": "The validator now keeps its signed messages and blocks in files and never signs two different messages for one step after a crash; all checks and three independent reviews passed."
 }
