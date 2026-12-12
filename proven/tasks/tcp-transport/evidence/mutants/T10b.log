@@ -1,0 +1,4 @@
+go test -race -count=1 ./internal/transport/ ./internal/types/   (bin/tt-mut at 9daa027 plus T10b)
+ok  	github.com/adverax/consensus/internal/transport	8.712s
+ok  	github.com/adverax/consensus/internal/types	2.607s
+T10b SURVIVES all tests (no test measures the allocation of a frame that waits for the budget).

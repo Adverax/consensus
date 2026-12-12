@@ -1,0 +1,4 @@
+go test -race -count=1 -run TestTT_S1_01 ./internal/transport/   (bin/tt-mut at 9daa027 plus T13)
+--- FAIL: TestTT_S1_01_StalledBodyReleasesBudget (5.01s)
+    tt_test.go:756: timeout (5s) waiting for the budget to return to the honest frame
+FAIL

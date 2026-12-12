@@ -22,3 +22,26 @@ Notes:
 - T3, T4 and T11 fail on the "bytes taken from the sockets" bound of AC-03. This oracle counts a frame that is in the read, which the held-bytes view alone cannot show (the view counts reservations).
 - T6: the mutant writes also on outbound connections, so the first failure is B's frame with `from` = 0. The write on the inbound impostor connection is covered by the exact-bytes check on the impostor (the same check that kills T5).
 - Recorded gaps (A-07, TT-C-12): `ConnID` uniqueness, reply order, R-04 (f), and the close on an oversize frame on TCP have no mutant; the direct checks are in AC-04 (g), (f) and AC-01 (c).
+
+## Candidate 9daa0276c7f9936465000d7adfc7df5fd6e3fe13 (round 1 repairs)
+
+Worktree `bin/tt-mut` (detached at 9daa027, clean before and after). Same method as above. T1, T2, T9, T12 were not run again (their code regions did not change). The diffs of T3..T8, T11 are the same changes as in `mutants/Tn.diff` of the 6ef2295 run (line numbers differ); the logs below are the first failing lines of this run. New mutants (round 1): T10a, T10b (TT-S1-03), T13, T14 (the two repairs).
+
+| Mutant | Change | Paired test | Result | First failing message |
+|---|---|---|---|---|
+| T3 | no byte bound | `TestTT_AC03_ReceivedBytesBound` | FAIL (killed) | B took 39846044 bytes from its sockets, more than B plus headers |
+| T4 | a frame that does not fit ends the connection | `TestTT_AC03_ReceivedBytesBound` | FAIL (killed) | B took 33554696 bytes from its sockets |
+| T5 | `Reply` writes any frame type | `TestTT_AC04_Reply` | FAIL (killed) | the impostor read 150 bytes, want exactly the BlockResponse (14 bytes) |
+| T6 | `Broadcast` also queues on every open connection | `TestTT_AC04_Reply` | FAIL (killed) | B frame 1: from 0 (a Vote on B's outbound connection) |
+| T7 | `Reply` blocks when the queue is full | `TestTT_AC04_Reply` | FAIL (killed) | Reply 6 took 5.0 s |
+| T8 | `Reply` is a no-op | `TestTT_AC04_Reply` | FAIL (killed) | timeout waiting for the impostor to read the reply |
+| T10 | length check after the read of the payload (`types.ReadFrameMax`) | `TestTT_AC01_ReadFrameBound` | FAIL (killed) | the reader gave 2097157 bytes for an oversize length, want at most 4 |
+| T10a | `transport.read` allocates the payload buffer before the length check | `TestTT_S1_03_OversizeHeaderAllocatesNothing` | FAIL (killed) | length 4294967295: the process allocated 4295026776 bytes |
+| T10b | `transport.read` allocates the payload buffer after the check and before the reservation | none | SURVIVES (all tests of `internal/transport` and `internal/types` pass) | - |
+| T11 | reservation after the payload allocation and read | `TestTT_AC03_ReceivedBytesBound` (also `TestTT_S1_01_StalledBodyReleasesBudget`) | FAIL (killed) | B took 34603140 bytes from its sockets, more than B plus headers |
+| T13 | no body read deadline | `TestTT_S1_01_StalledBodyReleasesBudget` | FAIL (killed) | timeout (5s) waiting for the budget to return to the honest frame |
+| T14 | the reader gives up a fully read frame when its connection ends | `TestTT_R1_01_FullFrameDeliveredAfterConnectionFails` | FAIL (killed) | delivered 4097 Vote frames, but A read 557381 bytes = 4098 whole frames |
+
+Notes:
+- T10b survives. The allocation of the buffer before the reservation lets a connection that waits for the budget hold one frame buffer (at most 2 MiB each, at most L connections, so at most L × MaxFrameSize in total) outside the byte bound B. No test measures it; AC-03 counts bytes taken from the sockets and the reservation, not allocation. Nothing was weakened. The finding goes to the coordinator (candidate for a new check or a recorded gap).
+- T10a was run only with `TestTT_S1_03` (the mutant writes one shared variable from several readers, so other tests would report a data race of the mutant).

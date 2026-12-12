@@ -1,3 +1,3 @@
-ok  	github.com/adverax/consensus/internal/transport	8.036s
-ok  	github.com/adverax/consensus/internal/types	7.474s
-ok  	github.com/adverax/consensus/internal/runtime	17.747s
+ok  	github.com/adverax/consensus/internal/transport	8.629s
+ok  	github.com/adverax/consensus/internal/types	2.579s
+ok  	github.com/adverax/consensus/internal/runtime	13.488s
