@@ -39,18 +39,6 @@
       "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
     },
     {
-      "id": "BASE-ac06b-third",
-      "kind": "baseline",
-      "command": "go test -count=1 -v -run TestBaseAC06bThird ./internal/sim/",
-      "manifest": "sha256:df5b50aca2be112bda64d93a742872ac21c87308de0e8e8d7ef79cef9da4b3c9",
-      "exit": 0,
-      "log": "proven/tasks/invariants/evidence/BASE-ac06b-third.log",
-      "at": "2026-12-12T20:11:59.560Z",
-      "duration_ms": 946,
-      "recorder": "proven-check",
-      "log_sha256": "c5b0a4c9e322e28d57d61a282dbc3125ac44a539980b29984d6f8621219bb86a"
-    },
-    {
       "id": "BASE-sim-test-race",
       "kind": "baseline",
       "command": "go test -race -count=1 ./internal/sim/...",
