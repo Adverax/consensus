@@ -1,0 +1,37 @@
+{
+  "prompt": "/proven:elicit tcp-transport --factory",
+  "startedAt": 1797074395961,
+  "endedAt": 1797075278847,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a414ef24607478d7d",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 6.296854800000004,
+  "denials": [
+    {
+      "at": "2026-12-12T11:21:28.902Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls; grep -rln \\\"e2e\\\" --include=*_test.go . | head; grep -n \\\"^func Test\\\" $(grep -rl \\\"go:build e2e\\\" --include=*_test.go .) | head; sed -n 100,140p Makefile\",\"description\":\"Locate e2e tests and demo-smoke target\"}",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-12T11:33:45.283Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cat > /dev/null <<'EOF'\\nEOF\\ngrep -n \\\"tcp-transport | M5\\\\|block-sync | M5\\\\|^Last updated\\\\|^## Change history\\\\|RAT-98 |$\\\" proven/plan.md\",\"description\":\"Locate plan lines to edit\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "dd600025-dd0b-474a-8ac9-edd991e3ecf1"
+}

@@ -1,0 +1,119 @@
+{
+  "prompt": "/proven:deliver evidence --factory",
+  "startedAt": 1797070360078,
+  "endedAt": 1797074394935,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "ad9dd1c03796b4963",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "af3a4c159a5e1e7cb",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a152dfa7238118e4b",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "adb4d01f4359df950",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "abca1b6a1d878ff0c",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aa429f3c8515beb75",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "af0cd605ef3950b25",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 11.391167400000006,
+  "denials": [
+    {
+      "at": "2026-12-12T10:20:53.045Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"python3 - <<'EOF' 2>&1 | head -2\\nEOF\\necho skip\"}",
+      "reason": "command not in the mandate: python3 -"
+    },
+    {
+      "at": "2026-12-12T10:25:49.112Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cat >> internal/node/evidence_test.go <<'EOF'\\n\\n// secrets returns the usual text forms of the seed and the private key.\\nfunc secrets(k ed25519.PrivateKey) []string {\\n\\tvar out []string\\n\\tfor _, b := range [][]byte{k.Seed(), k} {\\n\\t\\tout = append(out, hex.EncodeToString(b), base64.S",
+      "reason": "sed that edits files or reads a script file: use the Edit tool"
+    },
+    {
+      "at": "2026-12-12T10:46:24.255Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cat > bin/ev-base/internal/sim/zz_digest_test.go <<'EOF'\\npackage sim\\n\\nimport (\\n\\t\\\"fmt\\\"\\n\\t\\\"testing\\\"\\n)\\n\\nfunc TestZZDigests(t *testing.T) {\\n\\tcfgs := wsCrashFree()\\n\\tcfgs = append(cfgs, wsCfg{\\\"allfaults\\\", 10, allFaults()})\\n\\tfor _, c := range cfgs {\\n\\t\\tfor _, seed := rang",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
+    },
+    {
+      "at": "2026-12-12T11:09:16.174Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"git diff 0916b98 9983be4 -- . ':!proven' > proven/tasks/evidence/review-evidence/diff-code.patch && git diff 0916b98 HEAD -- proven/architecture/contracts.md > proven/tasks/evidence/review-evidence/diff-contracts.patch && (git diff --stat 0916b98 9983be4 -- . ':!proven'; echo; echo \\\"== ",
+      "reason": "command not readable (subshell)"
+    },
+    {
+      "at": "2026-12-12T11:11:04.357Z",
+      "agent": "coordinator",
+      "tool": "ScheduleWakeup",
+      "input": "{\"delaySeconds\":1200,\"reason\":\"fallback heartbeat while two Opus reviewers run; notifications are the primary wake signal\",\"prompt\":\"/proven:deliver evidence --factory\",\"noop\":false}",
+      "reason": "tool not in the mandate: ScheduleWakeup"
+    },
+    {
+      "at": "2026-12-12T11:16:15.751Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n 162,171p proven/requirements.md | grep -o \\\"| [^|]* | [^|]* |$\\\"; sed -n 8p proven/risks.md | cut -c1-300; sed -n 44,45p proven/risks.md | grep -o \\\"| [^|]* | [^|]* | [^|]* |$\\\"; sed -n 70,71p proven/owner-queue.md; sed -n 4,8p proven/owner-queue.md\",\"description\":\"Show last colum",
+      "reason": "variable or ~ in the arguments of grep"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "77e4cb2e-e6f9-4b7c-8fec-9bd39c008e02"
+}
