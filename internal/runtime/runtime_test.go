@@ -30,11 +30,13 @@ const (
 
 // decisions records the `decided` log events of one node: height -> block hash.
 type decisions struct {
-	mu  sync.Mutex
-	m   map[uint64]string
-	rm  map[uint64]int // height -> commit round
-	log bytes.Buffer   // every record of the node, as the production JSON handler writes it (T-17)
-	js  slog.Handler   // the production handler over log
+	mu        sync.Mutex
+	m         map[uint64]string
+	rm        map[uint64]int // height -> commit round
+	nsync     int            // `decided` lines with source = sync (block-sync A-07)
+	decideMax uint64         // the highest height of a `decided` line with source = decide
+	log       bytes.Buffer   // every record of the node, as the production JSON handler writes it (T-17)
+	js        slog.Handler   // the production handler over log
 }
 
 func (d *decisions) Enabled(context.Context, slog.Level) bool { return true }
@@ -53,7 +55,7 @@ func (d *decisions) WithGroup(g string) slog.Handler {
 func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
 	var h uint64
 	var round int
-	var hash string
+	var hash, source string
 	d.mu.Lock()
 	err := d.js.Handle(ctx, r)
 	d.mu.Unlock()
@@ -71,6 +73,8 @@ func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
 			round = int(a.Value.Any().(types.Round))
 		case "block_hash":
 			hash = a.Value.String()
+		case "source":
+			source = a.Value.String()
 		}
 		return true
 	})
@@ -81,7 +85,21 @@ func (d *decisions) Handle(ctx context.Context, r slog.Record) error {
 	defer d.mu.Unlock()
 	d.m[h] = hash
 	d.rm[h] = round
+	switch source {
+	case "sync":
+		d.nsync++
+	case "decide":
+		d.decideMax = max(d.decideMax, h)
+	}
 	return nil
+}
+
+// sources gives the number of `decided` lines with source = sync and the highest
+// height of a line with source = decide.
+func (d *decisions) sources() (nsync int, decideMax uint64) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.nsync, d.decideMax
 }
 
 func newDecisions() *decisions {
@@ -348,77 +366,45 @@ func TestInProcessCluster(t *testing.T) {
 	}
 }
 
-// AC-17 case (b): nodes 0, 1, 2 start in this order while the listener of
-// node 3 is held back (its port is not bound, so a dial is refused). No node
-// that needs node 3 starts height 1 before node 3 accepts connections.
-func TestStartBarrier(t *testing.T) {
+// AC-12 (a) (block-sync R-09, A-05; it replaces TestStartBarrier, C-04 (a)): one
+// runtime of a 4-validator genesis, and no peer runs (the three peer ports are
+// not bound, so each dial is refused). node.Start is called within 1 s: the
+// OnStart hook shows it. The HTTP status cannot tell this at height 0, so the
+// WS-R1-07 check stays: at height 0 last_block_hash is the genesis hash.
+func TestAC12a_NodeStartsWithNoPeerRunning(t *testing.T) {
 	var lns [nodes]net.Listener
 	var addrs [nodes]string
 	for i := range lns {
 		lns[i] = listen(t, "127.0.0.1:0")
 		addrs[i] = lns[i].Addr().String()
 	}
-	heldAddr := addrs[3]
-	lns[3].Close() // hold node 3 back: nobody listens on its address
+	for i := 1; i < nodes; i++ {
+		lns[i].Close() // nobody listens on the address of a peer
+	}
 	c := newCluster(t, addrs)
-
-	var seq atomic.Int64
-	var listenSeq atomic.Int64 // the sequence number taken just before node 3 binds its port; 0 = held
-	var started [nodes]atomic.Int64
-	onStart := func(i int) func(*Runtime) {
-		return func(rt *Runtime) {
-			started[i].Store(seq.Add(1))
-			if up := rt.Diag().Up; up != nodes-1 {
-				t.Errorf("node %d starts height 1 with %d outbound connections up, want %d", i, up, nodes-1)
-			}
-			if i != 3 && listenSeq.Load() == 0 {
-				t.Errorf("node %d starts height 1 while node 3 is not listening", i)
-			}
+	began := time.Now()
+	startedAt := make(chan time.Duration, 1)
+	c.start(0, lns[0], func(*Runtime) { startedAt <- time.Since(began) })
+	select {
+	case d := <-startedAt:
+		if d > time.Second {
+			t.Errorf("node.Start after %v with no peer running, want within 1 s", d)
 		}
+		t.Logf("node.Start after %v", d)
+	case <-time.After(time.Second):
+		t.Fatalf("node.Start not called within 1 s with no peer running%s", c.diag())
 	}
-	for i := 0; i < 3; i++ {
-		c.start(i, lns[i], onStart(i))
+	c.waitFor("the runtime shows the start", func() bool { return c.nodes[0].rt.Diag().Started })
+	if d := c.nodes[0].rt.Diag(); d.Up != 0 || d.Height != 0 {
+		t.Errorf("diag %+v, want no connection up and height 0", d)
 	}
-	// The three nodes dial each other, and the dials to node 3 are refused.
-	c.waitFor("nodes 0..2 connected to each other", func() bool {
-		for i := 0; i < 3; i++ {
-			if c.nodes[i].rt.Diag().Up != 2 {
-				return false
-			}
-		}
-		return true
-	})
-	hold := time.After(500 * time.Millisecond) // the fixed hold time of the scenario, not an oracle
-	<-hold
 	gh, err := c.g.Hash()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 3; i++ {
-		if d := c.nodes[i].rt.Diag(); d.Started || d.Height != 0 {
-			t.Fatalf("node %d started while node 3 is held back: %+v", i, d)
-		}
-		// WS-R1-07: at height 0 last_block_hash is the genesis hash.
-		if st := c.status(i); st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
-			t.Errorf("node %d at height 0: %+v, genesis hash %x", i, st, gh)
-		}
-	}
-
-	listenSeq.Store(seq.Add(1))
-	var ln3 net.Listener
-	c.waitFor("node 3 binds its held-back port", func() bool { // the port can be busy for a moment
-		var err error
-		ln3, err = net.Listen("tcp", heldAddr)
-		return err == nil
-	})
-	c.start(3, ln3, onStart(3))
-
-	c.waitFor("every node at height 1", func() bool { return c.allAtLeast(1) })
-	c.agree(1)
-	for i := 0; i < 3; i++ {
-		if s := started[i].Load(); s <= listenSeq.Load() {
-			t.Errorf("node %d started (seq %d) before node 3 listened (seq %d)", i, s, listenSeq.Load())
-		}
+	// WS-R1-07: at height 0 last_block_hash is the genesis hash.
+	if st := c.status(0); st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
+		t.Errorf("status at height 0: %+v, genesis hash %x", st, gh)
 	}
 }
 
