@@ -226,7 +226,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 9a | vote-conflicts | Conflicting votes count for the quorum of their value (C1 revision, RISK-24, owner Q-089) | done |
 | 9 | retransmission | Retransmission | done |
 | 10 | wal-signguard | WAL and sign guard | done |
-| 11 | evidence | Equivocation detection and Evidence | in-progress |
+| 11 | evidence | Equivocation detection and Evidence | done |
 | 12 | tcp-transport | TCP transport | planned |
 | 13 | block-sync | Block sync | planned |
 | 14 | invariants | Invariant checker | planned |

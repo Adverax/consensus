@@ -1,6 +1,7 @@
 # Task state: evidence
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session)
 Previous status: ready (issue session, goal r3 under the mandate)
 Previous status: planned (plan; M5 after message-validation and consensus-core)
 Last updated: 2026-12-12 (delivery session, `/proven:deliver evidence --factory`)
@@ -39,7 +40,12 @@ Candidate: 9983be4
 - W3 result (commit e7f3065): regression run on 9983be4 (recorded at 30af050), each step of the profile table exit 0: static 2 s, vuln 2 s, secrets 4 s, test-race 220 s, test-linux 246 s (golang container), sim-full 4 s, fuzz 557 s (30 s per target), demo-smoke 15 s, compose-smoke 11 s. Review gate `proven-check task evidence --gate review`: PASS (0 fail). Review package `review-evidence/` (diff, paths, identity, C-02 check: all 16 paths in C-02; contracts diff only the r19 section and the Status text; explanation references correct, two ranges extended in bb2d45d).
 - Review round 1 (started): two new `proven:reviewer` (Opus) in parallel, general review and security review (trust boundaries TB-1 and TB-5), on candidate 9983be4.
 
-Next: review round 1 verdicts; repairs if necessary.
+- Review round 1 result: general PASS, security PASS (0 blocker, 0 major; minors EV-R1-01, EV-R1-02, EV-S1-01, EV-S1-02 and notes recorded with dispositions in `review.md`; no code change). `proven-check set --review PASS --round 1`. Done gate `proven-check task evidence --gate done`: PASS (0 fail, 0 warn).
+- AC-14: C-02 paths only; contracts diff only r19; regression steps all exit 0; new tests ≤ 60 s under `-race`; C-04 change listed above.
+- Registers: requirements evidence/R, C, A rows `verified` (candidate 9983be4); RAT-99..RAT-106 pending → OQ-60 (ratification); worktrees → OQ-61 (decision); risks reviewed (RISK-32 monitor, RISK-33 reduce, owner at release gate); plan and task sequence `done`.
+- Model confirmation of this session: `pending (driver)` (agents: 2 `proven:integrator`, 1 `proven:clerk`, 2 `proven:reviewer`).
+
+Next: `proven:integrator` merges `factory/evidence` into `main` and runs the smoke set.
 
 ## Change history
 - 2026-12-12 — delivery session start: branch `factory/evidence`; `proven-check set` base 0916b98, contract 3; contracts.md r19 (A-01).

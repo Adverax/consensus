@@ -21,7 +21,7 @@ Parked by: `OQ-` IDs, or `-`.
 | vote-conflicts | M4 | F-01; S-F2, NFR-02 (RISK-24) | consensus-core, lock-properties | done | - |
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | done | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | done | - |
-| evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | in-progress | - |
+| evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | done | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | planned | - |
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard | planned | - |
 | invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | planned | - |
