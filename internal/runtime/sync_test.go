@@ -596,6 +596,61 @@ func TestAC13a_LateRuntimeCatchesUpOverTCP(t *testing.T) {
 	checkCatchUp(t, c, 3, began, h0)
 }
 
+// sink is a fake node: it accepts the inbound connections of the other runtimes,
+// reads the Hello frame (the dialer writes it) and discards each frame after it.
+type sink struct {
+	ln    net.Listener
+	mu    sync.Mutex
+	conns []net.Conn
+	wg    sync.WaitGroup
+
+	accepted chan struct{} // closed when the accept loop has ended
+}
+
+func newSink(t *testing.T, ln net.Listener) *sink {
+	t.Helper()
+	s := &sink{ln: ln, accepted: make(chan struct{})}
+	t.Cleanup(s.close)
+	go func() {
+		defer close(s.accepted)
+		for {
+			cn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			s.mu.Lock()
+			s.conns = append(s.conns, cn)
+			s.mu.Unlock()
+			s.wg.Add(1)
+			go func() {
+				defer s.wg.Done()
+				defer cn.Close()
+				if typ, _, err := types.ReadFrame(cn); err != nil || typ != types.FrameHello {
+					return
+				}
+				for {
+					if _, _, err := types.ReadFrame(cn); err != nil {
+						return
+					}
+				}
+			}()
+		}
+	}()
+	return s
+}
+
+// close stops the listener and closes each connection; it can run twice.
+func (s *sink) close() {
+	s.ln.Close()
+	<-s.accepted // after this no connection is added
+	s.mu.Lock()
+	for _, cn := range s.conns {
+		cn.Close()
+	}
+	s.mu.Unlock()
+	s.wg.Wait()
+}
+
 // AC-13 (b): four runtimes run; when each has height 3 or more, one stops; when the
 // others are 5 heights above its height, it starts again with the same data
 // directory and reaches their height by sync.
@@ -607,14 +662,21 @@ func TestAC13b_RestartedRuntimeCatchesUpOverTCP(t *testing.T) {
 	}
 	c.waitFor("the four runtimes at height 3", func() bool { return c.allAtLeast(3) })
 	tn := c.nodes[3]
-	stopped := tn.rt.Diag().Height
 	tn.cancel()
 	if err := <-tn.done; err != nil {
 		t.Fatalf("node 3 stopped with an error: %v", err)
 	}
 	tn.done <- nil // the cleanup of start waits for one value
 	tn.http.Close()
+	stopped := tn.rt.Diag().Height // read after Run returned: the height does not change any more
+	// The base transport keeps an outbound queue for a peer that is down and writes
+	// it after the redial. Then node 3 would decide the missed heights by ordinary
+	// consensus from that backlog and would not use sync. The sink takes the place of
+	// node 3 so that the others write their frames to it, like frames that are lost
+	// while a peer is down.
+	sink := newSink(t, bindHeld(t, c, addrs[3]))
 	c.waitFor("the others 5 heights above the stopped runtime", func() bool { return c.maxHeight(3) >= stopped+5 })
+	sink.close()
 	ln3 := bindHeld(t, c, addrs[3])
 	began := time.Now()
 	h0 := c.maxHeight(3)
