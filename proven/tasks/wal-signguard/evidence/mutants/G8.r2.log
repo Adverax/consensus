@@ -1,0 +1,5 @@
+--- FAIL: TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder (0.02s)
+    ws_restart_test.go:157: tick proposals 0, first broadcast proposals 1, want 1 each
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.387s
+FAIL

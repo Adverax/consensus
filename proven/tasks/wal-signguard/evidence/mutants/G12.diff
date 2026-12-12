@@ -1,0 +1,13 @@
+diff --git a/internal/wal/osdisk.go b/internal/wal/osdisk.go
+index c08d63d..a323979 100644
+--- a/internal/wal/osdisk.go
++++ b/internal/wal/osdisk.go
+@@ -55,7 +55,7 @@ func newOSDisk(dir string, hooks osHooks) (*OSDisk, error) {
+ 	}
+ 	// The parents of the entries that the constructor can have created: the
+ 	// parent of root (entry root) and root (entries wal and blocks).
+-	for _, p := range []string{parent, root} {
++	for _, p := range []string{} {
+ 		if hooks.syncDir != nil {
+ 			if err := hooks.syncDir(p); err != nil {
+ 				return nil, err

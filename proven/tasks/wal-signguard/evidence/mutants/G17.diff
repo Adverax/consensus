@@ -1,0 +1,27 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..5f9e3b7 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -151,7 +151,6 @@ func (n *Node) resign(i wal.Intent) error {
+ // checkIntents is the intent check of A-07 for the intents of segment h and its
+ // Snap. The disk is untrusted input (TB-3): a failure refuses the start.
+ func (n *Node) checkIntents(intents []wal.Intent, snap consensus.Snapshot, h types.Height) error {
+-	var last gkey
+ 	for idx, i := range intents {
+ 		body, err := types.DecodeSignBytes(i.SignBytes)
+ 		if err != nil {
+@@ -177,13 +176,8 @@ func (n *Node) checkIntents(intents []wal.Intent, snap consensus.Snapshot, h typ
+ 			return fmt.Errorf("intent %d: hash of the proposal block is not the proposal value", idx)
+ 		case body.Proposal != nil && i.ProposalBlock.Header.Height != h:
+ 			return fmt.Errorf("intent %d: proposal block height %d, want %d", idx, i.ProposalBlock.Header.Height, h)
+-		case idx > 0 && !(last.r < k.r || (last.r == k.r && last.step < k.step)):
+-			return fmt.Errorf("intent %d: (R, step) does not increase", idx)
+ 		}
+-		last = k
+-	}
+-	if snap.R < last.r || (snap.R == last.r && uint8(snap.Step) < last.step) {
+-		return fmt.Errorf("snapshot (R %d, step %d) is below the last intent (R %d, step %d)", snap.R, snap.Step, last.r, last.step)
++		_ = k
+ 	}
+ 	return nil
+ }

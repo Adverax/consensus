@@ -1,0 +1,3125 @@
+diff --git a/internal/node/export_test.go b/internal/node/export_test.go
+new file mode 100644
+index 0000000..f885202
+--- /dev/null
++++ b/internal/node/export_test.go
+@@ -0,0 +1,32 @@
++package node
++
++import (
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// Test access for the external test package (wal-signguard tests use the sim
++// disk, so they cannot be in package node: C11 import rule).
++
++// Core is the core seam of the node.
++type Core = core
++
++// SetCore replaces the core that New made (a test double). Restart step 5 makes
++// the core again with the core factory if a segment exists; WrapCore changes it.
++func SetCore(n *Node, c Core) { n.core = c }
++
++// PersistAndSign runs C2 action steps 0-3 for one intent. The node makes sign
++// bytes with the C3 encoder, which the guard decoder accepts, so an action of the
++// core cannot give sign bytes that do not decode; this hook gives the guard such
++// an intent (the defensive refusal of step 0).
++func PersistAndSign(n *Node, i wal.Intent) (types.Signature, bool) { return n.persistAndSign(i) }
++
++// WrapCore replaces the core factory of restart step 5. wrap gets the restored
++// snapshot (nil if there is none) and the default factory.
++func WrapCore(n *Node, wrap func(restored *consensus.Snapshot, inner func(*consensus.Snapshot) (Core, []consensus.Action)) (Core, []consensus.Action)) {
++	inner := n.newCore
++	n.newCore = func(restored *consensus.Snapshot) (core, []consensus.Action) {
++		return wrap(restored, inner)
++	}
++}
+diff --git a/internal/node/guard.go b/internal/node/guard.go
+new file mode 100644
+index 0000000..0fac356
+--- /dev/null
++++ b/internal/node/guard.go
+@@ -0,0 +1,106 @@
++package node
++
++import (
++	"bytes"
++
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// The sign guard (contract C5 "Sign guard"). It keeps the sign bytes of the
++// intents of the current height by (H, R, step) and the highest recorded
++// (H, R, step). It does no I/O.
++
++// gkey is (H, R, step); step is the C3 kind: 1 proposal, 2 prevote, 3
++// precommit, which is the step order of C5.
++type gkey struct {
++	h    types.Height
++	r    types.Round
++	step uint8
++}
++
++func (a gkey) less(b gkey) bool {
++	switch {
++	case a.h != b.h:
++		return a.h < b.h
++	case a.r != b.r:
++		return a.r < b.r
++	}
++	return a.step < b.step
++}
++
++// keyOf decodes the sign bytes (C3) of an intent.
++func keyOf(signBytes []byte) (gkey, error) {
++	body, err := types.DecodeSignBytes(signBytes)
++	if err != nil {
++		return gkey{}, err
++	}
++	if body.Proposal != nil {
++		return gkey{body.Proposal.Height, body.Proposal.Round, uint8(types.KindProposal)}, nil
++	}
++	return gkey{body.Vote.Height, body.Vote.Round, uint8(body.Vote.Kind)}, nil
++}
++
++type verdict int
++
++const (
++	verdictNew      verdict = iota // pass: record and persist
++	verdictKnown                   // rule 1: identical to a recorded intent; no second Persist
++	verdictLower                   // rule 2: lower than the highest recorded (H, R, step)
++	verdictConflict                // rule 3: same (H, R, step), different sign bytes
++)
++
++func (v verdict) String() string {
++	switch v {
++	case verdictNew:
++		return "new"
++	case verdictKnown:
++		return "known"
++	case verdictLower:
++		return "lower than the highest recorded intent"
++	}
++	return "conflicts with the recorded intent of the same (H, R, step)"
++}
++
++type guard struct {
++	recorded map[gkey][]byte
++	highest  gkey
++	any      bool
++}
++
++// check applies the C5 rules in order. A passed intent is recorded at once.
++func (g *guard) check(k gkey, signBytes []byte) verdict {
++	prev, seen := g.recorded[k]
++	switch {
++	case seen && bytes.Equal(prev, signBytes): // rule 1
++		return verdictKnown
++	case g.any && k.less(g.highest): // rule 2
++		return verdictLower
++	case seen: // rule 3
++		return verdictConflict
++	}
++	g.record(k, signBytes)
++	return verdictNew
++}
++
++func (g *guard) record(k gkey, signBytes []byte) {
++	if g.recorded == nil {
++		g.recorded = map[gkey][]byte{}
++	}
++	g.recorded[k] = bytes.Clone(signBytes)
++	if !g.any || g.highest.less(k) {
++		g.highest, g.any = k, true
++	}
++}
++
++// load makes the intents of a segment the recorded state (restart step 4). The
++// caller has checked them (A-07).
++func (g *guard) load(intents []wal.Intent) {
++	for _, i := range intents {
++		k, _ := keyOf(i.SignBytes)
++		g.record(k, i.SignBytes)
++	}
++}
++
++// reset forgets the recorded intents: the height ended.
++func (g *guard) reset() { *g = guard{} }
+diff --git a/internal/node/ingress_test.go b/internal/node/ingress_test.go
+index af08dce..1fe38a2 100644
+--- a/internal/node/ingress_test.go
++++ b/internal/node/ingress_test.go
+@@ -153,7 +153,7 @@ func newRealRig(t *testing.T, self, m int) *rrig {
+ 	r := &rrig{net: &fakeNet{}, tm: &fakeTimers{}, store: chain.NewMemStore(gen), log: &capLog{}}
+ 	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(self), BufferRounds: m, Validators: vs,
+ 		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
+-		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: r.store, App: app.Stub{},
++		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: &wal.MemBlocks{MemStore: r.store}, App: app.Stub{},
+ 			Signer: signer{key(self)}, Log: slog.New(r.log)})
+ 	r.rec = &recCore{inner: r.n.core}
+ 	r.n.core = r.rec
+diff --git a/internal/node/kvapp_test.go b/internal/node/kvapp_test.go
+index 0f04be2..aa31f2d 100644
+--- a/internal/node/kvapp_test.go
++++ b/internal/node/kvapp_test.go
+@@ -134,7 +134,7 @@ func newKVRig(t testing.TB, self int, a App, tc *testChain, blocks int) *rrig {
+ 	r := &rrig{net: &fakeNet{}, tm: &fakeTimers{}, store: chain.NewMemStore(gen), log: &capLog{}}
+ 	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(self), BufferRounds: 2, Validators: vs,
+ 		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
+-		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: r.store, App: a,
++		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: &wal.MemBlocks{MemStore: r.store}, App: a,
+ 			Signer: signer{key(self)}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+ 	r.rec = &recCore{inner: r.n.core}
+ 	r.n.core = r.rec
+diff --git a/internal/node/mempool_test.go b/internal/node/mempool_test.go
+index 9b04dd3..d51b76a 100644
+--- a/internal/node/mempool_test.go
++++ b/internal/node/mempool_test.go
+@@ -182,7 +182,7 @@ func newMP(t *testing.T, o mpOpts) *mpRig {
+ 	}
+ 	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(o.self), BufferRounds: 2, Validators: vs,
+ 		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
+-		Deps{Net: net, Timers: r.tm, Clock: fixedClock{}, WAL: o.wal, Store: r.store, App: o.app,
++		Deps{Net: net, Timers: r.tm, Clock: fixedClock{}, WAL: o.wal, Store: &wal.MemBlocks{MemStore: r.store}, App: o.app,
+ 			Signer: o.signer, Log: slog.New(r.log)})
+ 	for i := range o.blocks {
+ 		if err := r.store.Append(o.tc.blocks[i], o.tc.commits[i]); err != nil {
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 712523d..155d42e 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -83,19 +83,28 @@ type Timers interface {
+ // Clock is for logs only.
+ type Clock interface{ Now() time.Time }
+ 
+-// WAL records intents before signing. The wal-signguard task adds the restart
+-// methods (Load, Segments, CleanTemps).
++// WAL records intents before signing (C2 WAL port, C5). SyncDir is the
++// directory sync of restart step 1. An error of Persist, Load, Segments,
++// CleanTemps or SyncDir stops the node; a DropBelow error is logged.
+ type WAL interface {
+ 	Persist(wal.Intent) error
+-	DropBelow(h types.Height)
++	Load(h types.Height) ([]wal.Intent, consensus.Snapshot, error)
++	Segments() ([]types.Height, error)
++	CleanTemps() error
++	SyncDir() error
++	DropBelow(h types.Height) error
+ }
+ 
+-// BlockStore keeps the committed chain.
++// BlockStore keeps the committed chain (C2 BlockStore port, C5). SyncDir is the
++// directory sync of restart step 1. After Start, an error of any method stops
++// the node.
+ type BlockStore interface {
+ 	Append(b types.Block, c types.Commit) error
+ 	Height() (types.Height, error)
+-	LastHash() types.Hash
+-	Load(h types.Height) (types.Block, types.Commit, bool)
++	LastHash() (types.Hash, error)
++	Load(h types.Height) (types.Block, types.Commit, error)
++	CleanTemps() error
++	SyncDir() error
+ }
+ 
+ // App is the replicated state machine (C2 revision 16).
+@@ -170,6 +179,11 @@ type Node struct {
+ 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
+ 
+ 	own []ownProposal // the own proposals of the current height, first broadcast frames, ascending round
++
++	guard  guard        // the sign guard (C5): the recorded intents of the current height
++	height types.Height // the last height that the block store gave without an error
++	// newCore makes the core of restart step 5 (a test seam; the default is consensus.New).
++	newCore func(restored *consensus.Snapshot) (core, []consensus.Action)
+ }
+ 
+ // ownProposal is the frame of an own signed proposal, as first broadcast.
+@@ -200,7 +214,10 @@ type core interface {
+ // New makes a node. Call Start to begin.
+ func New(cfg Config, d Deps) *Node {
+ 	n := &Node{cfg: cfg, d: d, future: map[futureKey]consensus.Input{}, pool: mempool.New()}
+-	n.core, _ = consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, nil)
++	n.newCore = func(restored *consensus.Snapshot) (core, []consensus.Action) {
++		return consensus.New(cfg.Consensus, cfg.Validators, cfg.Self, ports{n}, restored)
++	}
++	n.core, _ = n.newCore(nil)
+ 	return n
+ }
+ 
+@@ -212,39 +229,16 @@ func (n *Node) SyncDiscards() uint64 { return n.syncSeen }
+ // Err returns the fail-stop error, or nil.
+ func (n *Node) Err() error { return n.err }
+ 
+-// Height is the last committed height.
++// Height is the last committed height. A block store error stops the node
++// (fail-stop); the result is then the last height that the store gave.
+ func (n *Node) Height() types.Height {
+-	h, _ := n.d.Store.Height()
+-	return h
+-}
+-
+-// Start begins the node at the height after the last committed block. It first
+-// replays the stored blocks 1..B into the App (C2 restart step 2). An Apply
+-// error or a missing block stops the node before it sends a frame; the replay
+-// does not compare the StateHash (kv-app A-03).
+-func (n *Node) Start() error {
+ 	h, err := n.d.Store.Height()
+ 	if err != nil {
+-		return n.fail("block store height", err)
+-	}
+-	for i := types.Height(1); i <= h; i++ {
+-		b, _, ok := n.d.Store.Load(i)
+-		if !ok {
+-			return n.fail("replay", fmt.Errorf("block %d is not in the store", i))
+-		}
+-		if err := n.d.App.Apply(b); err != nil {
+-			return n.fail("replay", fmt.Errorf("block %d: %w", i, err))
+-		}
+-		if i+mempool.WindowBlocks > h { // the committed window (mempool A-04)
+-			n.pool.Commit(b.Txs)
+-		}
+-	}
+-	n.q = append(n.q, consensus.StartHeight{H: h + 1})
+-	if err := n.drain(); err != nil {
+-		return err
++		n.fail("block store height", err)
++		return n.height
+ 	}
+-	n.scheduleTick()
+-	return nil
++	n.height = h
++	return h
+ }
+ 
+ // scheduleTick schedules the next RetransmitTick after P.
+@@ -451,7 +445,11 @@ func (n *Node) buffer(key futureKey, in consensus.Input) {
+ 	n.future[key] = in
+ }
+ 
++// fail stops the node (fail-stop). The first error stays.
+ func (n *Node) fail(what string, err error) error {
++	if n.err != nil {
++		return n.err
++	}
+ 	n.err = fmt.Errorf("%w: %s: %v", ErrStopped, what, err)
+ 	n.d.Log.Error("node stopped", "event", "node_stopped", "node", n.cfg.Self, "reason", what, "err", err)
+ 	return n.err
+@@ -485,30 +483,66 @@ func (n *Node) process(a consensus.Action) {
+ 	}
+ }
+ 
+-// refuse is action step 0: an intent for another height than the next one.
+-func (n *Node) refuse(h, snapH types.Height) bool {
+-	if h != n.Height()+1 || snapH != h {
+-		n.d.Log.Error("intent refused", "event", "intent_refused", "node", n.cfg.Self, "height", h)
+-		return true
++// guardIntent is action step 0 and the sign guard (C2 §Action processing, C5). It
++// refuses (false, with an Error log line and no other effect) an intent whose
++// H is not Height()+1 or whose Snap.H is not H, and an intent that the guard
++// refuses. A passed intent is recorded in the guard at once; fresh tells that
++// the intent is new, so that Persist must write it (C5 rule 1: an identical
++// intent is not persisted again).
++func (n *Node) guardIntent(i wal.Intent) (fresh, ok bool) {
++	h := n.Height()
++	if n.err != nil {
++		return false, false
++	}
++	if i.H != h+1 || i.Snap.H != i.H {
++		n.logRefusal(i, "step 0: height")
++		return false, false
++	}
++	k, err := keyOf(i.SignBytes)
++	if err != nil || k.h != i.H {
++		n.logRefusal(i, "step 0: sign bytes")
++		return false, false
++	}
++	switch v := n.guard.check(k, i.SignBytes); v {
++	case verdictKnown:
++		return false, true
++	case verdictNew:
++		return true, true
++	default:
++		n.logRefusal(i, "guard: "+v.String())
++		return false, false
++	}
++}
++
++// logRefusal is the Error line of a refused intent. It has H, R and step when
++// the sign bytes decode.
++func (n *Node) logRefusal(i wal.Intent, why string) {
++	args := []any{"event", "intent_refused", "node", n.cfg.Self, "height", i.H, "reason", why}
++	if k, err := keyOf(i.SignBytes); err == nil {
++		args = append(args, "round", k.r, "step", k.step)
+ 	}
+-	return false
++	n.d.Log.Error("intent refused", args...)
+ }
+ 
+-// persistAndSign implements steps 1-3 of action processing: record the
+-// intent, then sign. It returns false after a fail-stop. The sign guard
+-// (step 0, rules 1-3 of C5) is the wal-signguard task.
+-func (n *Node) persistAndSign(i wal.Intent) (types.Signature, bool) {
+-	if err := n.d.WAL.Persist(i); err != nil {
+-		n.fail("wal persist", err)
++// persistAndSign implements steps 0-3 of action processing: the guard, the
++// record, then the signature. ok is false after a refusal or a fail-stop. An
++// identical intent (rule 1) is not persisted again; it gets the same
++// signature.
++func (n *Node) persistAndSign(i wal.Intent) (sig types.Signature, ok bool) {
++	fresh, ok := n.guardIntent(i)
++	if !ok {
+ 		return types.Signature{}, false
+ 	}
++	if fresh {
++		if err := n.d.WAL.Persist(i); err != nil {
++			n.fail("wal persist", err)
++			return types.Signature{}, false
++		}
++	}
+ 	return n.d.Signer.Sign(i.SignBytes), true
+ }
+ 
+ func (n *Node) sendProposal(a consensus.SendProposal) {
+-	if n.refuse(a.Proposal.Height, a.Snap.H) {
+-		return
+-	}
+ 	sb, err := a.Proposal.SignBytes(n.cfg.ChainID)
+ 	if err != nil {
+ 		n.d.Log.Error("bad own proposal", "event", "intent_refused", "node", n.cfg.Self, "err", err)
+@@ -537,9 +571,6 @@ func (n *Node) keepOwn(p ownProposal) {
+ }
+ 
+ func (n *Node) sendVote(a consensus.SendVote) {
+-	if n.refuse(a.Vote.Height, a.Snap.H) {
+-		return
+-	}
+ 	sb, err := a.Vote.SignBytes(n.cfg.ChainID)
+ 	if err != nil {
+ 		n.d.Log.Error("bad own vote", "event", "intent_refused", "node", n.cfg.Self, "err", err)
+@@ -558,11 +589,20 @@ type bodyEncoder interface{ Encode() ([]byte, error) }
+ 
+ // broadcast sends one frame and returns it, or returns nil if it cannot encode.
+ func (n *Node) broadcast(t types.FrameType, m bodyEncoder) []byte {
++	frame := n.encode(t, m)
++	if frame != nil {
++		n.d.Net.Broadcast(frame)
++	}
++	return frame
++}
++
++// encode returns the frame of an own message, or nil (with an Error log line)
++// if it cannot encode.
++func (n *Node) encode(t types.FrameType, m bodyEncoder) []byte {
+ 	body, err := m.Encode()
+ 	if err == nil {
+ 		var frame []byte
+ 		if frame, err = types.EncodeFrame(t, body); err == nil {
+-			n.d.Net.Broadcast(frame)
+ 			return frame
+ 		}
+ 	}
+@@ -583,9 +623,12 @@ func (n *Node) commit(d consensus.Decide) {
+ 		n.fail("app apply", err)
+ 		return
+ 	}
+-	n.own = nil                           // retransmission A-04: the own proposals of the height end with it
+-	n.pool.Commit(d.Block.Txs)            // mempool A-08: after step 3, before step 6
+-	n.d.WAL.DropBelow(d.H + 1)            // step 4
++	n.own = nil                                        // retransmission A-04: the own proposals of the height end with it
++	n.pool.Commit(d.Block.Txs)                         // mempool A-08: after step 3, before step 6
++	n.guard.reset()                                    // the recorded intents of H end with the height
++	if err := n.d.WAL.DropBelow(d.H + 1); err != nil { // step 4: the node continues (restart step 3 ignores old segments)
++		n.d.Log.Warn("drop below failed", "event", "wal_drop_below_failed", "node", n.cfg.Self, "height", d.H+1, "err", err)
++	}
+ 	n.q = append(n.replay(d.H+1), n.q...) // step 6: StartHeight(H+1), then the buffered messages
+ 	n.d.Log.Info("decided", "event", "decided", "node", n.cfg.Self, "height", d.H, "round", d.R,
+ 		"block_hash", fmt.Sprintf("%x", d.Block.Hash()), "clock", n.d.Clock.Now())
+@@ -619,10 +662,20 @@ func (n *Node) replay(h types.Height) []consensus.Input {
+ type ports struct{ n *Node }
+ 
+ func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
+-	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(), StateHash: state,
++	return chain.Expect{ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.lastHash(), StateHash: state,
+ 		Validators: p.n.cfg.Validators}
+ }
+ 
++// lastHash is the hash of the last stored block. A block store error stops the
++// node, and the result is the zero hash.
++func (n *Node) lastHash() types.Hash {
++	h, err := n.d.Store.LastHash()
++	if err != nil {
++		n.fail("block store last hash", err)
++	}
++	return h
++}
++
+ // GetValue builds the block of height h on top of the stored chain with the
+ // first app.MaxTxsPerBlock pending transactions in arrival order. Its StateHash
+ // is the hash that App.Execute gives for the block (C10: execute before
+@@ -633,11 +686,15 @@ func (p ports) expect(h types.Height, state types.Hash) chain.Expect {
+ // does not process the proposal.
+ func (p ports) GetValue(h types.Height) types.Block {
+ 	b := types.Block{Header: types.Header{
+-		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.d.Store.LastHash(),
++		ChainID: p.n.cfg.ChainID, Height: h, PrevHash: p.n.lastHash(),
+ 		TxsHash: types.TxsHash(nil),
+ 	}}
+ 	if h > 1 {
+-		_, c, _ := p.n.d.Store.Load(h - 1)
++		_, c, err := p.n.d.Store.Load(h - 1)
++		if err != nil {
++			p.n.fail("block store load", err)
++			return b
++		}
+ 		b.LastCommit = c
+ 		b.Header.LastCommitHash, _ = c.Hash()
+ 	}
+diff --git a/internal/node/node_test.go b/internal/node/node_test.go
+index bb023c8..4b897a9 100644
+--- a/internal/node/node_test.go
++++ b/internal/node/node_test.go
+@@ -96,7 +96,7 @@ func newRig(t *testing.T, w WAL) *rig {
+ 		w = wal.NewMem()
+ 	}
+ 	r.n = New(Config{ChainID: chainID, Self: 1, BufferRounds: 2, Validators: vs, Consensus: consensus.Config{ProposeBase: time.Second}},
+-		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: w, Store: r.store, App: app.Stub{}, Signer: signer{key(1)},
++		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: w, Store: &wal.MemBlocks{MemStore: r.store}, App: app.Stub{}, Signer: signer{key(1)},
+ 			Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+ 	r.n.core = r.core
+ 	return r
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+new file mode 100644
+index 0000000..c110fcd
+--- /dev/null
++++ b/internal/node/restart.go
+@@ -0,0 +1,189 @@
++package node
++
++import (
++	"errors"
++	"fmt"
++	"slices"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/mempool"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// refuseStart is a refusal of the start (C2 restart): one Error log line with
++// the reason, and the node is stopped (ErrStopped). It sends no frame and makes
++// no signature.
++func (n *Node) refuseStart(reason string, err error) error {
++	n.err = fmt.Errorf("%w: %s: %v", ErrStopped, reason, err)
++	n.d.Log.Error("start refused", "event", "start_refused", "node", n.cfg.Self, "reason", reason, "err", err)
++	return n.err
++}
++
++// Start is the restart of C2, steps 1-6. Nothing reads an entry of the WAL or
++// of the block store before step 1 has finished. A refusal logs one Error line
++// and returns ErrStopped; the node never changes or repairs a file.
++func (n *Node) Start() error {
++	if n.err != nil {
++		return n.err
++	}
++	// Step 1: delete the temps, then make the observed state durable.
++	for _, s := range []struct {
++		what string
++		f    func() error
++	}{
++		{"wal clean temps", n.d.WAL.CleanTemps},
++		{"blocks clean temps", n.d.Store.CleanTemps},
++		{"blocks sync", n.d.Store.SyncDir},
++		{"wal sync", n.d.WAL.SyncDir},
++	} {
++		if err := s.f(); err != nil {
++			return n.refuseStart("restart step 1: "+s.what, err)
++		}
++	}
++	// Step 2: B, and the replay of the blocks 1..B into the App. An Apply error
++	// or a missing block stops the node before it sends a frame; the replay does
++	// not compare the StateHash (kv-app A-03).
++	b, err := n.d.Store.Height()
++	if err != nil {
++		return n.refuseStart("restart step 2: block store height", err)
++	}
++	n.height = b
++	for i := types.Height(1); i <= b; i++ {
++		blk, _, err := n.d.Store.Load(i)
++		if err != nil {
++			return n.refuseStart("restart step 2: replay", fmt.Errorf("block %d: %w", i, err))
++		}
++		if err := n.d.App.Apply(blk); err != nil {
++			return n.refuseStart("restart step 2: replay", fmt.Errorf("block %d: %w", i, err))
++		}
++		if i+mempool.WindowBlocks > b { // the committed window (mempool A-04)
++			n.pool.Commit(blk.Txs)
++		}
++	}
++	// Step 3: a segment above B+1 refuses the start; the segments below B+1 go.
++	segs, err := n.d.WAL.Segments()
++	if err != nil {
++		return n.refuseStart("restart step 3: wal segments", err)
++	}
++	for _, s := range segs {
++		if s > b+1 {
++			return n.refuseStart("restart step 3", fmt.Errorf("segment %d is above B+1 = %d", s, b+1))
++		}
++	}
++	if err := n.d.WAL.DropBelow(b + 1); err != nil {
++		n.d.Log.Warn("drop below failed", "event", "wal_drop_below_failed", "node", n.cfg.Self, "height", b+1, "err", err)
++	}
++	// Step 4: segment B+1. Damage refuses the start (no truncation).
++	var restored *consensus.Snapshot
++	var intents []wal.Intent
++	if slices.Contains(segs, b+1) {
++		in, snap, err := n.d.WAL.Load(b + 1)
++		if err != nil {
++			return n.refuseStart("restart step 4: load segment", err)
++		}
++		if snap.H != b+1 {
++			return n.refuseStart("restart step 4", fmt.Errorf("segment snapshot height %d, want %d", snap.H, b+1))
++		}
++		if rule := consensus.CheckSnapshot(&snap); rule != "" { // A-03
++			return n.refuseStart("restart step 4: snapshot", fmt.Errorf("%s", rule))
++		}
++		if err := n.checkIntents(in, snap, b+1); err != nil { // A-07
++			return n.refuseStart("restart step 4: intent", err)
++		}
++		n.guard.load(in)
++		restored = &snap
++		for i := range in {
++			in[i].Snap = snap // C2 step 6: the height check uses the segment Snap
++		}
++		intents = in
++	}
++	// Step 5.
++	if restored != nil {
++		var acts []consensus.Action
++		n.core, acts = n.newCore(restored)
++		for _, a := range acts {
++			n.process(a)
++		}
++	} else {
++		n.q = append(n.q, consensus.StartHeight{H: b + 1})
++	}
++	// Step 6: sign each loaded intent again, with no Persist.
++	for _, i := range intents {
++		if err := n.resign(i); err != nil {
++			return n.refuseStart("restart step 6", err)
++		}
++	}
++	if err := n.drain(); err != nil {
++		return err
++	}
++	n.scheduleTick()
++	n.d.Log.Info("restart done", "event", "restart_done", "node", n.cfg.Self, "height", b, "intents", len(intents))
++	return nil
++}
++
++// resign is restart step 6 for one loaded intent: step 0 and the guard (rule
++// 1), the same signature, the message to Q, and a proposal to the
++// retransmission set. It sends nothing. The guard must pass the intent by rule
++// 1 (step 4 loaded it); any other result is an error.
++func (n *Node) resign(i wal.Intent) error {
++	fresh, ok := n.guardIntent(i)
++	if !ok {
++		return errors.New("the guard refused a loaded intent")
++	}
++	if fresh {
++		return errors.New("a loaded intent is not in the guard")
++	}
++	sig := n.d.Signer.Sign(i.SignBytes)
++	body, _ := types.DecodeSignBytes(i.SignBytes) // checked by A-07
++	if body.Proposal != nil {
++		sp := types.SignedProposal{Proposal: *body.Proposal, Sig: sig}
++		n.q = append(n.q, consensus.ProposalIn{Proposal: sp, Block: *i.ProposalBlock})
++		if frame := n.encode(types.FrameProposal, types.ProposalMsg{ChainID: n.cfg.ChainID, Proposal: sp, Block: *i.ProposalBlock}); frame != nil {
++			n.keepOwn(ownProposal{round: body.Proposal.Round, frame: frame})
++		}
++		return nil
++	}
++	n.q = append(n.q, consensus.VoteIn{Vote: types.SignedVote{Vote: *body.Vote, Sig: sig}})
++	return nil
++}
++
++// checkIntents is the intent check of A-07 for the intents of segment h and its
++// Snap. The disk is untrusted input (TB-3): a failure refuses the start.
++func (n *Node) checkIntents(intents []wal.Intent, snap consensus.Snapshot, h types.Height) error {
++	var last gkey
++	for idx, i := range intents {
++		body, err := types.DecodeSignBytes(i.SignBytes)
++		if err != nil {
++			return fmt.Errorf("intent %d: sign bytes do not decode: %w", idx, err)
++		}
++		k, _ := keyOf(i.SignBytes)
++		var validator types.ValidatorIndex
++		if body.Proposal != nil {
++			validator = body.Proposal.Validator
++		} else {
++			validator = body.Vote.Validator
++		}
++		switch {
++		case (body.Proposal != nil) != (i.ProposalBlock != nil):
++			return fmt.Errorf("intent %d: the block flag does not fit the kind", idx)
++		case k.h != h || i.H != h:
++			return fmt.Errorf("intent %d: height %d, want %d", idx, k.h, h)
++		case body.ChainID != n.cfg.ChainID:
++			return fmt.Errorf("intent %d: chain ID %q is not the genesis chain ID", idx, body.ChainID)
++		case validator != n.cfg.Self:
++			return fmt.Errorf("intent %d: validator %d is not self", idx, validator)
++		case body.Proposal != nil && i.ProposalBlock.Hash() != body.Proposal.Value:
++			return fmt.Errorf("intent %d: hash of the proposal block is not the proposal value", idx)
++		case body.Proposal != nil && i.ProposalBlock.Header.Height != h:
++			return fmt.Errorf("intent %d: proposal block height %d, want %d", idx, i.ProposalBlock.Header.Height, h)
++		case idx > 0 && !(last.r < k.r || (last.r == k.r && last.step < k.step)):
++			return fmt.Errorf("intent %d: (R, step) does not increase", idx)
++		}
++		last = k
++	}
++	if snap.R < last.r || (snap.R == last.r && uint8(snap.Step) < last.step) {
++		return fmt.Errorf("snapshot (R %d, step %d) is below the last intent (R %d, step %d)", snap.R, snap.Step, last.r, last.step)
++	}
++	return nil
++}
+diff --git a/internal/node/retransmit_split_test.go b/internal/node/retransmit_split_test.go
+index b4ba725..496ef98 100644
+--- a/internal/node/retransmit_split_test.go
++++ b/internal/node/retransmit_split_test.go
+@@ -184,7 +184,7 @@ func newVTCluster(t *testing.T, w types.Block) *vtCluster {
+ 				PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
+ 				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
+ 			}},
+-			Deps{Net: vtNet{c, i}, Timers: vtTimers{c, i}, Clock: fixedClock{}, WAL: c.wals[i], Store: c.stores[i], App: app.NewKV(),
++			Deps{Net: vtNet{c, i}, Timers: vtTimers{c, i}, Clock: fixedClock{}, WAL: c.wals[i], Store: &wal.MemBlocks{MemStore: c.stores[i]}, App: app.NewKV(),
+ 				Signer: signer{key(i)}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+ 	}
+ 	return c
+diff --git a/internal/node/retransmit_test.go b/internal/node/retransmit_test.go
+index 0317cfc..a8b9076 100644
+--- a/internal/node/retransmit_test.go
++++ b/internal/node/retransmit_test.go
+@@ -60,12 +60,12 @@ func TestRT_AC01_TickSendsOwnProposalsThenKnownVotes(t *testing.T) {
+ 		signedVote(t, 1, types.KindPrevote, 1, 0, types.ValueOf(b0.Hash())),
+ 		signedVote(t, 2, types.KindPrecommit, 1, 0, types.Value{}),
+ 	}
+-	// The proposal of round 1 comes first in the action list: the tick must still
+-	// order by round.
++	// The action order is the guard order of C5 (the sign guard refuses a lower
++	// (H, R, step) than the highest recorded one; wal-signguard C-04).
+ 	r.core.actions = []consensus.Action{
+-		consensus.SendProposal{Proposal: p1, Block: b1, Snap: consensus.Snapshot{H: 1, R: 1}},
+ 		consensus.SendProposal{Proposal: p0, Block: b0, Snap: consensus.Snapshot{H: 1}},
+ 		consensus.SendVote{Vote: own, Snap: consensus.Snapshot{H: 1}},
++		consensus.SendProposal{Proposal: p1, Block: b1, Snap: consensus.Snapshot{H: 1, R: 1}},
+ 	}
+ 	if err := r.n.Start(); err != nil {
+ 		t.Fatal(err)
+@@ -73,7 +73,7 @@ func TestRT_AC01_TickSendsOwnProposalsThenKnownVotes(t *testing.T) {
+ 	if len(r.net.frames) != 3 {
+ 		t.Fatalf("first broadcasts: %d frames, want 3", len(r.net.frames))
+ 	}
+-	first1, first0 := r.net.frames[0], r.net.frames[1] // round 1, round 0 in action order
++	first0, first1 := r.net.frames[0], r.net.frames[2] // round 0, round 1 in action order
+ 	got := tick(t, r.n, r.net)
+ 	if len(got) != 5 {
+ 		t.Fatalf("tick sent %d frames, want 2 proposals and 3 votes", len(got))
+@@ -331,3 +331,26 @@ func TestRT_AC04b_DuplicatesGiveNoAction(t *testing.T) {
+ 		t.Errorf("next input: actions %+v, twin %+v", a.Out, b.Out)
+ 	}
+ }
++
++// AC-01 (R-01, C-04): the tick sends the own proposals in ascending round order
++// whatever the order in which they entered the retransmission set. The set gets
++// rounds 2, 0, 1 (and a second proposal of round 1, which replaces the first).
++// The sign guard refuses a lower (H, R, step) than the highest recorded one, so
++// the action order cannot give this input; keepOwn is the function that the
++// action path and the restart path call.
++func TestRT_AC01_b_TickSendsOwnProposalsSortedByRound(t *testing.T) {
++	r := newRig(t, nil)
++	if err := r.n.Start(); err != nil {
++		t.Fatal(err)
++	}
++	f := func(s string) []byte { return []byte(s) }
++	r.n.keepOwn(ownProposal{round: 2, frame: f("round 2")})
++	r.n.keepOwn(ownProposal{round: 0, frame: f("round 0")})
++	r.n.keepOwn(ownProposal{round: 1, frame: f("round 1 first")})
++	r.n.keepOwn(ownProposal{round: 1, frame: f("round 1 second")})
++	got := tick(t, r.n, r.net)
++	want := [][]byte{f("round 0"), f("round 1 second"), f("round 2")}
++	if !reflect.DeepEqual(got, want) {
++		t.Errorf("tick sent %q, want %q", got, want)
++	}
++}
+diff --git a/internal/node/ws_crash_test.go b/internal/node/ws_crash_test.go
+new file mode 100644
+index 0000000..a1cb2b8
+--- /dev/null
++++ b/internal/node/ws_crash_test.go
+@@ -0,0 +1,93 @@
++package node_test
++
++// AC-21 of task wal-signguard: the crash enumeration of the commit path and of
++// restart step 1 with the real core. Oracle: the C5 crash table rows "Decide,
++// before or during the block write", "PC or PL after the block Rename ...",
++// "Block h durable, before or during DropBelow", "Block h durable, before the
++// first intent of h+1", "PC or PL during restart step 1", and C2.
++
++import (
++	"testing"
++
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// setupPrecommit makes the segment of height 1 with the prevote for v and the
++// precommit for v (the lock), durable, on a node with the real core (node 1).
++func setupPrecommit(v types.Block) func(d *sim.Disk) *sigLog {
++	return func(d *sim.Disk) *sigLog {
++		initDisk(d)
++		r := newReal(noFatal{}, d, 1, &sigLog{})
++		if err := r.n.Start(); err != nil {
++			panic(err)
++		}
++		r.mustSend(propFrame(noFatal{}, 0, 0, types.NoRound, v))
++		for _, from := range []int{0, 2} {
++			r.mustSend(voteFrame(noFatal{}, from, types.KindPrevote, 1, 0, types.ValueOf(v.Hash())))
++		}
++		if len(r.w.persisted) != 2 {
++			panic("setup: want two intents")
++		}
++		return r.sig
++	}
++}
++
++func TestWS_AC21_CommitPathAndRestartStepOneBoundaries(t *testing.T) {
++	fx := buildChain(t, 1)
++	v := fx.blocks[0]
++	setup := setupPrecommit(v)
++	base := setup(sim.NewDisk(1)).signs // the signatures of the setup, the same in each run
++	if len(base) != 2 {
++		t.Fatalf("setup signatures: %d", len(base))
++	}
++	deliver := func(r *rig) {
++		_ = r.send(propFrame(noFatal{}, 0, 0, types.NoRound, v))
++		for _, from := range []int{0, 2} {
++			_ = r.send(voteFrame(noFatal{}, from, types.KindPrecommit, 1, 0, types.ValueOf(v.Hash())))
++		}
++	}
++	proc := func(d wal.Disk, sg *sigLog) {
++		r := newReal(noFatal{}, d, 1, sg)
++		if r.n.Start() != nil {
++			return
++		}
++		deliver(r)
++	}
++	var atZero, atOne int
++	b, n := enumerate(t, func(d *sim.Disk) { setup(d) }, base, proc, func(k int, st sim.CrashState, pre *sigLog) {
++		w := where(k, st)
++		r := newReal(t, st.Disk, 1, pre)
++		if err := r.n.Start(); err != nil {
++			t.Fatalf("%s: the start failed: %v", w, err)
++		}
++		switch r.n.Height() {
++		case 0: // block 1 is not durable: the lock is restored and the node decides v again
++			atZero++
++			if s := r.restored; s == nil || s.H != 1 || s.LockedRound != 0 || s.LockedBlock == nil || s.LockedBlock.Hash() != v.Hash() {
++				t.Fatalf("%s: B = 0 and restored %+v, want the lock on v", w, r.restored)
++			}
++			deliver(r)
++			if r.n.Height() != 1 {
++				t.Fatalf("%s: the node did not decide height 1 again (height %d, error %v)", w, r.n.Height(), r.n.Err())
++			}
++		case 1: // block 1 is durable: the start is at height 2
++			atOne++
++			if s := r.restored; s != nil && s.H != 2 {
++				t.Fatalf("%s: B = 1 and restored %+v", w, s)
++			}
++			deliver(r) // old messages of height 1: no effect
++		default:
++			t.Fatalf("%s: B = %d, want 0 or 1", w, r.n.Height())
++		}
++		if blk, _, err := r.bs.Load(1); err != nil || blk.Hash() != v.Hash() {
++			t.Fatalf("%s: block 1 is not v: %v", w, err)
++		}
++		noEquivocation(t, w, pre)
++	})
++	t.Logf("%d boundaries, %d crash states; B = 0 in %d, B = 1 in %d", b, n, atZero, atOne)
++	if atZero == 0 || atOne == 0 {
++		t.Errorf("the enumeration reached B = 0 %d times and B = 1 %d times: both must occur", atZero, atOne)
++	}
++}
+diff --git a/internal/node/ws_gap_test.go b/internal/node/ws_gap_test.go
+new file mode 100644
+index 0000000..1ac73fa
+--- /dev/null
++++ b/internal/node/ws_gap_test.go
+@@ -0,0 +1,166 @@
++package node_test
++
++// Test gap repairs of task wal-signguard: sign bytes that do not decode (C2
++// §Action processing step 0), a segment whose Snap.H is not B+1 (C2 §Restart
++// step 4, with the WAL test double), and no second Sync of a file whose Sync
++// failed (C5 WriteAtomic, R-01).
++
++import (
++	"errors"
++	"log/slog"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/chain"
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// The guard refuses an intent whose sign bytes do not decode by C3, or whose
++// decoded height is not the height of the intent: no disk operation, no Sign
++// call, no frame, one Error line; the node continues with the next valid intent.
++func TestWS_AC04_i_UndecodableSignBytesRefused(t *testing.T) {
++	good, err := types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: tagVal(1), Validator: 1}.SignBytes(chainID)
++	if err != nil {
++		t.Fatal(err)
++	}
++	otherH, err := types.Vote{Kind: types.KindPrevote, Height: 2, Round: 0, Value: tagVal(1), Validator: 1}.SignBytes(chainID)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cases := map[string][]byte{
++		"garbage":           []byte("not a C3 message"),
++		"empty":             nil,
++		"truncated":         good[:len(good)-1],
++		"trailing byte":     append(slices.Clone(good), 0),
++		"height of another": otherH,
++	}
++	for name, sb := range cases {
++		t.Run(name, func(t *testing.T) {
++			d := newDisk()
++			r := newDoubleRig(t, d, nil)
++			r.start()
++			ops, signs, frames, errs := len(d.Log()), len(r.sig.signs), len(r.net.frames), len(r.log.errors())
++			snap := consensus.Snapshot{H: 1, LockedRound: types.NoRound, ValidRound: types.NoRound}
++			if _, ok := node.PersistAndSign(r.n, wal.Intent{H: 1, SignBytes: sb, Snap: snap}); ok {
++				t.Fatal("the intent was accepted")
++			}
++			if got := len(d.Log()); got != ops {
++				t.Errorf("%d disk operations after a refusal: %+v", got-ops, d.Log()[ops:])
++			}
++			if len(r.sig.signs) != signs || len(r.net.frames) != frames {
++				t.Errorf("Sign called or frame sent")
++			}
++			errsNow := r.log.errors()
++			if len(errsNow) != errs+1 {
++				t.Fatalf("%d new Error lines, want 1", len(errsNow)-errs)
++			}
++			if ln := errsNow[errs]; ln.attrs["event"] != "intent_refused" || ln.attrs["reason"] != "step 0: sign bytes" {
++				t.Errorf("refusal line %+v", ln.attrs)
++			}
++			if err := r.n.Err(); err != nil {
++				t.Fatalf("the node stopped: %v", err)
++			}
++			accepted(t, r, "next valid", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++			if in, _, err := wal.NewFileWAL(d).Load(1); err != nil || len(in) != 1 {
++				t.Errorf("the next valid intent is not in the segment: %d intents, %v", len(in), err)
++			}
++		})
++	}
++}
++
++// Restart step 4 with the WAL test double: segment B+1 whose Snap.H is not B+1
++// refuses the start (the file WAL refuses such a file earlier, at Load).
++func TestWS_AC07_g_SegmentSnapHeightIsNotBPlusOneWithMemWAL(t *testing.T) {
++	for _, snapH := range []types.Height{2, 0} {
++		w := wal.NewMem()
++		i := intentOf(t, types.KindPrevote, 1, 0, tagVal(1))
++		i.Snap.H = snapH
++		if err := w.Persist(i); err != nil {
++			t.Fatal(err)
++		}
++		net, lg, sg := &netRec{}, &logRec{}, &sigLog{}
++		n := node.New(
++			node.Config{ChainID: chainID, Self: 1, BufferRounds: 4, Validators: validators(),
++				Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
++			node.Deps{Net: net, Timers: &timerRec{}, Clock: fixedClock{}, WAL: w,
++				Store: &wal.MemBlocks{MemStore: chain.NewMemStore(genesis(t))}, App: app.Stub{},
++				Signer: signer{k: key(1), log: sg}, Log: slog.New(lg)})
++		if err := n.Start(); !errors.Is(err, node.ErrStopped) {
++			t.Fatalf("Snap.H %d: Start: %v, want ErrStopped", snapH, err)
++		}
++		if len(net.frames) != 0 || len(sg.signs) != 0 {
++			t.Errorf("Snap.H %d: frames %d, signs %d", snapH, len(net.frames), len(sg.signs))
++		}
++		errs := lg.errors()
++		if len(errs) != 1 || errs[0].attrs["event"] != "start_refused" || errs[0].attrs["reason"] != "restart step 4" {
++			t.Errorf("Snap.H %d: error lines %+v, want one start_refused", snapH, errs)
++		}
++	}
++}
++
++// C5 WriteAtomic: after an error of Sync the same file gets no second Sync and
++// no other call but Close; a new write removes the temp and creates a new file
++// (step 1, step 2), which gets its own Sync.
++func TestWS_AC04_j_NoSecondSyncOnAFailedFile(t *testing.T) {
++	const tmp = "wal/1.wal.tmp"
++	for _, sameObject := range []bool{true, false} {
++		name := "new WAL object"
++		if sameObject {
++			name = "same WAL object"
++		}
++		t.Run(name, func(t *testing.T) {
++			d := newDisk()
++			w := wal.NewFileWAL(d)
++			in := intentOf(t, types.KindPrevote, 1, 0, tagVal(1))
++			d.Inject(sim.Fault{Op: sim.OpSync, Path: tmp, Mode: sim.SyncLost})
++			if err := w.Persist(in); !errors.Is(err, sim.ErrInjected) {
++				t.Fatalf("first Persist: %v, want the injected error", err)
++			}
++			if !sameObject {
++				w = wal.NewFileWAL(d) // the node after a restart
++			}
++			if err := w.Persist(in); err != nil {
++				t.Fatalf("second Persist: %v", err)
++			}
++			log := d.Log()
++			failed := slices.IndexFunc(log, func(r sim.OpRecord) bool { return r.Op == sim.OpSync && r.Path == tmp })
++			if failed < 0 || !log[failed].Failed {
++				t.Fatalf("no failed Sync of the temp in %+v", log)
++			}
++			create := -1
++			for k := failed + 1; k < len(log); k++ {
++				if log[k].Op == sim.OpCreateExcl && log[k].Path == tmp {
++					create = k
++					break
++				}
++				if log[k].Op == sim.OpSync && log[k].Path == tmp {
++					t.Fatalf("second Sync of the failed file (log index %d): %+v", k, log)
++				}
++			}
++			if create < 0 {
++				t.Fatalf("the next write did not create a new temp: %+v", log[failed+1:])
++			}
++			if !slices.ContainsFunc(log[failed+1:create], func(r sim.OpRecord) bool { return r.Op == sim.OpRemove && r.Path == tmp }) {
++				t.Errorf("no Remove of the temp between the failed Sync and the new create: %+v", log[failed+1:create+1])
++			}
++			syncs := 0
++			for k := create + 1; k < len(log); k++ {
++				if log[k].Op == sim.OpSync && log[k].Path == tmp && !log[k].Failed {
++					syncs++
++				}
++			}
++			if syncs != 1 {
++				t.Errorf("the new file got %d Sync calls, want 1", syncs)
++			}
++			if got, _, err := wal.NewFileWAL(d).Load(1); err != nil || len(got) != 1 {
++				t.Errorf("segment after the second Persist: %d intents, %v", len(got), err)
++			}
++		})
++	}
++}
+diff --git a/internal/node/ws_guard_test.go b/internal/node/ws_guard_test.go
+new file mode 100644
+index 0000000..3497b78
+--- /dev/null
++++ b/internal/node/ws_guard_test.go
+@@ -0,0 +1,571 @@
++package node_test
++
++// AC-04 and AC-05 of task wal-signguard: the sign guard, the sign order, the
++// fail-stop on a disk error, and the seven tests of T-15. The core is a test
++// double that returns the scripted actions; the stores are the file WAL and the
++// file block store on the sim disk. Oracles: C2 §Action processing, C5 "Sign
++// guard", "Sign order", the C5 crash table, T-15.
++
++import (
++	"bytes"
++	"errors"
++	"fmt"
++	"slices"
++	"testing"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++func newDoubleRig(t tbi, d wal.Disk, sg *sigLog) *rig {
++	t.Helper()
++	return newRig(t, d, opts{self: 1, double: true, sig: sg})
++}
++
++// ---- AC-04 -----------------------------------------------------------------------
++
++func TestWS_AC04_a_IdenticalIntentNotPersistedAgain(t *testing.T) {
++	d := newDisk()
++	r := newDoubleRig(t, d, nil)
++	r.start()
++	a := sendVote(types.KindPrevote, 1, 0, tagVal(1))
++	if err := r.fire(a); err != nil {
++		t.Fatal(err)
++	}
++	seg := readAll(t, d, "wal", "1.wal")
++	ops := len(d.Log())
++	if err := r.fire(a); err != nil {
++		t.Fatal(err)
++	}
++	if got := readAll(t, d, "wal", "1.wal"); !bytes.Equal(got, seg) {
++		t.Error("the segment changed after an identical intent")
++	}
++	for _, rec := range d.Log()[ops:] {
++		if rec.Op != sim.OpReadFile {
++			t.Errorf("disk operation %+v after an identical intent", rec)
++		}
++	}
++	if len(r.sig.signs) != 2 || !bytes.Equal(r.sig.signs[0], r.sig.signs[1]) {
++		t.Fatalf("sign calls %d, want 2 with the same bytes", len(r.sig.signs))
++	}
++	if len(r.net.frames) != 2 || !bytes.Equal(r.net.frames[0], r.net.frames[1]) {
++		t.Errorf("the second signature differs from the first (%d frames)", len(r.net.frames))
++	}
++	if len(r.log.errors()) != 0 {
++		t.Errorf("error lines for an identical intent: %v", r.log.errors())
++	}
++}
++
++// refused checks that one scripted action is refused: no disk operation, no
++// Sign call, no frame, one Error log line with H, R and step, and the node continues.
++func refused(t *testing.T, r *rig, d *sim.Disk, name string, a consensus.Action) {
++	t.Helper()
++	ops, signs, frames, errs := len(d.Log()), len(r.sig.signs), len(r.net.frames), len(r.log.errors())
++	if err := r.fire(a); err != nil {
++		t.Fatalf("%s: the node stopped: %v", name, err)
++	}
++	if got := len(d.Log()); got != ops {
++		t.Errorf("%s: %d disk operations after a refusal: %+v", name, got-ops, d.Log()[ops:])
++	}
++	if len(r.sig.signs) != signs {
++		t.Errorf("%s: Sign called", name)
++	}
++	if len(r.net.frames) != frames {
++		t.Errorf("%s: frame sent", name)
++	}
++	errsNow := r.log.errors()
++	if len(errsNow) != errs+1 {
++		t.Fatalf("%s: %d new Error lines, want 1", name, len(errsNow)-errs)
++	}
++	ln := errsNow[errs]
++	if ln.attrs["event"] != "intent_refused" || ln.attrs["height"] == nil {
++		t.Errorf("%s: refusal line %+v", name, ln.attrs)
++	}
++	if _, ok := ln.attrs["round"]; !ok {
++		t.Errorf("%s: refusal line has no round: %+v", name, ln.attrs)
++	}
++	if _, ok := ln.attrs["step"]; !ok {
++		t.Errorf("%s: refusal line has no step: %+v", name, ln.attrs)
++	}
++}
++
++// accepted checks (e): a valid intent is persisted, signed and broadcast.
++func accepted(t *testing.T, r *rig, name string, a consensus.Action) {
++	t.Helper()
++	signs, frames := len(r.sig.signs), len(r.net.frames)
++	if err := r.fire(a); err != nil {
++		t.Fatalf("%s: %v", name, err)
++	}
++	if len(r.sig.signs) != signs+1 || len(r.net.frames) != frames+1 {
++		t.Errorf("%s: signs %d -> %d, frames %d -> %d, want one more of each", name, signs, len(r.sig.signs), frames, len(r.net.frames))
++	}
++}
++
++func TestWS_AC04_b_LowerIntentRefused(t *testing.T) {
++	t.Run("lower round", func(t *testing.T) {
++		d := newDisk()
++		r := newDoubleRig(t, d, nil)
++		r.start()
++		accepted(t, r, "(h, 1, prevote)", sendVote(types.KindPrevote, 1, 1, tagVal(1)))
++		refused(t, r, d, "(h, 0, precommit)", sendVote(types.KindPrecommit, 1, 0, tagVal(1)))
++		accepted(t, r, "next valid (h, 1, precommit)", sendVote(types.KindPrecommit, 1, 1, tagVal(1)))
++	})
++	t.Run("lower step in the same round", func(t *testing.T) {
++		d := newDisk()
++		r := newDoubleRig(t, d, nil)
++		r.start()
++		accepted(t, r, "(h, 0, precommit)", sendVote(types.KindPrecommit, 1, 0, tagVal(1)))
++		refused(t, r, d, "(h, 0, prevote)", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++		accepted(t, r, "next valid (h, 1, prevote)", sendVote(types.KindPrevote, 1, 1, tagVal(1)))
++	})
++}
++
++func TestWS_AC04_c_ConflictingIntentRefused(t *testing.T) {
++	d := newDisk()
++	r := newDoubleRig(t, d, nil)
++	r.start()
++	accepted(t, r, "prevote x", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++	seg := readAll(t, d, "wal", "1.wal")
++	refused(t, r, d, "prevote y", sendVote(types.KindPrevote, 1, 0, tagVal(2)))
++	if !bytes.Equal(readAll(t, d, "wal", "1.wal"), seg) {
++		t.Error("the segment changed after a refusal")
++	}
++	accepted(t, r, "next valid precommit", sendVote(types.KindPrecommit, 1, 0, tagVal(1)))
++}
++
++func TestWS_AC04_d_StepZeroHeightChecks(t *testing.T) {
++	d := newDisk()
++	r := newDoubleRig(t, d, nil)
++	r.start()
++	wrongH := sendVote(types.KindPrevote, 2, 0, tagVal(1)) // H != Height()+1
++	refused(t, r, d, "H != Height()+1", wrongH)
++	wrongSnap := sendVote(types.KindPrevote, 1, 0, tagVal(1)) // Snap.H != H
++	wrongSnap.Snap.H = 2
++	refused(t, r, d, "Snap.H != H", wrongSnap)
++	accepted(t, r, "next valid", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++}
++
++// walSteps are the port operations of one WriteAtomic of wal/1.wal (C5 steps 1-7).
++var walSteps = []struct {
++	name string
++	op   sim.Op
++	path string
++}{
++	{"1 Remove of the temp", sim.OpRemove, "wal/1.wal.tmp"},
++	{"2 create", sim.OpCreateExcl, "wal/1.wal.tmp"},
++	{"3 write", sim.OpWrite, "wal/1.wal.tmp"},
++	{"4 file Sync", sim.OpSync, "wal/1.wal.tmp"},
++	{"5 Close", sim.OpClose, "wal/1.wal.tmp"},
++	{"6 Rename", sim.OpRename, "wal/1.wal.tmp"},
++	{"7 OpenDir", sim.OpOpenDir, "wal"},
++	{"7 directory Sync", sim.OpDirSync, "wal"},
++	{"7 Dir.Close", sim.OpDirClose, "wal"},
++}
++
++// leftoverTemp puts a temp file of wal/ on the disk (through the port).
++func leftoverTemp(t *testing.T, d wal.Disk, name string, n int) {
++	t.Helper()
++	f, err := d.CreateExcl("wal", name)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := f.Write(bytes.Repeat([]byte{7}, n)); err != nil {
++		t.Fatal(err)
++	}
++	if err := f.Close(); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestWS_AC04_f_FaultOnEachWriteAtomicStep(t *testing.T) {
++	for _, st := range walSteps {
++		for _, mode := range []sim.FaultMode{sim.NoEffect, sim.EffectOccurred} {
++			t.Run(fmt.Sprintf("%s/mode %d", st.name, mode), func(t *testing.T) {
++				d := newDisk()
++				r := newDoubleRig(t, d, nil)
++				r.start()
++				accepted(t, r, "A", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++				leftoverTemp(t, d, "1.wal.tmp", 300)
++				d.Inject(sim.Fault{Op: st.op, Path: st.path, Mode: mode, Prefix: 10})
++				signs, frames := len(r.sig.signs), len(r.net.frames)
++				err := r.fire(sendVote(types.KindPrecommit, 1, 0, tagVal(1))) // B
++				if !errors.Is(err, node.ErrStopped) {
++					t.Fatalf("error %v, want ErrStopped", err)
++				}
++				if len(r.sig.signs) != signs || len(r.net.frames) != frames {
++					t.Errorf("signs %d -> %d, frames %d -> %d after a fault: want none", signs, len(r.sig.signs), frames, len(r.net.frames))
++				}
++				if err := r.fire(sendVote(types.KindPrecommit, 2, 0, tagVal(1))); !errors.Is(err, node.ErrStopped) {
++					t.Errorf("a later input gave %v, want ErrStopped", err)
++				}
++				if len(r.sig.signs) != signs || len(r.net.frames) != frames {
++					t.Error("a later input gave a signature or a frame")
++				}
++				// A restart: the segment is the previous or the new version.
++				d.ProcessCrash()
++				r2 := newDoubleRig(t, d, r.sig)
++				r2.start()
++				n := intsOf(r2)
++				if n != 1 && n != 2 {
++					t.Errorf("restored %d intents, want the previous (1) or the new (2) version", n)
++				}
++				noEquivocation(t, "after restart", r.sig)
++			})
++		}
++	}
++}
++
++func TestWS_AC04_g_NoSignatureBeforeDirectorySync(t *testing.T) {
++	t.Run("order", func(t *testing.T) {
++		d := newDisk()
++		r := newDoubleRig(t, d, nil)
++		r.start()
++		accepted(t, r, "A", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++		log := d.Log()[:r.sig.opCount[0]]
++		rename, sync := -1, -1
++		for i, rec := range log {
++			switch {
++			case rec.Op == sim.OpRename && rec.Path == "wal/1.wal.tmp":
++				rename = i
++			case rec.Op == sim.OpDirSync && rec.Path == "wal" && rename >= 0 && !rec.Failed:
++				sync = i
++			}
++		}
++		if rename < 0 || sync < rename {
++			t.Fatalf("at the Sign call the log has the Rename at %d and no successful directory Sync after it (%d)", rename, sync)
++		}
++	})
++	for _, mode := range []sim.FaultMode{sim.NoEffect, sim.EffectOccurred} {
++		t.Run(fmt.Sprintf("fault mode %d", mode), func(t *testing.T) {
++			d := newDisk()
++			r := newDoubleRig(t, d, nil)
++			r.start()
++			d.Inject(sim.Fault{Op: sim.OpDirSync, Path: "wal", Mode: mode})
++			if err := r.fire(sendVote(types.KindPrevote, 1, 0, tagVal(1))); !errors.Is(err, node.ErrStopped) {
++				t.Fatalf("error %v, want ErrStopped", err)
++			}
++			if len(r.sig.signs) != 0 || len(r.net.frames) != 0 {
++				t.Errorf("signs %d, frames %d after a failed directory Sync", len(r.sig.signs), len(r.net.frames))
++			}
++		})
++	}
++}
++
++func TestWS_AC04_h_BlockStoreErrorStopsTheNode(t *testing.T) {
++	t.Run("Append of a Decide", func(t *testing.T) {
++		fx := buildChain(t, 1)
++		d := newDisk()
++		r := newDoubleRig(t, d, nil)
++		r.start()
++		d.Inject(sim.Fault{Op: sim.OpWrite, Path: "blocks/1.blk.tmp", Mode: sim.NoEffect})
++		err := r.fire(consensus.Decide{H: 1, R: 0, Block: fx.blocks[0], Commit: fx.commits[0]})
++		if !errors.Is(err, node.ErrStopped) || len(r.log.event("node_stopped")) != 1 {
++			t.Fatalf("error %v, node_stopped lines %d", err, len(r.log.event("node_stopped")))
++		}
++		if err := r.fire(sendVote(types.KindPrevote, 1, 0, tagVal(1))); !errors.Is(err, node.ErrStopped) || len(r.net.frames) != 0 || len(r.sig.signs) != 0 {
++			t.Errorf("a later input: error %v, frames %d, signs %d", err, len(r.net.frames), len(r.sig.signs))
++		}
++	})
++	t.Run("Load after the start", func(t *testing.T) {
++		// Node 2 decides block 2 and then proposes at height 3: its GetValue reads
++		// block file 2 (C2 commit path, then the core port).
++		fx := buildChain(t, 2)
++		d := newDisk()
++		putChain(t, d, fx, 1)
++		r := newRig(t, d, opts{self: 2})
++		r.start()
++		d.Inject(sim.Fault{Op: sim.OpReadFile, Path: "blocks/2.blk", Mode: sim.NoEffect})
++		var err error
++		for _, f := range [][]byte{
++			propFrame(t, 1, 0, types.NoRound, fx.blocks[1]),
++			voteFrame(t, 0, types.KindPrevote, 2, 0, types.ValueOf(fx.blocks[1].Hash())),
++			voteFrame(t, 1, types.KindPrevote, 2, 0, types.ValueOf(fx.blocks[1].Hash())),
++			voteFrame(t, 0, types.KindPrecommit, 2, 0, types.ValueOf(fx.blocks[1].Hash())),
++			voteFrame(t, 1, types.KindPrecommit, 2, 0, types.ValueOf(fx.blocks[1].Hash())),
++		} {
++			if err = r.send(f); err != nil {
++				break
++			}
++		}
++		if !errors.Is(err, node.ErrStopped) || len(r.log.event("node_stopped")) != 1 {
++			t.Fatalf("error %v, node_stopped lines %d", err, len(r.log.event("node_stopped")))
++		}
++		for _, m := range proposalsIn(t, r.net.frames) {
++			if m.Proposal.Proposal.Height == 3 {
++				t.Error("the node proposed at height 3 after the store error")
++			}
++		}
++		if err := r.send(voteFrame(t, 0, types.KindPrevote, 3, 0, types.Value{})); !errors.Is(err, node.ErrStopped) {
++			t.Errorf("a later input gave %v", err)
++		}
++	})
++	// Height() and LastHash() of the file store do no disk read after the open:
++	// the check of the files 1..B is part of restart step 2 and B and the last
++	// hash stay in memory. The read case of AC-04 (h) for them is not applicable.
++	t.Run("Height and LastHash read nothing", func(t *testing.T) {
++		d := newDisk()
++		putChain(t, d, buildChain(t, 2), 2)
++		r := newRig(t, d, opts{self: 3})
++		r.start()
++		ops := len(d.Log())
++		if r.n.Height() != 2 {
++			t.Fatalf("Height %d", r.n.Height())
++		}
++		if _, err := r.bs.LastHash(); err != nil {
++			t.Fatal(err)
++		}
++		if len(d.Log()) != ops {
++			t.Errorf("Height or LastHash read the disk: %+v", d.Log()[ops:])
++		}
++	})
++}
++
++// ---- AC-05 (T-15 (a)-(g)) --------------------------------------------------------
++
++func TestWS_AC05_a_RefusedIntentLeavesNoRecordAndNoSecondSignature(t *testing.T) {
++	d := newDisk()
++	r := newDoubleRig(t, d, nil)
++	r.start()
++	accepted(t, r, "A", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++	seg := readAll(t, d, "wal", "1.wal")
++	refused(t, r, d, "A'", sendVote(types.KindPrevote, 1, 0, tagVal(2)))
++	d.ProcessCrash()
++	r2 := newDoubleRig(t, d, r.sig)
++	r2.start()
++	if !bytes.Equal(readAll(t, d, "wal", "1.wal"), seg) {
++		t.Error("the refused intent changed the segment")
++	}
++	sbA, _ := types.Vote{Kind: types.KindPrevote, Height: 1, Round: 0, Value: tagVal(1), Validator: 1}.SignBytes(chainID)
++	for _, sb := range r.sig.signs {
++		if !bytes.Equal(sb, sbA) {
++			t.Error("a signature other than A")
++		}
++	}
++	noEquivocation(t, "a", r.sig)
++}
++
++func TestWS_AC05_b_SyncErrorOnTheTempThenConflict(t *testing.T) {
++	d := newDisk()
++	r := newDoubleRig(t, d, nil)
++	r.start()
++	d.Inject(sim.Fault{Op: sim.OpSync, Path: "wal/1.wal.tmp", Mode: sim.SyncLost})
++	if err := r.fire(sendVote(types.KindPrevote, 1, 0, tagVal(1))); !errors.Is(err, node.ErrStopped) { // A
++		t.Fatalf("A: %v, want ErrStopped", err)
++	}
++	if err := r.fire(sendVote(types.KindPrevote, 1, 0, tagVal(2))); !errors.Is(err, node.ErrStopped) { // A'
++		t.Fatalf("A': %v, want ErrStopped", err)
++	}
++	if len(r.sig.signs) != 0 || len(r.net.frames) != 0 {
++		t.Fatalf("signs %d, frames %d: the node signed after a Sync error", len(r.sig.signs), len(r.net.frames))
++	}
++	// A power loss and a restart: nothing was signed, so A' is free to be signed.
++	d.PowerLoss(sim.PowerLossPlan{})
++	r2 := newDoubleRig(t, d, r.sig)
++	r2.start()
++	if err := r2.fire(sendVote(types.KindPrevote, 1, 0, tagVal(2))); err != nil {
++		t.Fatal(err)
++	}
++	noEquivocation(t, "b", r.sig)
++}
++
++func TestWS_AC05_c_ConflictAfterRestartIsRefused(t *testing.T) {
++	d := newDisk()
++	r := newDoubleRig(t, d, nil)
++	r.start()
++	accepted(t, r, "A", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++	d.ProcessCrash()
++	r2 := newDoubleRig(t, d, r.sig)
++	r2.start()
++	if r2.restored == nil {
++		t.Fatal("no restored snapshot")
++	}
++	refused(t, r2, d, "A' after the restart", sendVote(types.KindPrevote, 1, 0, tagVal(2)))
++	noEquivocation(t, "c", r.sig)
++}
++
++// restartAndProbe is a restart on disk d with the signatures so far, then a
++// probe: the scripted intents are fired. It checks the start and the lost-lock
++// rule, then that no (H, R, step) has two sign bytes. signedBefore says that
++// the node signed an intent at height 1 before the crash.
++func restartAndProbe(t *testing.T, where string, d *sim.Disk, sg *sigLog, signedBefore bool, probe ...consensus.Action) *rig {
++	t.Helper()
++	r := newDoubleRig(t, d, sg)
++	if err := r.n.Start(); err != nil {
++		t.Fatalf("%s: the start failed: %v", where, err)
++	}
++	if signedBefore && r.n.Height() == 0 && r.restored == nil {
++		t.Errorf("%s: an intent was signed, and the restart has neither the segment nor the block", where)
++	}
++	for _, a := range probe {
++		if err := r.fire(a); err != nil {
++			t.Fatalf("%s: the probe stopped the node: %v", where, err)
++		}
++	}
++	noEquivocation(t, where, sg)
++	return r
++}
++
++func cloneSigs(sg *sigLog) *sigLog { return &sigLog{signs: slices.Clone(sg.signs)} }
++
++// enumerate runs proc on each operation boundary of the sim disk and gives each
++// crash state (PC, and PL with each arrangement and torn form) to check. pre is
++// the signatures that the process made before the crash.
++func enumerate(t *testing.T, setup func(*sim.Disk), base [][]byte, proc func(d wal.Disk, sg *sigLog), check func(k int, st sim.CrashState, pre *sigLog)) (boundaries, states int) {
++	t.Helper()
++	var logs []*sigLog
++	disks := sim.Boundaries(5, setup, func(d wal.Disk) error {
++		sg := &sigLog{signs: slices.Clone(base)}
++		logs = append(logs, sg)
++		proc(d, sg)
++		return nil
++	})
++	for k, d := range disks {
++		for _, st := range sim.CrashStates(d, tornsOf(d)) {
++			states++
++			check(k, st, cloneSigs(logs[k+1]))
++		}
++	}
++	return len(disks), states
++}
++
++func where(k int, st sim.CrashState) string {
++	return fmt.Sprintf("boundary %d, %v, plan %v, torn %+v", k, st.Type, st.Plan.Dirs, st.Torn)
++}
++
++// procA starts a node and signs one prevote x at (1, 0).
++func procA(d wal.Disk, sg *sigLog) {
++	r := newDoubleRigNoT(d, sg)
++	if r.n.Start() != nil {
++		return
++	}
++	_ = r.fire(sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++}
++
++func newDoubleRigNoT(d wal.Disk, sg *sigLog) *rig {
++	return newRig(noFatal{}, d, opts{self: 1, double: true, sig: sg})
++}
++
++// intsOf is the number of loaded intents that the restart event reported.
++func intsOf(r *rig) int { return asInt(r.log.event("restart_done")[0].attrs["intents"]) }
++
++func TestWS_AC05_d_PowerLossAfterRenameBeforeDirectorySync(t *testing.T) {
++	b, n := enumerate(t, initDisk, nil, procA, func(k int, st sim.CrashState, pre *sigLog) {
++		w := where(k, st)
++		signed := len(pre.signs) > 0
++		restartAndProbe(t, w, st.Disk, pre, signed, sendVote(types.KindPrevote, 1, 0, tagVal(2)))
++	})
++	t.Logf("%d boundaries, %d crash states", b, n)
++}
++
++func TestWS_AC05_e_ProcessCrashRestartResignsThenPowerLoss(t *testing.T) {
++	boundaries, plStates := 0, 0
++	enumerate(t, initDisk, nil, procA, func(k int, st sim.CrashState, pre *sigLog) {
++		if st.Type != sim.CrashProcess {
++			return
++		}
++		boundaries++
++		w := where(k, st)
++		signed := len(pre.signs) > 0
++		r2 := restartAndProbe(t, w, st.Disk, pre, signed) // restart re-signs; no probe yet
++		for _, pl := range sim.CrashStates(st.Disk, tornsOf(st.Disk)) {
++			if pl.Type != sim.CrashPower {
++				continue
++			}
++			plStates++
++			w2 := w + " then " + where(k, pl)
++			// An intent that the restart signed again must be durable now.
++			resigned := len(r2.sig.signs) > 0
++			restartAndProbe(t, w2, pl.Disk, cloneSigs(r2.sig), resigned, sendVote(types.KindPrevote, 1, 0, tagVal(2)))
++		}
++	})
++	t.Logf("%d process crashes, %d later power losses", boundaries, plStates)
++}
++
++// The block steps (f), (g): segment 1 holds the precommit x; the node decides
++// height 1 (Append, DropBelow, StartHeight(2)).
++
++var precommitX = func() []byte {
++	sb, err := types.Vote{Kind: types.KindPrecommit, Height: 1, Round: 0, Value: tagVal(1), Validator: 1}.SignBytes(chainID)
++	if err != nil {
++		panic(err)
++	}
++	return sb
++}()
++
++func setupSegment(d *sim.Disk) {
++	initDisk(d)
++	r := newDoubleRigNoT(d, &sigLog{})
++	if r.n.Start() != nil || r.fire(sendVote(types.KindPrecommit, 1, 0, tagVal(1))) != nil {
++		panic("setup failed")
++	}
++}
++
++func procDecide(fx chainFx) func(d wal.Disk, sg *sigLog) {
++	return func(d wal.Disk, sg *sigLog) {
++		r := newDoubleRigNoT(d, sg)
++		if r.n.Start() != nil {
++			return
++		}
++		_ = r.fire(consensus.Decide{H: 1, R: 0, Block: fx.blocks[0], Commit: fx.commits[0]})
++	}
++}
++
++func TestWS_AC05_f_PowerLossAfterBlockRenameBeforeDirectorySync(t *testing.T) {
++	fx := buildChain(t, 1)
++	b, n := enumerate(t, setupSegment, [][]byte{precommitX}, procDecide(fx), func(k int, st sim.CrashState, pre *sigLog) {
++		restartAndProbe(t, where(k, st), st.Disk, pre, true, sendVote(types.KindPrecommit, 1, 0, tagVal(2)))
++	})
++	t.Logf("%d boundaries, %d crash states", b, n)
++}
++
++func TestWS_AC05_g_ProcessCrashAfterBlockRenameRestartThenPowerLoss(t *testing.T) {
++	fx := buildChain(t, 1)
++	var logs []*sigLog
++	disks := sim.Boundaries(5, setupSegment, func(d wal.Disk) error {
++		sg := &sigLog{signs: [][]byte{precommitX}}
++		logs = append(logs, sg)
++		procDecide(fx)(d, sg)
++		return nil
++	})
++	states, picked := 0, 0
++	for k, d := range disks {
++		log := d.Log()
++		if len(log) == 0 || log[len(log)-1].Op != sim.OpRename || log[len(log)-1].Path != "blocks/1.blk.tmp" {
++			continue // the boundary right after the block Rename
++		}
++		picked++
++		for _, pc := range sim.CrashStates(d, tornsOf(d)) {
++			if pc.Type != sim.CrashProcess {
++				continue
++			}
++			w := where(k, pc)
++			r2 := newDoubleRig(t, pc.Disk, cloneSigs(logs[k+1]))
++			r2.start() // restart step 1 syncs blocks/ and wal/
++			if r2.n.Height() != 1 {
++				t.Fatalf("%s: B = %d after the restart, want 1 (block 1 is visible)", w, r2.n.Height())
++			}
++			before := pc.Disk.Clone() // before the first Persist of height 2
++			if err := r2.fire(sendVote(types.KindPrevote, 2, 0, tagVal(3))); err != nil {
++				t.Fatal(err)
++			}
++			after := pc.Disk.Clone() // after it
++			for name, snap := range map[string]*sim.Disk{"before the first h+1 Persist": before, "after the first h+1 Persist": after} {
++				for _, pl := range sim.CrashStates(snap, tornsOf(snap)) {
++					if pl.Type != sim.CrashPower {
++						continue
++					}
++					states++
++					restartAndProbe(t, w+" "+name+" "+where(k, pl), pl.Disk, cloneSigs(r2.sig), true,
++						sendVote(types.KindPrecommit, 1, 0, tagVal(2)))
++				}
++			}
++		}
++	}
++	if picked != 1 {
++		t.Fatalf("%d boundaries end with the block Rename, want 1", picked)
++	}
++	t.Logf("%d later power-loss states", states)
++}
+diff --git a/internal/node/ws_helpers_test.go b/internal/node/ws_helpers_test.go
+new file mode 100644
+index 0000000..d01c877
+--- /dev/null
++++ b/internal/node/ws_helpers_test.go
+@@ -0,0 +1,604 @@
++package node_test
++
++// Helpers of the wal-signguard tests (AC-04 .. AC-08, AC-21, AC-22). They are in
++// an external package because they use the sim disk (C11 import rule). The
++// oracles come from the C2 and C5 texts and the threat model (T-15), not from
++// the code under test.
++
++import (
++	"bytes"
++	"context"
++	"crypto/ed25519"
++	"fmt"
++	"log/slog"
++	"slices"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++const chainID = "ws-chain"
++
++// tbi is the part of testing.TB that the helpers use, so that setup code that
++// runs inside sim.Boundaries (no *testing.T there) can use them too.
++type tbi interface {
++	Helper()
++	Fatal(args ...any)
++	Fatalf(format string, args ...any)
++	Errorf(format string, args ...any)
++}
++
++// noFatal panics on a failure: for the code that runs in a boundary enumeration.
++type noFatal struct{}
++
++func (noFatal) Helper()                           {}
++func (noFatal) Fatal(args ...any)                 { panic(fmt.Sprint(args...)) }
++func (noFatal) Fatalf(format string, args ...any) { panic(fmt.Sprintf(format, args...)) }
++func (noFatal) Errorf(format string, args ...any) { panic(fmt.Sprintf(format, args...)) }
++
++func asInt(v any) int {
++	switch v := v.(type) {
++	case int:
++		return v
++	case int64:
++		return int(v)
++	case uint64:
++		return int(v)
++	}
++	return -1
++}
++
++func key(i int) ed25519.PrivateKey {
++	return ed25519.NewKeyFromSeed(bytes.Repeat([]byte{byte(i + 1)}, ed25519.SeedSize))
++}
++
++func validators() types.ValidatorSet {
++	vs := types.ValidatorSet{Keys: make([]types.PublicKey, 4)}
++	for i := range vs.Keys {
++		copy(vs.Keys[i][:], key(i).Public().(ed25519.PublicKey))
++	}
++	return vs
++}
++
++func genesis(tb tbi) types.Hash {
++	tb.Helper()
++	g, err := types.GenesisHash(chainID, validators())
++	if err != nil {
++		tb.Fatal(err)
++	}
++	return g
++}
++
++// ---- recorders ---------------------------------------------------------------
++
++type logLine struct {
++	level slog.Level
++	msg   string
++	attrs map[string]any
++}
++
++type logRec struct{ lines []logLine }
++
++func (l *logRec) Enabled(context.Context, slog.Level) bool { return true }
++func (l *logRec) Handle(_ context.Context, r slog.Record) error {
++	ln := logLine{level: r.Level, msg: r.Message, attrs: map[string]any{}}
++	r.Attrs(func(a slog.Attr) bool { ln.attrs[a.Key] = a.Value.Any(); return true })
++	l.lines = append(l.lines, ln)
++	return nil
++}
++func (l *logRec) WithAttrs([]slog.Attr) slog.Handler { return l }
++func (l *logRec) WithGroup(string) slog.Handler      { return l }
++
++// event returns the log lines with the attribute event = name.
++func (l *logRec) event(name string) []logLine {
++	var out []logLine
++	for _, ln := range l.lines {
++		if ln.attrs["event"] == name {
++			out = append(out, ln)
++		}
++	}
++	return out
++}
++
++func (l *logRec) errors() []logLine {
++	var out []logLine
++	for _, ln := range l.lines {
++		if ln.level >= slog.LevelError {
++			out = append(out, ln)
++		}
++	}
++	return out
++}
++
++type netRec struct{ frames [][]byte } // each frame that left the node
++
++func (f *netRec) Send(_ types.ValidatorIndex, fr []byte) { f.frames = append(f.frames, fr) }
++func (f *netRec) Broadcast(fr []byte)                    { f.frames = append(f.frames, fr) }
++func (f *netRec) Reply(_ node.ConnID, fr []byte)         { f.frames = append(f.frames, fr) }
++
++type timerRec struct{ evs []node.TimerEvent }
++
++func (f *timerRec) After(_ time.Duration, ev node.TimerEvent) { f.evs = append(f.evs, ev) }
++
++type fixedClock struct{}
++
++func (fixedClock) Now() time.Time { return time.Unix(0, 0) }
++
++// sigLog records each Sign call, across restarts (shared by the rigs of one test).
++type sigLog struct {
++	signs   [][]byte
++	opCount []int // len(disk.Log()) at the time of the call, if the signer has a disk
++}
++
++type signer struct {
++	k   ed25519.PrivateKey
++	log *sigLog
++	d   *sim.Disk // optional
++}
++
++func (s signer) Sign(sb []byte) types.Signature {
++	s.log.signs = append(s.log.signs, bytes.Clone(sb))
++	if s.d != nil {
++		s.log.opCount = append(s.log.opCount, len(s.d.Log()))
++	}
++	return types.Sign(s.k, sb)
++}
++
++// noEquivocation fails if two different sign bytes were signed for one (H, R, step).
++func noEquivocation(tb tbi, where string, sl *sigLog) {
++	tb.Helper()
++	type k struct {
++		h    types.Height
++		r    types.Round
++		step uint8
++	}
++	seen := map[k][]byte{}
++	for _, sb := range sl.signs {
++		body, err := types.DecodeSignBytes(sb)
++		if err != nil {
++			tb.Fatalf("%s: signed bytes that do not decode: %v", where, err)
++		}
++		var kk k
++		if body.Proposal != nil {
++			kk = k{body.Proposal.Height, body.Proposal.Round, uint8(types.KindProposal)}
++		} else {
++			kk = k{body.Vote.Height, body.Vote.Round, uint8(body.Vote.Kind)}
++		}
++		if prev, ok := seen[kk]; ok && !bytes.Equal(prev, sb) {
++			tb.Errorf("%s: EQUIVOCATION: two different sign bytes for (H %d, R %d, step %d)", where, kk.h, kk.r, kk.step)
++		}
++		seen[kk] = sb
++	}
++}
++
++// ---- the test-double core ------------------------------------------------------
++
++// script is the test-double core of T-15: it returns the scripted actions.
++type script struct {
++	next   []consensus.Action
++	inputs []consensus.Input
++}
++
++func (s *script) Handle(in consensus.Input) []consensus.Action {
++	s.inputs = append(s.inputs, in)
++	a := s.next
++	s.next = nil
++	return a
++}
++func (s *script) KnownVotes() []types.SignedVote { return nil }
++
++func stepOf(k types.Kind) consensus.Step { return consensus.Step(k) }
++
++// sendVote is a scripted own vote of validator 1 with the snapshot after it.
++func sendVote(kind types.Kind, h types.Height, r types.Round, val types.Value) consensus.SendVote {
++	return consensus.SendVote{
++		Vote: types.Vote{Kind: kind, Height: h, Round: r, Value: val, Validator: 1},
++		Snap: consensus.Snapshot{H: h, R: r, Step: stepOf(kind), LockedRound: types.NoRound, ValidRound: types.NoRound},
++	}
++}
++
++func tagVal(tag byte) types.Value { return types.ValueOf(types.Hash{tag}) }
++
++// ---- the rig -------------------------------------------------------------------
++
++// spyWAL records each Persist and calls hooks.
++type spyWAL struct {
++	*wal.FileWAL
++	persisted     []wal.Intent
++	afterPersist  func(n int, err error)
++	beforeSegment func()
++}
++
++func (s *spyWAL) Persist(i wal.Intent) error {
++	err := s.FileWAL.Persist(i)
++	s.persisted = append(s.persisted, i)
++	if s.afterPersist != nil {
++		s.afterPersist(len(s.persisted), err)
++	}
++	return err
++}
++
++func (s *spyWAL) Segments() ([]types.Height, error) {
++	if s.beforeSegment != nil {
++		s.beforeSegment()
++	}
++	return s.FileWAL.Segments()
++}
++
++type opts struct {
++	self   int
++	double bool // a test-double core
++	sig    *sigLog
++	app    node.App
++	extra  slog.Handler // a second log handler (for example the JSON handler of the runtime); nil: none
++}
++
++// tee gives each record to two handlers.
++type tee struct{ a, b slog.Handler }
++
++func (t tee) Enabled(ctx context.Context, l slog.Level) bool {
++	return t.a.Enabled(ctx, l) || t.b.Enabled(ctx, l)
++}
++func (t tee) Handle(ctx context.Context, r slog.Record) error {
++	if err := t.a.Handle(ctx, r.Clone()); err != nil {
++		return err
++	}
++	return t.b.Handle(ctx, r)
++}
++func (t tee) WithAttrs(as []slog.Attr) slog.Handler { return tee{t.a.WithAttrs(as), t.b.WithAttrs(as)} }
++func (t tee) WithGroup(g string) slog.Handler       { return tee{t.a.WithGroup(g), t.b.WithGroup(g)} }
++
++type rig struct {
++	t        tbi
++	self     int
++	d        wal.Disk
++	sd       *sim.Disk // the same disk, if it is a sim disk
++	n        *node.Node
++	net      *netRec
++	tm       *timerRec
++	log      *logRec
++	sig      *sigLog
++	w        *spyWAL
++	bs       *wal.FileBlocks
++	script   *script
++	restored *consensus.Snapshot // the snapshot that restart step 5 gave to the core factory
++	core     node.Core
++}
++
++// newRig makes new node, WAL, block store and guard objects on disk d (a
++// restart makes a new rig on the same disk).
++func newRig(t tbi, d wal.Disk, o opts) *rig {
++	t.Helper()
++	r := &rig{t: t, self: o.self, d: d, net: &netRec{}, tm: &timerRec{}, log: &logRec{}, sig: o.sig}
++	if r.sig == nil {
++		r.sig = &sigLog{}
++	}
++	r.sd, _ = d.(*sim.Disk)
++	r.w = &spyWAL{FileWAL: wal.NewFileWAL(d)}
++	r.bs = wal.NewFileBlocks(d, genesis(t))
++	var a node.App = app.Stub{}
++	if o.app != nil {
++		a = o.app
++	}
++	vs := validators()
++	var lh slog.Handler = r.log
++	if o.extra != nil {
++		lh = tee{r.log, o.extra}
++	}
++	r.n = node.New(
++		node.Config{ChainID: chainID, Self: types.ValidatorIndex(o.self), BufferRounds: 4, Validators: vs,
++			Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
++		node.Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: r.w, Store: r.bs, App: a,
++			Signer: signer{k: key(o.self), log: r.sig, d: r.sd}, Log: slog.New(lh)})
++	if o.double {
++		r.script = &script{}
++		node.SetCore(r.n, r.script)
++	}
++	node.WrapCore(r.n, func(restored *consensus.Snapshot, inner func(*consensus.Snapshot) (node.Core, []consensus.Action)) (node.Core, []consensus.Action) {
++		if restored != nil {
++			c := *restored
++			r.restored = &c
++		}
++		if r.script != nil {
++			return r.script, nil
++		}
++		c, acts := inner(restored)
++		r.core = c
++		return c, acts
++	})
++	return r
++}
++
++func (r *rig) start() {
++	r.t.Helper()
++	if err := r.n.Start(); err != nil {
++		r.t.Fatalf("Start: %v", err)
++	}
++}
++
++// fire gives the double core its next actions and triggers one Handle.
++func (r *rig) fire(acts ...consensus.Action) error {
++	r.script.next = acts
++	return r.n.OnTimer(node.ConsensusTimeout{In: consensus.TimeoutIn{H: 1, R: 0, Step: consensus.StepPropose}})
++}
++
++func (r *rig) send(frame []byte) error { return r.n.OnMessage(node.Unknown, 1, frame) }
++
++func (r *rig) mustSend(frame []byte) {
++	r.t.Helper()
++	if err := r.send(frame); err != nil {
++		r.t.Fatalf("OnMessage: %v", err)
++	}
++}
++
++func (r *rig) timeout(h types.Height, round types.Round, step consensus.Step) {
++	r.t.Helper()
++	if err := r.n.OnTimer(node.ConsensusTimeout{In: consensus.TimeoutIn{H: h, R: round, Step: step}}); err != nil {
++		r.t.Fatalf("OnTimer: %v", err)
++	}
++}
++
++func (r *rig) tick() [][]byte {
++	r.t.Helper()
++	before := len(r.net.frames)
++	if err := r.n.OnTimer(node.RetransmitTick{}); err != nil {
++		r.t.Fatal(err)
++	}
++	return slices.Clone(r.net.frames[before:])
++}
++
++// ---- disks -----------------------------------------------------------------------
++
++func syncDirs(d wal.Disk) {
++	for _, dir := range []string{"wal", "blocks"} {
++		h, err := d.OpenDir(dir)
++		if err != nil {
++			panic(err)
++		}
++		if err := h.Sync(); err != nil {
++			panic(err)
++		}
++		if err := h.Close(); err != nil {
++			panic(err)
++		}
++	}
++}
++
++// initDisk makes wal/ and blocks/ on a sim disk and makes them durable.
++func initDisk(d *sim.Disk) {
++	for _, dir := range []string{"wal", "blocks"} {
++		if err := d.Mkdir(dir); err != nil {
++			panic(err)
++		}
++	}
++	syncDirs(d)
++}
++
++func newDisk() *sim.Disk {
++	d := sim.NewDisk(11)
++	initDisk(d)
++	return d
++}
++
++func readAll(tb tbi, d wal.Disk, dir, name string) []byte {
++	tb.Helper()
++	b, err := d.ReadFile(dir, name)
++	if err != nil {
++		tb.Fatalf("ReadFile %s/%s: %v", dir, name, err)
++	}
++	return b
++}
++
++// tornsOf lists the pinned torn forms for the unsynced files of a disk: zero,
++// garbage and prefix k for k in {0, 1, length - 1}.
++func tornsOf(d *sim.Disk) []sim.Torn {
++	var torns []sim.Torn
++	seen := map[sim.Torn]bool{}
++	add := func(t sim.Torn) {
++		if !seen[t] {
++			seen[t] = true
++			torns = append(torns, t)
++		}
++	}
++	for _, dir := range []string{"wal", "blocks"} {
++		names, _ := d.ReadDir(dir)
++		for _, name := range names {
++			u := d.UnsyncedLen(dir, name)
++			if u == 0 {
++				continue
++			}
++			add(sim.Torn{Form: sim.TornZero})
++			add(sim.Torn{Form: sim.TornGarbage})
++			for _, k := range []int{0, 1, u - 1} {
++				if k >= 0 && k < u {
++					add(sim.Torn{Form: sim.TornPrefix, K: k})
++				}
++			}
++		}
++	}
++	return torns
++}
++
++// ---- chains and frames --------------------------------------------------------------
++
++type chainFx struct {
++	blocks  []types.Block
++	commits []types.Commit
++}
++
++// commitOf signs the precommits of validators 0, 1 and 2 for block b of round 0.
++func commitOf(tb tbi, b types.Block) types.Commit {
++	tb.Helper()
++	c := types.Commit{Height: b.Header.Height, Round: 0, BlockHash: b.Hash()}
++	for i := 0; i < 3; i++ {
++		sv, err := types.SignVote(key(i), chainID, types.Vote{Kind: types.KindPrecommit, Height: b.Header.Height, Round: 0,
++			Value: types.ValueOf(b.Hash()), Validator: types.ValidatorIndex(i)})
++		if err != nil {
++			tb.Fatal(err)
++		}
++		c.Sigs = append(c.Sigs, types.CommitSig{Validator: types.ValidatorIndex(i), Sig: sv.Sig})
++	}
++	return c
++}
++
++// blockOn makes a valid block of height h on prev (with the stub application).
++func blockOn(tb tbi, h types.Height, prev types.Hash, last types.Commit, txs ...string) types.Block {
++	tb.Helper()
++	var tx [][]byte
++	for _, s := range txs {
++		tx = append(tx, []byte(s))
++	}
++	b := types.Block{Header: types.Header{ChainID: chainID, Height: h, PrevHash: prev, TxsHash: types.TxsHash(tx),
++		StateHash: app.Stub{}.StateHash()}, Txs: tx}
++	if h > 1 {
++		b.LastCommit = last
++		var err error
++		if b.Header.LastCommitHash, err = last.Hash(); err != nil {
++			tb.Fatal(err)
++		}
++	}
++	return b
++}
++
++// buildChain makes blocks 1..n with their commits.
++func buildChain(tb tbi, n int) chainFx {
++	tb.Helper()
++	var fx chainFx
++	prev, last := genesis(tb), types.Commit{}
++	for h := types.Height(1); h <= types.Height(n); h++ {
++		b := blockOn(tb, h, prev, last)
++		c := commitOf(tb, b)
++		fx.blocks, fx.commits = append(fx.blocks, b), append(fx.commits, c)
++		prev, last = b.Hash(), c
++	}
++	return fx
++}
++
++// putChain writes blocks 1..n to the block files of d through the file store.
++func putChain(tb tbi, d wal.Disk, fx chainFx, n int) {
++	tb.Helper()
++	bs := wal.NewFileBlocks(d, genesis(tb))
++	for i := 0; i < n; i++ {
++		if err := bs.Append(fx.blocks[i], fx.commits[i]); err != nil {
++			tb.Fatal(err)
++		}
++	}
++}
++
++func frameOf(tb tbi, typ types.FrameType, m interface{ Encode() ([]byte, error) }) []byte {
++	tb.Helper()
++	body, err := m.Encode()
++	if err != nil {
++		tb.Fatal(err)
++	}
++	f, err := types.EncodeFrame(typ, body)
++	if err != nil {
++		tb.Fatal(err)
++	}
++	return f
++}
++
++// propFrame is a proposal frame of validator from for block b (round, valid round).
++func propFrame(tb tbi, from int, round, validRound types.Round, b types.Block) []byte {
++	tb.Helper()
++	sp, err := types.SignProposal(key(from), chainID, types.Proposal{Height: b.Header.Height, Round: round, ValidRound: validRound,
++		Value: b.Hash(), Validator: types.ValidatorIndex(from)})
++	if err != nil {
++		tb.Fatal(err)
++	}
++	return frameOf(tb, types.FrameProposal, types.ProposalMsg{ChainID: chainID, Proposal: sp, Block: b})
++}
++
++func voteFrame(tb tbi, from int, kind types.Kind, h types.Height, round types.Round, val types.Value) []byte {
++	tb.Helper()
++	sv, err := types.SignVote(key(from), chainID, types.Vote{Kind: kind, Height: h, Round: round, Value: val, Validator: types.ValidatorIndex(from)})
++	if err != nil {
++		tb.Fatal(err)
++	}
++	return frameOf(tb, types.FrameVote, types.VoteMsg{ChainID: chainID, Vote: sv})
++}
++
++// others lists two validators that are not self.
++func others(self int) []int {
++	var o []int
++	for i := 0; i < 4 && len(o) < 3; i++ {
++		if i != self {
++			o = append(o, i)
++		}
++	}
++	return o
++}
++
++// ownProposals decodes the proposal frames of the node (as sent).
++func proposalsIn(tb tbi, frames [][]byte) []types.ProposalMsg {
++	tb.Helper()
++	var out []types.ProposalMsg
++	for _, f := range frames {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil || typ != types.FrameProposal {
++			continue
++		}
++		m, err := types.DecodeProposal(body)
++		if err != nil {
++			tb.Fatal(err)
++		}
++		out = append(out, m)
++	}
++	return out
++}
++
++func votesIn(tb tbi, frames [][]byte) []types.VoteMsg {
++	tb.Helper()
++	var out []types.VoteMsg
++	for _, f := range frames {
++		typ, body, err := types.DecodeFrame(f)
++		if err != nil || typ != types.FrameVote {
++			continue
++		}
++		m, err := types.DecodeVote(body)
++		if err != nil {
++			tb.Fatal(err)
++		}
++		out = append(out, m)
++	}
++	return out
++}
++
++// quorumFor delivers the prevotes and the precommits of two other validators
++// for value v at (h, round); with the own votes they are 2f+1.
++func (r *rig) quorumFor(self int, h types.Height, round types.Round, v types.Value) {
++	r.t.Helper()
++	for _, from := range others(self)[:2] {
++		r.mustSend(voteFrame(r.t, from, types.KindPrevote, h, round, v))
++	}
++	for _, from := range others(self)[:2] {
++		r.mustSend(voteFrame(r.t, from, types.KindPrecommit, h, round, v))
++	}
++}
++
++// decideWith delivers the proposal of block b (round 0, from its proposer if
++// that is not self) and the votes of two other validators, so that the node
++// decides b. self is the index of the node.
++func (r *rig) decideWith(self int, b types.Block) {
++	r.t.Helper()
++	h := b.Header.Height
++	if p := int(consensus.Proposer(validators(), h, 0)); p != self {
++		r.mustSend(propFrame(r.t, p, 0, types.NoRound, b))
++	}
++	r.quorumFor(self, h, 0, types.ValueOf(b.Hash()))
++}
++
++// ownBlock returns the block of the last own proposal frame of height h.
++func (r *rig) ownBlock(h types.Height) (types.Block, bool) {
++	for _, m := range slices.Backward(proposalsIn(r.t, r.net.frames)) {
++		if m.Proposal.Proposal.Height == h && m.Proposal.Proposal.Validator == types.ValidatorIndex(r.self) {
++			return m.Block, true
++		}
++	}
++	return types.Block{}, false
++}
+diff --git a/internal/node/ws_log_test.go b/internal/node/ws_log_test.go
+new file mode 100644
+index 0000000..bae8067
+--- /dev/null
++++ b/internal/node/ws_log_test.go
+@@ -0,0 +1,72 @@
++package node_test
++
++import (
++	"bytes"
++	"encoding/base64"
++	"encoding/hex"
++	"errors"
++	"log/slog"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// TestWS_AC15b_NodeLogsHaveNoKeyMaterial (R-09, T-17): the node-level logs of a
++// start, a restart with intents, a guard refusal, a fail-stop and a start
++// refusal, written by the JSON handler, hold no key seed and no private key in
++// hex or base64 form. The runtime-level part is in internal/runtime.
++func TestWS_AC15b_NodeLogsHaveNoKeyMaterial(t *testing.T) {
++	var buf bytes.Buffer
++	jh := slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})
++
++	d := newDisk()
++	r := newRig(t, d, opts{self: 1, double: true, extra: jh})
++	r.start() // start
++	accepted(t, r, "prevote x", sendVote(types.KindPrevote, 1, 0, tagVal(1)))
++	refused(t, r, d, "prevote y", sendVote(types.KindPrevote, 1, 0, tagVal(2))) // guard refusal (Error line)
++
++	// A restart with one loaded intent.
++	d.ProcessCrash()
++	r2 := newRig(t, d, opts{self: 1, double: true, extra: jh})
++	r2.start()
++
++	// A fail-stop: a fault on the write of the next intent.
++	d.Inject(sim.Fault{Op: sim.OpWrite, Path: "wal/1.wal.tmp", Mode: sim.NoEffect})
++	if err := r2.fire(sendVote(types.KindPrecommit, 1, 0, tagVal(1))); !errors.Is(err, node.ErrStopped) {
++		t.Fatalf("fail-stop: %v, want ErrStopped", err)
++	}
++
++	// A start refusal: a segment above B+1.
++	d2 := newDisk()
++	persist(t, d2, intentOf(t, types.KindPrevote, 2, 0, tagVal(1)))
++	refusesStart(t, d2, true)
++	r3 := newRig(t, d2, opts{self: 1, extra: jh})
++	if err := r3.n.Start(); !errors.Is(err, node.ErrStopped) {
++		t.Fatalf("start refusal: %v", err)
++	}
++
++	text := buf.String()
++	for _, ev := range []string{"restart_done", "intent_refused", "node_stopped", "start_refused"} {
++		if !strings.Contains(text, `"event":"`+ev+`"`) {
++			t.Errorf("the log has no %s line; the scan would miss it:\n%s", ev, text)
++		}
++	}
++	k := key(1)
++	for what, secret := range map[string][]byte{"seed": k.Seed(), "private key": k} {
++		for form, needle := range map[string]string{
++			"hex":           hex.EncodeToString(secret),
++			"base64":        base64.StdEncoding.EncodeToString(secret),
++			"base64-raw":    base64.RawStdEncoding.EncodeToString(secret),
++			"base64-url":    base64.URLEncoding.EncodeToString(secret),
++			"base64-rawurl": base64.RawURLEncoding.EncodeToString(secret),
++			"raw bytes":     string(secret),
++		} {
++			if strings.Contains(text, needle) {
++				t.Errorf("the log contains the %s in %s form", what, form)
++			}
++		}
++	}
++}
+diff --git a/internal/node/ws_os_test.go b/internal/node/ws_os_test.go
+new file mode 100644
+index 0000000..fe228a2
+--- /dev/null
++++ b/internal/node/ws_os_test.go
+@@ -0,0 +1,139 @@
++package node_test
++
++// AC-22 of task wal-signguard: restart of the node on the OS adapter with real
++// files in t.TempDir(). Oracle: C2 §Restart, C5.
++
++import (
++	"errors"
++	"os"
++	"path/filepath"
++	"reflect"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++func osDisk(t *testing.T) (string, *wal.OSDisk) {
++	t.Helper()
++	dir := filepath.Join(t.TempDir(), "data")
++	d, err := wal.NewOSDisk(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return dir, d
++}
++
++func dirFiles(t *testing.T, dir string) map[string][]byte {
++	t.Helper()
++	out := map[string][]byte{}
++	for _, sub := range []string{"wal", "blocks"} {
++		es, err := os.ReadDir(filepath.Join(dir, sub))
++		if err != nil {
++			t.Fatal(err)
++		}
++		for _, e := range es {
++			b, err := os.ReadFile(filepath.Join(dir, sub, e.Name()))
++			if err != nil {
++				t.Fatal(err)
++			}
++			out[sub+"/"+e.Name()] = b
++		}
++	}
++	return out
++}
++
++func flipFileBit(t *testing.T, path string, off int) {
++	t.Helper()
++	b, err := os.ReadFile(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	b[off] ^= 1
++	if err := os.WriteFile(path, b, 0o600); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestWS_AC22_a_LeftoverTempsAreRemoved(t *testing.T) {
++	dir, d := osDisk(t)
++	for _, p := range []string{"wal/4.wal.tmp", "blocks/9.blk.tmp"} {
++		if err := os.WriteFile(filepath.Join(dir, p), []byte("partial"), 0o600); err != nil {
++			t.Fatal(err)
++		}
++	}
++	r := newReal(t, d, 1, nil)
++	r.start()
++	for name := range dirFiles(t, dir) {
++		if strings.HasSuffix(name, ".tmp") {
++			t.Errorf("%s is still there", name)
++		}
++	}
++}
++
++func TestWS_AC22_b_NoSegmentAboveTheLastBlock(t *testing.T) {
++	_, d := osDisk(t)
++	putChain(t, d, buildChain(t, 2), 2)
++	r := newReal(t, d, 1, nil) // node 1 is not the proposer of height 3
++	r.start()
++	if r.n.Height() != 2 || r.restored != nil {
++		t.Fatalf("height %d, restored %v", r.n.Height(), r.restored)
++	}
++	want := node.ConsensusTimeout{In: consensus.TimeoutIn{H: 3, R: 0, Step: consensus.StepPropose}}
++	found := false
++	for _, ev := range r.tm.evs {
++		found = found || reflect.DeepEqual(ev, node.TimerEvent(want))
++	}
++	if !found {
++		t.Errorf("no propose timer of height 3: %+v", r.tm.evs)
++	}
++}
++
++func TestWS_AC22_c_GapInTheBlockFiles(t *testing.T) {
++	dir, d := osDisk(t)
++	putChain(t, d, buildChain(t, 3), 3)
++	if err := os.Remove(filepath.Join(dir, "blocks", "2.blk")); err != nil {
++		t.Fatal(err)
++	}
++	before := dirFiles(t, dir)
++	r := newReal(t, d, 1, nil)
++	if err := r.n.Start(); !errors.Is(err, node.ErrStopped) || len(r.log.errors()) != 1 {
++		t.Fatalf("Start: %v, error lines %d", err, len(r.log.errors()))
++	}
++	if !reflect.DeepEqual(before, dirFiles(t, dir)) {
++		t.Error("a file changed")
++	}
++}
++
++func TestWS_AC22_d_DamagedFiles(t *testing.T) {
++	t.Run("segment B+1", func(t *testing.T) {
++		dir, d := osDisk(t)
++		putChain(t, d, buildChain(t, 1), 1)
++		persist(t, d, intentOf(t, types.KindPrevote, 2, 0, tagVal(1)))
++		flipFileBit(t, filepath.Join(dir, "wal", "2.wal"), 20)
++		before := dirFiles(t, dir)
++		r := newReal(t, d, 1, nil)
++		if err := r.n.Start(); !errors.Is(err, node.ErrStopped) || len(r.log.errors()) != 1 {
++			t.Fatalf("Start: %v, error lines %d", err, len(r.log.errors()))
++		}
++		if !reflect.DeepEqual(before, dirFiles(t, dir)) {
++			t.Error("a file changed")
++		}
++	})
++	t.Run("block file", func(t *testing.T) {
++		dir, d := osDisk(t)
++		putChain(t, d, buildChain(t, 2), 2)
++		flipFileBit(t, filepath.Join(dir, "blocks", "1.blk"), 30)
++		before := dirFiles(t, dir)
++		r := newReal(t, d, 1, nil)
++		if err := r.n.Start(); !errors.Is(err, node.ErrStopped) || len(r.log.errors()) != 1 {
++			t.Fatalf("Start: %v, error lines %d", err, len(r.log.errors()))
++		}
++		if !reflect.DeepEqual(before, dirFiles(t, dir)) {
++			t.Error("a file changed")
++		}
++	})
++}
+diff --git a/internal/node/ws_restart_test.go b/internal/node/ws_restart_test.go
+new file mode 100644
+index 0000000..800ea06
+--- /dev/null
++++ b/internal/node/ws_restart_test.go
+@@ -0,0 +1,681 @@
++package node_test
++
++// AC-06, AC-07 and AC-08 of task wal-signguard: the restart steps 1-6 of C2 with
++// the real core and the file stores on the sim disk. Oracles: C2 §Restart, the
++// C2 WAL port text, the C5 crash table, T-08, T-16 and Algorithm 1 (lock rule).
++
++import (
++	"bytes"
++	"errors"
++	"fmt"
++	"reflect"
++	"slices"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++func newReal(t tbi, d wal.Disk, self int, sg *sigLog) *rig {
++	t.Helper()
++	return newRig(t, d, opts{self: self, sig: sg})
++}
++
++// driveRound1 takes node 1 at height 1 to round 1: it prevotes nil and
++// precommits nil in round 0, then proposes in round 1 and prevotes its own
++// proposal. The segment then holds 4 intents.
++func driveRound1(t *testing.T, r *rig) {
++	t.Helper()
++	nilV := types.Value{}
++	r.timeout(1, 0, consensus.StepPropose)
++	r.mustSend(voteFrame(t, 0, types.KindPrevote, 1, 0, nilV))
++	r.mustSend(voteFrame(t, 2, types.KindPrevote, 1, 0, nilV))
++	r.timeout(1, 0, consensus.StepPrevote)
++	r.mustSend(voteFrame(t, 0, types.KindPrecommit, 1, 0, nilV))
++	r.mustSend(voteFrame(t, 2, types.KindPrecommit, 1, 0, nilV))
++	r.timeout(1, 0, consensus.StepPrecommit)
++	if got := len(r.w.persisted); got != 4 {
++		t.Fatalf("%d intents after the drive, want 4", got)
++	}
++}
++
++func signBytesOf(is []wal.Intent) [][]byte {
++	var out [][]byte
++	for _, i := range is {
++		out = append(out, i.SignBytes)
++	}
++	return out
++}
++
++func coreHeight(t *testing.T, r *rig) types.Height {
++	t.Helper()
++	h, ok := r.core.(interface{ Height() types.Height })
++	if !ok {
++		t.Fatal("the core has no Height")
++	}
++	return h.Height()
++}
++
++// noWalWrites fails if the disk operations from mark on write into wal/.
++func noWalWrites(t *testing.T, d *sim.Disk, mark int, what string) {
++	t.Helper()
++	for _, rec := range d.Log()[mark:] {
++		switch rec.Op {
++		case sim.OpCreateExcl, sim.OpOpenWrite, sim.OpWrite, sim.OpRename, sim.OpRemove:
++			if strings.HasPrefix(rec.Path, "wal/") {
++				t.Errorf("%s: write operation %+v into wal/", what, rec)
++			}
++		}
++	}
++}
++
++func tmpLeft(t *testing.T, d wal.Disk) []string {
++	t.Helper()
++	var out []string
++	for _, dir := range []string{"wal", "blocks"} {
++		names, err := d.ReadDir(dir)
++		if err != nil {
++			t.Fatal(err)
++		}
++		for _, n := range names {
++			if strings.HasSuffix(n, ".tmp") {
++				out = append(out, dir+"/"+n)
++			}
++		}
++	}
++	return out
++}
++
++// crashed makes the first run of AC-06 (d): intents of rounds 0 and 1, all durable.
++func crashed(t *testing.T) (d *sim.Disk, first *rig) {
++	t.Helper()
++	d = newDisk()
++	first = newReal(t, d, 1, nil)
++	first.start()
++	driveRound1(t, first)
++	return d, first
++}
++
++// checkRestored is the oracle of AC-06 (d) and (e): the restored core has the
++// Snap of the last intent, each loaded intent is signed again with the same
++// signature in segment order and without a WAL write, and the first
++// retransmission tick sends the own proposal byte-equal to its first broadcast
++// and the own re-signed votes.
++func checkRestored(t *testing.T, d *sim.Disk, first, r *rig, mark int) {
++	t.Helper()
++	last := first.w.persisted[len(first.w.persisted)-1].Snap
++	if r.restored == nil || !reflect.DeepEqual(*r.restored, last) {
++		t.Fatalf("restored %+v, want the Snap of the last intent %+v", r.restored, last)
++	}
++	if h := coreHeight(t, r); h != 1 {
++		t.Errorf("restored core height %d", h)
++	}
++	if !slices.EqualFunc(r.sig.signs, signBytesOf(first.w.persisted), bytes.Equal) {
++		t.Errorf("re-signed %d intents, not the %d loaded ones in segment order", len(r.sig.signs), len(first.w.persisted))
++	}
++	noWalWrites(t, d, mark, "restart")
++	got := r.tick()
++	props := proposalsIn(t, got)
++	firstProps := proposalsIn(t, first.net.frames)
++	if len(props) != 1 || len(firstProps) != 1 {
++		t.Fatalf("tick proposals %d, first broadcast proposals %d, want 1 each", len(props), len(firstProps))
++	}
++	var gotProp, firstProp []byte
++	for _, f := range got {
++		if typ, _, _ := types.DecodeFrame(f); typ == types.FrameProposal {
++			gotProp = f
++		}
++	}
++	for _, f := range first.net.frames {
++		if typ, _, _ := types.DecodeFrame(f); typ == types.FrameProposal {
++			firstProp = f
++		}
++	}
++	if !bytes.Equal(gotProp, firstProp) {
++		t.Error("the retransmitted proposal is not byte-equal to its first broadcast")
++	}
++	for _, f := range first.net.frames {
++		if typ, _, _ := types.DecodeFrame(f); typ == types.FrameVote && !slices.ContainsFunc(got, func(g []byte) bool { return bytes.Equal(g, f) }) {
++			t.Error("an own vote of the first run is not in the first tick")
++		}
++	}
++}
++
++func TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder(t *testing.T) {
++	d, first := crashed(t)
++	d.ProcessCrash()
++	mark := len(d.Log())
++	r := newReal(t, d, 1, nil)
++	r.start()
++	if n := intsOf(r); n != 4 {
++		t.Errorf("restart event: %d intents, want 4", n)
++	}
++	checkRestored(t, d, first, r, mark)
++}
++
++func TestWS_AC06_e_SecondCrashAndRestart(t *testing.T) {
++	d, first := crashed(t)
++	d.ProcessCrash()
++	r2 := newReal(t, d, 1, nil)
++	r2.start()
++	for i, crash := range []func(){d.ProcessCrash, func() { d.PowerLoss(sim.PowerLossPlan{}) }} {
++		crash()
++		mark := len(d.Log())
++		r := newReal(t, d, 1, nil)
++		r.start()
++		t.Run(fmt.Sprintf("restart %d", i+3), func(t *testing.T) { checkRestored(t, d, first, r, mark) })
++	}
++}
++
++func TestWS_AC06_f_RestoredNodeDecidesTwoHeights(t *testing.T) {
++	d, first := crashed(t)
++	d.ProcessCrash()
++	r := newReal(t, d, 1, nil)
++	r.start()
++	b1, ok := first.ownBlock(1)
++	if !ok {
++		t.Fatal("no own proposal of height 1")
++	}
++	v1 := types.ValueOf(b1.Hash())
++	for _, from := range []int{0, 2} {
++		r.mustSend(voteFrame(t, from, types.KindPrevote, 1, 1, v1))
++	}
++	for _, from := range []int{0, 2} {
++		r.mustSend(voteFrame(t, from, types.KindPrecommit, 1, 1, v1))
++	}
++	if r.n.Height() != 1 {
++		t.Fatalf("height %d, want 1", r.n.Height())
++	}
++	b2, ok := r.ownBlock(2)
++	if !ok {
++		t.Fatal("no own proposal of height 2")
++	}
++	r.decideWith(1, b2)
++	if r.n.Height() != 2 {
++		t.Fatalf("height %d, want 2", r.n.Height())
++	}
++	bs := wal.NewFileBlocks(d, genesis(t))
++	if h, err := bs.Height(); err != nil || h != 2 {
++		t.Fatalf("block files: height %d, error %v", h, err)
++	}
++	if got, _, err := bs.Load(1); err != nil || got.Hash() != b1.Hash() {
++		t.Errorf("block 1 is not the proposal of round 1: %v", err)
++	}
++	noEquivocation(t, "f", r.sig)
++}
++
++// chainDisk is a disk with blocks 1..n.
++func chainDisk(t *testing.T, n int) (*sim.Disk, chainFx) {
++	t.Helper()
++	d := newDisk()
++	fx := buildChain(t, n)
++	putChain(t, d, fx, n)
++	return d, fx
++}
++
++// decidesNext starts node 1 on d (B = 1) and checks that it proposes at height 2 and decides it.
++func decidesNext(t *testing.T, r *rig) {
++	t.Helper()
++	b2, ok := r.ownBlock(2)
++	if !ok {
++		t.Fatal("no own proposal of height 2")
++	}
++	r.decideWith(1, b2)
++	if r.n.Height() != 2 {
++		t.Fatalf("height %d, want 2", r.n.Height())
++	}
++}
++
++// intentOf is a vote intent of node 1 with a valid Snap.
++func intentOf(t testing.TB, kind types.Kind, h types.Height, round types.Round, val types.Value) wal.Intent {
++	t.Helper()
++	sb, err := types.Vote{Kind: kind, Height: h, Round: round, Value: val, Validator: 1}.SignBytes(chainID)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return wal.Intent{H: h, SignBytes: sb, Snap: consensus.Snapshot{H: h, R: round, Step: stepOf(kind), LockedRound: types.NoRound, ValidRound: types.NoRound}}
++}
++
++func persist(t testing.TB, d wal.Disk, is ...wal.Intent) {
++	t.Helper()
++	w := wal.NewFileWAL(d)
++	for _, i := range is {
++		if err := w.Persist(i); err != nil {
++			t.Fatal(err)
++		}
++	}
++}
++
++func TestWS_AC06_a_NoSegmentAboveTheLastBlock(t *testing.T) {
++	d, _ := chainDisk(t, 1)
++	r := newReal(t, d, 1, nil)
++	r.start()
++	if r.restored != nil || r.n.Height() != 1 {
++		t.Fatalf("restored %v, height %d", r.restored, r.n.Height())
++	}
++	decidesNext(t, r)
++}
++
++func TestWS_AC06_b_SegmentsAtOrBelowTheLastBlockGo(t *testing.T) {
++	d, _ := chainDisk(t, 1)
++	persist(t, d, intentOf(t, types.KindPrevote, 1, 0, tagVal(1)))
++	r := newReal(t, d, 1, nil)
++	r.start()
++	if names, _ := d.ReadDir("wal"); slices.Contains(names, "1.wal") {
++		t.Error("segment 1 is still there after the restart")
++	}
++	if r.restored != nil {
++		t.Error("restored from a segment of a decided height")
++	}
++	decidesNext(t, r)
++}
++
++func TestWS_AC06_c_DropBelowErrorIsLoggedAndTheStartContinues(t *testing.T) {
++	d, _ := chainDisk(t, 1)
++	persist(t, d, intentOf(t, types.KindPrevote, 1, 0, tagVal(1)))
++	d.Inject(sim.Fault{Op: sim.OpRemove, Path: "wal/1.wal"})
++	r := newReal(t, d, 1, nil)
++	r.start()
++	if len(r.log.event("wal_drop_below_failed")) != 1 {
++		t.Errorf("DropBelow log lines: %d, want 1", len(r.log.event("wal_drop_below_failed")))
++	}
++	if len(r.log.errors()) != 0 {
++		t.Errorf("error lines: %v", r.log.errors())
++	}
++	decidesNext(t, r)
++}
++
++func TestWS_AC06_g_LeftoverTempsOfThreeHeights(t *testing.T) {
++	d, _ := chainDisk(t, 1)
++	for _, n := range []string{"1.wal.tmp", "2.wal.tmp", "3.wal.tmp"} {
++		leftoverTemp(t, d, n, 5000)
++	}
++	for _, n := range []string{"2.blk.tmp", "3.blk.tmp"} {
++		f, err := d.CreateExcl("blocks", n)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, err := f.Write(bytes.Repeat([]byte{8}, 5000)); err != nil {
++			t.Fatal(err)
++		}
++		if err := f.Close(); err != nil {
++			t.Fatal(err)
++		}
++	}
++	r := newReal(t, d, 1, nil)
++	r.start()
++	if left := tmpLeft(t, d); len(left) != 0 {
++		t.Errorf("temps left: %v", left)
++	}
++	// The next intent is the own proposal of height 2: its segment loads.
++	if _, _, err := wal.NewFileWAL(d).Load(2); err != nil {
++		t.Errorf("segment 2 does not load: %v", err)
++	}
++}
++
++func TestWS_AC06_h_TwoSendsOfOneHandleThenCrashBetweenPersists(t *testing.T) {
++	d := newDisk()
++	fx := buildChain(t, 1)
++	r := newReal(t, d, 1, nil)
++	r.start()
++	v := types.ValueOf(fx.blocks[0].Hash())
++	r.w.afterPersist = func(n int, err error) {
++		if n == 1 {
++			d.Inject(sim.Fault{Op: sim.OpCreateExcl, Path: "wal/1.wal.tmp"}) // the second Persist fails
++		}
++	}
++	for _, from := range []int{0, 2, 3} { // 2f+1 prevotes for v, before the proposal
++		r.mustSend(voteFrame(t, from, types.KindPrevote, 1, 0, v))
++	}
++	err := r.send(propFrame(t, 0, 0, types.NoRound, fx.blocks[0])) // one Handle: prevote v, then precommit v
++	if !errors.Is(err, node.ErrStopped) || len(r.w.persisted) != 2 {
++		t.Fatalf("error %v, %d Persist calls, want ErrStopped after the second", err, len(r.w.persisted))
++	}
++	d.ProcessCrash()
++	r2 := newReal(t, d, 1, r.sig)
++	r2.start()
++	if n := intsOf(r2); n != 1 {
++		t.Errorf("restored %d intents, want 1 (the prevote)", n)
++	}
++	if r2.restored == nil || r2.restored.Step != consensus.StepPrecommit || r2.restored.LockedRound != 0 {
++		t.Errorf("restored %+v, want the Snap of the whole Handle (precommit step, locked at round 0)", r2.restored)
++	}
++	noEquivocation(t, "h", r.sig)
++}
++
++func TestWS_AC06_i_FaultsOnRestartStepOne(t *testing.T) {
++	type step struct {
++		op   sim.Op
++		path string
++	}
++	steps := []step{
++		{sim.OpReadDir, "wal"}, {sim.OpRemove, "wal/2.wal.tmp"},
++		{sim.OpReadDir, "blocks"}, {sim.OpRemove, "blocks/2.blk.tmp"},
++		{sim.OpOpenDir, "blocks"}, {sim.OpDirSync, "blocks"}, {sim.OpDirClose, "blocks"},
++		{sim.OpOpenDir, "wal"}, {sim.OpDirSync, "wal"}, {sim.OpDirClose, "wal"},
++	}
++	for _, st := range steps {
++		for _, mode := range []sim.FaultMode{sim.NoEffect, sim.EffectOccurred} {
++			t.Run(fmt.Sprintf("op %d %s mode %d", st.op, st.path, mode), func(t *testing.T) {
++				d, _ := chainDisk(t, 1)
++				persist(t, d, intentOf(t, types.KindPrevote, 2, 0, tagVal(1)))
++				leftoverTemp(t, d, "2.wal.tmp", 100)
++				f, _ := d.CreateExcl("blocks", "2.blk.tmp")
++				_ = f.Close()
++				d.Inject(sim.Fault{Op: st.op, Path: st.path, Mode: mode})
++				mark := len(d.Log())
++				r := newReal(t, d, 1, nil)
++				if err := r.n.Start(); !errors.Is(err, node.ErrStopped) {
++					t.Fatalf("Start: %v, want ErrStopped", err)
++				}
++				for _, rec := range d.Log()[mark:] {
++					if rec.Op == sim.OpReadFile {
++						t.Errorf("ReadFile %s before the syncs of restart step 1 finished", rec.Path)
++					}
++				}
++				if len(r.net.frames) != 0 || len(r.sig.signs) != 0 || len(r.log.errors()) != 1 {
++					t.Errorf("frames %d, signs %d, error lines %d", len(r.net.frames), len(r.sig.signs), len(r.log.errors()))
++				}
++			})
++		}
++	}
++}
++
++func TestWS_AC06_j_DamagedSegmentAtOrBelowTheLastBlockIsIgnored(t *testing.T) {
++	d, _ := chainDisk(t, 1)
++	persist(t, d, intentOf(t, types.KindPrevote, 1, 0, tagVal(1)))
++	if err := d.FlipBit("wal", "1.wal", 20, 3); err != nil {
++		t.Fatal(err)
++	}
++	r := newReal(t, d, 1, nil)
++	r.start()
++	decidesNext(t, r)
++}
++
++func TestWS_AC06_k_DropBelowErrorInTheCommitPath(t *testing.T) {
++	d := newDisk()
++	fx := buildChain(t, 1)
++	r := newReal(t, d, 1, nil)
++	r.start()
++	r.mustSend(propFrame(t, 0, 0, types.NoRound, fx.blocks[0]))
++	d.Inject(sim.Fault{Op: sim.OpRemove, Path: "wal/1.wal"})
++	r.quorumFor(1, 1, 0, types.ValueOf(fx.blocks[0].Hash()))
++	if r.n.Height() != 1 {
++		t.Fatalf("height %d, want 1", r.n.Height())
++	}
++	if len(r.log.event("wal_drop_below_failed")) != 1 || r.n.Err() != nil {
++		t.Errorf("DropBelow lines %d, node error %v", len(r.log.event("wal_drop_below_failed")), r.n.Err())
++	}
++	b2, ok := r.ownBlock(2)
++	if !ok {
++		t.Fatal("the node does not continue: no proposal of height 2")
++	}
++	r.decideWith(1, b2)
++	if r.n.Height() != 2 {
++		t.Errorf("height %d, want 2", r.n.Height())
++	}
++}
++
++func TestWS_AC06_l_FaultOnSegmentsStopsTheNode(t *testing.T) {
++	d, _ := chainDisk(t, 1)
++	r := newReal(t, d, 1, nil)
++	r.w.beforeSegment = func() { d.Inject(sim.Fault{Op: sim.OpReadDir, Path: "wal"}) }
++	if err := r.n.Start(); !errors.Is(err, node.ErrStopped) {
++		t.Fatalf("Start: %v, want ErrStopped", err)
++	}
++	if len(r.net.frames) != 0 || len(r.sig.signs) != 0 {
++		t.Errorf("frames %d, signs %d", len(r.net.frames), len(r.sig.signs))
++	}
++}
++
++// ---- AC-07 ------------------------------------------------------------------------
++
++// files reads all the files of wal/ and blocks/.
++func files(t *testing.T, d wal.Disk) map[string][]byte {
++	t.Helper()
++	out := map[string][]byte{}
++	for _, dir := range []string{"wal", "blocks"} {
++		names, err := d.ReadDir(dir)
++		if err != nil {
++			t.Fatal(err)
++		}
++		for _, n := range names {
++			out[dir+"/"+n] = readAll(t, d, dir, n)
++		}
++	}
++	return out
++}
++
++// refusesStart checks the result of AC-07: ErrStopped, no frame, no Sign call,
++// one Error line, and (when keep is set) the files unchanged.
++func refusesStart(t *testing.T, d wal.Disk, keep bool) *rig {
++	t.Helper()
++	var before map[string][]byte
++	if keep {
++		before = files(t, d)
++	}
++	r := newReal(t, d, 1, nil)
++	err := r.n.Start()
++	if !errors.Is(err, node.ErrStopped) {
++		t.Fatalf("Start: %v, want ErrStopped", err)
++	}
++	if len(r.net.frames) != 0 || len(r.sig.signs) != 0 {
++		t.Errorf("frames %d, signs %d", len(r.net.frames), len(r.sig.signs))
++	}
++	if errs := r.log.errors(); len(errs) != 1 || errs[0].attrs["reason"] == nil {
++		t.Errorf("error lines %+v, want one with a reason", errs)
++	}
++	if keep && !reflect.DeepEqual(before, files(t, d)) {
++		t.Error("a file changed (truncation or repair)")
++	}
++	return r
++}
++
++func TestWS_AC07_a_SegmentAboveTheNextHeight(t *testing.T) {
++	d := newDisk()
++	persist(t, d, intentOf(t, types.KindPrevote, 2, 0, tagVal(1))) // B = 0: segment 2 is above B+1
++	refusesStart(t, d, true)
++}
++
++func TestWS_AC07_b_DamagedSegmentIsNeverTruncated(t *testing.T) {
++	base := newDisk()
++	persist(t, base, intentOf(t, types.KindPrevote, 1, 0, tagVal(1)), intentOf(t, types.KindPrecommit, 1, 0, tagVal(1)))
++	good := readAll(t, base, "wal", "1.wal")
++	cases := 0
++	for off := 0; off < len(good); off++ {
++		d := base.Clone()
++		if err := d.FlipBit("wal", "1.wal", int64(off), 0); err != nil {
++			t.Fatal(err)
++		}
++		refusesStart(t, d, true)
++		d = base.Clone()
++		if err := d.Cut("wal", "1.wal", int64(off)); err != nil {
++			t.Fatal(err)
++		}
++		refusesStart(t, d, true)
++		cases += 2
++	}
++	d := base.Clone()
++	if err := d.Remove("wal", "1.wal"); err != nil {
++		t.Fatal(err)
++	}
++	put(t, d, "wal", "1.wal", append(bytes.Clone(good), 0)) // one extra byte after the trailer
++	refusesStart(t, d, true)
++	t.Logf("%d damaged variants", cases+1)
++}
++
++func put(t testing.TB, d wal.Disk, dir, name string, content []byte) {
++	t.Helper()
++	f, err := d.CreateExcl(dir, name)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := f.Write(content); err != nil {
++		t.Fatal(err)
++	}
++	if err := f.Close(); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestWS_AC07_c_DamagedBlockFileAndGap(t *testing.T) {
++	t.Run("bit flip", func(t *testing.T) {
++		d, _ := chainDisk(t, 3)
++		if err := d.FlipBit("blocks", "2.blk", 30, 1); err != nil {
++			t.Fatal(err)
++		}
++		refusesStart(t, d, true)
++	})
++	t.Run("gap", func(t *testing.T) {
++		d, _ := chainDisk(t, 3)
++		if err := d.Delete("blocks", "2.blk"); err != nil {
++			t.Fatal(err)
++		}
++		refusesStart(t, d, true)
++	})
++}
++
++func TestWS_AC07_d_SnapBreaksACoreRule(t *testing.T) {
++	blk := buildChain(t, 1).blocks[0]
++	blk5 := buildChain(t, 5).blocks[4]
++	base := intentOf(t, types.KindPrevote, 1, 0, tagVal(1))
++	with := func(f func(s *consensus.Snapshot)) wal.Intent {
++		i := base
++		f(&i.Snap)
++		return i
++	}
++	cases := map[string]wal.Intent{
++		"LockedRound without LockedBlock": with(func(s *consensus.Snapshot) { s.LockedRound = 0 }),
++		"ValidRound without ValidBlock":   with(func(s *consensus.Snapshot) { s.ValidRound = 0 }),
++		"LockedBlock of another height": with(func(s *consensus.Snapshot) {
++			s.LockedRound, s.LockedBlock, s.ValidRound, s.ValidBlock = 0, &blk5, 0, &blk5
++		}),
++		"LockedRound above R": with(func(s *consensus.Snapshot) {
++			s.LockedRound, s.LockedBlock, s.ValidRound, s.ValidBlock = 1, &blk, 1, &blk
++		}),
++		"ValidRound below LockedRound":      with(func(s *consensus.Snapshot) { s.LockedRound, s.LockedBlock = 0, &blk }),
++		"LockedBlock with LockedRound = -1": with(func(s *consensus.Snapshot) { s.LockedBlock = &blk }),
++	}
++	for name, i := range cases {
++		t.Run(name, func(t *testing.T) {
++			d := newDisk()
++			persist(t, d, i)
++			r := refusesStart(t, d, true)
++			if got := fmt.Sprint(r.log.errors()[0].attrs["reason"]); !strings.Contains(got, "snapshot") {
++				t.Errorf("reason %q does not name the snapshot", got)
++			}
++		})
++	}
++}
++
++func TestWS_AC07_e_IntentBreaksAnA07Rule(t *testing.T) {
++	blk1 := buildChain(t, 1).blocks[0]
++	blk2 := buildChain(t, 2).blocks[1]
++	propIntent := func(h types.Height, val types.Hash, b *types.Block, validator types.ValidatorIndex, chain string) wal.Intent {
++		sb, err := types.Proposal{Height: h, Round: 0, ValidRound: types.NoRound, Value: val, Validator: validator}.SignBytes(chain)
++		if err != nil {
++			t.Fatal(err)
++		}
++		return wal.Intent{H: 1, SignBytes: sb, ProposalBlock: b, Snap: consensus.Snapshot{H: 1, R: 0, Step: consensus.StepPropose, LockedRound: types.NoRound, ValidRound: types.NoRound}}
++	}
++	voteWith := func(kind types.Kind, h types.Height, validator types.ValidatorIndex, chain string, val types.Value) wal.Intent {
++		sb, err := types.Vote{Kind: kind, Height: h, Round: 0, Value: val, Validator: validator}.SignBytes(chain)
++		if err != nil {
++			t.Fatal(err)
++		}
++		i := intentOf(t, kind, 1, 0, val)
++		i.SignBytes = sb
++		return i
++	}
++	x, y := tagVal(1), tagVal(2)
++	below := intentOf(t, types.KindPrevote, 1, 1, x)
++	below.Snap.R, below.Snap.Step = 0, consensus.StepPrecommit
++	cases := []struct {
++		name    string
++		intents []wal.Intent
++	}{
++		{"sign bytes do not decode", []wal.Intent{{H: 1, SignBytes: bytes.Repeat([]byte{9}, 40), Snap: intentOf(t, types.KindPrevote, 1, 0, x).Snap}}},
++		{"proposal with hasBlock = 0", []wal.Intent{propIntent(1, blk1.Hash(), nil, 1, chainID)}},
++		{"vote with hasBlock = 1", []wal.Intent{func() wal.Intent { i := intentOf(t, types.KindPrevote, 1, 0, x); i.ProposalBlock = &blk1; return i }()}},
++		{"sign-bytes H is not B+1", []wal.Intent{voteWith(types.KindPrevote, 2, 1, chainID, x)}},
++		{"chain ID is not the genesis chain ID", []wal.Intent{voteWith(types.KindPrevote, 1, 1, "other-chain", x)}},
++		{"validator is not self", []wal.Intent{voteWith(types.KindPrevote, 1, 2, chainID, x)}},
++		{"hash(block) is not the proposal value", []wal.Intent{propIntent(1, types.Hash{9}, &blk1, 1, chainID)}},
++		{"proposal block height is not H", []wal.Intent{propIntent(1, blk2.Hash(), &blk2, 1, chainID)}},
++		{"two prevotes (1, 0) for x and y", []wal.Intent{intentOf(t, types.KindPrevote, 1, 0, x), intentOf(t, types.KindPrevote, 1, 0, y)}},
++		{"precommit then prevote at (1, 0)", []wal.Intent{intentOf(t, types.KindPrecommit, 1, 0, x), intentOf(t, types.KindPrevote, 1, 0, x)}},
++		{"Snap (R, step) below the last intent", []wal.Intent{below}},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			d := newDisk()
++			persist(t, d, c.intents...)
++			refusesStart(t, d, true)
++		})
++	}
++}
++
++func TestWS_AC07_f_NonCanonicalNames(t *testing.T) {
++	for _, c := range []struct{ dir, name string }{
++		{"wal", "05.wal"}, {"wal", "x.wal"}, {"wal", "1.wal.bak"}, {"blocks", "3.blk.bak"}, {"blocks", "01.blk"}, {"blocks", "0.blk"},
++	} {
++		t.Run(c.dir+"/"+c.name, func(t *testing.T) {
++			d := newDisk()
++			put(t, d, c.dir, c.name, []byte("not a file of the node"))
++			refusesStart(t, d, true)
++		})
++	}
++}
++
++// ---- AC-08 ------------------------------------------------------------------------
++
++func TestWS_AC08_LockSurvivesARestart(t *testing.T) {
++	for _, crash := range []string{"PC", "PL"} {
++		t.Run(crash, func(t *testing.T) {
++			const self = 2 // not the proposer of round 0 (validator 0) or of round 1 (validator 1)
++			d := newDisk()
++			fx := buildChain(t, 1)
++			v := fx.blocks[0]
++			r := newReal(t, d, self, nil)
++			r.start()
++			r.mustSend(propFrame(t, 0, 0, types.NoRound, v))
++			for _, from := range []int{0, 1} {
++				r.mustSend(voteFrame(t, from, types.KindPrevote, 1, 0, types.ValueOf(v.Hash())))
++			}
++			if got := len(r.w.persisted); got != 2 { // prevote v, precommit v
++				t.Fatalf("%d intents, want 2", got)
++			}
++			if crash == "PC" {
++				d.ProcessCrash()
++			} else {
++				d.PowerLoss(sim.PowerLossPlan{})
++			}
++			r2 := newReal(t, d, self, r.sig)
++			r2.start()
++			if s := r2.restored; s == nil || s.LockedRound != 0 || s.LockedBlock == nil || s.LockedBlock.Hash() != v.Hash() {
++				t.Fatalf("restored %+v, want the lock on v at round 0", s)
++			}
++			// Round 1: the timeout moves the node on; the proposal v' != v of round 1 has validRound -1.
++			r2.timeout(1, 0, consensus.StepPrecommit)
++			v2 := blockOn(t, 1, genesis(t), types.Commit{}, "other block")
++			if v2.Hash() == v.Hash() {
++				t.Fatal("fixture: v' = v")
++			}
++			r2.mustSend(propFrame(t, 1, 1, types.NoRound, v2))
++			var round1 []types.Vote
++			for _, m := range votesIn(t, r2.net.frames) {
++				if vt := m.Vote.Vote; vt.Kind == types.KindPrevote && vt.Round == 1 && vt.Validator == self {
++					round1 = append(round1, vt)
++				}
++			}
++			if len(round1) != 1 || round1[0].Value.Present {
++				t.Fatalf("round 1 prevotes %+v, want one prevote for nil", round1)
++			}
++			noEquivocation(t, "AC-08", r.sig)
++		})
++	}
++}

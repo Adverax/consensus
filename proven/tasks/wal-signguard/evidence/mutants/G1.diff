@@ -1,0 +1,25 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 155d42e..dacd094 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -529,15 +529,13 @@ func (n *Node) logRefusal(i wal.Intent, why string) {
+ // identical intent (rule 1) is not persisted again; it gets the same
+ // signature.
+ func (n *Node) persistAndSign(i wal.Intent) (sig types.Signature, ok bool) {
+-	fresh, ok := n.guardIntent(i)
+-	if !ok {
++	if err := n.d.WAL.Persist(i); err != nil {
++		n.fail("wal persist", err)
+ 		return types.Signature{}, false
+ 	}
+-	if fresh {
+-		if err := n.d.WAL.Persist(i); err != nil {
+-			n.fail("wal persist", err)
+-			return types.Signature{}, false
+-		}
++	_, ok = n.guardIntent(i)
++	if !ok {
++		return types.Signature{}, false
+ 	}
+ 	return n.d.Signer.Sign(i.SignBytes), true
+ }

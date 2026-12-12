@@ -1,0 +1,14 @@
+diff --git a/internal/wal/codec.go b/internal/wal/codec.go
+index ea44176..01a1a4c 100644
+--- a/internal/wal/codec.go
++++ b/internal/wal/codec.go
+@@ -349,9 +349,6 @@ func decodeSegment(data []byte) (types.Height, []Intent, consensus.Snapshot, err
+ 	}
+ 	body := data[:len(data)-trailerLen]
+ 	count := binary.BigEndian.Uint32(data[len(data)-8:])
+-	if crc(body) != binary.BigEndian.Uint32(data[len(data)-4:]) {
+-		return fail(corrupt("bad trailer CRC"))
+-	}
+ 	r := &rd{b: body}
+ 	h := readHeader(r, segMagic)
+ 	if r.err != nil {

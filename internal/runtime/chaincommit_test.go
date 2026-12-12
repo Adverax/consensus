@@ -13,16 +13,20 @@ import (
 
 	"github.com/adverax/consensus/internal/chain"
 	"github.com/adverax/consensus/internal/types"
+	"github.com/adverax/consensus/internal/wal"
 )
 
 // checkStoredChain applies the R-04 checks to each stored height of st.
-func checkStoredChain(vs types.ValidatorSet, id string, genesis types.Hash, st *chain.MemStore) (checked int, failures []string) {
-	top, _ := st.Height()
+func checkStoredChain(vs types.ValidatorSet, id string, genesis types.Hash, st *wal.FileBlocks) (checked int, failures []string) {
+	top, err := st.Height()
+	if err != nil {
+		return checked, append(failures, fmt.Sprintf("height: %v", err))
+	}
 	prev := genesis
 	for h := types.Height(1); h <= top; h++ {
-		b, c, ok := st.Load(h)
-		if !ok {
-			return checked, append(failures, fmt.Sprintf("height %d: no block", h))
+		b, c, err := st.Load(h)
+		if err != nil {
+			return checked, append(failures, fmt.Sprintf("height %d: no block: %v", h, err))
 		}
 		bad := func(what string) { failures = append(failures, fmt.Sprintf("height %d: %s", h, what)) }
 		if b.Header.Height != h {
@@ -86,7 +90,7 @@ func TestCC_AC08_ClusterStoresVerifiableChains(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, n := range c.nodes {
-		checked, fails := checkStoredChain(vs, c.g.ChainID, gen, n.rt.store)
+		checked, fails := checkStoredChain(vs, c.g.ChainID, gen, n.rt.blocks)
 		for _, f := range fails {
 			t.Errorf("node %d: %s", i, f)
 		}

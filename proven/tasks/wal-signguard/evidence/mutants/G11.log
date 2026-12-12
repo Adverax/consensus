@@ -1,0 +1,5 @@
+--- FAIL: TestWS_AC21_CommitPathAndRestartStepOneBoundaries (0.24s)
+    ws_crash_test.go:63: boundary 0, PC, plan map[], torn {Form:0 K:0}: the start failed: node: stopped: restart step 4: load segment: read wal/1.wal: file does not exist
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.473s
+FAIL

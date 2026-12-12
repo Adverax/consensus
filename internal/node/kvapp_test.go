@@ -134,7 +134,7 @@ func newKVRig(t testing.TB, self int, a App, tc *testChain, blocks int) *rrig {
 	r := &rrig{net: &fakeNet{}, tm: &fakeTimers{}, store: chain.NewMemStore(gen), log: &capLog{}}
 	r.n = New(Config{ChainID: chainID, Self: types.ValidatorIndex(self), BufferRounds: 2, Validators: vs,
 		Consensus: consensus.Config{ProposeBase: time.Second, PrevoteBase: time.Second, PrecommitBase: time.Second}},
-		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: r.store, App: a,
+		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: wal.NewMem(), Store: &wal.MemBlocks{MemStore: r.store}, App: a,
 			Signer: signer{key(self)}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	r.rec = &recCore{inner: r.n.core}
 	r.n.core = r.rec

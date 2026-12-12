@@ -1,0 +1,5 @@
+--- FAIL: TestWS_AC05_b_SyncErrorOnTheTempThenConflict (0.00s)
+    ws_guard_test.go:356: A: <nil>, want ErrStopped
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.214s
+FAIL

@@ -1,0 +1,30 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index b58277f..a195c90 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -224,9 +224,6 @@ func (n *Node) Err() error { return n.err }
+ // Height is the last committed height. A block store error stops the node
+ // (fail-stop); the result is then the last height that the store gave.
+ func (n *Node) Height() types.Height {
+-	if n.err != nil { // stopped: no store call, the last known height
+-		return n.height
+-	}
+ 	h, err := n.d.Store.Height()
+ 	if err != nil {
+ 		n.fail("block store height", err)
+diff --git a/internal/wal/atomic.go b/internal/wal/atomic.go
+index 492695b..706b7d6 100644
+--- a/internal/wal/atomic.go
++++ b/internal/wal/atomic.go
+@@ -24,8 +24,9 @@ const (
+ )
+ 
+ // writeAtomic is C5 WriteAtomic(dir, name, content), steps 1-7. Any error is
+-// returned at once. After an error of Sync, nothing syncs the same file again,
+-// and the handles stay as they are: the caller stops the node.
++// returned at once. After an error of Write or Sync, nothing syncs the same
++// file again, and the function closes the handle before it returns: the caller
++// stops the node.
+ func writeAtomic(d Disk, dir, name string, content []byte) error {
+ 	tmp := name + tmpExt
+ 	if err := d.Remove(dir, tmp); err != nil && !errors.Is(err, fs.ErrNotExist) { // step 1

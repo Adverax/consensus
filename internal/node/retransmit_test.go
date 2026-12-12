@@ -60,12 +60,12 @@ func TestRT_AC01_TickSendsOwnProposalsThenKnownVotes(t *testing.T) {
 		signedVote(t, 1, types.KindPrevote, 1, 0, types.ValueOf(b0.Hash())),
 		signedVote(t, 2, types.KindPrecommit, 1, 0, types.Value{}),
 	}
-	// The proposal of round 1 comes first in the action list: the tick must still
-	// order by round.
+	// The action order is the guard order of C5 (the sign guard refuses a lower
+	// (H, R, step) than the highest recorded one; wal-signguard C-04).
 	r.core.actions = []consensus.Action{
-		consensus.SendProposal{Proposal: p1, Block: b1, Snap: consensus.Snapshot{H: 1, R: 1}},
 		consensus.SendProposal{Proposal: p0, Block: b0, Snap: consensus.Snapshot{H: 1}},
 		consensus.SendVote{Vote: own, Snap: consensus.Snapshot{H: 1}},
+		consensus.SendProposal{Proposal: p1, Block: b1, Snap: consensus.Snapshot{H: 1, R: 1}},
 	}
 	if err := r.n.Start(); err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestRT_AC01_TickSendsOwnProposalsThenKnownVotes(t *testing.T) {
 	if len(r.net.frames) != 3 {
 		t.Fatalf("first broadcasts: %d frames, want 3", len(r.net.frames))
 	}
-	first1, first0 := r.net.frames[0], r.net.frames[1] // round 1, round 0 in action order
+	first0, first1 := r.net.frames[0], r.net.frames[2] // round 0, round 1 in action order
 	got := tick(t, r.n, r.net)
 	if len(got) != 5 {
 		t.Fatalf("tick sent %d frames, want 2 proposals and 3 votes", len(got))
@@ -329,5 +329,28 @@ func TestRT_AC04b_DuplicatesGiveNoAction(t *testing.T) {
 	a, b := r.rec.calls[len(r.rec.calls)-1], twin.rec.calls[len(twin.rec.calls)-1]
 	if !reflect.DeepEqual(a.Out, b.Out) {
 		t.Errorf("next input: actions %+v, twin %+v", a.Out, b.Out)
+	}
+}
+
+// AC-01 (R-01, C-04): the tick sends the own proposals in ascending round order
+// whatever the order in which they entered the retransmission set. The set gets
+// rounds 2, 0, 1 (and a second proposal of round 1, which replaces the first).
+// The sign guard refuses a lower (H, R, step) than the highest recorded one, so
+// the action order cannot give this input; keepOwn is the function that the
+// action path and the restart path call.
+func TestRT_AC01_b_TickSendsOwnProposalsSortedByRound(t *testing.T) {
+	r := newRig(t, nil)
+	if err := r.n.Start(); err != nil {
+		t.Fatal(err)
+	}
+	f := func(s string) []byte { return []byte(s) }
+	r.n.keepOwn(ownProposal{round: 2, frame: f("round 2")})
+	r.n.keepOwn(ownProposal{round: 0, frame: f("round 0")})
+	r.n.keepOwn(ownProposal{round: 1, frame: f("round 1 first")})
+	r.n.keepOwn(ownProposal{round: 1, frame: f("round 1 second")})
+	got := tick(t, r.n, r.net)
+	want := [][]byte{f("round 0"), f("round 1 second"), f("round 2")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("tick sent %q, want %q", got, want)
 	}
 }

@@ -1,0 +1,13 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..334f22c 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -182,7 +182,7 @@ func (n *Node) checkIntents(intents []wal.Intent, snap consensus.Snapshot, h typ
+ 		}
+ 		last = k
+ 	}
+-	if snap.R < last.r || (snap.R == last.r && uint8(snap.Step) < last.step) {
++	if snap.R != last.r || uint8(snap.Step) != last.step {
+ 		return fmt.Errorf("snapshot (R %d, step %d) is below the last intent (R %d, step %d)", snap.R, snap.Step, last.r, last.step)
+ 	}
+ 	return nil

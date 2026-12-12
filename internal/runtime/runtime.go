@@ -7,6 +7,11 @@
 // timers port (period 500 ms, node.Config.RetransmitPeriod unset), and the loop
 // delivers it like any timer event. There is no switch to turn it off.
 //
+// Storage (wal-signguard): the WAL and the blocks are files in Config.DataDir,
+// through the OS adapter of the disk port (C11). New reads no entry of them:
+// node.Start does, after restart step 1, and until it returns the status is
+// height 0 with the genesis hash (C6, A-09).
+//
 // Start barrier (RAT-10, task constraint C-02): there is no block sync, so a
 // frame sent before a peer is connected is lost until a tick sends it again.
 // The loop therefore calls node.Start only after the outbound connection to
@@ -26,7 +31,6 @@ import (
 
 	"github.com/adverax/consensus/internal/api"
 	"github.com/adverax/consensus/internal/app"
-	"github.com/adverax/consensus/internal/chain"
 	"github.com/adverax/consensus/internal/node"
 	"github.com/adverax/consensus/internal/transport"
 	"github.com/adverax/consensus/internal/types"
@@ -43,6 +47,19 @@ type Config struct {
 	// OnStart, if set, is called on the loop goroutine just before node.Start.
 	// Tests use it to observe the start barrier.
 	OnStart func()
+	// DataDir is the data directory of the node (A-02, required): the WAL and the
+	// block files are in DataDir/wal and DataDir/blocks, through the OS adapter.
+	// New creates the directories (the parent of DataDir must exist). Two nodes
+	// must not share one directory.
+	DataDir string
+
+	// wrapDisk is a test hook: it wraps the disk port, so a test can log the port
+	// calls. It is nil in the product.
+	wrapDisk func(wal.Disk) wal.Disk
+	// signHook (test only) sees each signature of the node; wrapNet (test only)
+	// wraps the network port, so a test can see each frame that the node sends.
+	signHook func(signBytes []byte, sig types.Signature)
+	wrapNet  func(node.Network) node.Network
 	// BlockInterval is the pause after each commit: the loop reads no frames
 	// for this time (they wait in the transport). The skeleton has no
 	// transactions, so without a pause a node commits thousands of empty
@@ -58,7 +75,8 @@ type Runtime struct {
 	cfg     Config
 	tr      *transport.Transport
 	node    *node.Node
-	store   *chain.MemStore
+	blocks  *wal.FileBlocks
+	gh      types.Hash // the genesis hash
 	app     *app.KV
 	timerCh chan node.TimerEvent
 	pending []pendingTimer  // timers that the node scheduled in this loop pass; only the loop uses it
@@ -97,17 +115,30 @@ func New(cfg Config) (*Runtime, error) {
 			peers = append(peers, transport.Peer{Index: types.ValidatorIndex(v.Index), Addr: v.P2PAddr})
 		}
 	}
-	r := &Runtime{cfg: cfg, store: chain.NewMemStore(gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024)}
+	osd, err := wal.NewOSDisk(cfg.DataDir) // creates the directories and makes them durable (A-02)
+	if err != nil {
+		return nil, fmt.Errorf("runtime: data directory: %w", err)
+	}
+	var disk wal.Disk = osd
+	if cfg.wrapDisk != nil {
+		disk = cfg.wrapDisk(disk)
+	}
+	// The stores read nothing here: node.Start reads them, after restart step 1 (R-04, A-09).
+	r := &Runtime{cfg: cfg, gh: gh, blocks: wal.NewFileBlocks(disk, gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024)}
 	if r.tr, err = transport.New(transport.Config{
 		Self: cfg.Self, ChainID: g.ChainID, GenesisHash: gh, Peers: peers, Listener: cfg.Listener, Log: cfg.Log,
 	}); err != nil {
 		return nil, err
 	}
+	var nw node.Network = r.tr
+	if cfg.wrapNet != nil {
+		nw = cfg.wrapNet(nw)
+	}
 	r.node = node.New(
 		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: node.BufferRounds},
-		node.Deps{Net: r.tr, Timers: timers{r}, Clock: wallClock{}, WAL: wal.NewMem(), Store: r.store, App: r.app,
-			Signer: signer{cfg.Key}, Log: cfg.Log})
-	r.publish()
+		node.Deps{Net: nw, Timers: timers{r}, Clock: wallClock{}, WAL: wal.NewFileWAL(disk), Store: r.blocks, App: r.app,
+			Signer: signer{key: cfg.Key, hook: cfg.signHook}, Log: cfg.Log})
+	_ = r.publish() // before the start: no store call, no error
 	return r, nil
 }
 
@@ -127,8 +158,10 @@ func (r *Runtime) Run(ctx context.Context) error {
 	var resumeAt time.Time // end of the active pause
 	for {
 		var err error
+		starting := false
 		select {
 		case <-ready:
+			starting = true
 			ready = nil
 			if r.cfg.OnStart != nil {
 				r.cfg.OnStart()
@@ -145,9 +178,15 @@ func (r *Runtime) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		}
-		r.publish()
+		if starting && err != nil {
+			return err // a refused start: no store entry is read for the status
+		}
+		perr := r.publish()
 		if err != nil {
 			return err
+		}
+		if perr != nil {
+			return perr
 		}
 		if h := r.node.Height(); h > committed {
 			committed = h
@@ -178,10 +217,25 @@ func (r *Runtime) startTimer(d time.Duration, ev node.TimerEvent) {
 	})
 }
 
-// publish stores the status snapshot. Only the loop (and New) calls it.
-func (r *Runtime) publish() {
+// publish stores the status snapshot. Only the loop (and New) calls it. Until
+// the loop has called node.Start, the status is height 0, the genesis hash and
+// the state hash of the empty state, and no store entry is read (C6, A-09,
+// restart step 1 of C2). After the start it is the committed height and the
+// hash of that block. A store error is returned and the loop stops the node
+// (R-02); the last snapshot stays. The loop does not call it after a refused
+// start.
+func (r *Runtime) publish() error {
+	if !r.started.Load() {
+		r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, 0, r.gh, r.app.StateHash())})
+		return nil
+	}
 	h := r.node.Height()
-	r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, h, r.store.LastHash(), r.app.StateHash())})
+	last, err := r.blocks.LastHash()
+	if err != nil {
+		return fmt.Errorf("runtime: block store last hash: %w", err)
+	}
+	r.snap.Store(&snapshot{status: api.NewStatus(r.cfg.Self, h, last, r.app.StateHash())})
+	return nil
 }
 
 // Status implements api.Source. It reads the published snapshot and is safe
@@ -214,6 +268,15 @@ type wallClock struct{}
 
 func (wallClock) Now() time.Time { return time.Now() }
 
-type signer struct{ key ed25519.PrivateKey }
+type signer struct {
+	key  ed25519.PrivateKey
+	hook func(signBytes []byte, sig types.Signature) // test hook; nil in the product
+}
 
-func (s signer) Sign(sb []byte) types.Signature { return types.Sign(s.key, sb) }
+func (s signer) Sign(sb []byte) types.Signature {
+	sig := types.Sign(s.key, sb)
+	if s.hook != nil {
+		s.hook(sb, sig)
+	}
+	return sig
+}

@@ -1,0 +1,13 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..773a594 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -67,7 +67,7 @@ func (n *Node) Start() error {
+ 		return n.refuseStart("restart step 3: wal segments", err)
+ 	}
+ 	for _, s := range segs {
+-		if s > b+1 {
++		if false && s > b+1 {
+ 			return n.refuseStart("restart step 3", fmt.Errorf("segment %d is above B+1 = %d", s, b+1))
+ 		}
+ 	}

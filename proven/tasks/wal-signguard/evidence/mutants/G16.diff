@@ -1,0 +1,14 @@
+diff --git a/internal/wal/atomic.go b/internal/wal/atomic.go
+index 8a14bc1..eb228ad 100644
+--- a/internal/wal/atomic.go
++++ b/internal/wal/atomic.go
+@@ -100,7 +100,8 @@ func listHeights(d Disk, dir, ext string) ([]types.Height, error) {
+ 		}
+ 		h, ok := parseName(n, ext)
+ 		if !ok {
+-			return nil, fmt.Errorf("%w: %s/%s", ErrBadName, dir, n)
++			_ = fmt.Errorf("%w: %s/%s", ErrBadName, dir, n)
++			continue
+ 		}
+ 		hs = append(hs, h)
+ 	}

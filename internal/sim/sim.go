@@ -33,8 +33,15 @@
 //
 // Restart seam. A crash and a restart are queue events, ordered before the
 // other events of the same virtual time. A crash discards the timers of the
-// node instance; a restart builds a new node with node.New on the same block
-// store and WAL, and calls Node.Start. The digest has a record for each crash
+// node instance. Each node has one sim disk (below) with the files of its WAL
+// and its block store (wal.FileWAL, wal.FileBlocks): a crash of type PC is a
+// process crash of that disk, and a crash of type PL is a power loss (one
+// seeded plan for the run). A restart builds a new WAL, a new block store and a
+// new node on the same disk, and calls Node.Start (restart steps 1-6 of C2).
+// Between a crash and the restart, and for a node that is down at the end, the
+// checks of the sim use the last height and hashes that the node reported, with
+// no disk read. A store read error of a check fails the run with node-alive.
+// The digest has a record for each crash
 // (time, node, type) and each restart (time, node). A crash at time 0 comes
 // after the Start actions of all nodes.
 //
@@ -69,7 +76,6 @@ import (
 	"time"
 
 	"github.com/adverax/consensus/internal/app"
-	"github.com/adverax/consensus/internal/chain"
 	"github.com/adverax/consensus/internal/consensus"
 	"github.com/adverax/consensus/internal/node"
 	"github.com/adverax/consensus/internal/types"
@@ -205,15 +211,31 @@ type sim struct {
 	q      queue
 	digest hash.Hash
 	nodes  [nodes]*node.Node
-	stores [nodes]*chain.MemStore
-	apps   [nodes]*app.KV // the application of each node instance (a restart builds a new one)
-	wals   [nodes]*wal.Mem
-	inst   [nodes]uint64 // node instance; a crash starts a new one
-	vs     types.ValidatorSet
-	keys   [nodes]ed25519.PrivateKey
-	events int
-	work   []ClientTx // the workload submissions that did not occur yet, in list order
-	obs    func(Observation)
+	stores [nodes]*wal.FileBlocks // the block store object of the current instance of each node
+	apps   [nodes]*app.KV         // the application of each node instance (a restart builds a new one)
+	wals   [nodes]*wal.FileWAL    // the WAL object of the current instance of each node
+	inst   [nodes]uint64          // node instance; a crash starts a new one
+
+	// disks: one sim disk for each node (R-06, A-04). The WAL and the block
+	// store of each node instance are files on it; a crash applies to it.
+	disks [nodes]*Disk
+	gen   types.Hash    // the genesis hash (block 0)
+	plan  PowerLossPlan // the plan of each power loss of the run
+	// down: the node has crashed and has not restarted. The sim's own checks use
+	// rep for it, with no disk read (R-06).
+	down [nodes]bool
+	rep  [nodes]reported
+	// fatal is the first store read error of a sim check; it fails the run with node-alive.
+	fatal error
+	// Test hooks (in-package tests only; nil by default; they change no event, digest or output).
+	onBuild   func(node int, n *node.Node, w *wal.FileWAL, st *wal.FileBlocks) // each node instance
+	onRestart func(node int, d *Disk)                                          // at a restart, before the new instance is built
+	onFrame   func(node int, frame []byte)                                     // each frame that a node sends
+	vs        types.ValidatorSet
+	keys      [nodes]ed25519.PrivateKey
+	events    int
+	work      []ClientTx // the workload submissions that did not occur yet, in list order
+	obs       func(Observation)
 	// onRecord is a test hook: it sees each digest record before it is hashed.
 	onRecord func(kind byte, node int, data []byte)
 	// onIntent is a test hook: it sees each intent (with its Snap) when a node persists it.
@@ -224,16 +246,24 @@ type sim struct {
 	noRetransmit bool
 }
 
+// reported is the last state that a node told the sim: its committed height
+// and the block hashes. The sim's checks use it for a node that is down, so
+// they read no disk for it (R-06).
+type reported struct {
+	h      types.Height
+	hashes map[types.Height]types.Hash
+}
+
 // hookWAL gives each persisted intent to the test hook, then persists it.
 type hookWAL struct {
-	*wal.Mem
+	node.WAL
 	self int
 	hook func(node int, in wal.Intent)
 }
 
 func (w hookWAL) Persist(in wal.Intent) error {
 	w.hook(w.self, in)
-	return w.Mem.Persist(in)
+	return w.WAL.Persist(in)
 }
 
 // walOf is the WAL of node i, wrapped only when the test hook is set.
@@ -241,7 +271,37 @@ func (s *sim) walOf(i int) node.WAL {
 	if s.onIntent == nil {
 		return s.wals[i]
 	}
-	return hookWAL{Mem: s.wals[i], self: i, hook: s.onIntent}
+	return hookWAL{WAL: s.wals[i], self: i, hook: s.onIntent}
+}
+
+// diskSeed is the seed of the disk of node i: it comes from the run seed and
+// the index, with no draw from the run random source (A-04).
+func diskSeed(seed uint64, i int) uint64 {
+	in := binary.BigEndian.AppendUint64([]byte("sim-disk"), seed)
+	in = append(in, byte(i))
+	return binary.BigEndian.Uint64(sum(in))
+}
+
+// powerPlan is the one plan of each power loss of a run: the seed picks the
+// torn form; the directory choices come from the seed of each disk (A-04).
+func powerPlan(seed uint64) PowerLossPlan {
+	in := binary.BigEndian.AppendUint64([]byte("sim-plan"), seed)
+	v := binary.BigEndian.Uint64(sum(in))
+	return PowerLossPlan{Torn: Torn{Form: TornForm(1 + v%3), K: int(v >> 8 % 64)}}
+}
+
+// height is the committed height of node i for a sim check. A node that is up
+// gives it from its block store; a store error fails the run (node-alive),
+// never a zero. A node that is down gives its last reported height.
+func (s *sim) height(i int) types.Height {
+	if s.down[i] {
+		return s.rep[i].h
+	}
+	h := s.nodes[i].Height()
+	if err := s.nodes[i].Err(); err != nil && s.fatal == nil {
+		s.fatal = fmt.Errorf("node %d: %w", i, err)
+	}
+	return h
 }
 
 // Run executes one seed to the target height, or to the first failure.
@@ -260,9 +320,21 @@ func (s *sim) observe(o Observation) {
 	}
 }
 
-// build makes a node instance on the stores of node i (a restart uses the same stores).
+// build makes a node instance on the disk of node i. It makes a new WAL, a new
+// block store and a new node: no memory state of an earlier instance stays
+// (R-06). It reads nothing from the disk; Start does.
 func (s *sim) build(i int) *node.Node {
 	s.apps[i] = app.NewKV()
+	s.wals[i] = wal.NewFileWAL(s.disks[i])
+	s.stores[i] = wal.NewFileBlocks(s.disks[i], s.gen)
+	n := s.newNode(i)
+	if s.onBuild != nil {
+		s.onBuild(i, n, s.wals[i], s.stores[i])
+	}
+	return n
+}
+
+func (s *sim) newNode(i int) *node.Node {
 	return node.New(
 		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds, Consensus: consensus.Config{
 			ProposeBase: time.Second, ProposeDelta: 500 * time.Millisecond,
@@ -270,7 +342,7 @@ func (s *sim) build(i int) *node.Node {
 			PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 		}},
 		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
-			Store: &recStore{MemStore: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
+			Store: &recStore{FileBlocks: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: slog.New(slog.DiscardHandler)})
 }
 
 // runSim is run that also gives the sim (tests only).
@@ -309,9 +381,16 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		res.Failure, res.Detail = "internal", err.Error()
 		return nil, res
 	}
+	s.gen, s.plan = gen, powerPlan(cfg.Seed)
 	for i := range s.nodes {
-		s.stores[i] = chain.NewMemStore(gen)
-		s.wals[i] = wal.NewMem()
+		s.disks[i] = NewDisk(diskSeed(cfg.Seed, i))
+		for _, d := range []string{"wal", "blocks"} { // test-only Mkdir: durable empty directories
+			if err := s.disks[i].Mkdir(d); err != nil {
+				res.Failure, res.Detail = "internal", err.Error()
+				return nil, res
+			}
+		}
+		s.rep[i].hashes = map[types.Height]types.Hash{}
 		s.nodes[i] = s.build(i)
 	}
 
@@ -334,7 +413,14 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 		return fail("usage", err.Error())
 	}
 	limit := cfg.Faults.TimeLimit
-	for !s.reached(cfg.TargetHeight) {
+	for {
+		done := s.reached(cfg.TargetHeight)
+		if s.fatal != nil {
+			return fail(InvNodeAlive, s.fatal.Error())
+		}
+		if done {
+			break
+		}
 		if len(s.q) == 0 || s.events >= maxEvents || (limit > 0 && s.q[0].at >= limit) {
 			return fail(InvLiveness, fmt.Sprintf("heights %v after %d events", s.heights(), s.events))
 		}
@@ -367,9 +453,19 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 			s.observe(Observation{Kind: ObsCrash, At: s.now, Node: e.node, Crash: e.crash})
 			s.record(recCrash, e.node, []byte{byte(e.crash)})
 			s.inst[e.node]++
+			s.down[e.node] = true
+			if e.crash == CrashPower {
+				s.disks[e.node].PowerLoss(s.plan)
+			} else {
+				s.disks[e.node].ProcessCrash()
+			}
 		case evRestart:
 			s.observe(Observation{Kind: ObsRestart, At: s.now, Node: e.node})
 			s.record(recRestart, e.node, nil)
+			if s.onRestart != nil {
+				s.onRestart(e.node, s.disks[e.node])
+			}
+			s.down[e.node] = false
 			s.nodes[e.node] = s.build(e.node)
 			err = s.nodes[e.node].Start()
 		}
@@ -382,9 +478,16 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 	}
 	// Agreement by block hash (the full invariants belong to a later task).
 	for h := types.Height(1); h <= cfg.TargetHeight; h++ {
-		first := s.blockHash(0, h)
+		first, err := s.hashOf(0, h)
+		if err != nil {
+			return fail(InvNodeAlive, err.Error())
+		}
 		for i := 1; i < nodes; i++ {
-			if s.blockHash(i, h) != first {
+			bh, err := s.hashOf(i, h)
+			if err != nil {
+				return fail(InvNodeAlive, err.Error())
+			}
+			if bh != first {
 				return fail(InvAgreement, fmt.Sprintf("height %d: node 0 and node %d differ", h, i))
 			}
 		}
@@ -398,7 +501,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 func (s *sim) submitDue() error {
 	kept := s.work[:0]
 	for _, w := range s.work {
-		if s.nodes[w.Node].Height() < w.Height {
+		if s.height(w.Node) < w.Height {
 			kept = append(kept, w)
 			continue
 		}
@@ -415,37 +518,74 @@ func (s *sim) submitDue() error {
 func sum(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
 
 func (s *sim) reached(target types.Height) bool {
-	for _, n := range s.nodes {
-		if n.Height() < target {
-			return false
+	ok := true
+	for i := range s.nodes { // no early return: each node reports its height to the sim
+		if s.height(i) < target {
+			ok = false
 		}
 	}
-	return true
+	return ok
 }
 
 func (s *sim) heights() []types.Height {
 	hs := make([]types.Height, nodes)
-	for i, n := range s.nodes {
-		hs[i] = n.Height()
+	for i := range s.nodes {
+		hs[i] = s.height(i)
 	}
 	return hs
 }
 
-func (s *sim) blockHash(node int, h types.Height) types.Hash {
-	b, _, _ := s.stores[node].Load(h)
-	return b.Hash()
+// hashOf is the hash of block h of node i for a sim check. A node that is up
+// gives it from its block store, and a read error is an error, never a zero
+// hash (R-06). A node that is down gives the hash that it reported.
+func (s *sim) hashOf(i int, h types.Height) (types.Hash, error) {
+	if s.down[i] {
+		bh, ok := s.rep[i].hashes[h]
+		if !ok {
+			return types.Hash{}, fmt.Errorf("node %d: no reported hash of height %d", i, h)
+		}
+		return bh, nil
+	}
+	b, _, err := s.stores[i].Load(h)
+	if err != nil {
+		return types.Hash{}, fmt.Errorf("node %d: block store: %w", i, err)
+	}
+	return b.Hash(), nil
 }
 
 // finish adds the final chain of each node to the digest and fills the result.
+// A store read error of a node that is up fails the run with node-alive, when
+// no other failure is set.
 func (s *sim) finish(res Result) Result {
+	fatal := func(err error) {
+		if res.Failure == "" {
+			res.Failure, res.Detail = InvNodeAlive, err.Error()
+		}
+	}
 	for i := range s.nodes {
-		h, _ := s.stores[i].Height()
+		var h types.Height
+		if s.down[i] {
+			h = s.rep[i].h
+		} else {
+			var err error
+			if h, err = s.stores[i].Height(); err != nil {
+				fatal(fmt.Errorf("node %d: block store: %w", i, err))
+				continue
+			}
+		}
 		for k := types.Height(1); k <= h; k++ {
-			bh := s.blockHash(i, k)
+			bh, err := s.hashOf(i, k)
+			if err != nil {
+				fatal(err)
+				break
+			}
 			s.record(recFinal, i, bh[:])
 		}
 	}
 	res.Events, res.Heights = s.events, s.heights()
+	if s.fatal != nil {
+		fatal(s.fatal)
+	}
 	s.digest.Sum(res.Digest[:0])
 	return res
 }
@@ -463,6 +603,9 @@ func (s *sim) record(kind byte, node int, data []byte) {
 }
 
 func (s *sim) recordSend(node int, frame []byte) {
+	if s.onFrame != nil {
+		s.onFrame(node, frame)
+	}
 	kind := recSendOther
 	if t, _, err := types.DecodeFrame(frame); err == nil {
 		switch t {
@@ -571,14 +714,23 @@ func (t *simTimers) After(d time.Duration, ev node.TimerEvent) {
 // recStore records the Decide action of the core: the node appends the block
 // and the commit at the moment of the decision.
 type recStore struct {
-	*chain.MemStore
+	*wal.FileBlocks
 	s    *sim
 	self int
 }
 
+// Append records the Decide, then stores the block. A block that is stored is a
+// height that the node reported: the sim keeps its hash for the checks of a
+// node that is down.
 func (r *recStore) Append(b types.Block, c types.Commit) error {
 	r.s.recordDecide(r.self, b, c)
-	return r.MemStore.Append(b, c)
+	if err := r.FileBlocks.Append(b, c); err != nil {
+		return err
+	}
+	rep := &r.s.rep[r.self]
+	rep.h = b.Header.Height
+	rep.hashes[rep.h] = b.Hash()
+	return nil
 }
 
 type signer struct{ key ed25519.PrivateKey }

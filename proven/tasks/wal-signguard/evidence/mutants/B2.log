@@ -1,0 +1,12 @@
+--- FAIL: TestWS_AC02_Damaged (0.00s)
+    --- FAIL: TestWS_AC02_Damaged/(a)_block_2_removed (0.00s)
+        blocks_test.go:197: Height returned nil
+        blocks_test.go:200: LastHash returned nil
+        blocks_test.go:203: Load returned nil
+    --- FAIL: TestWS_AC02_Damaged/a_file_above_a_gap (0.00s)
+        blocks_test.go:197: Height returned nil
+        blocks_test.go:200: LastHash returned nil
+        blocks_test.go:203: Load returned nil
+FAIL
+FAIL	github.com/adverax/consensus/internal/wal	0.316s
+FAIL

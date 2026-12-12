@@ -1,0 +1,12 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..b57d66d 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -35,7 +35,6 @@ func (n *Node) Start() error {
+ 		{"wal clean temps", n.d.WAL.CleanTemps},
+ 		{"blocks clean temps", n.d.Store.CleanTemps},
+ 		{"blocks sync", n.d.Store.SyncDir},
+-		{"wal sync", n.d.WAL.SyncDir},
+ 	} {
+ 		if err := s.f(); err != nil {
+ 			return n.refuseStart("restart step 1: "+s.what, err)

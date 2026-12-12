@@ -184,7 +184,7 @@ func newVTCluster(t *testing.T, w types.Block) *vtCluster {
 				PrevoteBase: time.Second, PrevoteDelta: 500 * time.Millisecond,
 				PrecommitBase: time.Second, PrecommitDelta: 500 * time.Millisecond,
 			}},
-			Deps{Net: vtNet{c, i}, Timers: vtTimers{c, i}, Clock: fixedClock{}, WAL: c.wals[i], Store: c.stores[i], App: app.NewKV(),
+			Deps{Net: vtNet{c, i}, Timers: vtTimers{c, i}, Clock: fixedClock{}, WAL: c.wals[i], Store: &wal.MemBlocks{MemStore: c.stores[i]}, App: app.NewKV(),
 				Signer: signer{key(i)}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	}
 	return c

@@ -1,0 +1,10 @@
+--- FAIL: TestWS_AC07_e_IntentBreaksAnA07Rule (0.04s)
+    --- FAIL: TestWS_AC07_e_IntentBreaksAnA07Rule/two_prevotes_(1,_0)_for_x_and_y (0.00s)
+        ws_restart_test.go:617: error lines [{level:8 msg:intent refused attrs:map[event:intent_refused height:1 node:1 reason:guard: conflicts with the recorded intent of the same (H, R, step) round:0 step:2]} {level:8 msg:start refused attrs:map[err:0xc00028c8c0 event:start_refused node:1 reason:restart step 6]}], want one with a reason
+    --- FAIL: TestWS_AC07_e_IntentBreaksAnA07Rule/precommit_then_prevote_at_(1,_0) (0.00s)
+        ws_restart_test.go:617: Start: <nil>, want ErrStopped
+    --- FAIL: TestWS_AC07_e_IntentBreaksAnA07Rule/Snap_(R,_step)_below_the_last_intent (0.00s)
+        ws_restart_test.go:617: Start: <nil>, want ErrStopped
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.278s
+FAIL

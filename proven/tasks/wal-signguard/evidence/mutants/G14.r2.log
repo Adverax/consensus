@@ -1,0 +1,21 @@
+--- FAIL: TestWS_AC23_NoStoreReadBeforeRestartStep1 (0.04s)
+    ws_test.go:527: Status() before node.Start: height 0, hash ; want 0 and the genesis hash 73781001b233a5df14bfb123178e52d986883be80d768c9899f2a47fb5b885a4
+    ws_test.go:527: GET /status before node.Start: height 0, hash ; want 0 and the genesis hash 73781001b233a5df14bfb123178e52d986883be80d768c9899f2a47fb5b885a4
+    ws_test.go:543: call log has syncs -1 -1 and first read 1: [ReadDir blocks ReadFile blocks/1.blk ReadFile blocks/2.blk]
+--- FAIL: TestWS_AC23_NewReadsNothing (0.02s)
+    ws_test.go:573: New made the call "ReadDir blocks"
+    ws_test.go:573: New made the call "ReadFile blocks/1.blk"
+    ws_test.go:573: New made the call "ReadFile blocks/2.blk"
+    ws_test.go:578: status after New: {ValidatorIndex:0 Height:2 LastBlockHash:db779a5f1344ccb4766392ecd049f54a5fe587be52c8d87c3dbf10ba65095dfc StateHash:c65a42757e673b7443a470c5401472dab79d01b825a74afbcda570bc9d5642f9}
+--- FAIL: TestWS_AC23_RefusedStartReadsNoStoreEntry (0.05s)
+    --- FAIL: TestWS_AC23_RefusedStartReadsNoStoreEntry/blocks (0.03s)
+        ws_test.go:614: a file is read in step 1: ReadFile blocks/1.blk
+        ws_test.go:614: a file is read in step 1: ReadFile blocks/2.blk
+        ws_test.go:624: status after the refused start: height 2, hash 8db7f002fbce0fd3c17b73f4ba18bd62e3851a2ac41fae1acf9fe04c09837057; want 0 and 0ba321c2a67f29257101c0ba3a13fe52d897da8d89186fabd105051421e1b3da
+    --- FAIL: TestWS_AC23_RefusedStartReadsNoStoreEntry/wal (0.03s)
+        ws_test.go:614: a file is read in step 1: ReadFile blocks/1.blk
+        ws_test.go:614: a file is read in step 1: ReadFile blocks/2.blk
+        ws_test.go:624: status after the refused start: height 2, hash a0b52f9667202b22610e73899e66665bd544127254d9c40becfe6eb54e881025; want 0 and c0a7c9abf131630fd64f9f591c64a2ac9928aa892de7b307a919d543dd75e68f
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	0.444s
+FAIL

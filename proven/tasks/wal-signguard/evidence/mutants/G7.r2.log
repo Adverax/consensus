@@ -1,0 +1,20 @@
+--- FAIL: TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder (0.01s)
+    ws_restart_test.go:157: restart: write operation {Op:7 Path:wal/1.wal.tmp To: Failed:true} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:1 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:3 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:6 Path:wal/1.wal.tmp To:wal/1.wal Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:7 Path:wal/1.wal.tmp To: Failed:true} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:1 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:3 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:6 Path:wal/1.wal.tmp To:wal/1.wal Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:7 Path:wal/1.wal.tmp To: Failed:true} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:1 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:3 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:6 Path:wal/1.wal.tmp To:wal/1.wal Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:7 Path:wal/1.wal.tmp To: Failed:true} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:1 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:3 Path:wal/1.wal.tmp To: Failed:false} into wal/
+    ws_restart_test.go:157: restart: write operation {Op:6 Path:wal/1.wal.tmp To:wal/1.wal Failed:false} into wal/
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.232s
+FAIL

@@ -1,0 +1,13 @@
+diff --git a/internal/node/restart.go b/internal/node/restart.go
+index c110fcd..6518991 100644
+--- a/internal/node/restart.go
++++ b/internal/node/restart.go
+@@ -101,7 +101,7 @@ func (n *Node) Start() error {
+ 	// Step 5.
+ 	if restored != nil {
+ 		var acts []consensus.Action
+-		n.core, acts = n.newCore(restored)
++		n.core, acts = n.newCore(nil)
+ 		for _, a := range acts {
+ 			n.process(a)
+ 		}

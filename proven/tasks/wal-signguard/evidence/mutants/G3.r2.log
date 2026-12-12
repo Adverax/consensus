@@ -1,0 +1,8 @@
+--- FAIL: TestWS_AC08_LockSurvivesARestart (0.03s)
+    --- FAIL: TestWS_AC08_LockSurvivesARestart/PC (0.02s)
+        ws_restart_test.go:660: restored <nil>, want the lock on v at round 0
+    --- FAIL: TestWS_AC08_LockSurvivesARestart/PL (0.01s)
+        ws_restart_test.go:660: restored <nil>, want the lock on v at round 0
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.365s
+FAIL

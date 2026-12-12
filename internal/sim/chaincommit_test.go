@@ -15,7 +15,7 @@ import (
 // storedChain is the part of a block store that the R-04 check reads.
 type storedChain interface {
 	Height() (types.Height, error)
-	Load(h types.Height) (types.Block, types.Commit, bool)
+	Load(h types.Height) (types.Block, types.Commit, error)
 }
 
 // checkChainR04 applies the R-04 checks to each stored height. It returns the
@@ -25,9 +25,9 @@ func checkChainR04(vs types.ValidatorSet, id string, genesis types.Hash, st stor
 	top, _ := st.Height()
 	prev := genesis
 	for h := types.Height(1); h <= top; h++ {
-		b, c, ok := st.Load(h)
-		if !ok {
-			return checked, laterRounds, append(failures, fmt.Sprintf("height %d: no block", h))
+		b, c, err := st.Load(h)
+		if err != nil {
+			return checked, laterRounds, append(failures, fmt.Sprintf("height %d: no block: %v", h, err))
 		}
 		bad := func(what string) { failures = append(failures, fmt.Sprintf("height %d: %s", h, what)) }
 		if b.Header.Height != h {

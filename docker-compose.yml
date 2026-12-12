@@ -1,7 +1,7 @@
 # Four validators on one compose network. Run it with `make compose-smoke`, which
 # makes the keys and the genesis in .demo/compose (ignored by Git, never committed)
-# and checks the result. Each node has one named volume (ADR-0008), kept for the
-# storage tasks: the walking skeleton keeps its chain in memory.
+# and checks the result. Each node has one named volume (ADR-0008), mounted at
+# /data: the node keeps its WAL and its block files there (`-data /data`).
 #
 # Inside a container the node binds the container address (RAT-05). The host
 # reaches the HTTP port only on its loopback address, as 127.0.0.1:<port>:<port> (T-18).
@@ -35,25 +35,25 @@ volumes:
 services:
   node0:
     <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key0", "-index", "0", "-p2p-listen", ":26000", "-http-listen", ":27000"]
+    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key0", "-index", "0", "-data", "/data", "-p2p-listen", ":26000", "-http-listen", ":27000"]
     secrets: [key0]
     volumes: ["data0:/data"]
     ports: ["127.0.0.1:27000:27000"]
   node1:
     <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key1", "-index", "1", "-p2p-listen", ":26001", "-http-listen", ":27001"]
+    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key1", "-index", "1", "-data", "/data", "-p2p-listen", ":26001", "-http-listen", ":27001"]
     secrets: [key1]
     volumes: ["data1:/data"]
     ports: ["127.0.0.1:27001:27001"]
   node2:
     <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key2", "-index", "2", "-p2p-listen", ":26002", "-http-listen", ":27002"]
+    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key2", "-index", "2", "-data", "/data", "-p2p-listen", ":26002", "-http-listen", ":27002"]
     secrets: [key2]
     volumes: ["data2:/data"]
     ports: ["127.0.0.1:27002:27002"]
   node3:
     <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key3", "-index", "3", "-p2p-listen", ":26003", "-http-listen", ":27003"]
+    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key3", "-index", "3", "-data", "/data", "-p2p-listen", ":26003", "-http-listen", ":27003"]
     secrets: [key3]
     volumes: ["data3:/data"]
     ports: ["127.0.0.1:27003:27003"]

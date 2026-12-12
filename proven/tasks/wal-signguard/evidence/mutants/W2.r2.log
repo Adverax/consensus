@@ -1,0 +1,122 @@
+--- FAIL: TestWS_AC03_PersistSecondIntent (0.00s)
+    crash_test.go:159: boundary 0, PL, plan map[], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 1, PL, plan map[], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 2, PL, plan map[], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 3, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 3, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 4, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 4, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 5, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 5, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 6, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 6, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 6, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:159: boundary 6, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:159: boundary 6, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:159: boundary 7, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 7, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:159: boundary 7, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:159: boundary 7, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:159: boundary 7, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:159: boundary 8, PL, plan map[], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:159: boundary 9, PL, plan map[], torn {Form:0 K:0}: segment holds other content (365 bytes)
+    crash_test.go:176: 10 boundaries, 10 PC states, 21 PL states
+--- FAIL: TestWS_AC03_PersistFirstIntentNewSegment (0.00s)
+    crash_test.go:214: boundary 6, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 6, PL, plan map[wal:[1]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:214: boundary 6, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 6, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:214: boundary 6, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 6, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:214: boundary 7, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 7, PL, plan map[wal:[1]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:214: boundary 7, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 7, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:214: boundary 7, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 7, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:214: boundary 8, PL, plan map[], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 8, PL, plan map[], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:214: boundary 9, PL, plan map[], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:217: boundary 9, PL, plan map[], torn {Form:0 K:0}: Load: 3.wal: wal: damaged file: bad trailer CRC
+    crash_test.go:220: 10 boundaries, 10 PC states, 21 PL states
+--- FAIL: TestWS_AC03_PersistWithLeftoverTemp (0.01s)
+    crash_test.go:241: boundary 0, PL, plan map[], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 1, PL, plan map[], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 2, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 2, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 3, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 3, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 3, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 3, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 3, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 4, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 4, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 4, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 4, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 4, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 5, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 5, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 5, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 5, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 5, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[0 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[2 0]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[1 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[2 1]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[0 1 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[0 2 1]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[1 0 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[1 2 0]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[2 0 1]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 6, PL, plan map[wal:[2 1 0]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[0 1]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[1 0]], torn {Form:0 K:0}: segment holds other content (579 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[0 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[2 0]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[1 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[2 1]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[0 1 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[0 2 1]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[1 0 2]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[1 2 0]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[2 0 1]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 7, PL, plan map[wal:[2 1 0]], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 8, PL, plan map[], torn {Form:0 K:0}: segment holds other content (364 bytes)
+    crash_test.go:241: boundary 9, PL, plan map[], torn {Form:0 K:0}: segment holds other content (364 bytes)
+--- FAIL: TestWS_AC03_Append (0.00s)
+    crash_test.go:263: boundary 0, PL, plan map[], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 1, PL, plan map[], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 2, PL, plan map[], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 3, PL, plan map[], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 4, PL, plan map[blocks:[]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 4, PL, plan map[blocks:[0]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 5, PL, plan map[blocks:[]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 5, PL, plan map[blocks:[0]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 6, PL, plan map[blocks:[]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 6, PL, plan map[blocks:[0]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 7, PL, plan map[blocks:[]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 7, PL, plan map[blocks:[0]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 7, PL, plan map[blocks:[1]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 7, PL, plan map[blocks:[0 1]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 7, PL, plan map[blocks:[1 0]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 8, PL, plan map[blocks:[]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 8, PL, plan map[blocks:[0]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 8, PL, plan map[blocks:[1]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 8, PL, plan map[blocks:[0 1]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 8, PL, plan map[blocks:[1 0]], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 9, PL, plan map[], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:263: boundary 10, PL, plan map[], torn {Form:0 K:0}: Height: 1.blk: wal: damaged file: bad trailer CRC
+    crash_test.go:291: 11 boundaries, 11 PC states, 22 PL states
+FAIL
+FAIL	github.com/adverax/consensus/internal/wal	0.382s
+FAIL

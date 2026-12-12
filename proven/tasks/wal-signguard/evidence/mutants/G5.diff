@@ -1,0 +1,16 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 155d42e..0f6b8f1 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -494,10 +494,7 @@ func (n *Node) guardIntent(i wal.Intent) (fresh, ok bool) {
+ 	if n.err != nil {
+ 		return false, false
+ 	}
+-	if i.H != h+1 || i.Snap.H != i.H {
+-		n.logRefusal(i, "step 0: height")
+-		return false, false
+-	}
++	_ = h
+ 	k, err := keyOf(i.SignBytes)
+ 	if err != nil || k.h != i.H {
+ 		n.logRefusal(i, "step 0: sign bytes")

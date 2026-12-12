@@ -1,0 +1,6 @@
+--- FAIL: TestWS_AC01_Corrupted (0.00s)
+    --- FAIL: TestWS_AC01_Corrupted/bad_trailer_CRC (0.00s)
+        segment_test.go:251: Load returned nil
+FAIL
+FAIL	github.com/adverax/consensus/internal/wal	0.236s
+FAIL

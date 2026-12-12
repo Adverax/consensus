@@ -193,13 +193,13 @@ type Machine struct {
 // StartHeight and there is no action (C1 inv. 7). New(restored) sets the state
 // from the snapshot, never calls GetValue and returns one ScheduleTimeout for
 // the restored step (C1 inv. 7, 8). A snapshot that breaks a rule of
-// checkSnapshot is a programmer error and panics (A-01).
+// CheckSnapshot is a programmer error and panics (A-01).
 func New(cfg Config, vs types.ValidatorSet, self types.ValidatorIndex, p Ports, restored *Snapshot) (*Machine, []Action) {
 	m := &Machine{cfg: cfg, vs: vs, self: self, ports: p, lockedRound: types.NoRound, validRound: types.NoRound, skipTo: types.NoRound}
 	if restored == nil {
 		return m, nil
 	}
-	if rule := checkSnapshot(restored); rule != "" {
+	if rule := CheckSnapshot(restored); rule != "" {
 		panic("consensus: invalid snapshot: " + rule)
 	}
 	m.resetHeight(restored.H)
@@ -216,8 +216,10 @@ func New(cfg Config, vs types.ValidatorSet, self types.ValidatorIndex, p Ports, 
 	return m, []Action{ScheduleTimeout{H: m.h, R: m.round, Step: m.step, Delay: cfg.timeout(m.step, m.round)}}
 }
 
-// checkSnapshot returns the broken snapshot rule of A-01, or "".
-func checkSnapshot(s *Snapshot) string {
+// CheckSnapshot returns the broken snapshot rule of A-01, or "". New uses it
+// and panics on a rule; a caller that gets a snapshot from untrusted input (the
+// node at restart, wal-signguard A-03) calls it first and refuses the snapshot.
+func CheckSnapshot(s *Snapshot) string {
 	switch {
 	case s.H < 1:
 		return "H must be at least 1"

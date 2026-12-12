@@ -1,0 +1,5 @@
+--- FAIL: TestWS_AC07_a_SegmentAboveTheNextHeight (0.00s)
+    ws_restart_test.go:481: Start: <nil>, want ErrStopped
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.266s
+FAIL

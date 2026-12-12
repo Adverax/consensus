@@ -1,0 +1,16 @@
+--- FAIL: TestWS_AC07_f_NonCanonicalNames (0.01s)
+    --- FAIL: TestWS_AC07_f_NonCanonicalNames/wal/05.wal (0.00s)
+        ws_restart_test.go:629: Start: <nil>, want ErrStopped
+    --- FAIL: TestWS_AC07_f_NonCanonicalNames/wal/x.wal (0.00s)
+        ws_restart_test.go:629: Start: <nil>, want ErrStopped
+    --- FAIL: TestWS_AC07_f_NonCanonicalNames/wal/1.wal.bak (0.00s)
+        ws_restart_test.go:629: Start: <nil>, want ErrStopped
+    --- FAIL: TestWS_AC07_f_NonCanonicalNames/blocks/3.blk.bak (0.00s)
+        ws_restart_test.go:629: Start: <nil>, want ErrStopped
+    --- FAIL: TestWS_AC07_f_NonCanonicalNames/blocks/01.blk (0.00s)
+        ws_restart_test.go:629: Start: <nil>, want ErrStopped
+    --- FAIL: TestWS_AC07_f_NonCanonicalNames/blocks/0.blk (0.00s)
+        ws_restart_test.go:629: Start: <nil>, want ErrStopped
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.238s
+FAIL

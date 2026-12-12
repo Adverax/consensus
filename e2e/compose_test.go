@@ -112,7 +112,8 @@ func TestComposeSmoke(t *testing.T) {
 	// The resolved configuration: published ports and volumes.
 	var cfg struct {
 		Services map[string]struct {
-			Ports []struct {
+			Command []string `json:"command"`
+			Ports   []struct {
 				HostIP    string `json:"host_ip"`
 				Published string `json:"published"`
 				Target    int    `json:"target"`
@@ -143,9 +144,22 @@ func TestComposeSmoke(t *testing.T) {
 			t.Errorf("%s and %s share the volume %s", name, other, s.Volumes[0].Source)
 		}
 		seen[s.Volumes[0].Source] = name
+		// wal-signguard AC-13 (c): the named volume is the data directory of the node (A-02).
+		if s.Volumes[0].Target != "/data" {
+			t.Errorf("%s: the volume is mounted at %q, want /data", name, s.Volumes[0].Target)
+		}
+		hasData := false
+		for k, a := range s.Command {
+			hasData = hasData || (a == "-data" && k+1 < len(s.Command) && s.Command[k+1] == "/data")
+		}
+		if !hasData {
+			t.Errorf("%s: command %q has no `-data /data`", name, s.Command)
+		}
 	}
 
 	compose("build")
+	// AC-13 (c): no volume of an earlier run stays, so each node starts with an empty data directory.
+	compose("down", "-v", "--remove-orphans")
 	compose("up", "-d")
 	waitFor(t, 120*time.Second, "height >= 1 on every node", allHeightAtLeast(addrs, 1))
 }

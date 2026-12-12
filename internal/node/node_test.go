@@ -96,7 +96,7 @@ func newRig(t *testing.T, w WAL) *rig {
 		w = wal.NewMem()
 	}
 	r.n = New(Config{ChainID: chainID, Self: 1, BufferRounds: 2, Validators: vs, Consensus: consensus.Config{ProposeBase: time.Second}},
-		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: w, Store: r.store, App: app.Stub{}, Signer: signer{key(1)},
+		Deps{Net: r.net, Timers: r.tm, Clock: fixedClock{}, WAL: w, Store: &wal.MemBlocks{MemStore: r.store}, App: app.Stub{}, Signer: signer{key(1)},
 			Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	r.n.core = r.core
 	return r

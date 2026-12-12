@@ -1,0 +1,2 @@
+mode=quick base=1 seeds=100 (repeat: -mode quick -base 1 -seeds 100)
+100 seeds, 26752 events (mean 267 per seed), exit 0

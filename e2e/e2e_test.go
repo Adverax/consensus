@@ -170,7 +170,10 @@ func startNode(t *testing.T, nodeBin, dir string, i int, extra ...string) *proc 
 	if err != nil {
 		t.Fatal(err)
 	}
-	args := append([]string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", filepath.Join(dir, fmt.Sprintf("node%d.key", i)), "-index", fmt.Sprint(i)}, extra...)
+	// wal-signguard C-04 (b): -data is required; each node has its own directory, and a
+	// start again of node i uses the same one.
+	args := append([]string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", filepath.Join(dir, fmt.Sprintf("node%d.key", i)), "-index", fmt.Sprint(i),
+		"-data", filepath.Join(dir, fmt.Sprintf("data%d", i))}, extra...)
 	p.cmd = exec.Command(nodeBin, args...)
 	p.cmd.Stderr = f
 	if err := p.cmd.Start(); err != nil {
