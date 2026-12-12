@@ -49,3 +49,25 @@ Verdict: PASS (0 blocker, 0 major, 9 minor, 5 notes). A-05 arithmetic verified (
 | IN-C2-15 | note | A-05, AC-06 | Long sentences. | Partly: A-05 is in numbered items; no other change. |
 
 Result: r3 = r2 plus these minor remedies and notes only; status `ready` under the mandate (input contract 5.4 item 6).
+
+## Code review
+
+### Round 1 — candidate 8ba631f (code 2687226)
+Reviewer: new `proven:reviewer` (Opus), delivery session 1, 2026-12-12, read-only tools; package `review-evidence/round1/` (240a45d). The coordinator confirmed after the review: `git diff 2687226 HEAD -- . ':!proven'` is empty.
+Scope: goal r3; C3, C7, C8, C10 (contracts r20); ADR-0002, ADR-0003, ADR-0007; T-01, T-09; the full code diff; `sim.go` in full; the changed existing tests; the evidence logs and notes.
+Verdict: INSUFFICIENT_EVIDENCE (0 blocker, 1 major, 6 minor, 5 notes). No code defect at major or blocker level. C-01..C-05, A-01, A-05 (numbers), R-07 agree. Minimality: close to minimal.
+
+| ID | Severity | Location | Finding (short) | Disposition |
+|---|---|---|---|---|
+| INV-R1-01 | major | `evidence-notes/mutants.md` | AC-12 mutant run on ca7ea65, before the repair 2687226 that changed `oracle.go` and `sim.go`; no raw log, no record. | Accepted. Repair: mutant run on the new candidate with a patch and a recorded log for each mutant. |
+| INV-R1-02 | minor | `oracle_run_test.go` AC-06 (i) | Status and largest gap not in a recorded log; the setup (time limit 30 s < B0) checks only R-06 (a). | Accepted: recorded run; the note states that only (a) applies. |
+| INV-R1-03 | minor | AC-06 (e) | R0 and B0 of the candidate test not recorded. | Accepted: recorded run. |
+| INV-R1-04 | minor | `ac-evidence.md` AC-11 | Note says +23.7 s; recorded runs give +74.1 s (limit 90 s). | Accepted: base and candidate timed runs one after the other; note corrected. |
+| INV-R1-05 | minor | `faults_test.go:434` | Restart run of TestAC07_CrashRestart accepts `liveness` without the attribution log. | Accepted: add the log line. |
+| INV-R1-06 | minor | `oracle_test.go` AC-02, AC-03 (v), (viii) | Changed certificates are round-0 precommits that also set `equivocation`; the tests check only the first name. | Accepted: sign the changed certificates in another round and assert the other slots are empty. |
+| INV-R1-07 | minor | AC-06 (b) | Base calibration of the third configuration not recorded. | Accepted: recorded base run. |
+| INV-R1-08 | note | `oracle.go:33-40` | P, S, Q copy node defaults; no check that they stay equal. | Accepted: smallest tie (test or config). |
+| INV-R1-09 | note | `sim.go:438` | Duplicate rule cannot decide for n = 4. | Kept as defensive input check (A-02 names it); no change. |
+| INV-R1-10 | note | `oracle.go:457-462` | T0 includes crash/restart times after the end of the run. | Accepted: use only times ≤ end. |
+| INV-R1-11 | note | AC-09 (b) | Assertion `n.Integrity < n.Commits` cannot fail. | Accepted: count sync commits in the Integrity check and assert it. |
+| INV-R1-12 | note | REG.test-race | Regression step used the Go test cache. | No change: CAND-test-race ran without the cache on the same code; the next regression run uses the same table command. |

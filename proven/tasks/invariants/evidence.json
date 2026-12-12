@@ -298,5 +298,14 @@
   "candidate": {
     "commit": "8ba631f4d339bc5ababb0c1995d6b96b15190d2f",
     "tree": "a0f25692c82ef27c858fb6df4d981e3051215ac6"
+  },
+  "review": {
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "commit": "8ba631f4d339bc5ababb0c1995d6b96b15190d2f",
+    "round": 1,
+    "open": {
+      "blocker": 0,
+      "major": 1
+    }
   }
 }
