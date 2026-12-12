@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "invariants",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-131", "RAT-132", "RAT-133", "RAT-134", "RAT-135", "RAT-136", "RAT-137", "RAT-138", "RAT-139"],
+  "reason": "The invariant checker contract (goal r3) is issued under the mandate after two independent contract reviews; the last one found no blocker or major issue."
+}

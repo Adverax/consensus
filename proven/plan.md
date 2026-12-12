@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-12, block-sync delivery session 1 (done)
+Last updated: 2026-12-12, invariants issue session (ready)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -24,7 +24,7 @@ Parked by: `OQ-` IDs, or `-`.
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | done | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | done | - |
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | done | - |
-| invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | planned | - |
+| invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | ready | - |
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | planned | - |
 | mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | planned | - |
 | client-api | M6 | F-21; S-05 | mempool, evidence | planned | - |
@@ -65,10 +65,13 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Correct the reply memory bound text to (L + n − 1) × 4 × MaxFrameSize (outbound connections also have reply queues) | tcp-transport (delivery, review TT-S1-04, TT-S2-04) | block-sync | tcp-transport R-04, A-04; RAT-117 (taken: block-sync goal r5 §Security, AC-17) |
 | Accept a `BlockResponse` only on the current connection of the sync attempt: after a redial, frames that an old outbound connection read can arrive after frames of the new connection with the same `from` | tcp-transport (delivery, review TT-R2-03, TT-S2-02) | block-sync | C2 §Sync; T-29; RAT-117 (taken: block-sync goal r5 R-06, A-04, AC-10) |
 | S-F6 named scenario with a Byzantine sync server: it answers with a forged or mixed-round certificate (T-12), and a silent sync peer (T-13); the honest node catches up from an honest peer | block-sync (goal r5, A-09) | byzantine-nodes | S-F6; T-12; T-13; RAT-126 |
-| The Agreement and Integrity oracles cover the heights of both commit sources (the sim commit record and the sync-source record of block-sync R-08); seed 1328081 `happy` is a regression seed | block-sync (goal r5, A-09) | invariants | F-13; NFR-01; RISK-21; RAT-126 |
+| The Agreement and Integrity oracles cover the heights of both commit sources (the sim commit record and the sync-source record of block-sync R-08); seed 1328081 `happy` is a regression seed | block-sync (goal r5, A-09) | invariants | F-13; NFR-01; RISK-21; RAT-126 (taken: invariants goal r3 R-02, R-03, R-09, AC-03 (xi), AC-09) |
 | With the default 1 s `-block-interval` pause (RAT-12), a restarted validator process reaches the height of the others within a stated bound; if that needs a change of the pause rule (RAT-12, an accepted decision), park it for the owner | block-sync (goal r5, A-06, A-09) | demo | F-20, S-06, F-15; RAT-12; RISK-35; RAT-123, RAT-126 |
+| Each named scenario S-F1..S-F6 marks its Byzantine validator in the honest set of the run (`sim.Config`, invariants R-07), so that the F-13 oracles check only the honest validators | invariants (goal r3, A-09) | byzantine-nodes | F-12, F-13, S-03; RAT-139 |
+| The runs report the F-13 check counts and the liveness bound status (invariants A-08); a part of the seed mix has status `checked` (PostLoss 0 after GST, GST inside the run, run length past T0 + B0 with ≥ 3 heights after T0; DRV-23 "GST placement", "run length"); the evidence gives the fraction of seeds in each status (RISK-13 can close only with this evidence or an owner acceptance) | invariants (goal r3, A-05, A-09) | mass-runner | F-14, F-13, NFR-02; RISK-13; RISK-37; RAT-135, RAT-139 |
 
 ## Change history
+- 2026-12-12 — invariants `ready` (goal r3, issued under the mandate; contract review round 2 PASS after round 1 FAIL; RAT-131..RAT-139); it takes the carried check block-sync → invariants (RAT-126) as R-02, R-03, R-09; new carried checks invariants → byzantine-nodes, mass-runner (RAT-139; RISK-13, RISK-37); no sequence or dependency change.
 - 2026-12-12 — block-sync `ready` (goal r5, issued under the mandate; contract review round 4 PASS after rounds 1–3 FAIL; RAT-118..RAT-127); it takes the five carried checks tcp-transport → block-sync (RAT-112, RAT-117); new carried checks block-sync → byzantine-nodes, invariants, demo (RAT-126; RISK-35); no sequence or dependency change.
 - 2026-12-12 — tcp-transport `done` (candidate f28541a; code review round 2 PASS; done gate PASS); next task block-sync. Three carried checks tcp-transport → block-sync from code review round 2 (TT-R2-03, TT-R2-05, TT-S2-04; RAT-117); no sequence change.
 - 2026-12-12 — tcp-transport `ready` (goal r2, issued under the mandate; contract review round 1 PASS; RAT-107..RAT-114); it takes the carried check kv-app → tcp-transport (RAT-58) as R-01 / AC-01; new dependency block-sync → tcp-transport and two carried checks tcp-transport → block-sync (RAT-112); no sequence change.

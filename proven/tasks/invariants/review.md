@@ -1,0 +1,51 @@
+# Reviews: invariants
+
+## Contract review (issue rule, input contract section 5.4 item 5)
+
+### Round 1 — goal r1 (draft)
+Reviewer: new `proven:reviewer` (Opus), factory issue session 2026-12-12, read-only tools (it did not run Git or tests; it checked the baseline line numbers in the working tree).
+Scope: trace check of each R and AC against the cited clause; each assumption against item 4; scope against item 3; the carried check of `proven/plan.md` (block-sync → invariants, RAT-126); the A-05 liveness bound against the code; consistency of R, AC, A and mutants.
+Verdict: FAIL (0 blocker, 7 major, 7 minor, 1 note). Each R and AC cites an approved clause; no owner-reserved item; the numeric bound is inside the profile delegation (not a threshold deviation); R-05 and R-07 stay inside DRV-23 and the F-12 dependency.
+
+| ID | Severity | Location | Finding (short) | Disposition in r2 |
+|---|---|---|---|---|
+| IN-C-01 | major | AC-03 (vii), (viii); AC-04 (b)–(f); A-01 | A changed header changes the block hash, so Agreement (first in A-01) or the PrevHash link of the next block fails before the named oracle; "only Validity is broken" was false. | Fixed: synthetic chain with a changed last block that is the same for each honest node, with a new certificate (AC common setup). |
+| IN-C-02 | major | AC-03 (vii); M4; C10 R2-12 | No case tests `VerifyCommit` of the LastCommit with a correct PrevHash; M4 survived. | Fixed: AC-03 (vii) LastCommit with 2f entries and matching LastCommitHash; M4 paired with it; the PrevHash link case is (viii). |
+| IN-C-03 | major | M15; AC-06 (b) | With retransmission off the run fails by the target rule, so the open-gap mutant survives. | Fixed: AC-06 (j) input seam with an open gap and all nodes at the target; M15 paired with it. |
+| IN-C-04 | major | AC-05 (b); M11 | At R = 0 only ValidRound −1 is valid (C3), and validator 2 is not the proposer of (2, 0). | Fixed: (H = 2, R = 1), validator 2 the proposer, ValidRound −1 and 0, both injected. |
+| IN-C-05 | major | R-06 (a); R-07; C-03; AC-06 (h), (i); DRV-23 | R-06 (a) for each validator contradicts R-07; a silent node always forces `liveness`, so the R2-03 stall is never judged by the bound; AC-06 (h) not falsifiable. | Fixed: R-06 (a) and the stop rule for honest validators (zero value = today); AC-06 (h) expected results; AC-06 (i) R2-03 stall with node 3 not honest. |
+| IN-C-06 | major | A-05 (8); A-08; AC-06 (a); RISK-13 | With K > 1 the bound (≈ 58 s) exceeds the run window (10 s), so it cannot fail, but it was reported as "checked". | Fixed: status `checked` only when end − T0 > B0 and ≥ 3 commits after T0; else `short`; `not applicable` for loss after T0; mass-runner carried check for `checked` seeds. |
+| IN-C-07 | major | A-05 (5), (7) | The derivation leaves out "large enough timeouts", the new `SyncDelay` of a second attempt, and one more round after a missed decision. | Fixed: r_D (t(r) ≥ 2D), two attempts in Y, rounds up to r_D + f + 1 in B0 and B1; no bound with loss after T0 (the K form gives ≈ 400 s, recorded as a rejected alternative); B1 = 33.32 s. |
+| IN-C-08 | minor | R-10; AC-06 (b) | The `retransmit_test.go` configurations lose messages before GST or heal a partition; they are not "loss after GST". | Fixed: text corrected; a PostLoss 0.1 configuration added. |
+| IN-C-09 | minor | M13, M14 | M13 does not die in AC-06 (c); M14 needs an explicit R0 ≥ 1 assertion. | Fixed: M13 → AC-06 (f) with a T0 assertion; AC-06 (e) asserts R0 ≥ 1. |
+| IN-C-10 | minor | A-05 (6) | A proposer schedules no propose timeout, so ScheduleTimeout alone can miss its round. | Fixed: R0 also from SendProposal and SendVote records (A-03, A-05 (5)). |
+| IN-C-11 | minor | §Risks; A-01..A-08 | RISK-37 and the ratification rows are not in the registers. | Fixed: RISK-37 in `proven/risks.md` (this session); ratification rows written before `ready`. |
+| IN-C-12 | minor | C-02 | `types.VerifyCommit` does not exist; it is `chain.VerifyCommit` (`internal/chain/chain.go:21`). | Fixed. |
+| IN-C-13 | minor | AC common setup | "A seam changes what the oracle sees, not the run" conflicts with `inject` and `filter`. | Fixed: input seams and run seams. |
+| IN-C-14 | minor | A-05 (8); A-01 | Self-contradictory "not checked, a gap still fails"; mid-run `usage` and the end-check store read error not ordered. | Fixed: A-05 (8) status wording; A-01 rules for both. |
+| IN-C-15 | note | R-05 | No false-failure path for honest equivocation found (sign guard, one proposal per round); R-05 is supported by DRV-23, S-06, S-F6, F-09. | No change. |
+
+### Round 2 — goal r2 (draft)
+Reviewer: new `proven:reviewer` (Opus), factory issue session 2026-12-12, read-only tools (it did not run Git or tests; all cited line numbers match the working tree; the golden file has 50 rows with result "").
+Scope: full trace check of r2 (not only the round 1 dispositions); the A-05 arithmetic and soundness; set-up of each AC with the existing seams; existing tests against the bound; R, C, AC, A and mutants M1–M19.
+Verdict: PASS (0 blocker, 0 major, 9 minor, 5 notes). A-05 arithmetic verified (D = 0.52 s, r_D = 1, Y = 5.56 s, B1 = 33.32 s, B0 = 33.32 + 6·R0 s); no existing test or golden row can exceed the bound (lockprops and partition rows are `short`, loss and allfaults rows `not applicable (loss)`, happy rows end in about 0.5 s); A-05 (2) is a valid delegated threshold choice (NFR-02 has no number; R-06 (a) still checks progress under loss); the R-07 stop-rule change is inside scope (zero value = today). Round 1: IN-C-01..IN-C-07, IN-C-09, IN-C-10, IN-C-12..IN-C-14 fixed; IN-C-08 and IN-C-11 partly fixed (see IN-C2-01; ratification rows written with `ready`).
+
+| ID | Severity | Location | Finding (short) | Disposition in r3 |
+|---|---|---|---|---|
+| IN-C2-01 | minor | AC-06 (b) third configuration | "PostLoss 0.1, retransmission off: `liveness` on 10 seeds" is not verified; sync can recover a one-node stall. | Fixed: the delivery calibrates PreLoss, GST and the target so that each seed fails with retransmission off and passes with it on, at the base and the candidate (A-07). |
+| IN-C2-02 | minor | R-06; A-05 (2); RISK-13 | The bound skips the DRV-23 lossy fault model; closing RISK-13 with that gap is a risk acceptance (owner). | Fixed: R-06 states the coverage; §Risks: closing RISK-13 needs mass-runner `checked` evidence or the owner. |
+| IN-C2-03 | minor | C-02, C-05 | A new subpackage is refused by `internal/archtest` (`arch_test.go:112-115`). | Fixed: no new package. |
+| IN-C2-04 | minor | A-05 (5) | "Height at T0" is ambiguous (committed vs consensus height). | Fixed: consensus height (committed + 1). |
+| IN-C2-05 | minor | M5, AC-03 (xi) | The end check also finds the bad sync commit, so M5 survives. | Fixed: the final store holds a correct commit. |
+| IN-C2-06 | minor | M8, A-04 | The transaction rules are inside `Execute`; M8 had no defined form. | Fixed: M8 = an ignored `Execute`/`Apply` error. |
+| IN-C2-07 | minor | AC-06 (e), M14 | A 2 + 2 partition before GST stays in round 0; R0 ≥ 1 is not certain. | Fixed: pre-GST delays longer than the timeouts or a calibrated partition; the delivery calibrates until R0 ≥ 1. |
+| IN-C2-08 | minor | R-10, PC-14 | No property-based test. | Fixed: AC-03 (xiv) `testing/quick` property. |
+| IN-C2-09 | minor | §Verification, C-04 | Tests that accept `liveness` can hide a false bound failure. | Fixed: the evidence lists the failed part for each such run. |
+| IN-C2-10 | minor | RISK-13, A-05 | The long bound does not find a defect that adds less than B1 per height. | Fixed: recorded in RISK-13 (§Risks) and RISK-37. |
+| IN-C2-11 | note | A-06 | Carried checks inside the mutant assumption. | Fixed: own row A-09 (RAT-139). |
+| IN-C2-12 | note | R-01, A-01 | The workload-error exemption was only in A-01. | Fixed: in R-01. |
+| IN-C2-13 | note | R-03, R-04 | C10 `b.Height = H` missing; the header domain is not observable on a decoded block. | Fixed: R-03 (0); domain checked by the decoder. |
+| IN-C2-14 | note | AC-02 (e), R-07 | Expected result "no agreement" only; `node-alive` of a non-honest node not stated. | Fixed: AC-02 (e) pass; `node-alive` for each node as today. |
+| IN-C2-15 | note | A-05, AC-06 | Long sentences. | Partly: A-05 is in numbered items; no other change. |
+
+Result: r3 = r2 plus these minor remedies and notes only; status `ready` under the mandate (input contract 5.4 item 6).
