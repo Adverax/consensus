@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "tcp-transport",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-107", "RAT-108", "RAT-109", "RAT-110", "RAT-111", "RAT-112", "RAT-113", "RAT-114"],
-  "reason": "The TCP transport contract (goal r2) is issued under the mandate after an independent contract review with no blocker or major finding."
+  "status": "blocked",
+  "candidate": "f28541a16c10bf31e9c8de8f016d8f9ae7c194df",
+  "owner_queue": ["OQ-62"],
+  "ratification": ["RAT-107", "RAT-108", "RAT-109", "RAT-110", "RAT-111", "RAT-112", "RAT-113", "RAT-114", "RAT-115"],
+  "reason": "Docker Desktop does not run, so the Linux test step and the compose step cannot run; all other checks pass on the candidate, and the review waits for these two steps."
 }

@@ -1,8 +1,10 @@
 # Task state: tcp-transport
 
-Status: in-progress
+Status: blocked
+Blocked by: the local Docker daemon does not run (Docker Desktop is stopped); the regression steps `test-linux` and `compose-smoke` exit 2 ("failed to connect to the docker API"), so the review gate fails and the review cannot start. Not an owner decision; the owner (or the operator) starts Docker Desktop, then the factory resumes (OQ-62).
+Previous status: in-progress (delivery sessions 1 and 2)
 Previous status: ready (issue session, goal r2)
-Last updated: 2026-12-12 (delivery session, `/proven:deliver tcp-transport --factory`)
+Last updated: 2026-12-12 (delivery session 2, `/proven:deliver tcp-transport --factory`)
 Branch: `factory/tcp-transport` from `main` 8621673
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
@@ -61,7 +63,16 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
 - Decision (coordinator): session 1 has no model confirmation, so its evidence and its review round 1 are not confirmed. The code f28541a stays the candidate input, but this session does again all work that depends on a model: every recorded run (baseline, CAND-*, AC-08 mutants, AC-09 digests and time, the full regression run with `--fresh`) by a new `proven:integrator` (W4), the review package by a new `proven:clerk`, and a full independent code review of the whole diff 9983be4..f28541a by new `proven:reviewer` agents (general and security). The authorship of the code by session 1 stays unconfirmed; the full review of the whole diff in this session is the control. Round 1 findings stay in `review.md` as history; the new reviewers check them again.
 - W4 `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus` on `factory/tcp-transport`, no code change; worktrees: new `bin/tt-base2` at 8621673 (baseline run), `bin/tt-base` (9983be4) and `bin/tt-cand` (f28541a) for digests, `bin/tt-mut` (f28541a) for mutants, never committed. Acceptance AC-01..AC-09.
 
-Next: W4 runs; then the clerk package and the pre-review gate; then review (general + security).
+- W4 result (this session, on code f28541a; evidence commit 757ab17, then merge of `main` ebd6196, which changes only `proven/`):
+  - BASE-test-race `go test -race -count=1 ./...` in `bin/tt-base2` (8621673), exit 0, 214 s.
+  - CAND-test-race `go test -race -count=1 ./...`, exit 0, 204 s. CAND-check `make check`, exit 0.
+  - AC-09: AC09-time-cand exit 0, 13.1 s (transport 8.7 s; base transport 1.7 s, `evidence/AC09-time-base.log`): the new tests add about 7 s (A-08 ≤ 60 s). AC09-digest-compare exit 0 (60 = 60 DIGEST lines, C-05). `evidence/AC09-diff-stat.txt`: only C-02 paths (`internal/transport/transport.go`, `internal/transport/tt_test.go`, `internal/types/frame.go`, `internal/types/tt_frame_test.go`). No existing test changed (C-04).
+  - AC-08: 17 of 17 mutants killed (T1..T15, T10a, T10b), `evidence/AC08-mutants.md` §Session 2 re-run, logs `evidence/mutants/<T>.log`; `bin/tt-mut` clean.
+  - Regression steps with `--fresh`: static 0, vuln 0, secrets 0, test-race 0 (13.7 s; 15 of 17 packages from the Go test cache — the table command has no `-count=1`; CAND-test-race is the uncached run of the same code), sim-full 0, fuzz 0 (552 s, 30 s per target), demo-smoke 0; test-linux 2 and compose-smoke 2: Docker daemon not available (logs `evidence/REG.test-linux.log`, `REG.compose-smoke.log`). Not a code failure; not retried.
+- Gate: `proven-check task tcp-transport --gate review` FAIL (REG.test-linux, REG.compose-smoke exit 2). The reviewer is not started (delivery policy section 1).
+- Note (W4): the session 1 compose-smoke pass took 8 s; the e2e test uses `-count=1` and an image that was built before, so this is possible, but it is from an unconfirmed session and is replaced by the next run.
+
+Next (after Docker Desktop runs): `/proven:deliver tcp-transport --factory` — (1) integrator: `proven-check regress tcp-transport --step test-linux`, then `--step compose-smoke` (the other steps passed on the same code in this session); (2) `proven-check task tcp-transport --gate review` exit 0; (3) clerk: review package (full diff 9983be4..f28541a, changed paths, identity, contracts r20, evidence) and pre-review check; (4) two new `proven:reviewer` (general, security) for the full diff, with the round 1 finding IDs to check again; (5) verdict, repairs if needed, done gate, merge into `main`, smoke set.
 
 ## Change history
 - 2026-12-12 — delivery start: branch, base, contracts r20 section (A-01), state.

@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-12, tcp-transport issue session (ready)
+Last updated: 2026-12-12, tcp-transport delivery session 2 (blocked: Docker daemon not running; OQ-62)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -22,7 +22,7 @@ Parked by: `OQ-` IDs, or `-`.
 | retransmission | M4 | F-22; S-04, S-F5 | sim-faults, consensus-core, vote-conflicts | done | - |
 | wal-signguard | M4 | F-09; S-06, S-F6 | sim-faults, chain-commit | done | - |
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | done | - |
-| tcp-transport | M5 | F-11; S-02 | message-validation | ready | - |
+| tcp-transport | M5 | F-11; S-02 | message-validation | blocked | - |
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | planned | - |
 | invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | planned | - |
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | planned | - |
