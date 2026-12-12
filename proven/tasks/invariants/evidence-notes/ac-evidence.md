@@ -1,4 +1,4 @@
-# Evidence notes: invariants (candidate code ca7ea65 plus repair commit 2687226, base 970c7b0)
+# Evidence notes: invariants (candidate code a848662, record candidate 1af7cf3; base 970c7b0; earlier code ca7ea65, 2687226)
 
 Repair commit 2687226: contract seed counts restored (A-07 reductions removed), unused `noTimeBound` removed, `logLiveness` log lines in the tests that accept `liveness`, test `TestINV_FullModeRatio`.
 
@@ -66,7 +66,7 @@ Each test calls `logLiveness` (`oracle_run_test.go`) after its run: a log line o
 | TestAC14i_SilentFirstSyncPeer | node 3 silent | 1 | (a) | heights [55 55 55 0] |
 | TestAC15a (`faultsAC15a`), TestLP_AC05 (all seeds), TestEV_AC10 (both tests), TestAC04b, TestAC08_CrashDigest, TestCC_AC07_FaultRunsStoreVerifiableChains, TestMP_AC10 | their seeds | 0 | none | each run passed or ended in a way that is not `liveness`; the tests accept `liveness`, but none of these runs ended with it |
 
-No run fails by part (b), so no finding for RISK-37. Each test that accepts `liveness` in the sim package has a `logLiveness` call; the attribution run selects them by name, and the table lists each run that ended with `liveness`. The golden rows (`TestINV_AC06a_GoldenRows`) pass.
+No run fails by part (b), so no finding for RISK-37. Exception (review round 2, INV-R2-01, open minor): `TestWS_AC09_NoEquivocationAcrossRestarts` (`ws_test.go:234`) accepts each failure name except `node-alive`, `agreement`, `usage` and `internal`, and has no `logLiveness` call; its runs have PostLoss 0.05, so the bound status is `not applicable (loss)` and no bound failure can hide there. The other tests that accept `liveness` have a `logLiveness` call; the attribution run selects them by name, and the table lists each run that ended with `liveness`. The golden rows (`TestINV_AC06a_GoldenRows`) pass.
 
 ## Tests that turn off the time bound (C-04)
 None. The unused test option `noTimeBound` (status `off (test)`) was removed in the repair commit; no test needs it.
@@ -80,7 +80,8 @@ None. The unused test option `noTimeBound` (status `off (test)`) was removed in 
 | `go test -race -count=1 ./internal/sim/...` | 164.4 s | 188.7 s (+24.3 s; limit +90 s) at ca7ea65 with the A-07 reduced counts (not permitted: the addition is below 90 s) |
 | same, at the repair commit 2687226 with the contract counts (AC-02 (f), AC-05 (g) 10 seeds; AC-06 (c)-(d) 3; AC-06 (e) 10; AC-07 (b) 10) | 164.4 s | working run during the repair: 188.1 s (+23.7 s). This working figure was not the recorded one: the recorded run `CAND-test-race` on that code gave +74.1 s (limit +90 s). No A-07 reduction is used. |
 | same, base 970c7b0 in a clean worktree `bin/inv-base3`, recorded `BASE-sim-test-race` (INV-R1-04) | 177.5 s (`sim` package 176.3 s, `runner` 8.0 s) | measured at K, no recorded ID (the coordinator records the candidate): 324.7 s (`sim` 324.7 s, `runner` 7.8 s) in the run that followed the base run at once, then 217.7 s (`sim` 217.7 s, `runner` 15.2 s) in a repeat; one run at K during the repair (same command with `cmd/sim`) gave `sim` 181.7 s. The three values differ by a factor of 1.8 on the same code (the `runner` package also changed from 7.8 s to 15.2 s), so the host load changes the times. Against the recorded base 177.5 s: +147 s, +40 s and +4 s. Only the first exceeds the limit of +90 s; the coordinator must record the candidate on a quiet host before the AC-11 verdict. |
-| `go test -race ./...` | 162.9 s | 196.2 s |
+| same, recorded pair on a quiet host at the candidate a848662 (coordinator, INV-R2-02): `BASE-sim-test-race` (worktree `bin/inv-base3` at 970c7b0) then `CAND-sim-test-race` at once | 189.7 s (`sim` 189.2 s) | 203.2 s (`sim` 202.2 s): +13.6 s, limit +90 s. All recorded base runs: 164.4, 177.5, 189.7 s; all recorded candidate runs of this code: 197.6 to 203.2 s; addition +13 s to +39 s. AC-11 verdict: pass. The unrecorded 324.7 s run was host load (the `runner` package also doubled). |
+| `go test -race ./...` | 162.9 s | 196.2 s (ca7ea65); 202.7 s (`CAND-test-race`, a848662) |
 | quick mode (`TestQuickMode`, race) | 2.9 s | 3.1 s |
 | `make sim-full` (1000 seeds) | 1.96 s | 2.18 s |
 
@@ -99,8 +100,8 @@ None. The unused test option `noTimeBound` (status `off (test)`) was removed in 
 `BASE-ac06b-third` (baseline, `proven-check` accepted the worktree `bin/inv-base2` at 970c7b0 with one extra temporary test file; the file is not committed, a copy is `evidence-notes/base-ac06b-third_test.go.txt`; log `evidence/BASE-ac06b-third.log`): configuration `Faults{HasGST, GST 3 s, Delta 20 ms, PreLoss 1, PostLoss 0.1, TimeLimit 30 s}`, target 5, 10 `fixedSeeds`: retransmission off gives `liveness` for 10 of 10 seeds; retransmission on gives pass for 10 of 10 seeds.
 
 ## Calibrated values
-- AC-06 (b) third configuration: `Faults{HasGST, GST 3 s, Delta 20 ms, PreLoss 1, PostLoss 0.1, TimeLimit 30 s}`, target 5. With retransmission off: `liveness` for each of the 10 `fixedSeeds`; with it on: pass for each; both at the candidate (test) and at the base c061952 (temporary test in a detached worktree, 10 of 10 each). Other probes (candidate): PreLoss 1/0.5 with target 10 also 10 of 10; PreLoss 0.3, GST 2 s, target 20 gave 9 of 10 (not used).
-- AC-06 (e): `lpSimFaults()` with PreLoss 0 and `Delay.Max` 3000 ms, GST 8 s, PostLoss 0, target 20: R0 >= 1 for 9 of 10 seeds in a probe (seed 1099511627776 gives 0); the test uses the 10 seeds and asserts R0 >= 1 for at least 1. With `Delay.Max` 1500 ms only seed 2 of 10 gave R0 = 1 (not used).
+- AC-06 (b) third configuration: `Faults{HasGST, GST 3 s, Delta 20 ms, PreLoss 1, PostLoss 0.1, TimeLimit 30 s}`, target 5. With retransmission off: `liveness` for each of the 10 `fixedSeeds`; with it on: pass for each; both at the candidate (test) and at the base 970c7b0 (`BASE-ac06b-third`, temporary test in the detached worktree `bin/inv-base2`, 10 of 10 each). Other probes (candidate): PreLoss 1/0.5 with target 10 also 10 of 10; PreLoss 0.3, GST 2 s, target 20 gave 9 of 10 (not used).
+- AC-06 (e): `lpSimFaults()` with PreLoss 0 and `Delay.Max` 3000 ms, GST 8 s, PostLoss 0, target 20: R0 >= 1 for 9 of 10 seeds (`CAND-ac06e`: seed 1000 gives 0); the test uses the 10 seeds and asserts R0 >= 1 for at least 1. With `Delay.Max` 1500 ms only seed 2 of 10 gave R0 = 1 (not used).
 - AC-06 (f): target 400 (end at 14.1 s, T0 = 10 s).
 - AC-06 (c), (d): window 2 B1 = 66.64 s and 0.25 B1; B1 = 33.32 s (default delay).
 

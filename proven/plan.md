@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-12, invariants issue session (ready)
+Last updated: 2026-12-12, invariants delivery session (done)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -24,7 +24,7 @@ Parked by: `OQ-` IDs, or `-`.
 | evidence | M5 | F-05; S-F1, S-F2 | message-validation, consensus-core | done | - |
 | tcp-transport | M5 | F-11; S-02 | message-validation | done | - |
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | done | - |
-| invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | ready | - |
+| invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | done | - |
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | planned | - |
 | mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | planned | - |
 | client-api | M6 | F-21; S-05 | mempool, evidence | planned | - |
@@ -69,8 +69,10 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | With the default 1 s `-block-interval` pause (RAT-12), a restarted validator process reaches the height of the others within a stated bound; if that needs a change of the pause rule (RAT-12, an accepted decision), park it for the owner | block-sync (goal r5, A-06, A-09) | demo | F-20, S-06, F-15; RAT-12; RISK-35; RAT-123, RAT-126 |
 | Each named scenario S-F1..S-F6 marks its Byzantine validator in the honest set of the run (`sim.Config`, invariants R-07), so that the F-13 oracles check only the honest validators | invariants (goal r3, A-09) | byzantine-nodes | F-12, F-13, S-03; RAT-139 |
 | The runs report the F-13 check counts and the liveness bound status (invariants A-08); a part of the seed mix has status `checked` (PostLoss 0 after GST, GST inside the run, run length past T0 + B0 with ≥ 3 heights after T0; DRV-23 "GST placement", "run length"); the evidence gives the fraction of seeds in each status (RISK-13 can close only with this evidence or an owner acceptance) | invariants (goal r3, A-05, A-09) | mass-runner | F-14, F-13, NFR-02; RISK-13; RISK-37; RAT-135, RAT-139 |
+| `TestWS_AC09_NoEquivocationAcrossRestarts` refuses each failure except `liveness` and logs the liveness part; a test of a restart after the end of the run (down at the end, T0 does not move) | invariants (delivery, review INV-R2-01, INV-R2-04) | byzantine-nodes | F-13; RAT-140 |
 
 ## Change history
+- 2026-12-12 — invariants `done` (candidate 1af7cf3, code a848662; code review round 2 PASS; full regression run PASS); new carried check invariants → byzantine-nodes (RAT-140); no sequence or dependency change.
 - 2026-12-12 — invariants `ready` (goal r3, issued under the mandate; contract review round 2 PASS after round 1 FAIL; RAT-131..RAT-139); it takes the carried check block-sync → invariants (RAT-126) as R-02, R-03, R-09; new carried checks invariants → byzantine-nodes, mass-runner (RAT-139; RISK-13, RISK-37); no sequence or dependency change.
 - 2026-12-12 — block-sync `ready` (goal r5, issued under the mandate; contract review round 4 PASS after rounds 1–3 FAIL; RAT-118..RAT-127); it takes the five carried checks tcp-transport → block-sync (RAT-112, RAT-117); new carried checks block-sync → byzantine-nodes, invariants, demo (RAT-126; RISK-35); no sequence or dependency change.
 - 2026-12-12 — tcp-transport `done` (candidate f28541a; code review round 2 PASS; done gate PASS); next task block-sync. Three carried checks tcp-transport → block-sync from code review round 2 (TT-R2-03, TT-R2-05, TT-S2-04; RAT-117); no sequence change.

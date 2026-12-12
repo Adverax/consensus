@@ -71,3 +71,16 @@ Verdict: INSUFFICIENT_EVIDENCE (0 blocker, 1 major, 6 minor, 5 notes). No code d
 | INV-R1-10 | note | `oracle.go:457-462` | T0 includes crash/restart times after the end of the run. | Accepted: use only times ≤ end. |
 | INV-R1-11 | note | AC-09 (b) | Assertion `n.Integrity < n.Commits` cannot fail. | Accepted: count sync commits in the Integrity check and assert it. |
 | INV-R1-12 | note | REG.test-race | Regression step used the Go test cache. | No change: CAND-test-race ran without the cache on the same code; the next regression run uses the same table command. |
+
+### Round 2 — candidate 1af7cf3 (code a848662)
+Reviewer: new `proven:reviewer` (Opus), delivery session 1, 2026-12-12, read-only tools; package `review-evidence/round2/` (1fcb404; `diff-code.patch` base→candidate, `diff-repair.patch` 2687226→a848662). The coordinator confirmed: `git diff a848662 HEAD -- . ':!proven'` is empty before and after the review.
+Scope: the whole integrated candidate against goal r3, C3/C7/C8/C10, ADR-0002/0003/0007, T-01/T-09; each round 1 finding; each mutant patch and log; every gate item and regression step. The long checks (full regression, all nine steps) ended with exit 0 on the candidate before the review (factory mode).
+Verdict: PASS (0 blocker, 0 major, 2 minor, 3 notes). No code defect. Minimality: close to minimal (`goldenCfgs()` is a one-line alias). Round 1: INV-R1-01..08, -10, -11, -12 closed; INV-R1-09 kept (agreed).
+
+| ID | Severity | Location | Finding (short) | Disposition |
+|---|---|---|---|---|
+| INV-R2-01 | minor | `internal/sim/ws_test.go:234` (existing test, not changed) | `TestWS_AC09_NoEquivocationAcrossRestarts` accepts the new names `integrity`, `validity`, `equivocation`; no `logLiveness` call; the note claimed that each such test has one. | Open (low risk; recorded). The test keeps its base assertion (C-04 holds); its own conflict check on sent frames still covers equivocation; its runs have PostLoss 0.05, so no bound failure can hide. The note is corrected. Carried to byzantine-nodes, which changes the sim tests: make the test refuse each failure except `liveness`, with a `logLiveness` call (plan §Carried checks). |
+| INV-R2-02 | minor | `ac-evidence.md` AC-11 | The AC-11 note did not cite the recorded pair. | Fixed in the note (base 189.7 s, candidate 203.2 s, +13.6 s; all recorded runs listed). |
+| INV-R2-03 | note | `ac-evidence.md` | Old commit names; base calibration commit; the R0 = 0 seed. | Fixed in the note. |
+| INV-R2-04 | note | `oracle.go:464-468` | No test of a restart after the end of the run. | Open (note); carried to byzantine-nodes with INV-R2-01. |
+| INV-R2-05 | note | `sim.go:403-406` | The sim owns P, S, Q; a later change of the node defaults is not detected. | Open (note): design choice; the bound and the sim nodes use the same values. RISK-37 monitor covers a bound error. |
