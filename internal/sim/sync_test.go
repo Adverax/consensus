@@ -177,6 +177,8 @@ type syncCase struct {
 	obs    func(Observation)
 	rec    func(kind byte, node int, data []byte)
 	onLog  func(logEv)
+	// nonHonest is Config.NonHonest (task invariants); the block-sync cases leave it empty.
+	nonHonest []int
 
 	s     *sim
 	res   Result
@@ -187,7 +189,7 @@ type syncCase struct {
 
 func (c *syncCase) run() *syncCase {
 	c.src, c.facts = newSrcLog(), map[string]int{}
-	cfg := Config{Seed: c.seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.faults,
+	cfg := Config{Seed: c.seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.faults, NonHonest: c.nonHonest,
 		Observer: func(o Observation) {
 			if c.obs != nil {
 				c.obs(o)
