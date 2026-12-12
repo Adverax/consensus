@@ -21,8 +21,8 @@ var _ Disk = (*OSDisk)(nil)
 
 // osHooks are test hooks of the constructor.
 type osHooks struct {
-	// syncDir is called with the absolute path before each directory sync of
-	// the constructor; an error from it is the result of that sync.
+	// syncDir replaces the real directory sync of the constructor: it is called
+	// with the absolute path, and its result is the result of that sync.
 	syncDir func(path string) error
 }
 
@@ -55,13 +55,12 @@ func newOSDisk(dir string, hooks osHooks) (*OSDisk, error) {
 	}
 	// The parents of the entries that the constructor can have created: the
 	// parent of root (entry root) and root (entries wal and blocks).
+	sync := syncPath
+	if hooks.syncDir != nil {
+		sync = hooks.syncDir
+	}
 	for _, p := range []string{parent, root} {
-		if hooks.syncDir != nil {
-			if err := hooks.syncDir(p); err != nil {
-				return nil, err
-			}
-		}
-		if err := syncPath(p); err != nil {
+		if err := sync(p); err != nil {
 			return nil, err
 		}
 	}

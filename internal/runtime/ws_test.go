@@ -7,6 +7,7 @@ package runtime
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -18,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,6 +57,7 @@ type loggedDisk struct {
 	wal.Disk
 	l          *callLog
 	failCreate *atomic.Bool // when set, CreateExcl fails (a disk error on the sign path)
+	failSync   string       // when set, the Sync of the directory with this name fails
 }
 
 func (d loggedDisk) ReadFile(dir, name string) ([]byte, error) {
@@ -80,17 +83,22 @@ func (d loggedDisk) OpenDir(dir string) (wal.Dir, error) {
 	if err != nil {
 		return nil, err
 	}
-	return loggedDir{Dir: dd, dir: dir, l: d.l}, nil
+	return loggedDir{Dir: dd, dir: dir, l: d.l, fail: d.failSync == dir}, nil
 }
 
 type loggedDir struct {
 	wal.Dir
-	dir string
-	l   *callLog
+	dir  string
+	l    *callLog
+	fail bool
 }
 
 func (d loggedDir) Sync() error {
 	d.l.add("DirSync " + d.dir)
+	if d.fail {
+		d.l.add("DirSync " + d.dir + " (injected error)")
+		return errors.New("injected directory sync error")
+	}
 	return d.Dir.Sync()
 }
 
@@ -269,6 +277,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 		blockB  types.Height
 		hashB   types.Hash
 		intents []wal.Intent
+		fileB   []byte // the bytes of block file B before the restart
 	)
 	stop3 := func() {
 		tn := c.nodes[3]
@@ -289,6 +298,9 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 			t.Fatal(err)
 		}
 		if hashB, err = fb.LastHash(); err != nil {
+			t.Fatal(err)
+		}
+		if fileB, err = osd.ReadFile("blocks", strconv.FormatUint(uint64(blockB), 10)+".blk"); err != nil {
 			t.Fatal(err)
 		}
 		intents = nil
@@ -389,6 +401,27 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	}
 	// AC-15 (b): the log of the node that restarted holds no key material.
 	noKey(t, "node 3 restart log", tn.dec.logText(), c.keys[3], c.keys[3].Seed())
+	// After the final stop, block B of the data directory of node 3 is the block
+	// that it had before the restart, whatever its height now.
+	tn.cancel()
+	if err := <-tn.done; err != nil {
+		t.Fatalf("node 3 stopped with an error: %v", err)
+	}
+	tn.done <- nil // the cleanup of the cluster reads it again
+	osd, err := wal.NewOSDisk(c.dir(3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blkB, _, err := wal.NewFileBlocks(osd, gh).Load(blockB)
+	if err != nil {
+		t.Fatalf("Load(%d) after the final stop: %v", blockB, err)
+	}
+	if got := blkB.Hash(); got != hashB {
+		t.Errorf("block %d after the final stop has hash %x, before the restart %x", blockB, got, hashB)
+	}
+	if after, err := osd.ReadFile("blocks", strconv.FormatUint(uint64(blockB), 10)+".blk"); err != nil || !bytes.Equal(after, fileB) {
+		t.Errorf("block file %d changed across the restart (read error %v)", blockB, err)
+	}
 }
 
 // ---- AC-23 -------------------------------------------------------------------------
@@ -543,6 +576,54 @@ func TestWS_AC23_NewReadsNothing(t *testing.T) {
 	st, _ := rt.Status(context.Background())
 	if st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
 		t.Errorf("status after New: %+v", st)
+	}
+}
+
+// TestWS_AC23_RefusedStartReadsNoStoreEntry (R-02, R-04, A-09): restart step 1
+// fails (a fault of the Sync of blocks/ or of wal/). After the refusal no entry of
+// blocks/ or wal/ is read, also not for the status, which stays height 0 with the
+// genesis hash.
+func TestWS_AC23_RefusedStartReadsNoStoreEntry(t *testing.T) {
+	for _, dir := range []string{"blocks", "wal"} {
+		t.Run(dir, func(t *testing.T) {
+			ln0, addrs := spies(t)
+			c := newCluster(t, addrs)
+			chainFiles(t, c.dir(0), c.g, 0)
+			gh, err := c.g.Hash()
+			if err != nil {
+				t.Fatal(err)
+			}
+			log := &callLog{}
+			rt, err := New(Config{Genesis: c.g, Self: 0, Key: c.keys[0], Listener: ln0, Log: slog.New(newDecisions()), DataDir: c.dir(0),
+				wrapDisk: func(d wal.Disk) wal.Disk { return loggedDisk{Disk: d, l: log, failSync: dir} }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			if err := rt.Run(ctx); !errors.Is(err, node.ErrStopped) {
+				t.Fatalf("Run: %v, want ErrStopped", err)
+			}
+			ops := log.snapshot()
+			at := slices.Index(ops, "DirSync "+dir+" (injected error)")
+			if at < 0 {
+				t.Fatalf("the fault was not reached: %v", ops)
+			}
+			for _, op := range ops[:at] { // the clean-temps listings of step 1 come first
+				if strings.HasPrefix(op, "ReadFile ") {
+					t.Errorf("a file is read in step 1: %s", op)
+				}
+			}
+			for _, op := range ops[at:] {
+				if hasPrefixAny(op, "ReadFile ", "ReadDir ") {
+					t.Errorf("a store entry is read after a refused start: %s", op)
+				}
+			}
+			st, _ := rt.Status(context.Background())
+			if st.Height != 0 || st.LastBlockHash != hex.EncodeToString(gh[:]) {
+				t.Errorf("status after the refused start: height %d, hash %s; want 0 and %x", st.Height, st.LastBlockHash, gh)
+			}
+		})
 	}
 }
 
