@@ -64,6 +64,30 @@ func TestReportPaths(t *testing.T) {
 	}
 }
 
+// AC-01 (d) of task byzantine-nodes: a result with the failure name of the
+// expected-result check (A-02) is printed in the C8 FAIL form and exits 1 (C-01:
+// no output change, only a new value of invariant=).
+func TestReportScenarioFailure(t *testing.T) {
+	var out, errb bytes.Buffer
+	detail := "scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1"
+	code := report(&out, &errb, []sim.Result{{Seed: 7, Scenario: sim.ScenarioSF2, Failure: sim.InvScenario, Detail: detail}}, sim.ScenarioSF2)
+	got := out.String()
+	if code != 1 || errb.Len() != 0 || !strings.HasPrefix(got, "FAIL seed=7 scenario=sf2-double-vote invariant=scenario\n  "+detail+"\n") ||
+		!strings.Contains(got, "repeat: go run -buildvcs=true ./cmd/sim -seed 7 -scenario sf2-double-vote (go") || !strings.Contains(got, "commit ") {
+		t.Errorf("exit %d, out %q, err %q", code, got, errb.String())
+	}
+	// Each named scenario passes with one seed and prints the PASS line in its current form.
+	for _, name := range []string{sim.ScenarioSF3, sim.ScenarioSF5} {
+		code, out, _ := exec("-seed", "2", "-scenario", name)
+		if code != 0 || !strings.HasPrefix(out, "PASS seed=2 scenario="+name+" heights=[") {
+			t.Errorf("%s: exit %d, out %q", name, code, out)
+		}
+	}
+	if code, _, _ := exec("-seed", "2", "-scenario", "sf9-nosuch"); code != 2 {
+		t.Errorf("unknown scenario: exit %d, want 2", code)
+	}
+}
+
 // WS-R2-03: the revision comes from the build info; "unknown" only if it has none.
 func TestRevision(t *testing.T) {
 	bi := &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs", Value: "git"}, {Key: "vcs.revision", Value: "abc123"}}}
