@@ -1,7 +1,7 @@
 # Task state: tcp-transport
 
-Status: blocked
-Blocked by: the local Docker daemon does not run (Docker Desktop is stopped); the regression steps `test-linux` and `compose-smoke` exit 2 ("failed to connect to the docker API"), so the review gate fails and the review cannot start. Not an owner decision; the owner (or the operator) starts Docker Desktop, then the factory resumes (OQ-62).
+Status: in-progress
+Previous status: blocked (Docker daemon not running; OQ-62 answered on `main` 30f9bef: Docker started)
 Previous status: in-progress (delivery sessions 1 and 2)
 Previous status: ready (issue session, goal r2)
 Last updated: 2026-12-12 (delivery session 2, `/proven:deliver tcp-transport --factory`)
@@ -73,6 +73,11 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
 - Note (W4): the session 1 compose-smoke pass took 8 s; the e2e test uses `-count=1` and an image that was built before, so this is possible, but it is from an unconfirmed session and is replaced by the next run.
 
 Next (after Docker Desktop runs): `/proven:deliver tcp-transport --factory` — (1) integrator: `proven-check regress tcp-transport --step test-linux`, then `--step compose-smoke` (the other steps passed on the same code in this session); (2) `proven-check task tcp-transport --gate review` exit 0; (3) clerk: review package (full diff 9983be4..f28541a, changed paths, identity, contracts r20, evidence) and pre-review check; (4) two new `proven:reviewer` (general, security) for the full diff, with the round 1 finding IDs to check again; (5) verdict, repairs if needed, done gate, merge into `main`, smoke set.
+
+## Delivery session 3 (resume, 2026-12-12)
+- Driver record of session 2: `proven/factory/sessions/424559f6-a8e6-4a38-9372-a773e4a880b9.json`: coordinatorOk true (claude-opus-5-5), `proven:integrator` claude-sonnet-5-5 ok, modelsOk true. The W4 evidence of session 2 is confirmed. This session (3): coordinator claude-opus-5-5 from the runtime; `pending (driver)`.
+- Reconcile: checkout on `factory/tcp-transport`, merge of `main` d8ae828 (only `proven/factory/` records); code outside `proven/` = f28541a; `proven-check project` PASS (0 fail, 11 warn: nested and stale worktrees, the two Docker step exits).
+- W5 `proven:integrator` (Sonnet), same checkout, no code change: `proven-check regress tcp-transport --step test-linux`, then `--step compose-smoke`; then `--gate review`.
 
 ## Change history
 - 2026-12-12 — delivery start: branch, base, contracts r20 section (A-01), state.
