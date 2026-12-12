@@ -49,3 +49,17 @@ Verdict: FAIL (2 major, 0 blocker). Round 1 dispositions: WS-C-01, 03, 05..08, 1
 | WS-C2-14 | note | A-03 adds an exported function outside the C1 Go block. | Fixed: recorded in §Interface contracts. |
 | WS-C2-15 | note | RAT rows missing in `proven/ratification.md`. | Fixed: RAT-89..RAT-96 written (pending). |
 | WS-C2-16 | note | Long sentences; AC-06 (i) unclear. | Partly fixed: R-02 split; AC-06 (i) names the port operations. |
+
+### Round 3 — goal r3 (2026-12-12; commit bc2567c, blob 45084d4)
+Reviewer: new `proven:reviewer` (Opus), read-only.
+Verdict: FAIL (2 major, 0 blocker). Round 2 dispositions: fixed except WS-C2-02 and WS-C2-08 (partly, see WS-C3-01, WS-C3-02); WS-C2-16 note only. No scope creep; A-01..A-08 change no reserved item; AC-23 and G14 possible with `runtime.go` as it is.
+
+| ID | Severity | Finding (short) | Disposition (goal r4) |
+|---|---|---|---|
+| WS-C3-01 | major | A crafted segment with prevotes (B+1, 0) for x and y passes all A-07 rules; step 6 signs both (equivocation from TB-3 input). | Fixed: A-07 order rule (strictly increasing (R, step)) and Snap-not-below rule; AC-07 (e) cases; mutant G17; RAT-95 updated. |
+| WS-C3-02 | major | G15 → AC-09 disk-read check does not kill G15 (an old object without a cache still reads the file); G15 can be equivalent. | Fixed: AC-09 object-identity hook (`export_test.go`); G15 paired with it. |
+| WS-C3-03 | minor | AC-23 status oracle not testable, stricter than R-04, against C6. | Fixed: A-09 (RAT-97) status = height 0 and genesis hash until `node.Start` returns, then B; AC-23 concrete. |
+| WS-C3-04 | minor | Sim checks read the stores of a crashed node and discard errors (`sim.go:401, :417-431, :435, :442`). | Fixed: R-04 "the node object that starts"; R-06 sim checks use the last reported values between a crash and the restart; read errors are internal errors. |
+| WS-C3-05 | minor | A-07 reason "not a C2 text change" not accurate (C2 step 0 alone would refuse one intent and continue). | Fixed: A-07 and RAT-95 restate the relation to C2. |
+| WS-C3-06 | note | A-01: block file validation items; minimum record length; step and round ranges. | Fixed in A-01; AC-01 variants length 0, step 4, round 2^31. |
+| WS-C3-07 | note | A-07 lacks the proposal block height rule. | Fixed. |
