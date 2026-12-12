@@ -69,7 +69,10 @@ Candidate: f5771411fe (f97599a2f9 plus the WS-R2-01 removal and the WS-R2-06 com
 - Security: TB-3 (AC-01, AC-02, AC-07, AC-14), T-14/T-15 (AC-03..AC-06, AC-21, mutants), T-16 (AC-06, AC-08), T-17 (AC-11, AC-15). `make vuln`, `make secrets`, `make check` exit 0. ASVS not applicable (Q-022). Not available: real-hardware power loss (RISK-16, accepted residual).
 - Open minor items and notes: `review.md` rounds 1–3 (WS-R2-02, WS-R2-03, WS-R2-04, WS-R2-05, WS-R3-01, WS-R1A-06, WS-R1A-07).
 
-Next: `proven:integrator` merges `factory/wal-signguard` into local `main` and runs the smoke set; then the driver starts the next task.
+## Merge
+- `proven:integrator` merged `factory/wal-signguard` into local `main` as c46a32a (no conflict, no push). Smoke set on `main`: `go build ./...` 0; `go vet ./...` 0; `go test -race -count=1 -run 'TestSmokeSeed42|TestDeterminismPair|TestAC13|TestAC15|TestAC04a|TestAC04b|TestAC07_CrashRestart|TestWS_AC09|TestWS_AC10' ./internal/sim/` 0 (the sim tests have no S-F names; the full sim suite passed in the final regression on the same code); `make demo-smoke` 0. `git diff --stat f5771411fe main -- . ':!proven'` empty. The checkout is on `main`.
+
+Next: the driver starts the next task of the plan.
 
 ## Change history
 - 2026-12-12 — delivery session 1: phases 1–4, regression on a090e24, 193ff0579b, f97599a2f9, f5771411fe; code review rounds 1 (CHANGES_REQUIRED, 2 major), 2 and 3 (PASS); done gate PASS; `done`. Models: `pending (driver)`.
