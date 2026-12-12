@@ -1,0 +1,2 @@
+{"at":"2026-12-12T15:08:33.692Z","id":"BASE-test-race","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":199587,"commit":"f28541a16c10bf31e9c8de8f016d8f9ae7c194df"}
+{"at":"2026-12-12T15:11:55.659Z","id":"BASE-sim-full","kind":"baseline","command":"make sim-full","exit":0,"duration_ms":2049,"commit":"f28541a16c10bf31e9c8de8f016d8f9ae7c194df"}

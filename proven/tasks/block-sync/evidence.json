@@ -1,7 +1,32 @@
 {
   "schema": 1,
   "task": "block-sync",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE-test-race",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "f28541a16c10bf31e9c8de8f016d8f9ae7c194df",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/BASE-test-race.log",
+      "at": "2026-12-12T15:08:33.692Z",
+      "duration_ms": 199587,
+      "recorder": "proven-check",
+      "log_sha256": "fbe3aff0ccfc54ef899c3311ae2570ecee2b7a03cfe0c7eaf08065eb662c6bc1"
+    },
+    {
+      "id": "BASE-sim-full",
+      "kind": "baseline",
+      "command": "make sim-full",
+      "commit": "f28541a16c10bf31e9c8de8f016d8f9ae7c194df",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/BASE-sim-full.log",
+      "at": "2026-12-12T15:11:55.659Z",
+      "duration_ms": 2049,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    }
+  ],
   "base": {
     "commit": "4395f4308ea43e3a949c12cd1b1b3334d347a052"
   },
