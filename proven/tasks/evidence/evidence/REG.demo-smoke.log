@@ -1,0 +1,15 @@
+go test -tags e2e -count=1 -timeout 5m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart)$' ./e2e
+=== RUN   TestDemoSmoke
+    e2e_test.go:236: start order seed 1797073723793358000
+    e2e_test.go:262: start node 1 after 713ms
+    e2e_test.go:262: start node 2 after 256ms
+    e2e_test.go:262: start node 3 after 703ms
+    e2e_test.go:262: start node 0 after 2.758s
+--- PASS: TestDemoSmoke (6.24s)
+=== RUN   TestWS_AC13a_NoDataFlag
+--- PASS: TestWS_AC13a_NoDataFlag (0.89s)
+=== RUN   TestWS_AC13b_KillRestart
+    restart_test.go:151: attempt 1: height before the kill 2, restart_done B=3 intents=2
+--- PASS: TestWS_AC13b_KillRestart (6.86s)
+PASS
+ok  	github.com/adverax/consensus/e2e	14.324s
