@@ -58,8 +58,10 @@ Reason for sequential work: the node sync, the sim network and the runtime filte
 
 - Done gate: `proven-check task block-sync --gate done` PASS (exit 0) at 0023b73.
 
+- Merge (integrator): `factory/block-sync` merged into local `main` with `--no-ff`, merge commit f5e1e7a (not pushed). Smoke set on f5e1e7a, all exit 0: `go build ./...`; `go vet ./...`; `go run -buildvcs=true ./cmd/sim -seed 42` two times, same digest bb372b41…; `go test -race -count=1 -run 'TestSmokeSeed42|TestDeterminismPair|TestAC06_FaultRunDeterminism|TestAC13|TestAC15|TestAC04a|TestAC04b|TestAC07_CrashRestart|TestRT_AC06|TestCC_AC07' ./internal/sim/` ok 61.5 s; `make demo-smoke` ok 24.9 s.
+
 ## Next
-Merge `factory/block-sync` into `main` and run the smoke set (integrator, delivery policy section 13).
+None for this task. The owner answers OQ-65 (ratification RAT-118..RAT-130) and OQ-66 (worktree removal). Next factory task: by `proven/plan.md` (M6).
 
 ## Change history
 - 2026-12-12 — delivery session 1: branch `factory/block-sync`; base 4395f43; status `in-progress`.
