@@ -179,3 +179,29 @@ File internal/node/node.go (`commit`)
 -	n.sync.delay.running = false          // step 5: a SyncDelay event of this start has no effect
 ```
 Paired test: `TestSyncAC03_TriggerBAndTheSyncDelayTimer`. Result: killed by TestSyncAC03_TriggerBAndTheSyncDelayTimer: `sync_test.go:409: (c) SyncDelay timers [{1 1}], want a new one for height 2 at once`.
+
+## S24 the undecodable-frame guard counts for any peer
+File internal/node/sync.go (`onUndecodable`)
+```
+-	if n.current(from) {
++	if n.sync.att != nil && n.sync.att.out {
+ 		n.reject("undecodable")
+```
+Paired test: `TestSyncAC05_UndecodableFrameOfAnotherPeerHasNoEffect` (cases `Unknown` and `validator 3`; a duplicate-signer raw frame during an attempt with the outstanding request to validator 2). Result: killed in both cases: `sync_test.go:667: rejected 1 requests [{2 1} {1 1}], want no effect` and `sync_test.go:671: after the timeout requests [{2 1} {1 1} {3 1}], want the request to move to 1`. Without the mutant the test passes. Reverted with the Edit tool.
+
+## S25 the current outbound connection is not the newest at the time the reader starts
+File internal/transport/transport.go (`session`)
+Form (a), the first connection stays current:
+```
+-	t.cur[p.Index] = cn.id // before the reader starts: its frames see the new ID
++	if _, ok := t.cur[p.Index]; !ok {
++		t.cur[p.Index] = cn.id
++	}
+```
+Paired tests: `TestTT_S1_02_CurrentConnAfterRedial` (transport, real TCP, 40 redials) and `TestAC11_ResponseOnTheRedialedConnectionIsAccepted` (runtime, real TCP). Result: both killed: `tt_test.go:977: redial 2: frame from 1 on conn 2, CurrentConn = 1 (ok true), want equal` and `sync_test.go:507: timeout (2s) waiting for status height 1`.
+Form (b), the `t.cur` assignment moved after the start of the reader goroutine (`markUp` and the defers kept before the goroutine):
+```
+-	t.mu.Lock(); t.cur[p.Index] = cn.id; t.mu.Unlock()      (before markUp and the reader)
++	(the same three lines after the `go func() { ... t.read(...) }()` statement)
+```
+Result: the transport test failed in 1 of 10 runs (`-count=10 -race`, same message as form (a), a race window); the runtime test passed in 3 of 3 runs. Form (b) is a race, so no test can kill it each time; form (a) is killed each time. Without the mutants both tests pass (runtime 3 of 3, transport 10 of 10). Reverted with the Edit tool; `git diff` shows only the repairs.
