@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "invariants",
+  "evidence": [],
+  "base": {
+    "commit": "970c7b093b801a8048463212e7ea861769e263e3"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "mandate r10, issue rule, contract review round 2"
+  }
+}
