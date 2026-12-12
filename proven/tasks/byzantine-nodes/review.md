@@ -76,3 +76,21 @@ Reviewer: new `proven:reviewer` (Opus; agent aa9b9dd34a99cdb43), 2026-12-12. Ver
 Contract verdict: PASS on r5; r6 = r5 plus the BN-C5-01 remedy. Contract `ready` under the mandate (mandate r10, issue rule).
 
 Reviewer notes kept (round 1): AC-07 Hs + 1 argument holds (`faults.go:215`); AC-06 (b) differential is feasible with a one-for-one replacement (`faults.go:197-211`); no product code or frozen contract change; no blocking risk.
+
+## Code review
+
+### Round 1 — candidate 99c19e8
+Reviewer: new `proven:reviewer` (Opus; agent aef338c0149663a35; model `pending (driver)`), 2026-12-13. Package `review-evidence/round1/` (4848276); full regression steps exit 0 on code equal to the candidate before the review (factory mode). Verdict: PASS (0 blocker, 0 major, 4 minor, 6 notes). Reviewer condition: the review gate with exit 0 — done (`proven-check task byzantine-nodes --gate review`: PASS after CAND-T27-golist was re-run on code equal to the candidate, 9887ca5).
+
+| ID | Severity | Location | Finding (short) | Disposition |
+|---|---|---|---|---|
+| BN-R1-01 | minor | `carried_test.go:453-463`, AC-09 | Sync-attempt clause vacuous at target 20; the target-100 variant does not assert a count > 0. | Repair round 1: assert > 0 in the target-100 group. The AC value (target 20) gives no attempt 2 s before the end; recorded as a known item of the AC text. |
+| BN-R1-02 | minor | `scenario_test.go:536-540`, AC-08 (d) kind 2 | Timeout of the request to b not asserted (`Answered` is 0 by construction). | Repair round 1: assert the first request goes to b and the next request goes to another peer no earlier than the request time plus the sync request timeout. |
+| BN-R1-03 | minor | `scenario.go:608-611`, AC-05 | S-F3 check reads only the actor's own counters. | Repair round 1: count the sim send/delivery records from b (Reply included) and require 0. |
+| BN-R1-04 | minor | `scenario.go` (SyncStartedC, SyncRequest.At, three sync-commit records, `retired`/`addCounts`) | Unused fields and duplicate logic (policy §2). | Repair round 1: remove the unused items; keep one sync-commit representation. |
+| BN-R1-05 | note | `actor.go:255-260` | `Send` to a non-peer passes before Silent. | Repair round 1: Silent first. |
+| BN-R1-06 | note | `mutants.md` | No recorded logs; M1 caught by the integrity oracle, not by the differential alone. | Accepted: AC-06 (c) needs "(a) or (b) fails". Mutant run of repair round 1 keeps the commands and outputs. |
+| BN-R1-07 | note | AC-01 (c) | `go run` maps a non-zero exit to 1; the binary exit 2 is checked in process. | Known item of the AC text: the exit 2 of `cmd/sim` is shown by `TestExitCodes` and the new test; no product change. |
+| BN-R1-08 | note | AC-10 tx kind | No mutant shows that the nil prevote comes from the `Execute` error. | Repair round 1: one more mutant (M11: `Valid` ignores the `Execute` error) must fail AC-10. |
+| BN-R1-09 | note | AC-15 | Host noise; candidate median below base. | Accepted: the limit holds by a wide margin. |
+| BN-R1-10 | note | R-11 / A-02; `sim.go:854-855` | Preconditions reported as `scenario`; a misplaced comment. | Precondition reporting accepted (A-02: the detail names the missing result). Comment moved in repair round 1. |
