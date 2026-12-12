@@ -21,7 +21,7 @@ Candidate: none
 
 ## Baseline evidence
 - Executable inputs of e9faf55 = da81dd6 (retransmission candidate; `git diff --stat da81dd6 e9faf55 -- . ':!proven'` is empty). The retransmission full regression run on da81dd6 ended 2026-12-11T23:31Z (less than one day before this session): vuln and e2e records are current ("Without CI" rule).
-- Baseline run for this task: worktree `bin/ws-base` at e9faf55 (detached), `proven-check run --kind baseline --checkout` (pending).
+- Baseline run for this task: worktree `bin/ws-base` at e9faf55 (detached), `proven-check run --kind baseline --checkout` (done, see "Work and refs").
 
 ## Work plan (sequential, one writer: `proven:integrator` in this checkout)
 - Phase 1: `internal/wal` — record codec (A-01), file WAL, file block store, OS adapter, fuzz targets; AC-01, AC-02, AC-03, AC-11, AC-14, AC-15 (a).
@@ -31,14 +31,17 @@ Candidate: none
 - Why sequential: phases 2 and 3 use the phase 1 types and the node interfaces; parallel work would need a frozen Go API first, and the cost of that is higher than the gain.
 
 ## Work and refs
-- (none yet)
+- Baseline (clerk, d744e12): worktree `bin/ws-base` at e9faf55; BASE-test-race `go test -race -count=1 ./...` exit 0 (199.8 s; `internal/sim` 198 s, `internal/node` 8.8 s, `internal/wal` 1.3 s); BASE-sim-quick `go run -race ./cmd/sim -mode quick -base 1` exit 0 (100 seeds); BASE-sim-full `make sim-full` exit 0 (1000 seeds). Durations indicative (CPU shared with phase 1).
+- Phase 1 (`proven:integrator`, commit ae83d66, only `internal/wal`): codec (A-01), `FileWAL`, `FileBlocks`, `OSDisk`, fuzz targets; tests `TestWS_AC01_*`, `TestWS_AC02_*`, `TestWS_AC03_*`, `TestWS_AC11_*`, `TestWS_AC14_*`, `FuzzSegmentDecode`, `FuzzBlockFileDecode`, `TestWS_AC15a_FileModes`. Worker checks: `make check` 0, `go test -race ./internal/wal/... ./internal/archtest/...` ok, `make fuzz FUZZTIME=10s` 0. Not yet recorded through `proven-check run` (candidate checks come after phase 4).
+- Coordinator notes on phase 1 interpretations: the record CRC covers the payload (C5 "`u32 len | u32 CRC-32C | payload`"); the trailer CRC covers the header, the records and the Snap record (not the count), as C5 says; the decoders also refuse a non-canonical C10 block or commit encoding (follows from "one canonical encoding", R-08). No contract text change. The reviewer examines these.
+- Phase 2 (`proven:integrator`): node ports, step 0, guard, restart 1–6, A-03, A-07, A-08; AC-04..AC-08, AC-21, AC-22 — started.
 
 ## Registers
 - Requirements: wal-signguard/R-01..R-10 delivery `in progress` (this session).
 - Mandate decisions: RAT-89..RAT-98 pending.
 - Risks: RISK-10, RISK-14, RISK-20, RISK-23, RISK-29, RISK-30, RISK-31 connected; no blocking risk.
 
-Next: phase 1 by `proven:integrator`.
+Next: phase 2 by `proven:integrator`, then phase 3.
 
 ## Change history
 - 2026-12-12 — delivery session 1 start: branch fast-forwarded to 2dbfbfc; `proven-check project` PASS (0 fail); `evidence.json` base e9faf55, contract 5; contracts.md r18 written.
