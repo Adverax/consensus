@@ -1,0 +1,50 @@
+# Changed paths, round 2 (code only; `proven/` excluded)
+
+## Range 970c7b0..a848662 (base to candidate code): name-status
+A	cmd/sim/invariants_test.go
+M	internal/sim/chaincommit_test.go
+M	internal/sim/evidence_test.go
+M	internal/sim/faults_test.go
+M	internal/sim/lockprops_sim_test.go
+M	internal/sim/mempool_test.go
+A	internal/sim/oracle.go
+A	internal/sim/oracle_run_test.go
+A	internal/sim/oracle_test.go
+M	internal/sim/retransmit_test.go
+M	internal/sim/safety_test.go
+M	internal/sim/sim.go
+M	internal/sim/sync_test.go
+
+## Range 970c7b0..a848662: stat
+ cmd/sim/invariants_test.go         |  31
+ internal/sim/chaincommit_test.go   |   1
+ internal/sim/evidence_test.go      |   5
+ internal/sim/faults_test.go        |   6
+ internal/sim/lockprops_sim_test.go |   1
+ internal/sim/mempool_test.go       |   1
+ internal/sim/oracle.go             | 660
+ internal/sim/oracle_run_test.go    | 629
+ internal/sim/oracle_test.go        | 445
+ internal/sim/retransmit_test.go    |   2
+ internal/sim/safety_test.go        |   4
+ internal/sim/sim.go                |  88
+ internal/sim/sync_test.go          |   5
+ 13 files changed, 1846 insertions(+), 32 deletions(-)
+
+## Range 2687226..a848662 (repair round 1): name-status
+M	internal/sim/faults_test.go
+M	internal/sim/oracle.go
+M	internal/sim/oracle_run_test.go
+M	internal/sim/oracle_test.go
+M	internal/sim/sim.go
+
+## Range 2687226..a848662: stat
+ internal/sim/faults_test.go     |  1
+ internal/sim/oracle.go          | 15
+ internal/sim/oracle_run_test.go | 13
+ internal/sim/oracle_test.go     | 60
+ internal/sim/sim.go             | 13
+ 5 files changed, 75 insertions(+), 27 deletions(-)
+
+(Per-file line counts in the stat blocks are the numbers that `git diff --stat` prints; the bar graphs are left out.)
+Patch files in this directory: diff-code.patch (2186 lines), diff-repair.patch (284 lines).
