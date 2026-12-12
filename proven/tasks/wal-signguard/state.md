@@ -12,7 +12,7 @@ Contract: `goal.md` revision 5; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r18 (written this session: r17 plus "C5 record layouts (revision 18)" and one C6 line, A-01, A-09, C-01); ADR-0005 r10; ADR-0006 r6; ADR-0008 r2; threat model T-08, T-14..T-17; skeleton.md §Test strategy
 Base commit for delivery: e9faf55 (`evidence.json` base)
-Candidate: f97599a2f9 (merge of `ws-fix2` 1932023 into the branch; code paths only C-02)
+Candidate: f5771411fe (f97599a2f9 plus the WS-R2-01 removal and the WS-R2-06 comment; code paths only C-02)
 
 ## Design and contracts
 - Interface contracts: contracts.md r18 "C5 record layouts" (A-01; minimum intent record length 40 = 4 + 35 + 1, from C3: a vote with a 1-byte chain ID and a nil Value) and the C6 line for a node that has not started (A-09). Accepted (mandate) under RAT-89 and RAT-97 (the issue session recorded them); the text adds no decision beyond A-01 and A-09. CLI `-data` flag: A-02 (RAT-90). Internal Go interfaces: delegated to the implementer (goal §Interface contracts).

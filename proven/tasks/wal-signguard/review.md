@@ -106,3 +106,18 @@ Part A verdict: INSUFFICIENT_EVIDENCE (only WS-R1A-03); else PASS. Part B verdic
 | WS-R1B-08 | note | Evidence files name a090e24. | Fixed in the explanation note and changed-tests header (193ff0579b); mutants file: see WS-R1A-03. |
 
 Minimality (both parts): no code without an approved item; the unexported test hooks in product files are nil in the product and each serves an AC test.
+
+### Round 2 — candidate f97599a2f9 (2026-12-12)
+Reviewer: a new `proven:reviewer` (Opus). Input: `review-evidence/diff-round2.patch` (193ff0579b..f97599a2f9), the round 1 findings, goal r5, contracts r18, the final regression logs on f97599a2f9, mutants round 2, AC10b logs, `state.md`. Verdict: PASS (blocker 0, major 0). Round 1 dispositions by the reviewer: WS-R1A-01..05, WS-R1B-01, 03..08 closed; WS-R1B-02 partly closed (see WS-R2-02); WS-R1A-06, 07 deferred.
+
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| WS-R2-01 | minor | The `Node.Height()` early return after a stop is not necessary (the `Run` change closes WS-R1B-03; G18 shows it) and gives a wrong C6 pairing after an `Apply` failure (height H−1 with the hash of block H). | Fixed: early return removed (f577141). Added code without justification does not stay. |
+| WS-R2-02 | minor | AC-10 (b) evidence keeps the equality (empty diff, exit 0) but not the base digest lines or the text of the temporary test. | Accepted as a recorded limit: the `AC10b-base-diff` record (exit 0, empty diff of 50 lines) and the byte-equal base and candidate `sim-quick` logs (26752 events) support the claim; the reviewer rates "digests wrong" as low. A later run can keep the lines. |
+| WS-R2-03 | minor | AC-12 keeps a small race: frames queued in the peer transport before the mute can reach node 3 after it connects again. | Open (recorded): not seen; the final regression (macOS and Linux) passed; 20 of 20 macOS runs passed. Remedy for a later change: mute below the transport queue, or assert node 3 stays at B until the frames are seen. |
+| WS-R2-04 | note | G12b cannot see the default `syncPath` on the production path. | Recorded in `mutants.md`; no change. |
+| WS-R2-05 | note | The repairs of WS-R1B-05 and WS-R1B-06 have no test that fails without them (`FileBlocks` cannot fail after its check); `publish` does not check `Err()` after a `Height()` error. | Recorded; defensive code for R-02 "no caller discards it". |
+| WS-R2-06 | note | `atomic.go:27-28` comment out of date. | Fixed (f577141). |
+
+### Round 3 — candidate f5771411fe (delta of WS-R2-01 and WS-R2-06)
+Pending.
