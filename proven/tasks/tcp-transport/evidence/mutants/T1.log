@@ -1,5 +1,5 @@
---- FAIL: TestTT_AC02_InboundLimitBeforeHello (1.00s)
-    tt_test.go:371: the 7th connection is not closed within 1 s
+--- FAIL: TestTT_AC02_InboundLimitBeforeHello (1.01s)
+    tt_test.go:394: the 7th connection is not closed within 1 s
 FAIL
-FAIL	github.com/adverax/consensus/internal/transport	1.224s
+FAIL	github.com/adverax/consensus/internal/transport	1.262s
 FAIL

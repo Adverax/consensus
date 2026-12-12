@@ -1,5 +1,5 @@
---- FAIL: TestTT_AC03_ReceivedBytesBound (0.36s)
-    tt_test.go:467: B took 45088944 bytes from its sockets, more than B = 33554432 plus headers
+--- FAIL: TestTT_AC03_ReceivedBytesBound (0.30s)
+    tt_test.go:490: B took 50331844 bytes from its sockets, more than B = 33554432 plus headers
 FAIL
-FAIL	github.com/adverax/consensus/internal/transport	0.651s
+FAIL	github.com/adverax/consensus/internal/transport	0.941s
 FAIL

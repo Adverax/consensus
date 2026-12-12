@@ -1,4 +1,5 @@
-go test -race -count=1 -run TestTT_S1_03 ./internal/transport/   (bin/tt-mut at 9daa027 plus T10a)
 --- FAIL: TestTT_S1_03_OversizeHeaderAllocatesNothing (0.00s)
-    tt_test.go:787: length 4294967295: the process allocated 4295026776 bytes
+    tt_test.go:787: length 4294967295: the process allocated 4295026568 bytes
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	0.250s
 FAIL

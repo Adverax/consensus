@@ -1,21 +1,3 @@
 docker volume create consensus-gocache >/dev/null
-docker volume create consensus-fscheck >/dev/null
-docker run --rm -v "/Users/romanmiakotin/factory/consensus":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
-		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -race -count=1 ./...
-ok  	github.com/adverax/consensus/cmd/consensusctl	1.079s
-ok  	github.com/adverax/consensus/cmd/node	1.012s
-ok  	github.com/adverax/consensus/cmd/sim	1.871s
-ok  	github.com/adverax/consensus/internal/api	1.030s
-ok  	github.com/adverax/consensus/internal/app	5.668s
-ok  	github.com/adverax/consensus/internal/archtest	2.033s
-ok  	github.com/adverax/consensus/internal/chain	50.439s
-ok  	github.com/adverax/consensus/internal/consensus	40.548s
-ok  	github.com/adverax/consensus/internal/evidence	1.127s
-ok  	github.com/adverax/consensus/internal/mempool	1.117s
-ok  	github.com/adverax/consensus/internal/node	23.757s
-ok  	github.com/adverax/consensus/internal/runtime	11.251s
-ok  	github.com/adverax/consensus/internal/sim	204.555s
-ok  	github.com/adverax/consensus/internal/sim/runner	8.897s
-ok  	github.com/adverax/consensus/internal/transport	8.716s
-ok  	github.com/adverax/consensus/internal/types	2.611s
-ok  	github.com/adverax/consensus/internal/wal	1.196s
+failed to connect to the docker API at unix:///Users/romanmiakotin/.docker/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /Users/romanmiakotin/.docker/run/docker.sock: connect: no such file or directory
+make: *** [test-linux] Error 1

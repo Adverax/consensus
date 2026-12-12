@@ -1,5 +1,7 @@
---- FAIL: TestTT_AC03_ReceivedBytesBound (0.46s)
-    tt_test.go:467: B took 34603140 bytes from its sockets, more than B = 33554432 plus headers
+--- FAIL: TestTT_AC03_ReceivedBytesBound (0.31s)
+    tt_test.go:490: B took 34603140 bytes from its sockets, more than B = 33554432 plus headers
+--- FAIL: TestTT_S1_01_StalledBodyReleasesBudget (5.01s)
+    tt_test.go:748: timeout (5s) waiting for the stalled connections to hold the budget
 FAIL
-FAIL	github.com/adverax/consensus/internal/transport	0.678s
+FAIL	github.com/adverax/consensus/internal/transport	5.559s
 FAIL

@@ -58,3 +58,29 @@ Worktree `bin/tt-mut` (detached at f28541a, clean before and after). The product
 Notes:
 - With these two mutants all 14 mutants (T1..T15 without T9 changes) are killed on the current tests. T10b is no longer a gap.
 - The T10b test counts readers that wait in `budget.acquire` from the goroutine stacks (no change to product code), and bounds `TotalAlloc` growth to 1 MiB for 2 waiting readers (a mutant allocates 4 MiB).
+
+## Session 2 re-run (2026-12-12)
+
+Candidate code f28541a16c10bf31e9c8de8f016d8f9ae7c194df (checkout HEAD 2e9d0e9). Worktree `bin/tt-mut` (detached at f28541a, clean before and after each mutant). Each mutant was applied alone with the Edit tool (same change as `mutants/<T>.diff`), run with `go test -race -count=1 -run <test> <package>`, and reverted with the Edit tool. Nothing was committed. All 17 mutants fail their paired test, and no build failure occurred.
+
+| Mutant | Paired test | Result | Log |
+|---|---|---|---|
+| T1 | `TestTT_AC02_InboundLimitBeforeHello` | killed | `mutants/T1.log` |
+| T2 | `TestTT_AC02_InboundLimitBeforeHello` | killed | `mutants/T2.log` |
+| T3 | `TestTT_AC03_ReceivedBytesBound` | killed | `mutants/T3.log` |
+| T4 | `TestTT_AC03_ReceivedBytesBound` | killed | `mutants/T4.log` |
+| T5 | `TestTT_AC04_Reply` | killed | `mutants/T5.log` |
+| T6 | `TestTT_AC04_Reply` | killed | `mutants/T6.log` |
+| T7 | `TestTT_AC04_Reply` | killed | `mutants/T7.log` |
+| T8 | `TestTT_AC04_Reply` | killed | `mutants/T8.log` |
+| T9 | `TestTT_AC01_LargestFrames` | killed | `mutants/T9.log` |
+| T10 | `TestTT_AC01_ReadFrameBound` (`./internal/types`) | killed | `mutants/T10.log` |
+| T10a | `TestTT_S1_03_OversizeHeaderAllocatesNothing` | killed | `mutants/T10a.log` |
+| T10b | `TestTT_S1_03b_NoAllocationWhileWaitingForBudget` | killed | `mutants/T10b.log` |
+| T11 | `TestTT_AC03_ReceivedBytesBound`, `TestTT_S1_01_StalledBodyReleasesBudget` | killed (both fail) | `mutants/T11.log` |
+| T12 | `TestTT_AC02_InboundLimitBeforeHello` | killed | `mutants/T12.log` |
+| T13 | `TestTT_S1_01_StalledBodyReleasesBudget` | killed | `mutants/T13.log` |
+| T14 | `TestTT_R1_01_FullFrameDeliveredAfterConnectionFails` | killed | `mutants/T14.log` |
+| T15 | `TestTT_R2_RedialWithFullInbox` | killed | `mutants/T15.log` |
+
+Notes: T10a was run with its paired test only (the mutant writes one shared variable). The T6 first failing message is B frame 0 from 0 (a frame on an outbound connection). No test was changed.

@@ -1,5 +1,8 @@
 go test -tags e2e -count=1 -timeout 15m -v -run '^TestComposeSmoke$' ./e2e
 === RUN   TestComposeSmoke
---- PASS: TestComposeSmoke (7.65s)
-PASS
-ok  	github.com/adverax/consensus/e2e	7.787s
+    compose_test.go:85: timeout (1m0s) waiting for Docker to see genesis.json: failed to connect to the docker API at unix:///Users/romanmiakotin/.docker/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /Users/romanmiakotin/.docker/run/docker.sock: connect: no such file or directory
+--- FAIL: TestComposeSmoke (60.79s)
+FAIL
+FAIL	github.com/adverax/consensus/e2e	60.932s
+FAIL
+make: *** [compose-smoke] Error 1

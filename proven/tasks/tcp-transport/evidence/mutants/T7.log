@@ -1,5 +1,5 @@
---- FAIL: TestTT_AC04_Reply (6.01s)
-    tt_test.go:559: Reply 6 took 5.000313417s
+--- FAIL: TestTT_AC04_Reply (6.21s)
+    tt_test.go:586: Reply 6 took 5.001118833s
 FAIL
-FAIL	github.com/adverax/consensus/internal/transport	6.237s
+FAIL	github.com/adverax/consensus/internal/transport	6.515s
 FAIL
