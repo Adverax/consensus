@@ -1,6 +1,7 @@
 # Task state: byzantine-nodes
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session 1, 2026-12-12)
 Previous status: ready (issue session, 2026-12-12)
 Last updated: 2026-12-12 (delivery session 1, `/proven:deliver byzantine-nodes --factory`)
 Plugin version: 3.15.0
