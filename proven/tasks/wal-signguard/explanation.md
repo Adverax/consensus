@@ -1,10 +1,10 @@
-# Explanation note: wal-signguard (DRAFT)
+# Explanation note: wal-signguard
 
 Task: wal-signguard. Requirement: R-10. Acceptance: AC-20.
-Status: draft by the clerk. The coordinator must read it against the code before it counts as evidence.
-Candidate: commit a090e24 on branch `factory/wal-signguard`. Base: e9faf55.
+Status: written by the coordinator from a clerk draft (2026-12-12). The independent review examines it against the code (AC-20).
+Candidate: commit 193ff0579b on branch `factory/wal-signguard`. Base: e9faf55.
 Sources: `goal.md` revision 5. `proven/architecture/contracts.md` revision 18 (C2, C5, "C5 record layouts (revision 18)").
-All line numbers are the line numbers at a090e24.
+All line numbers are the line numbers at a090e24. The commits after a090e24 (4f4a7b5, merge 193ff0579b) change only test files of `internal/node`, so the product line numbers are the same at the candidate.
 
 ## 1. How to read this note
 
@@ -27,7 +27,7 @@ All line numbers are the line numbers at a090e24.
 | (4) | Push the own signed message to the back of Q. | `internal/node/node.go:sendProposal:556`; `sendVote:584`. | `TestSendVoteSignsPersistsBroadcastsAndFeedsBack` (vote path). Proposal path: indirect only, `TestWS_AC06_f_RestoredNodeDecidesTwoHeights`. |
 | (5) | `Network.Broadcast`. | `internal/node/node.go:sendProposal:557`; `sendVote:585`; `broadcast:591-597`. | `TestSendVoteSignsPersistsBroadcastsAndFeedsBack`, `TestWS_AC04_a_IdenticalIntentNotPersistedAgain` (equal frames), `TestRT_AC01_TickSendsOwnProposalsThenKnownVotes` |
 
-Not tested: the refusal at `node.go:501-504` for sign bytes that do not decode. The node builds its own sign bytes, so no test input can reach it. Item: MISSING (test).
+The refusal at `node.go:501-504` for sign bytes that do not decode: the node builds its own sign bytes with the C3 encoder, so no core action can reach it. The test `TestWS_AC04_i_UndecodableSignBytesRefused` reaches it through the test hook `PersistAndSign` (`internal/node/export_test.go`): no disk operation, no `Sign` call, no frame, one Error line; the next valid vote is persisted, signed and sent.
 
 ## 3. C2 Commit path (1) to (6)
 
@@ -51,7 +51,7 @@ All steps are in `internal/node/restart.go:Start:26-123`. Each refusal calls `re
 | 1 | Both `CleanTemps`, then `Sync` of `blocks/` and `wal/`. Read and act on no entry before. An error stops the node. | `restart.go:Start:30-43` (order: wal temps, blocks temps, blocks sync, wal sync). `internal/wal/file.go:CleanTemps:93`, `SyncDir:96`; `internal/wal/blocks.go:CleanTemps:131`, `SyncDir:134`; `internal/wal/atomic.go:cleanTemps:112-125`, `syncDir:56-65`. | `TestWS_AC06_i_FaultsOnRestartStepOne` (fault on each port call of step 1; no `ReadFile` before the syncs), `TestWS_AC06_g_LeftoverTempsOfThreeHeights`, `TestWS_AC22_a_LeftoverTempsAreRemoved`, `TestWS_AC23_NoStoreReadBeforeRestartStep1` (runtime package), `TestWS_AC21_CommitPathAndRestartStepOneBoundaries` |
 | 2 | B = `BlockStore.Height()`. An error refuses the start. Replay blocks 1..B into App. | `restart.go:Start:44-63` (height 47-50; replay 52-63). The file check of 1..B: `internal/wal/blocks.go:check:33-40`, `scan:42-62`. | `TestWS_AC06_a_NoSegmentAboveTheLastBlock`, `TestWS_AC07_c_DamagedBlockFileAndGap`, `TestWS_AC22_c_GapInTheBlockFiles`, `TestWS_AC22_d_DamagedFiles`, `TestKV_AC07b_AC11b_ReplayThenPropose`, `TestKV_AC11a_EmptyStore`, `TestKV_AC11c_ReplayFailureStopsTheStart`, `TestWS_AC12_RestartResignsLoadedIntents` (runtime package) |
 | 3 | A segment above B+1 refuses the start. `DropBelow(B+1)`; an error is logged and the start continues. | `restart.go:Start:64-76` (`Segments` 65-68; above B+1 69-73; `DropBelow` 74-76, event `wal_drop_below_failed`). `internal/wal/file.go:Segments:90`, `DropBelow:100-119`. | `TestWS_AC07_a_SegmentAboveTheNextHeight`, `TestWS_AC06_b_SegmentsAtOrBelowTheLastBlockGo`, `TestWS_AC06_c_DropBelowErrorIsLoggedAndTheStartContinues`, `TestWS_AC06_l_FaultOnSegmentsStopsTheNode`, `TestWS_AC06_j_DamagedSegmentAtOrBelowTheLastBlockIsIgnored` |
-| 4 | If segment B+1 exists: `Load(B+1)` (damage refuses the start, no truncation). Restored = the segment Snap. If restored.H is not B+1, refuse. The guard loads all intents. | `restart.go:Start:77-100` (`Load` 80-84; Snap height 85-87; A-03 check 88-90; A-07 check 91-93; guard load 94; Snap copied to intents 96-98). `internal/wal/file.go:Load:71-85`; `internal/wal/codec.go:decodeSegment:343-392`; `internal/node/guard.go:load:98-103`; `internal/node/restart.go:checkIntents:153-189`. | `TestWS_AC07_b_DamagedSegmentIsNeverTruncated`, `TestWS_AC07_d_SnapBreaksACoreRule`, `TestWS_AC07_e_IntentBreaksAnA07Rule`, `TestWS_AC07_f_NonCanonicalNames`, `TestWS_AC05_c_ConflictAfterRestartIsRefused`, `TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder`, `TestWS_AC01_Corrupted`. For the check of A-03 only: `TestInv7_A03_CheckSnapshotGivesTheRuleWithoutPanic` (consensus package). The refusal for `snap.H` not equal to B+1 (`restart.go:85-87`): MISSING (no test). The file WAL cannot return such a Snap: `codec.go:388-390` and `file.go:80-82` refuse it first. |
+| 4 | If segment B+1 exists: `Load(B+1)` (damage refuses the start, no truncation). Restored = the segment Snap. If restored.H is not B+1, refuse. The guard loads all intents. | `restart.go:Start:77-100` (`Load` 80-84; Snap height 85-87; A-03 check 88-90; A-07 check 91-93; guard load 94; Snap copied to intents 96-98). `internal/wal/file.go:Load:71-85`; `internal/wal/codec.go:decodeSegment:343-392`; `internal/node/guard.go:load:98-103`; `internal/node/restart.go:checkIntents:153-189`. | `TestWS_AC07_b_DamagedSegmentIsNeverTruncated`, `TestWS_AC07_d_SnapBreaksACoreRule`, `TestWS_AC07_e_IntentBreaksAnA07Rule`, `TestWS_AC07_f_NonCanonicalNames`, `TestWS_AC05_c_ConflictAfterRestartIsRefused`, `TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder`, `TestWS_AC01_Corrupted`. For the check of A-03 only: `TestInv7_A03_CheckSnapshotGivesTheRuleWithoutPanic` (consensus package). The refusal for `snap.H` not equal to B+1 (`restart.go:85-87`): `TestWS_AC07_g_SegmentSnapHeightIsNotBPlusOneWithMemWAL` (with the `wal.Mem` test double, because the file WAL refuses such a Snap first: `codec.go:388-390`, `file.go:80-82`). |
 | 5 | `New(restored)`. If restored is nil, push `StartHeight(B+1)`. | `restart.go:Start:101-110` (`newCore` seam: `internal/node/node.go:186, 217-220`). | `TestWS_AC06_a_NoSegmentAboveTheLastBlock` (`StartHeight`), `TestStartSendsStartHeightAfterLastBlock`, `TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder` (restored Snap), `TestWS_AC08_LockSurvivesARestart` |
 | 6 | Only after the step-1 syncs: sign each loaded intent again through step 0 and guard rule (1), without `Persist`. Push the signed messages to Q in segment order. Add the proposals to the retransmission set. | `restart.go:Start:111-116`; `resign:129-149` (`guardIntent` 130; same signature 137; `ProposalIn` and `keepOwn` 141-143; `VoteIn` 147). `internal/node/node.go:keepOwn:564-571`. | `TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder` (equal signatures, segment order, no WAL write, first tick sends the own proposal), `TestWS_AC06_e_SecondCrashAndRestart`, `TestWS_AC06_h_TwoSendsOfOneHandleThenCrashBetweenPersists`, `TestWS_AC12_RestartResignsLoadedIntents` (runtime package) |
 
@@ -66,7 +66,7 @@ All steps are in `internal/wal/atomic.go:writeAtomic:29-53`. The port calls are 
 | 1 | If `name.tmp` exists, remove it. | `atomic.go:31-33` (an absent temp is not an error) | `TestWS_AC03_PersistWithLeftoverTemp`, `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtest `1 Remove of the temp`) |
 | 2 | Create `name.tmp` with `O_CREATE\|O_EXCL\|O_WRONLY`, mode 0600. | `atomic.go:34-37`; `internal/wal/osdisk.go:CreateExcl:135-137`, `open:123-133` (mode 0600 at 128) | `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtest `2 create`), `TestWS_AC15a_FileModes`, `TestWS_AC11_Conformance` |
 | 3 | Write all content. | `atomic.go:38-41` | `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtest `3 write`) |
-| 4 | `Sync` the file. After an error: no second `Sync` on that file. | `atomic.go:42-45` (the file is closed and the error returns at once) | `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtest `4 file Sync`), `TestWS_AC05_b_SyncErrorOnTheTempThenConflict`. No test counts the `Sync` calls on the failed file: MISSING (direct test of "no second `Sync`"). |
+| 4 | `Sync` the file. After an error: no second `Sync` on that file. | `atomic.go:42-45` (the file is closed and the error returns at once) | `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtest `4 file Sync`), `TestWS_AC05_b_SyncErrorOnTheTempThenConflict`. `TestWS_AC04_j_NoSecondSyncOnAFailedFile` (the disk operation log shows no second `Sync` on the failed handle, then `Remove` and `CreateExcl` of a new temp). |
 | 5 | `Close` the file. | `atomic.go:46-48` | `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtest `5 Close`) |
 | 6 | `Rename(name.tmp, name)`. | `atomic.go:49-51` | `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtest `6 Rename`), `TestWS_AC03_PersistSecondIntent` |
 | 7 | Open the directory, `Sync` it, close it. | `atomic.go:52`; `syncDir:56-65` | `TestWS_AC04_f_FaultOnEachWriteAtomicStep` (subtests `7 OpenDir`, `7 directory Sync`, `7 Dir.Close`), `TestWS_AC04_g_NoSignatureBeforeDirectorySync` |
@@ -189,11 +189,10 @@ Each hook is nil in the product. Each is used by tests only.
 | `Node.newCore` (seam for the core of restart step 5) | `internal/node/node.go:186` | `node.go:217-220`; `restart.go:104` | `internal/node/export_test.go` (`WrapCore`), the node tests with a restored core |
 | `osHooks.syncDir` (constructor hook) | `internal/wal/osdisk.go:23-27` | `osdisk.go:59-63` | `internal/wal/export_test.go:NewOSDiskHook`, `TestWS_AC11_Constructor` |
 
-## 13. Items marked MISSING
+## 13. Items without a test in this task
 
-1. C2 action processing: no test reaches the refusal for undecodable sign bytes (`node.go:501-504`).
-2. C2 commit path step 3: no test makes `App.Apply` fail in the commit path (`node.go:622-625`). The task did not change this code.
-3. C2 commit path step 5 (`SyncDelay`): no code in the node. It belongs to the block-sync task.
-4. C2 restart step 4: no test for the refusal when the restored Snap height is not B+1 (`restart.go:85-87`).
-5. C5 WriteAtomic step 4: no test counts `Sync` calls on a file whose `Sync` failed.
-6. C5 record layouts item 7: a process rule. No code or test applies.
+1. C2 commit path step 3: no test makes `App.Apply` fail in the commit path (`node.go:622-625`). This task did not change this code (kv-app owns it).
+2. C2 commit path step 5 (`SyncDelay`): no code in the node. It belongs to the block-sync task (goal C-03).
+3. C5 record layouts item 7: a process rule. No code or test applies.
+
+The draft marked three more items MISSING. The tests `TestWS_AC04_i_UndecodableSignBytesRefused`, `TestWS_AC07_g_SegmentSnapHeightIsNotBPlusOneWithMemWAL` and `TestWS_AC04_j_NoSecondSyncOnAFailedFile` (commit 4f4a7b5) now cover them.

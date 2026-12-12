@@ -1,0 +1,409 @@
+diff --git a/Makefile b/Makefile
+index 22f307a..1803a8e 100644
+--- a/Makefile
++++ b/Makefile
+@@ -96,6 +96,7 @@ sim-full:
+ # `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
+ # processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.
+ # Status: curl 127.0.0.1:27000/status (ports 27000..27003).
++# Data: .demo/node<i> holds the WAL and the blocks of node i (ignored by Git).
+ demo:
+ 	$(GO) build -o $(BIN_DIR)/node ./cmd/node
+ 	$(GO) build -o $(BIN_DIR)/consensusctl ./cmd/consensusctl
+@@ -103,7 +104,7 @@ demo:
+ 	$(BIN_DIR)/consensusctl keygen --n 4 --out .demo
+ 	@pids=""; trap 'kill $$pids 2>/dev/null; wait' INT TERM EXIT; \
+ 	for i in 0 1 2 3; do \
+-		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i 2> .demo/node$$i.log & \
++		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i -data .demo/node$$i 2> .demo/node$$i.log & \
+ 		pids="$$pids $$!"; \
+ 	done; \
+ 	echo "4 nodes run; logs in .demo/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
+@@ -111,7 +112,7 @@ demo:
+ 
+ # Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
+ demo-smoke:
+-	$(GO) test $(TAGS) -count=1 -timeout 5m -v -run '^TestDemoSmoke$$' ./e2e
++	$(GO) test $(TAGS) -count=1 -timeout 5m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart)$$' ./e2e
+ 
+ # Compose end-to-end test (AC-13): build, up, poll /status, check ports and volumes, down -v.
+ compose-smoke:
+diff --git a/cmd/node/main.go b/cmd/node/main.go
+index af22d9f..3aba72f 100644
+--- a/cmd/node/main.go
++++ b/cmd/node/main.go
+@@ -1,6 +1,11 @@
+ // Command node runs one validator process.
+ //
+-//	node -genesis <file> -key <file> -index <i> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>]
++//	node -genesis <file> -key <file> -index <i> -data <dir> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>]
++//
++// -data is required (no default): the WAL and the block files of the node are in
++// <dir>/wal and <dir>/blocks (mode 0700, files 0600). The parent of <dir> must
++// exist. Two nodes must not share one directory. A node that starts again on
++// the same directory continues from its last durable state (F-09).
+ //
+ // By default the node listens on the addresses that the genesis gives for its
+ // index. The HTTP address from the genesis must be a loopback address (threat
+@@ -44,6 +49,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 	p2p := fs.String("p2p-listen", "", "P2P listen address (default: p2p_addr of the genesis)")
+ 	httpAddr := fs.String("http-listen", "", "HTTP listen address (default: http_addr of the genesis, loopback only)")
+ 	interval := fs.Duration("block-interval", time.Second, "pause after each commit (the skeleton has no transactions)")
++	dataDir := fs.String("data", "", "data directory of this node for the WAL and the block files (required; one directory for each node)")
+ 	if err := fs.Parse(args); err != nil {
+ 		return 2
+ 	}
+@@ -52,8 +58,8 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 		log.Error(msg, "event", "config_error", "err", err)
+ 		return 2
+ 	}
+-	if fs.NArg() != 0 || *genesisPath == "" || *keyPath == "" || *index < 0 || *index > 0xFFFF {
+-		fmt.Fprintln(stderr, "usage: node -genesis <file> -key <file> -index <i> [-p2p-listen <addr>] [-http-listen <addr>]")
++	if fs.NArg() != 0 || *genesisPath == "" || *keyPath == "" || *index < 0 || *index > 0xFFFF || *dataDir == "" {
++		fmt.Fprintln(stderr, "usage: node -genesis <file> -key <file> -index <i> -data <dir> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>]")
+ 		return 2
+ 	}
+ 	g, err := runtime.LoadGenesis(*genesisPath)
+@@ -86,7 +92,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 		return fail("cannot listen for HTTP", err)
+ 	}
+ 	defer httpLn.Close()
+-	rt, err := runtime.New(runtime.Config{Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval})
++	rt, err := runtime.New(runtime.Config{Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval, DataDir: *dataDir})
+ 	if err != nil {
+ 		p2pLn.Close()
+ 		return fail("cannot start the runtime", err)
+diff --git a/cmd/node/main_test.go b/cmd/node/main_test.go
+index 26a42b8..adef340 100644
+--- a/cmd/node/main_test.go
++++ b/cmd/node/main_test.go
+@@ -36,10 +36,13 @@ func TestResolveHTTP(t *testing.T) {
+ func TestUsageErrors(t *testing.T) {
+ 	dir := t.TempDir()
+ 	for name, args := range map[string][]string{
+-		"no flags":       {},
+-		"bad flag":       {"-nope"},
+-		"missing files":  {"-genesis", filepath.Join(dir, "g.json"), "-key", filepath.Join(dir, "k"), "-index", "0"},
+-		"negative index": {"-genesis", "g", "-key", "k", "-index", "-1"},
++		"no flags": {},
++		"bad flag": {"-nope"},
++		// wal-signguard C-04 (b): -data is required now, so the cases that test another
++		// error give it (the old forms have no -data and would test the missing flag).
++		"missing files":  {"-genesis", filepath.Join(dir, "g.json"), "-key", filepath.Join(dir, "k"), "-index", "0", "-data", filepath.Join(dir, "d")},
++		"negative index": {"-genesis", "g", "-key", "k", "-index", "-1", "-data", filepath.Join(dir, "d")},
++		"no data flag":   {"-genesis", "g", "-key", "k", "-index", "0"},
+ 	} {
+ 		var out bytes.Buffer
+ 		if code := run(context.Background(), args, &out); code != 2 {
+@@ -60,7 +63,7 @@ func TestKeyNotLogged(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	var out bytes.Buffer
+-	if code := run(context.Background(), []string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", key, "-index", "0"}, &out); code != 2 {
++	if code := run(context.Background(), []string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", key, "-index", "0", "-data", filepath.Join(dir, "d")}, &out); code != 2 {
+ 		t.Fatalf("exit %d, want 2: %s", code, out.String())
+ 	}
+ 	if strings.Contains(out.String(), seed) || !strings.Contains(out.String(), "0600") {
+@@ -81,3 +84,15 @@ func keygenFor(t *testing.T, dir string) int {
+ 	}
+ 	return 0
+ }
++
++// A-02 (wal-signguard): without -data the program prints the usage line and exits with code 2.
++func TestWS_NoDataFlagUsage(t *testing.T) {
++	var out bytes.Buffer
++	args := []string{"-genesis", "g", "-key", "k", "-index", "0"}
++	if code := run(context.Background(), args, &out); code != 2 {
++		t.Fatalf("exit %d, want 2", code)
++	}
++	if !strings.Contains(out.String(), "usage: node") || !strings.Contains(out.String(), "-data <dir>") {
++		t.Errorf("no usage line with -data: %q", out.String())
++	}
++}
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 3c03bd8..0b47cbb 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -1,7 +1,7 @@
+ # Four validators on one compose network. Run it with `make compose-smoke`, which
+ # makes the keys and the genesis in .demo/compose (ignored by Git, never committed)
+-# and checks the result. Each node has one named volume (ADR-0008), kept for the
+-# storage tasks: the walking skeleton keeps its chain in memory.
++# and checks the result. Each node has one named volume (ADR-0008), mounted at
++# /data: the node keeps its WAL and its block files there (`-data /data`).
+ #
+ # Inside a container the node binds the container address (RAT-05). The host
+ # reaches the HTTP port only on its loopback address, as 127.0.0.1:<port>:<port> (T-18).
+@@ -35,25 +35,25 @@ volumes:
+ services:
+   node0:
+     <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key0", "-index", "0", "-p2p-listen", ":26000", "-http-listen", ":27000"]
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key0", "-index", "0", "-data", "/data", "-p2p-listen", ":26000", "-http-listen", ":27000"]
+     secrets: [key0]
+     volumes: ["data0:/data"]
+     ports: ["127.0.0.1:27000:27000"]
+   node1:
+     <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key1", "-index", "1", "-p2p-listen", ":26001", "-http-listen", ":27001"]
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key1", "-index", "1", "-data", "/data", "-p2p-listen", ":26001", "-http-listen", ":27001"]
+     secrets: [key1]
+     volumes: ["data1:/data"]
+     ports: ["127.0.0.1:27001:27001"]
+   node2:
+     <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key2", "-index", "2", "-p2p-listen", ":26002", "-http-listen", ":27002"]
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key2", "-index", "2", "-data", "/data", "-p2p-listen", ":26002", "-http-listen", ":27002"]
+     secrets: [key2]
+     volumes: ["data2:/data"]
+     ports: ["127.0.0.1:27002:27002"]
+   node3:
+     <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key3", "-index", "3", "-p2p-listen", ":26003", "-http-listen", ":27003"]
++    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key3", "-index", "3", "-data", "/data", "-p2p-listen", ":26003", "-http-listen", ":27003"]
+     secrets: [key3]
+     volumes: ["data3:/data"]
+     ports: ["127.0.0.1:27003:27003"]
+diff --git a/e2e/compose_test.go b/e2e/compose_test.go
+index a8908d0..a1593ee 100644
+--- a/e2e/compose_test.go
++++ b/e2e/compose_test.go
+@@ -112,7 +112,8 @@ func TestComposeSmoke(t *testing.T) {
+ 	// The resolved configuration: published ports and volumes.
+ 	var cfg struct {
+ 		Services map[string]struct {
+-			Ports []struct {
++			Command []string `json:"command"`
++			Ports   []struct {
+ 				HostIP    string `json:"host_ip"`
+ 				Published string `json:"published"`
+ 				Target    int    `json:"target"`
+@@ -143,9 +144,22 @@ func TestComposeSmoke(t *testing.T) {
+ 			t.Errorf("%s and %s share the volume %s", name, other, s.Volumes[0].Source)
+ 		}
+ 		seen[s.Volumes[0].Source] = name
++		// wal-signguard AC-13 (c): the named volume is the data directory of the node (A-02).
++		if s.Volumes[0].Target != "/data" {
++			t.Errorf("%s: the volume is mounted at %q, want /data", name, s.Volumes[0].Target)
++		}
++		hasData := false
++		for k, a := range s.Command {
++			hasData = hasData || (a == "-data" && k+1 < len(s.Command) && s.Command[k+1] == "/data")
++		}
++		if !hasData {
++			t.Errorf("%s: command %q has no `-data /data`", name, s.Command)
++		}
+ 	}
+ 
+ 	compose("build")
++	// AC-13 (c): no volume of an earlier run stays, so each node starts with an empty data directory.
++	compose("down", "-v", "--remove-orphans")
+ 	compose("up", "-d")
+ 	waitFor(t, 120*time.Second, "height >= 1 on every node", allHeightAtLeast(addrs, 1))
+ }
+diff --git a/e2e/e2e_test.go b/e2e/e2e_test.go
+index 36c4a05..417224d 100644
+--- a/e2e/e2e_test.go
++++ b/e2e/e2e_test.go
+@@ -170,7 +170,10 @@ func startNode(t *testing.T, nodeBin, dir string, i int, extra ...string) *proc
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	args := append([]string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", filepath.Join(dir, fmt.Sprintf("node%d.key", i)), "-index", fmt.Sprint(i)}, extra...)
++	// wal-signguard C-04 (b): -data is required; each node has its own directory, and a
++	// start again of node i uses the same one.
++	args := append([]string{"-genesis", filepath.Join(dir, "genesis.json"), "-key", filepath.Join(dir, fmt.Sprintf("node%d.key", i)), "-index", fmt.Sprint(i),
++		"-data", filepath.Join(dir, fmt.Sprintf("data%d", i))}, extra...)
+ 	p.cmd = exec.Command(nodeBin, args...)
+ 	p.cmd.Stderr = f
+ 	if err := p.cmd.Start(); err != nil {
+diff --git a/e2e/restart_test.go b/e2e/restart_test.go
+new file mode 100644
+index 0000000..b9d085e
+--- /dev/null
++++ b/e2e/restart_test.go
+@@ -0,0 +1,184 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"bufio"
++	"encoding/json"
++	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"slices"
++	"strconv"
++	"strings"
++	"testing"
++	"time"
++)
++
++// startCluster makes the keys and the genesis in a new directory and starts the
++// 4 node processes with -data directories. extra flags go to each node.
++func startCluster(t *testing.T, extra ...string) (dir, nodeBin string, procs []*proc, httpAddrs []string) {
++	t.Helper()
++	dir = t.TempDir()
++	nodeBin, ctlBin := build(t, dir)
++	run(t, dir, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", dir)
++	g := readGenesis(t, filepath.Join(dir, "genesis.json"))
++	ports := freePorts(t, 2*nodes)
++	for i := range g.Validators {
++		g.Validators[i].P2PAddr = fmt.Sprintf("127.0.0.1:%d", ports[i])
++		g.Validators[i].HTTPAddr = fmt.Sprintf("127.0.0.1:%d", ports[nodes+i])
++		httpAddrs = append(httpAddrs, g.Validators[i].HTTPAddr)
++	}
++	writeGenesis(t, filepath.Join(dir, "genesis.json"), g)
++	procs = make([]*proc, nodes)
++	t.Cleanup(func() {
++		for _, p := range procs {
++			if p != nil {
++				p.stop()
++			}
++		}
++	})
++	for i := 0; i < nodes; i++ {
++		procs[i] = startNode(t, nodeBin, dir, i, extra...)
++	}
++	return dir, nodeBin, procs, httpAddrs
++}
++
++// AC-13 (a): a node without -data prints a usage line and exits with code 2.
++func TestWS_AC13a_NoDataFlag(t *testing.T) {
++	dir := t.TempDir()
++	nodeBin, ctlBin := build(t, dir)
++	run(t, dir, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", dir)
++	cmd := exec.Command(nodeBin, "-genesis", filepath.Join(dir, "genesis.json"), "-key", filepath.Join(dir, "node0.key"), "-index", "0")
++	out, err := cmd.CombinedOutput()
++	ee, ok := err.(*exec.ExitError)
++	if !ok || ee.ExitCode() != 2 {
++		t.Fatalf("exit %v, want code 2\n%s", err, out)
++	}
++	if !strings.Contains(string(out), "usage: node") || !strings.Contains(string(out), "-data <dir>") {
++		t.Errorf("no usage line with -data: %s", out)
++	}
++}
++
++type restartLine struct {
++	Event   string `json:"event"`
++	Height  uint64 `json:"height"`
++	Intents int    `json:"intents"`
++}
++
++// restartDone returns the restart_done event of a node log, and whether the log has a node_stopped event.
++func restartDone(path string) (ev restartLine, found, stopped bool) {
++	f, err := os.Open(path)
++	if err != nil {
++		return
++	}
++	defer f.Close()
++	sc := bufio.NewScanner(f)
++	sc.Buffer(nil, 1<<20)
++	for sc.Scan() {
++		var l restartLine
++		if json.Unmarshal(sc.Bytes(), &l) != nil {
++			continue
++		}
++		switch l.Event {
++		case "restart_done":
++			ev, found = l, true
++		case "node_stopped":
++			stopped = true
++		}
++	}
++	return
++}
++
++// segmentAhead reports whether the data directory has a segment above the
++// highest block file (the node has persisted an intent of the current height).
++func segmentAhead(dataDir string) bool {
++	blocks, err1 := os.ReadDir(filepath.Join(dataDir, "blocks"))
++	segs, err2 := os.ReadDir(filepath.Join(dataDir, "wal"))
++	if err1 != nil || err2 != nil {
++		return false
++	}
++	var b uint64
++	var names []string
++	for _, e := range blocks {
++		names = append(names, e.Name())
++	}
++	for slices.Contains(names, strconv.FormatUint(b+1, 10)+".blk") {
++		b++
++	}
++	for _, e := range segs {
++		if e.Name() == strconv.FormatUint(b+1, 10)+".wal" {
++			return true
++		}
++	}
++	return false
++}
++
++// AC-13 (b) (R-05, S-06): kill -9 of node 3 and a start again with the same arguments. The
++// restart event gives B at least the height before the kill; the status shows a height of at
++// least B within 10 s; the process stays up; no node_stopped event. One or more restarts load
++// at least one intent (the test kills when a segment above the last block is on the disk).
++func TestWS_AC13b_KillRestart(t *testing.T) {
++	dir, nodeBin, procs, httpAddrs := startCluster(t, "-block-interval", "300ms")
++	waitFor(t, 60*time.Second, "height >= 2 on every node", allHeightAtLeast(httpAddrs, 2))
++	data3 := filepath.Join(dir, "data3")
++	withIntents := 0
++	for attempt := 1; attempt <= 3 && withIntents == 0; attempt++ {
++		waitFor(t, 20*time.Second, "a segment above the last block on node 3", func() string {
++			if segmentAhead(data3) {
++				return ""
++			}
++			return "no segment B+1"
++		})
++		before, err := getStatus(httpAddrs[3])
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := procs[3].cmd.Process.Kill(); err != nil { // SIGKILL
++			t.Fatal(err)
++		}
++		<-procs[3].done
++		procs[3] = startNode(t, nodeBin, dir, 3, "-block-interval", "300ms")
++		var ev restartLine
++		waitFor(t, 10*time.Second, "the restart event of node 3", func() string {
++			var found bool
++			if ev, found, _ = restartDone(procs[3].log); !found {
++				return "no restart_done line\n" + logTail(procs[3].log)
++			}
++			return ""
++		})
++		t.Logf("attempt %d: height before the kill %d, restart_done B=%d intents=%d", attempt, before.Height, ev.Height, ev.Intents)
++		if ev.Height < before.Height {
++			t.Errorf("restart B = %d, below the height %d before the kill", ev.Height, before.Height)
++		}
++		waitFor(t, 10*time.Second, "node 3 at height >= B", func() string {
++			st, err := getStatus(httpAddrs[3])
++			if err != nil {
++				return err.Error()
++			}
++			if st.Height < ev.Height {
++				return fmt.Sprintf("height %d, want %d", st.Height, ev.Height)
++			}
++			return ""
++		})
++		time.Sleep(5 * time.Second)
++		if procs[3].exited() {
++			t.Fatalf("node 3 exited after the restart: %v\n%s", procs[3].err, logTail(procs[3].log))
++		}
++		if _, _, stopped := restartDone(procs[3].log); stopped {
++			t.Errorf("node 3 logged node_stopped\n%s", logTail(procs[3].log))
++		}
++		if ev.Intents >= 1 {
++			withIntents++
++		}
++	}
++	if withIntents == 0 {
++		t.Error("no restart loaded an intent in 3 attempts")
++	}
++	for i, p := range procs {
++		if p.exited() {
++			t.Errorf("node %d exited: %v\n%s", i, p.err, logTail(p.log))
++		}
++	}
++}

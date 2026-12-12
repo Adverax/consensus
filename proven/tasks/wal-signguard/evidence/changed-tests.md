@@ -11,7 +11,7 @@ The category is the one that the code comments or the commit text give, or the o
 | Result | Items |
 |---|---|
 | An assertion removed | none |
-| An assertion weakened | one (the test discriminates less): `internal/node/retransmit_test.go` `TestRT_AC01_TickSendsOwnProposalsThenKnownVotes`, see section 3 |
+| An assertion weakened | one at a090e24 (the test discriminates less): `internal/node/retransmit_test.go` `TestRT_AC01_TickSendsOwnProposalsThenKnownVotes`, see section 3. Coordinator note (candidate 193ff0579b): the new test `TestRT_AC01_b_TickSendsOwnProposalsSortedByRound` (commit 4f4a7b5) puts own proposals of rounds 2, 0, 1 into the retransmission set and asserts the order 0, 1, 2; it fails when the sort is removed. The sort check is thus kept at the candidate. |
 | An assertion made stronger | `TestAC07_CrashRestart`; `TestComposeSmoke`; `checkStoredChain` (runtime) |
 | Interface or helper change only | the other changed functions |
 | New tests inside a changed file | `TestWS_NoDataFlagUsage` (cmd/node); `TestInv7_A03_CheckSnapshotGivesTheRuleWithoutPanic` (consensus) |

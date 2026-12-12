@@ -1,0 +1,3023 @@
+diff --git a/internal/wal/atomic.go b/internal/wal/atomic.go
+new file mode 100644
+index 0000000..8a14bc1
+--- /dev/null
++++ b/internal/wal/atomic.go
+@@ -0,0 +1,125 @@
++package wal
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"slices"
++	"strconv"
++	"strings"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// ErrBadName is wrapped by the error for an entry of wal/ or blocks/ that is
++// neither a canonical name (A-08) nor a *.tmp file.
++var ErrBadName = errors.New("wal: entry with a name that is not canonical")
++
++const (
++	walDir    = "wal"
++	blocksDir = "blocks"
++	walExt    = ".wal"
++	blockExt  = ".blk"
++	tmpExt    = ".tmp"
++)
++
++// writeAtomic is C5 WriteAtomic(dir, name, content), steps 1-7. Any error is
++// returned at once. After an error of Sync, nothing syncs the same file again,
++// and the handles stay as they are: the caller stops the node.
++func writeAtomic(d Disk, dir, name string, content []byte) error {
++	tmp := name + tmpExt
++	if err := d.Remove(dir, tmp); err != nil && !errors.Is(err, fs.ErrNotExist) { // step 1
++		return err
++	}
++	f, err := d.CreateExcl(dir, tmp) // step 2
++	if err != nil {
++		return err
++	}
++	if _, err := f.Write(content); err != nil { // step 3
++		_ = f.Close() // best effort: no handle leaks; the temp is never used again
++		return err
++	}
++	if err := f.Sync(); err != nil { // step 4
++		_ = f.Close() // never a second Sync
++		return err
++	}
++	if err := f.Close(); err != nil { // step 5
++		return err
++	}
++	if err := d.Rename(dir, tmp, name); err != nil { // step 6
++		return err
++	}
++	return syncDir(d, dir) // step 7
++}
++
++// syncDir opens the directory, syncs it and closes it (three port calls).
++func syncDir(d Disk, dir string) error {
++	h, err := d.OpenDir(dir)
++	if err != nil {
++		return err
++	}
++	if err := h.Sync(); err != nil {
++		return err
++	}
++	return h.Close()
++}
++
++// fileName is the canonical name of the file of height h.
++func fileName(h types.Height, ext string) string { return strconv.FormatUint(uint64(h), 10) + ext }
++
++// parseName returns the height of a canonical name `<H><ext>`: H in decimal,
++// at least 1, no leading zero, no sign (A-08).
++func parseName(name, ext string) (types.Height, bool) {
++	digits, ok := strings.CutSuffix(name, ext)
++	if !ok || digits == "" || digits[0] < '1' || digits[0] > '9' {
++		return 0, false
++	}
++	for _, c := range []byte(digits) {
++		if c < '0' || c > '9' {
++			return 0, false
++		}
++	}
++	h, err := strconv.ParseUint(digits, 10, 64)
++	if err != nil {
++		return 0, false
++	}
++	return types.Height(h), true
++}
++
++// listHeights lists the heights of the canonical files of dir in ascending
++// order. A *.tmp entry is skipped; any other entry is an error (A-08).
++func listHeights(d Disk, dir, ext string) ([]types.Height, error) {
++	names, err := d.ReadDir(dir)
++	if err != nil {
++		return nil, err
++	}
++	var hs []types.Height
++	for _, n := range names {
++		if strings.HasSuffix(n, tmpExt) {
++			continue
++		}
++		h, ok := parseName(n, ext)
++		if !ok {
++			return nil, fmt.Errorf("%w: %s/%s", ErrBadName, dir, n)
++		}
++		hs = append(hs, h)
++	}
++	slices.Sort(hs)
++	return hs, nil
++}
++
++// cleanTemps removes each *.tmp entry of dir.
++func cleanTemps(d Disk, dir string) error {
++	names, err := d.ReadDir(dir)
++	if err != nil {
++		return err
++	}
++	for _, n := range names {
++		if strings.HasSuffix(n, tmpExt) {
++			if err := d.Remove(dir, n); err != nil {
++				return err
++			}
++		}
++	}
++	return nil
++}
+diff --git a/internal/wal/blocks.go b/internal/wal/blocks.go
+new file mode 100644
+index 0000000..cd25566
+--- /dev/null
++++ b/internal/wal/blocks.go
+@@ -0,0 +1,134 @@
++package wal
++
++import (
++	"fmt"
++	"io/fs"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++// FileBlocks is the block store of contract C5 on the disk port: one file
++// blocks/<H>.blk per block. The constructor reads nothing. The first call that
++// needs the height checks the files 1..B once and keeps B and the hash of block
++// B in memory; only Append changes them. The caller serializes all calls (C11).
++type FileBlocks struct {
++	d       Disk
++	genesis types.Hash
++
++	checked bool
++	err     error // sticky result of the check
++	height  types.Height
++	last    types.Hash
++}
++
++// NewFileBlocks returns a block store on d. genesis is the hash of block 0. The
++// directory blocks/ must exist (C11).
++func NewFileBlocks(d Disk, genesis types.Hash) *FileBlocks {
++	return &FileBlocks{d: d, genesis: genesis, last: genesis}
++}
++
++// check runs the C5 `Height()` rule one time: files 1..B are present and
++// valid, and no file is above B. A name that is not canonical (A-08), an
++// invalid file or a file above a gap gives an error.
++func (s *FileBlocks) check() error {
++	if s.checked {
++		return s.err
++	}
++	s.checked = true
++	s.err = s.scan()
++	return s.err
++}
++
++func (s *FileBlocks) scan() error {
++	hs, err := listHeights(s.d, blocksDir, blockExt)
++	if err != nil {
++		return err
++	}
++	var b types.Height
++	last := s.genesis
++	for b < types.Height(len(hs)) && hs[b] == b+1 {
++		blk, _, err := s.read(b + 1)
++		if err != nil {
++			return err
++		}
++		b++
++		last = blk.Hash()
++	}
++	if b != types.Height(len(hs)) {
++		return fmt.Errorf("blocks: file %s above a gap after height %d", fileName(hs[b], blockExt), b)
++	}
++	s.height, s.last = b, last
++	return nil
++}
++
++// read reads and validates the file of height h.
++func (s *FileBlocks) read(h types.Height) (types.Block, types.Commit, error) {
++	name := fileName(h, blockExt)
++	data, err := s.d.ReadFile(blocksDir, name)
++	if err != nil {
++		return types.Block{}, types.Commit{}, err
++	}
++	hh, b, c, err := decodeBlockFile(data)
++	if err == nil && hh != h {
++		err = corrupt("header height %d", hh)
++	}
++	if err != nil {
++		return types.Block{}, types.Commit{}, fmt.Errorf("%s: %w", name, err)
++	}
++	return b, c, nil
++}
++
++// Height is B, the last stored height (0 when empty).
++func (s *FileBlocks) Height() (types.Height, error) {
++	if err := s.check(); err != nil {
++		return 0, err
++	}
++	return s.height, nil
++}
++
++// LastHash is the hash of block Height(), or the genesis hash at 0.
++func (s *FileBlocks) LastHash() (types.Hash, error) {
++	if err := s.check(); err != nil {
++		return types.Hash{}, err
++	}
++	return s.last, nil
++}
++
++// Load returns the stored block and commit of height h. A height outside
++// 1..Height() gives an error that wraps fs.ErrNotExist.
++func (s *FileBlocks) Load(h types.Height) (types.Block, types.Commit, error) {
++	if err := s.check(); err != nil {
++		return types.Block{}, types.Commit{}, err
++	}
++	if h < 1 || h > s.height {
++		return types.Block{}, types.Commit{}, fmt.Errorf("blocks: no block %d: %w", h, fs.ErrNotExist)
++	}
++	return s.read(h)
++}
++
++// Append writes block Height()+1 with its commit (C5 WriteAtomic). The block is
++// durable when Append returns nil. An error leaves Height() and LastHash()
++// unchanged; the caller stops the node.
++func (s *FileBlocks) Append(b types.Block, c types.Commit) error {
++	if err := s.check(); err != nil {
++		return err
++	}
++	if b.Header.Height != s.height+1 {
++		return fmt.Errorf("blocks: append of height %d after %d", b.Header.Height, s.height)
++	}
++	content, err := encodeBlockFile(b.Header.Height, b, c)
++	if err != nil {
++		return err
++	}
++	if err := writeAtomic(s.d, blocksDir, fileName(b.Header.Height, blockExt), content); err != nil {
++		return err
++	}
++	s.height, s.last = b.Header.Height, b.Hash()
++	return nil
++}
++
++// CleanTemps removes each *.tmp file of blocks/.
++func (s *FileBlocks) CleanTemps() error { return cleanTemps(s.d, blocksDir) }
++
++// SyncDir syncs the blocks/ directory (restart step 1).
++func (s *FileBlocks) SyncDir() error { return syncDir(s.d, blocksDir) }
+diff --git a/internal/wal/blocks_test.go b/internal/wal/blocks_test.go
+new file mode 100644
+index 0000000..bc66db0
+--- /dev/null
++++ b/internal/wal/blocks_test.go
+@@ -0,0 +1,295 @@
++package wal_test
++
++import (
++	"bytes"
++	"errors"
++	"io/fs"
++	"testing"
++
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// goldenBlockFile builds the golden file of block h by hand (A-01 item 4).
++func goldenBlockFile(t testing.TB, bs []types.Block, cs []types.Commit, h int) []byte {
++	return blockFileBytes("CNSBLK", 1, uint64(h), mustEnc(t, bs[h-1]), mustCommitEnc(t, cs[h-1]))
++}
++
++// diskWithBlocks returns a disk with the golden files 1..n.
++func diskWithBlocks(t testing.TB, n int) (*sim.Disk, []types.Block, []types.Commit) {
++	bs, cs := chainOf(t, 3)
++	d := newWalDisk(t)
++	for h := 1; h <= n; h++ {
++		put(t, d, "blocks", fileName(h), goldenBlockFile(t, bs, cs, h))
++	}
++	return d, bs, cs
++}
++
++func fileName(h int) string { return string(rune('0'+h)) + ".blk" }
++
++// TestWS_AC02_GoldenAppend: Append of blocks 1..3 gives the hand-built golden
++// files; a new store on the disk gives Height 3, the same blocks and commits,
++// and the hash of block 3.
++func TestWS_AC02_GoldenAppend(t *testing.T) {
++	bs, cs := chainOf(t, 3)
++	d := newWalDisk(t)
++	s := wal.NewFileBlocks(d, genesisHash())
++	if h, err := s.Height(); err != nil || h != 0 {
++		t.Fatalf("empty store: Height %d, %v", h, err)
++	}
++	for h := 1; h <= 3; h++ {
++		if err := s.Append(bs[h-1], cs[h-1]); err != nil {
++			t.Fatalf("Append(%d): %v", h, err)
++		}
++		if got, want := read(t, d, "blocks", fileName(h)), goldenBlockFile(t, bs, cs, h); !bytes.Equal(got, want) {
++			t.Fatalf("file %d differs from the golden file:\n got %x\nwant %x", h, got, want)
++		}
++		if got, err := s.Height(); err != nil || got != types.Height(h) {
++			t.Fatalf("Height after Append(%d) = %d, %v", h, got, err)
++		}
++	}
++	for _, store := range []*wal.FileBlocks{s, wal.NewFileBlocks(d, genesisHash())} {
++		if h, err := store.Height(); err != nil || h != 3 {
++			t.Fatalf("Height = %d, %v", h, err)
++		}
++		if lh, err := store.LastHash(); err != nil || lh != bs[2].Hash() {
++			t.Fatalf("LastHash = %x, %v", lh, err)
++		}
++		for h := 1; h <= 3; h++ {
++			b, c, err := store.Load(types.Height(h))
++			if err != nil || !bytes.Equal(mustEnc(t, b), mustEnc(t, bs[h-1])) || !bytes.Equal(mustCommitEnc(t, c), mustCommitEnc(t, cs[h-1])) {
++				t.Fatalf("Load(%d) differs from the appended block: %v", h, err)
++			}
++		}
++		for _, h := range []types.Height{0, 4, 100} {
++			if _, _, err := store.Load(h); !errors.Is(err, fs.ErrNotExist) {
++				t.Errorf("Load(%d) = %v, want fs.ErrNotExist", h, err)
++			}
++		}
++	}
++}
++
++// TestWS_AC02_GoldenLoad: a store on the hand-built files gives the blocks.
++func TestWS_AC02_GoldenLoad(t *testing.T) {
++	d, bs, _ := diskWithBlocks(t, 3)
++	s := wal.NewFileBlocks(d, genesisHash())
++	if h, err := s.Height(); err != nil || h != 3 {
++		t.Fatalf("Height = %d, %v", h, err)
++	}
++	if lh, err := s.LastHash(); err != nil || lh != bs[2].Hash() {
++		t.Fatalf("LastHash = %x, %v", lh, err)
++	}
++}
++
++// TestWS_AC02_Empty: variant (e).
++func TestWS_AC02_Empty(t *testing.T) {
++	s := wal.NewFileBlocks(newWalDisk(t), genesisHash())
++	if h, err := s.Height(); err != nil || h != 0 {
++		t.Fatalf("Height = %d, %v", h, err)
++	}
++	if lh, err := s.LastHash(); err != nil || lh != genesisHash() {
++		t.Fatalf("LastHash = %x, %v", lh, err)
++	}
++}
++
++// TestWS_AC02_Damaged: variants (a)-(d), (f)-(h) and the file-name cases. Each
++// gives an error from Height(), LastHash() and Load, and the bytes of the
++// files stay as they were.
++func TestWS_AC02_Damaged(t *testing.T) {
++	type tc struct {
++		name  string
++		setup func(t *testing.T) *sim.Disk
++	}
++	rewrite2 := func(f func(bs []types.Block, cs []types.Commit) []byte) func(t *testing.T) *sim.Disk {
++		return func(t *testing.T) *sim.Disk {
++			d, bs, cs := diskWithBlocks(t, 3)
++			if err := d.Delete("blocks", "2.blk"); err != nil {
++				t.Fatal(err)
++			}
++			put(t, d, "blocks", "2.blk", f(bs, cs))
++			return d
++		}
++	}
++	cases := []tc{
++		{"(a) block 2 removed", func(t *testing.T) *sim.Disk {
++			d, _, _ := diskWithBlocks(t, 3)
++			if err := d.Delete("blocks", "2.blk"); err != nil {
++				t.Fatal(err)
++			}
++			return d
++		}},
++		{"(b) one bit flipped in block 2", func(t *testing.T) *sim.Disk {
++			d, _, _ := diskWithBlocks(t, 3)
++			if err := d.FlipBit("blocks", "2.blk", 40, 3); err != nil {
++				t.Fatal(err)
++			}
++			return d
++		}},
++		{"(c) block 3 cut at a record boundary", func(t *testing.T) *sim.Disk {
++			d, bs, _ := diskWithBlocks(t, 3)
++			if err := d.Cut("blocks", "3.blk", int64(15+4+len(mustEnc(t, bs[2])))); err != nil {
++				t.Fatal(err)
++			}
++			return d
++		}},
++		{"(c) block 3 cut before the trailer", func(t *testing.T) *sim.Disk {
++			d, bs, cs := diskWithBlocks(t, 3)
++			if err := d.Cut("blocks", "3.blk", int64(len(goldenBlockFile(t, bs, cs, 3))-4)); err != nil {
++				t.Fatal(err)
++			}
++			return d
++		}},
++		{"(d) 2.blk holds the file of height 3", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			return goldenBlockFile(t, bs, cs, 3)
++		})},
++		{"(f) block 2 with a wrong magic", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			return blockFileBytes("CNSBLX", 1, 2, mustEnc(t, bs[1]), mustCommitEnc(t, cs[1]))
++		})},
++		{"(f) block 2 with a wrong version", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			return blockFileBytes("CNSBLK", 2, 2, mustEnc(t, bs[1]), mustCommitEnc(t, cs[1]))
++		})},
++		{"(g) one extra byte after the trailer of block 2", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			return append(goldenBlockFile(t, bs, cs, 2), 0)
++		})},
++		{"(h) header H 2, block record of height 3", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			return blockFileBytes("CNSBLK", 1, 2, mustEnc(t, bs[2]), mustCommitEnc(t, cs[1]))
++		})},
++		{"block record that the C10 decoder refuses", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			enc := mustEnc(t, bs[1])
++			return blockFileBytes("CNSBLK", 1, 2, enc[:len(enc)-1], mustCommitEnc(t, cs[1]))
++		})},
++		{"commit record that the C10 decoder refuses", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			enc := mustCommitEnc(t, cs[1])
++			return blockFileBytes("CNSBLK", 1, 2, mustEnc(t, bs[1]), append(enc, 0))
++		})},
++		{"record length past the end", rewrite2(func(bs []types.Block, cs []types.Commit) []byte {
++			body := cat([]byte("CNSBLK"), []byte{1}, be64(2), be32(0xFFFFFFFF), []byte("xx"))
++			return cat(body, crcOf(body))
++		})},
++		{"a file above a gap", func(t *testing.T) *sim.Disk {
++			d, bs, cs := diskWithBlocks(t, 2)
++			put(t, d, "blocks", "4.blk", blockFileBytes("CNSBLK", 1, 4, mustEnc(t, bs[2]), mustCommitEnc(t, cs[2])))
++			return d
++		}},
++		{"A-08: 05.blk", func(t *testing.T) *sim.Disk {
++			d, _, _ := diskWithBlocks(t, 2)
++			put(t, d, "blocks", "05.blk", []byte("x"))
++			return d
++		}},
++		{"A-08: 3.blk.bak", func(t *testing.T) *sim.Disk {
++			d, _, _ := diskWithBlocks(t, 2)
++			put(t, d, "blocks", "3.blk.bak", []byte("x"))
++			return d
++		}},
++		{"A-08: a segment name in blocks/", func(t *testing.T) *sim.Disk {
++			d, _, _ := diskWithBlocks(t, 2)
++			put(t, d, "blocks", "3.wal", []byte("x"))
++			return d
++		}},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			d := c.setup(t)
++			before := snapshotDir(t, d, "blocks")
++			s := wal.NewFileBlocks(d, genesisHash())
++			if _, err := s.Height(); err == nil {
++				t.Error("Height returned nil")
++			}
++			if _, err := s.LastHash(); err == nil {
++				t.Error("LastHash returned nil")
++			}
++			if _, _, err := s.Load(1); err == nil {
++				t.Error("Load returned nil")
++			}
++			if err := s.Append(types.Block{}, types.Commit{}); err == nil {
++				t.Error("Append returned nil")
++			}
++			after := snapshotDir(t, d, "blocks")
++			if before != after {
++				t.Error("the files changed")
++			}
++		})
++	}
++}
++
++func snapshotDir(t testing.TB, d wal.Disk, dir string) string {
++	names, err := d.ReadDir(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var out []byte
++	for _, n := range names {
++		out = append(out, n...)
++		out = append(out, 0)
++		out = append(out, read(t, d, dir, n)...)
++		out = append(out, 0)
++	}
++	return string(out)
++}
++
++// TestWS_AC02_TempsIgnored: a *.tmp entry is not a block file; CleanTemps
++// removes it.
++func TestWS_AC02_TempsIgnored(t *testing.T) {
++	d, _, _ := diskWithBlocks(t, 2)
++	put(t, d, "blocks", "3.blk.tmp", []byte("partial"))
++	s := wal.NewFileBlocks(d, genesisHash())
++	if h, err := s.Height(); err != nil || h != 2 {
++		t.Fatalf("Height = %d, %v", h, err)
++	}
++	if err := s.CleanTemps(); err != nil {
++		t.Fatal(err)
++	}
++	if names, _ := d.ReadDir("blocks"); len(names) != 2 {
++		t.Fatalf("blocks/ holds %v", names)
++	}
++}
++
++// TestWS_AC02_AppendOrder: Append refuses a block that is not Height()+1, and
++// the store does not change.
++func TestWS_AC02_AppendOrder(t *testing.T) {
++	bs, cs := chainOf(t, 3)
++	d := newWalDisk(t)
++	s := wal.NewFileBlocks(d, genesisHash())
++	if err := s.Append(bs[1], cs[1]); err == nil {
++		t.Fatal("Append of block 2 on an empty store returned nil")
++	}
++	if err := s.Append(bs[0], cs[0]); err != nil {
++		t.Fatal(err)
++	}
++	if err := s.Append(bs[0], cs[0]); err == nil {
++		t.Fatal("Append of block 1 again returned nil")
++	}
++	if h, _ := s.Height(); h != 1 {
++		t.Fatalf("Height = %d", h)
++	}
++	if names, _ := d.ReadDir("blocks"); len(names) != 1 {
++		t.Fatalf("blocks/ holds %v", names)
++	}
++}
++
++// TestWS_AC02_NoReadAfterOpen: the store checks the files once. Height(),
++// LastHash() and Append do no disk read after that.
++func TestWS_AC02_NoReadAfterOpen(t *testing.T) {
++	bs, cs := chainOf(t, 3)
++	d, _, _ := diskWithBlocks(t, 2)
++	s := wal.NewFileBlocks(d, genesisHash())
++	if _, err := s.Height(); err != nil {
++		t.Fatal(err)
++	}
++	n := len(d.Log())
++	_, _ = s.Height()
++	_, _ = s.LastHash()
++	if err := s.Append(bs[2], cs[2]); err != nil {
++		t.Fatal(err)
++	}
++	_, _ = s.LastHash()
++	for _, op := range d.Log()[n:] {
++		if op.Op == sim.OpReadFile || op.Op == sim.OpReadDir {
++			t.Errorf("disk read after the open: %+v", op)
++		}
++	}
++	if lh, _ := s.LastHash(); lh != bs[2].Hash() {
++		t.Error("LastHash after Append")
++	}
++}
+diff --git a/internal/wal/codec.go b/internal/wal/codec.go
+new file mode 100644
+index 0000000..ea44176
+--- /dev/null
++++ b/internal/wal/codec.go
+@@ -0,0 +1,450 @@
++package wal
++
++import (
++	"bytes"
++	"encoding/binary"
++	"errors"
++	"fmt"
++	"hash/crc32"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// The record codec of contract C5 and its revision 18 section "C5 record
++// layouts". All integers are big-endian. The decoders refuse each byte form
++// that the layouts do not permit and check each length against the remaining
++// bytes before they allocate. They do not check semantic rules (the proposal
++// Value, the consensus-core snapshot rules). Each accepted input has exactly
++// one encoding: the encoders give the same bytes back (fuzz targets).
++
++const (
++	segMagic      = "CNSWAL"
++	blkMagic      = "CNSBLK"
++	formatVersion = 1
++	headerLen     = len(segMagic) + 1 + 8
++	recordHeadLen = 8 // u32 len + u32 CRC
++	trailerLen    = 8 // segment: u32 count + u32 CRC
++	// minIntentLen is the minimum length of an intent record payload: 4 + 35
++	// (the shortest C3 sign bytes) + 1 (contract C5, revision 18, item 3).
++	minIntentLen = 40
++)
++
++// ErrCorrupt is wrapped by each error of a decoder: the file is damaged or has
++// a byte form that the layouts do not permit.
++var ErrCorrupt = errors.New("wal: damaged file")
++
++// crc is CRC-32C (Castagnoli). MakeTable returns the shared table for it. (A
++// package-level table var is not allowed here: ADR-0002.)
++func crc(b []byte) uint32 { return crc32.Checksum(b, crc32.MakeTable(crc32.Castagnoli)) }
++
++func corrupt(format string, a ...any) error {
++	return fmt.Errorf("%w: %s", ErrCorrupt, fmt.Sprintf(format, a...))
++}
++
++// rd is a strict reader. The first error sticks; later reads return zeros.
++type rd struct {
++	b   []byte
++	err error
++}
++
++func (r *rd) fail(err error) {
++	if r.err == nil {
++		r.err = err
++	}
++}
++
++// take returns the next n bytes. The length is compared with the remaining
++// bytes first, so a large n never allocates.
++func (r *rd) take(n uint64) []byte {
++	if r.err != nil {
++		return nil
++	}
++	if n > uint64(len(r.b)) {
++		r.fail(corrupt("length %d past the end (%d bytes left)", n, len(r.b)))
++		return nil
++	}
++	s := r.b[:n]
++	r.b = r.b[n:]
++	return s
++}
++
++func (r *rd) u8() uint8 {
++	if s := r.take(1); s != nil {
++		return s[0]
++	}
++	return 0
++}
++
++func (r *rd) u32() uint32 {
++	if s := r.take(4); s != nil {
++		return binary.BigEndian.Uint32(s)
++	}
++	return 0
++}
++
++func (r *rd) u64() uint64 {
++	if s := r.take(8); s != nil {
++		return binary.BigEndian.Uint64(s)
++	}
++	return 0
++}
++
++func (r *rd) flag(what string) bool {
++	switch v := r.u8(); v {
++	case 0:
++		return false
++	case 1:
++		return true
++	default:
++		r.fail(corrupt("%s flag is %d", what, v))
++		return false
++	}
++}
++
++func (r *rd) end(what string) {
++	if r.err == nil && len(r.b) != 0 {
++		r.fail(corrupt("%d bytes after the end of %s", len(r.b), what))
++	}
++}
++
++// lenBytes reads u32 len + bytes.
++func (r *rd) lenBytes() []byte {
++	n := r.u32()
++	return r.take(uint64(n))
++}
++
++func (r *rd) round(what string) types.Round {
++	v := int32(r.u32())
++	if r.err == nil && v < int32(types.NoRound) {
++		r.fail(corrupt("%s %d below -1", what, v))
++	}
++	return types.Round(v)
++}
++
++func appendU32(dst []byte, v uint32) []byte { return binary.BigEndian.AppendUint32(dst, v) }
++func appendU64(dst []byte, v uint64) []byte { return binary.BigEndian.AppendUint64(dst, v) }
++
++func appendLenBytes(dst, b []byte) ([]byte, error) {
++	if uint64(len(b)) > 0xFFFFFFFF {
++		return nil, errors.New("wal: field longer than 2^32-1 bytes")
++	}
++	return append(appendU32(dst, uint32(len(b))), b...), nil
++}
++
++func appendHeader(dst []byte, magic string, h types.Height) []byte {
++	dst = append(dst, magic...)
++	dst = append(dst, formatVersion)
++	return appendU64(dst, uint64(h))
++}
++
++// readHeader reads magic, version and H.
++func readHeader(r *rd, magic string) types.Height {
++	if string(r.take(uint64(len(magic)))) != magic && r.err == nil {
++		r.fail(corrupt("wrong magic"))
++	}
++	if v := r.u8(); r.err == nil && v != formatVersion {
++		r.fail(corrupt("wrong version %d", v))
++	}
++	return types.Height(r.u64())
++}
++
++// decodeBlockCanon decodes a C10 block and refuses an input that is not the
++// canonical encoding of the decoded block.
++func decodeBlockCanon(b []byte) (types.Block, error) {
++	blk, err := types.DecodeBlock(b)
++	if err != nil {
++		return types.Block{}, corrupt("block: %v", err)
++	}
++	enc, err := blk.Encode()
++	if err != nil || !bytes.Equal(enc, b) {
++		return types.Block{}, corrupt("block is not canonical")
++	}
++	return blk, nil
++}
++
++func decodeCommitCanon(b []byte) (types.Commit, error) {
++	c, err := types.DecodeCommit(b)
++	if err != nil {
++		return types.Commit{}, corrupt("commit: %v", err)
++	}
++	enc, err := c.Encode()
++	if err != nil || !bytes.Equal(enc, b) {
++		return types.Commit{}, corrupt("commit is not canonical")
++	}
++	return c, nil
++}
++
++// --- intent and Snap records ---
++
++func appendOptBlock(dst []byte, b *types.Block) ([]byte, error) {
++	if b == nil {
++		return append(dst, 0), nil
++	}
++	enc, err := b.Encode()
++	if err != nil {
++		return nil, err
++	}
++	return appendLenBytes(append(dst, 1), enc)
++}
++
++func (r *rd) optBlock(what string) *types.Block {
++	if !r.flag(what) {
++		return nil
++	}
++	enc := r.lenBytes()
++	if r.err != nil {
++		return nil
++	}
++	blk, err := decodeBlockCanon(enc)
++	if err != nil {
++		r.fail(err)
++		return nil
++	}
++	return &blk
++}
++
++func intentPayload(i Intent) ([]byte, error) {
++	p, err := appendLenBytes(nil, i.SignBytes)
++	if err != nil {
++		return nil, err
++	}
++	if p, err = appendOptBlock(p, i.ProposalBlock); err != nil {
++		return nil, err
++	}
++	if len(p) < minIntentLen {
++		return nil, fmt.Errorf("wal: intent record of %d bytes is below the minimum %d", len(p), minIntentLen)
++	}
++	return p, nil
++}
++
++func decodeIntentPayload(h types.Height, p []byte) (Intent, error) {
++	r := &rd{b: p}
++	sb := bytes.Clone(r.lenBytes())
++	blk := r.optBlock("hasBlock")
++	r.end("the intent payload")
++	if r.err != nil {
++		return Intent{}, r.err
++	}
++	return Intent{H: h, SignBytes: sb, ProposalBlock: blk}, nil
++}
++
++func snapPayload(s consensus.Snapshot) ([]byte, error) {
++	if s.Step < consensus.StepPropose || s.Step > consensus.StepPrecommit {
++		return nil, fmt.Errorf("wal: snapshot step %d", s.Step)
++	}
++	if s.R < 0 || s.R > types.MaxRound {
++		return nil, fmt.Errorf("wal: snapshot round %d", s.R)
++	}
++	if s.LockedRound < types.NoRound || s.ValidRound < types.NoRound {
++		return nil, fmt.Errorf("wal: snapshot locked round %d or valid round %d below -1", s.LockedRound, s.ValidRound)
++	}
++	p := appendU64(nil, uint64(s.H))
++	p = appendU32(p, uint32(s.R))
++	p = append(p, byte(s.Step))
++	p = appendU32(p, uint32(s.LockedRound))
++	p, err := appendOptBlock(p, s.LockedBlock)
++	if err != nil {
++		return nil, err
++	}
++	p = appendU32(p, uint32(s.ValidRound))
++	return appendOptBlock(p, s.ValidBlock)
++}
++
++func decodeSnapPayload(p []byte) (consensus.Snapshot, error) {
++	r := &rd{b: p}
++	var s consensus.Snapshot
++	s.H = types.Height(r.u64())
++	if round := r.u32(); r.err == nil {
++		if round > uint32(types.MaxRound) {
++			r.fail(corrupt("snapshot round %d above 2^31-1", round))
++		}
++		s.R = types.Round(round)
++	}
++	if step := r.u8(); r.err == nil {
++		if step < uint8(consensus.StepPropose) || step > uint8(consensus.StepPrecommit) {
++			r.fail(corrupt("snapshot step %d", step))
++		}
++		s.Step = consensus.Step(step)
++	}
++	s.LockedRound = r.round("LockedRound")
++	s.LockedBlock = r.optBlock("hasLocked")
++	s.ValidRound = r.round("ValidRound")
++	s.ValidBlock = r.optBlock("hasValid")
++	r.end("the Snap payload")
++	if r.err != nil {
++		return consensus.Snapshot{}, r.err
++	}
++	return s, nil
++}
++
++func appendRecord(dst, payload []byte) []byte {
++	dst = appendU32(dst, uint32(len(payload)))
++	dst = appendU32(dst, crc(payload))
++	return append(dst, payload...)
++}
++
++// readRecord reads `u32 len | u32 CRC | payload` and checks the length and the
++// CRC. A payload shorter than min is damage.
++func (r *rd) readRecord(min uint32, what string) []byte {
++	n := r.u32()
++	sum := r.u32()
++	if r.err != nil {
++		return nil
++	}
++	if n < min {
++		r.fail(corrupt("%s of length %d (minimum %d)", what, n, min))
++		return nil
++	}
++	p := r.take(uint64(n))
++	if r.err != nil {
++		return nil
++	}
++	if crc(p) != sum {
++		r.fail(corrupt("%s with a bad CRC", what))
++		return nil
++	}
++	return p
++}
++
++// --- segment ---
++
++// encodeSegment returns the bytes of the segment of height h: the header, the
++// intent records, the Snap record of snap and the trailer.
++func encodeSegment(h types.Height, intents []Intent, snap consensus.Snapshot) ([]byte, error) {
++	if len(intents) == 0 {
++		return nil, errors.New("wal: segment without intents")
++	}
++	if snap.H != h {
++		return nil, fmt.Errorf("wal: Snap height %d in the segment of height %d", snap.H, h)
++	}
++	out := appendHeader(nil, segMagic, h)
++	for _, i := range intents {
++		if i.H != h {
++			return nil, fmt.Errorf("wal: intent of height %d in the segment of height %d", i.H, h)
++		}
++		p, err := intentPayload(i)
++		if err != nil {
++			return nil, err
++		}
++		out = appendRecord(out, p)
++	}
++	sp, err := snapPayload(snap)
++	if err != nil {
++		return nil, err
++	}
++	out = appendRecord(out, sp)
++	out = appendU32(out, uint32(len(intents)))
++	return appendU32(out, crc(out[:len(out)-4])), nil
++}
++
++// decodeSegment decodes a whole segment file. The intents carry the header
++// height; the Snap is the one of the last intent.
++func decodeSegment(data []byte) (types.Height, []Intent, consensus.Snapshot, error) {
++	fail := func(err error) (types.Height, []Intent, consensus.Snapshot, error) {
++		return 0, nil, consensus.Snapshot{}, err
++	}
++	if len(data) < headerLen+trailerLen {
++		return fail(corrupt("segment of %d bytes", len(data)))
++	}
++	body := data[:len(data)-trailerLen]
++	count := binary.BigEndian.Uint32(data[len(data)-8:])
++	if crc(body) != binary.BigEndian.Uint32(data[len(data)-4:]) {
++		return fail(corrupt("bad trailer CRC"))
++	}
++	r := &rd{b: body}
++	h := readHeader(r, segMagic)
++	if r.err != nil {
++		return fail(r.err)
++	}
++	if count == 0 {
++		return fail(corrupt("trailer count is 0"))
++	}
++	// Each intent record needs its head and the minimum payload.
++	if uint64(count) > uint64(len(r.b))/(recordHeadLen+minIntentLen) {
++		return fail(corrupt("trailer count %d does not fit in the file", count))
++	}
++	intents := make([]Intent, 0, count)
++	for k := uint32(0); k < count; k++ {
++		p := r.readRecord(minIntentLen, "intent record")
++		if r.err != nil {
++			return fail(r.err)
++		}
++		i, err := decodeIntentPayload(h, p)
++		if err != nil {
++			return fail(err)
++		}
++		intents = append(intents, i)
++	}
++	sp := r.readRecord(0, "Snap record")
++	r.end("the Snap record (trailer count differs from the number of records)")
++	if r.err != nil {
++		return fail(r.err)
++	}
++	snap, err := decodeSnapPayload(sp)
++	if err != nil {
++		return fail(err)
++	}
++	if snap.H != h {
++		return fail(corrupt("Snap height %d, header height %d", snap.H, h))
++	}
++	return h, intents, snap, nil
++}
++
++// --- block file ---
++
++func encodeBlockFile(h types.Height, b types.Block, c types.Commit) ([]byte, error) {
++	benc, err := b.Encode()
++	if err != nil {
++		return nil, err
++	}
++	cenc, err := c.Encode()
++	if err != nil {
++		return nil, err
++	}
++	if b.Header.Height != h {
++		return nil, fmt.Errorf("wal: block of height %d in the file of height %d", b.Header.Height, h)
++	}
++	out := appendHeader(nil, blkMagic, h)
++	if out, err = appendLenBytes(out, benc); err != nil {
++		return nil, err
++	}
++	if out, err = appendLenBytes(out, cenc); err != nil {
++		return nil, err
++	}
++	return appendU32(out, crc(out)), nil
++}
++
++// decodeBlockFile decodes a whole block file. It returns the header height.
++func decodeBlockFile(data []byte) (types.Height, types.Block, types.Commit, error) {
++	fail := func(err error) (types.Height, types.Block, types.Commit, error) {
++		return 0, types.Block{}, types.Commit{}, err
++	}
++	if len(data) < headerLen+4 {
++		return fail(corrupt("block file of %d bytes", len(data)))
++	}
++	body := data[:len(data)-4]
++	if crc(body) != binary.BigEndian.Uint32(data[len(data)-4:]) {
++		return fail(corrupt("bad trailer CRC"))
++	}
++	r := &rd{b: body}
++	h := readHeader(r, blkMagic)
++	benc := r.lenBytes()
++	cenc := r.lenBytes()
++	r.end("the commit record")
++	if r.err != nil {
++		return fail(r.err)
++	}
++	b, err := decodeBlockCanon(benc)
++	if err != nil {
++		return fail(err)
++	}
++	c, err := decodeCommitCanon(cenc)
++	if err != nil {
++		return fail(err)
++	}
++	if b.Header.Height != h {
++		return fail(corrupt("block height %d, header height %d", b.Header.Height, h))
++	}
++	return h, b, c, nil
++}
+diff --git a/internal/wal/crash_test.go b/internal/wal/crash_test.go
+new file mode 100644
+index 0000000..5a35042
+--- /dev/null
++++ b/internal/wal/crash_test.go
+@@ -0,0 +1,294 @@
++package wal_test
++
++import (
++	"bytes"
++	"fmt"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// The AC-03 enumeration: for one operation of the file stores, the sim disk
++// model crashes at each operation boundary with PC and with PL (each directory
++// arrangement and each torn form of the unsynced bytes). At each state, restart
++// step 1 runs (CleanTemps and the directory syncs); then the check reads the
++// files. Oracle: the C5 crash table.
++
++// tornsOf lists the pinned torn forms for the unsynced files of a state: zero,
++// garbage and prefix k for k in {0, 1, length - 1}.
++func tornsOf(d *sim.Disk) []sim.Torn {
++	var torns []sim.Torn
++	seen := map[sim.Torn]bool{}
++	add := func(t sim.Torn) {
++		if !seen[t] {
++			seen[t] = true
++			torns = append(torns, t)
++		}
++	}
++	for _, dir := range []string{"wal", "blocks"} {
++		names, _ := d.ReadDir(dir)
++		for _, name := range names {
++			u := d.UnsyncedLen(dir, name)
++			if u == 0 {
++				continue
++			}
++			add(sim.Torn{Form: sim.TornZero})
++			add(sim.Torn{Form: sim.TornGarbage})
++			for _, k := range []int{0, 1, u - 1} {
++				if k >= 0 && k < u {
++					add(sim.Torn{Form: sim.TornPrefix, K: k})
++				}
++			}
++		}
++	}
++	return torns
++}
++
++// crashEnum runs proc on a disk from setup, crashes at each boundary, runs
++// restart step 1 on each crash state and gives the state to check. It returns
++// the number of boundaries and of PC and PL states.
++func crashEnum(t *testing.T, setup func(*sim.Disk), proc func(wal.Disk) error, check func(k, n int, st sim.CrashState)) (boundaries, pc, pl int) {
++	t.Helper()
++	disks := sim.Boundaries(5, setup, proc)
++	for k, d := range disks {
++		for _, st := range sim.CrashStates(d, tornsOf(d)) {
++			if st.Type == sim.CrashProcess {
++				pc++
++			} else {
++				pl++
++			}
++			restartStep1(t, st.Disk)
++			for _, dir := range []string{"wal", "blocks"} {
++				names, err := st.Disk.ReadDir(dir)
++				if err != nil {
++					t.Fatalf("%s: %v", where(k, st), err)
++				}
++				for _, n := range names {
++					if strings.HasSuffix(n, ".tmp") {
++						t.Errorf("%s: %s/%s remains after CleanTemps", where(k, st), dir, n)
++					}
++				}
++			}
++			check(k, len(disks)-1, st)
++		}
++	}
++	return len(disks), pc, pl
++}
++
++func where(k int, st sim.CrashState) string {
++	return fmt.Sprintf("boundary %d, %v, plan %v, torn %+v", k, st.Type, st.Plan.Dirs, st.Torn)
++}
++
++// restartStep1 is C2 restart step 1 on the stores: both CleanTemps, then the
++// syncs of blocks/ and wal/.
++func restartStep1(t *testing.T, d wal.Disk) {
++	t.Helper()
++	w, s := wal.NewFileWAL(d), wal.NewFileBlocks(d, genesisHash())
++	for name, f := range map[string]func() error{"wal CleanTemps": w.CleanTemps, "blocks CleanTemps": s.CleanTemps} {
++		if err := f(); err != nil {
++			t.Fatalf("%s: %v", name, err)
++		}
++	}
++	if err := s.SyncDir(); err != nil {
++		t.Fatalf("blocks SyncDir: %v", err)
++	}
++	if err := w.SyncDir(); err != nil {
++		t.Fatalf("wal SyncDir: %v", err)
++	}
++}
++
++func mustPersist(w *wal.FileWAL, i wal.Intent) {
++	if err := w.Persist(i); err != nil {
++		panic(err)
++	}
++}
++
++func mkdirs(d *sim.Disk) {
++	for _, dir := range []string{"wal", "blocks"} {
++		if err := d.Mkdir(dir); err != nil {
++			panic(err)
++		}
++	}
++}
++
++// syncedDirs makes the setup durable: it syncs both directories through the port.
++func syncedDirs(d *sim.Disk) {
++	for _, dir := range []string{"wal", "blocks"} {
++		h, err := d.OpenDir(dir)
++		if err != nil {
++			panic(err)
++		}
++		if err := h.Sync(); err != nil {
++			panic(err)
++		}
++		if err := h.Close(); err != nil {
++			panic(err)
++		}
++	}
++}
++
++// TestWS_AC03_PersistSecondIntent: Persist of the second intent into an
++// existing segment. Each state: the previous version or the new version.
++func TestWS_AC03_PersistSecondIntent(t *testing.T) {
++	g := golden(t)
++	prev, next := goldenSpec(t, g, 1).build(), goldenSpec(t, g, 2).build()
++	setup := func(d *sim.Disk) {
++		mkdirs(d)
++		mustPersist(wal.NewFileWAL(d), g.intents[0])
++		syncedDirs(d)
++	}
++	proc := func(d wal.Disk) error { return wal.NewFileWAL(d).Persist(g.intents[1]) }
++	var sawPrev, sawNext bool
++	nb, pc, pl := crashEnum(t, setup, proc, func(k, n int, st sim.CrashState) {
++		got := read(t, st.Disk, "wal", "3.wal")
++		switch {
++		case bytes.Equal(got, prev):
++			sawPrev = true
++			if k == n {
++				t.Errorf("%s: the previous version after the last operation", where(k, st))
++			}
++		case bytes.Equal(got, next):
++			sawNext = true
++			if k == 0 {
++				t.Errorf("%s: the new version before any operation", where(k, st))
++			}
++		default:
++			t.Errorf("%s: segment holds other content (%d bytes)", where(k, st), len(got))
++			return
++		}
++		// A new object loads it without a refusal.
++		intents, snap, err := wal.NewFileWAL(st.Disk).Load(goldenH)
++		if err != nil {
++			t.Errorf("%s: Load: %v", where(k, st), err)
++			return
++		}
++		want := 1
++		if bytes.Equal(got, next) {
++			want = 2
++		}
++		if len(intents) != want || !sameSnap(t, snap, g.intents[want-1].Snap) {
++			t.Errorf("%s: Load gave %d intents", where(k, st), len(intents))
++		}
++	})
++	t.Logf("%d boundaries, %d PC states, %d PL states", nb, pc, pl)
++	if !sawPrev || !sawNext || pc != nb || pl <= pc {
++		t.Errorf("enumeration is too small: prev %v next %v pc %d pl %d boundaries %d", sawPrev, sawNext, pc, pl, nb)
++	}
++}
++
++// TestWS_AC03_PersistFirstIntentNewSegment: Persist of the first intent of a
++// height. Each state: Segments() does not list the height, or Load gives the
++// new version.
++func TestWS_AC03_PersistFirstIntentNewSegment(t *testing.T) {
++	g := golden(t)
++	next := goldenSpec(t, g, 1).build()
++	setup := func(d *sim.Disk) {
++		mkdirs(d)
++		syncedDirs(d)
++	}
++	proc := func(d wal.Disk) error { return wal.NewFileWAL(d).Persist(g.intents[0]) }
++	var sawAbsent, sawNext bool
++	nb, pc, pl := crashEnum(t, setup, proc, func(k, n int, st sim.CrashState) {
++		w := wal.NewFileWAL(st.Disk)
++		hs, err := w.Segments()
++		if err != nil {
++			t.Errorf("%s: Segments: %v", where(k, st), err)
++			return
++		}
++		if len(hs) == 0 {
++			sawAbsent = true
++			if k == n {
++				t.Errorf("%s: no segment after the last operation", where(k, st))
++			}
++			return
++		}
++		sawNext = true
++		if len(hs) != 1 || hs[0] != goldenH {
++			t.Errorf("%s: Segments() = %v", where(k, st), hs)
++			return
++		}
++		if got := read(t, st.Disk, "wal", "3.wal"); !bytes.Equal(got, next) {
++			t.Errorf("%s: segment holds other content (%d bytes)", where(k, st), len(got))
++		}
++		if _, _, err := w.Load(goldenH); err != nil {
++			t.Errorf("%s: Load: %v", where(k, st), err)
++		}
++	})
++	t.Logf("%d boundaries, %d PC states, %d PL states", nb, pc, pl)
++	if !sawAbsent || !sawNext || pc != nb || pl <= pc {
++		t.Errorf("enumeration is too small: absent %v next %v pc %d pl %d boundaries %d", sawAbsent, sawNext, pc, pl, nb)
++	}
++}
++
++// TestWS_AC03_PersistWithLeftoverTemp: as the second intent, with a leftover
++// temp of the same name (C5 step 1).
++func TestWS_AC03_PersistWithLeftoverTemp(t *testing.T) {
++	g := golden(t)
++	prev, next := goldenSpec(t, g, 1).build(), goldenSpec(t, g, 2).build()
++	setup := func(d *sim.Disk) {
++		mkdirs(d)
++		mustPersist(wal.NewFileWAL(d), g.intents[0])
++		put(t, d, "wal", "3.wal.tmp", []byte("junk"))
++		syncedDirs(d)
++	}
++	proc := func(d wal.Disk) error { return wal.NewFileWAL(d).Persist(g.intents[1]) }
++	crashEnum(t, setup, proc, func(k, n int, st sim.CrashState) {
++		got := read(t, st.Disk, "wal", "3.wal")
++		if !bytes.Equal(got, prev) && !bytes.Equal(got, next) {
++			t.Errorf("%s: segment holds other content (%d bytes)", where(k, st), len(got))
++		}
++	})
++}
++
++// TestWS_AC03_Append: Append of a block after one block. Each state: Height()
++// succeeds with the previous or the new version.
++func TestWS_AC03_Append(t *testing.T) {
++	bs, cs := chainOf(t, 2)
++	setup := func(d *sim.Disk) {
++		mkdirs(d)
++		if err := wal.NewFileBlocks(d, genesisHash()).Append(bs[0], cs[0]); err != nil {
++			panic(err)
++		}
++		syncedDirs(d)
++	}
++	proc := func(d wal.Disk) error { return wal.NewFileBlocks(d, genesisHash()).Append(bs[1], cs[1]) }
++	var sawPrev, sawNext bool
++	nb, pc, pl := crashEnum(t, setup, proc, func(k, n int, st sim.CrashState) {
++		s := wal.NewFileBlocks(st.Disk, genesisHash())
++		h, err := s.Height()
++		if err != nil {
++			t.Errorf("%s: Height: %v", where(k, st), err)
++			return
++		}
++		lh, err := s.LastHash()
++		switch h {
++		case 1:
++			sawPrev = true
++			if k == n {
++				t.Errorf("%s: the previous version after the last operation", where(k, st))
++			}
++			if err != nil || lh != bs[0].Hash() {
++				t.Errorf("%s: LastHash %x, %v", where(k, st), lh, err)
++			}
++		case 2:
++			sawNext = true
++			if k == 0 {
++				t.Errorf("%s: the new version before any operation", where(k, st))
++			}
++			if err != nil || lh != bs[1].Hash() {
++				t.Errorf("%s: LastHash %x, %v", where(k, st), lh, err)
++			}
++			if got := read(t, st.Disk, "blocks", "2.blk"); !bytes.Equal(got, goldenBlockFile(t, bs, cs, 2)) {
++				t.Errorf("%s: block 2 holds other content", where(k, st))
++			}
++		default:
++			t.Errorf("%s: Height %d", where(k, st), h)
++		}
++	})
++	t.Logf("%d boundaries, %d PC states, %d PL states", nb, pc, pl)
++	if !sawPrev || !sawNext || pc != nb || pl <= pc {
++		t.Errorf("enumeration is too small: prev %v next %v pc %d pl %d boundaries %d", sawPrev, sawNext, pc, pl, nb)
++	}
++}
+diff --git a/internal/wal/disk_test.go b/internal/wal/disk_test.go
+new file mode 100644
+index 0000000..f3ca829
+--- /dev/null
++++ b/internal/wal/disk_test.go
+@@ -0,0 +1,444 @@
++package wal_test
++
++import (
++	"bytes"
++	"errors"
++	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"slices"
++	"testing"
++
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// The C11 conformance suite: one set of rule checks that runs on the sim disk
++// and on the OS adapter (AC-11). Both disks have the directory "wal".
++
++func simDisk(t *testing.T) wal.Disk { return newWalDisk(t) }
++
++func osDisk(t *testing.T) wal.Disk {
++	d, err := wal.NewOSDisk(filepath.Join(t.TempDir(), "data"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	return d
++}
++
++func TestWS_AC11_Conformance(t *testing.T) {
++	for name, mk := range map[string]func(*testing.T) wal.Disk{"sim": simDisk, "os": osDisk} {
++		t.Run(name, func(t *testing.T) { conformance(t, mk) })
++	}
++}
++
++func isErr(t *testing.T, what string, err, want error) {
++	t.Helper()
++	if !errors.Is(err, want) {
++		t.Errorf("%s: error %v, want %v", what, err, want)
++	}
++}
++
++func wr(t *testing.T, d wal.Disk, dir, name, content string) {
++	t.Helper()
++	put(t, d, dir, name, []byte(content))
++}
++
++func conformance(t *testing.T, mk func(*testing.T) wal.Disk) {
++	t.Run("CreateExcl", func(t *testing.T) {
++		d := mk(t)
++		wr(t, d, "wal", "a", "x")
++		_, err := d.CreateExcl("wal", "a")
++		isErr(t, "CreateExcl of an existing name", err, fs.ErrExist)
++		_, err = d.CreateExcl("nodir", "a")
++		isErr(t, "CreateExcl in an absent dir", err, fs.ErrNotExist)
++		if got := read(t, d, "wal", "a"); string(got) != "x" {
++			t.Errorf("the existing file changed: %q", got)
++		}
++	})
++	t.Run("absent", func(t *testing.T) {
++		d := mk(t)
++		isErr(t, "Rename of an absent from", d.Rename("wal", "nope", "b"), fs.ErrNotExist)
++		isErr(t, "Remove of an absent name", d.Remove("wal", "nope"), fs.ErrNotExist)
++		_, err := d.ReadFile("wal", "nope")
++		isErr(t, "ReadFile of an absent name", err, fs.ErrNotExist)
++		_, err = d.OpenWrite("nodir", "a", false)
++		isErr(t, "OpenWrite in an absent dir", err, fs.ErrNotExist)
++		isErr(t, "Rename in an absent dir", d.Rename("nodir", "a", "b"), fs.ErrNotExist)
++		isErr(t, "Remove in an absent dir", d.Remove("nodir", "a"), fs.ErrNotExist)
++		_, err = d.ReadFile("nodir", "a")
++		isErr(t, "ReadFile in an absent dir", err, fs.ErrNotExist)
++		_, err = d.ReadDir("nodir")
++		isErr(t, "ReadDir of an absent dir", err, fs.ErrNotExist)
++		_, err = d.OpenDir("nodir")
++		isErr(t, "OpenDir of an absent dir", err, fs.ErrNotExist)
++	})
++	t.Run("invalid names", func(t *testing.T) {
++		d := mk(t)
++		wr(t, d, "wal", "a", "x")
++		for _, bad := range []string{"", ".", "..", "a/b"} {
++			_, err := d.CreateExcl("wal", bad)
++			isErr(t, fmt.Sprintf("CreateExcl(%q)", bad), err, fs.ErrInvalid)
++			_, err = d.OpenWrite("wal", bad, true)
++			isErr(t, fmt.Sprintf("OpenWrite(%q)", bad), err, fs.ErrInvalid)
++			isErr(t, fmt.Sprintf("Remove(%q)", bad), d.Remove("wal", bad), fs.ErrInvalid)
++			_, err = d.ReadFile("wal", bad)
++			isErr(t, fmt.Sprintf("ReadFile(%q)", bad), err, fs.ErrInvalid)
++			isErr(t, fmt.Sprintf("Rename from %q", bad), d.Rename("wal", bad, "b"), fs.ErrInvalid)
++			isErr(t, fmt.Sprintf("Rename to %q", bad), d.Rename("wal", "a", bad), fs.ErrInvalid)
++		}
++		if got := read(t, d, "wal", "a"); string(got) != "x" {
++			t.Errorf("file a changed: %q", got)
++		}
++	})
++	t.Run("closed handles", func(t *testing.T) {
++		d := mk(t)
++		f, err := d.CreateExcl("wal", "a")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := f.Close(); err != nil {
++			t.Fatal(err)
++		}
++		_, err = f.Write([]byte("x"))
++		isErr(t, "Write after Close", err, fs.ErrClosed)
++		isErr(t, "Sync after Close", f.Sync(), fs.ErrClosed)
++		isErr(t, "second Close", f.Close(), fs.ErrClosed)
++		h, err := d.OpenDir("wal")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := h.Sync(); err != nil {
++			t.Fatal(err)
++		}
++		if err := h.Close(); err != nil {
++			t.Fatal(err)
++		}
++		isErr(t, "Dir.Sync after Close", h.Sync(), fs.ErrClosed)
++		isErr(t, "second Dir.Close", h.Close(), fs.ErrClosed)
++	})
++	t.Run("Rename", func(t *testing.T) {
++		d := mk(t)
++		wr(t, d, "wal", "from", "new")
++		wr(t, d, "wal", "to", "old")
++		if err := d.Rename("wal", "from", "to"); err != nil {
++			t.Fatal(err)
++		}
++		if got := read(t, d, "wal", "to"); string(got) != "new" {
++			t.Errorf("to = %q, want new", got)
++		}
++		_, err := d.ReadFile("wal", "from")
++		isErr(t, "from after Rename", err, fs.ErrNotExist)
++		if err := d.Rename("wal", "to", "to"); err != nil {
++			t.Errorf("Rename(x, x) with x present: %v", err)
++		}
++		if got := read(t, d, "wal", "to"); string(got) != "new" {
++			t.Errorf("Rename(x, x) changed x: %q", got)
++		}
++		isErr(t, "Rename(x, x) with x absent", d.Rename("wal", "none", "none"), fs.ErrNotExist)
++	})
++	t.Run("ReadDir order", func(t *testing.T) {
++		d := mk(t)
++		// No two names differ only by case: the default macOS file system folds case.
++		names := []string{"b", "a", "Z", "a.tmp", "10", "2", "_", "é"}
++		for _, n := range names {
++			wr(t, d, "wal", n, "")
++		}
++		got, err := d.ReadDir("wal")
++		if err != nil {
++			t.Fatal(err)
++		}
++		want := slices.Clone(names)
++		slices.Sort(want)
++		if !slices.Equal(got, want) {
++			t.Errorf("ReadDir = %q, want byte order %q", got, want)
++		}
++	})
++	t.Run("content and Remove", func(t *testing.T) {
++		d := mk(t)
++		f, err := d.CreateExcl("wal", "a")
++		if err != nil {
++			t.Fatal(err)
++		}
++		for _, p := range []string{"hello ", "world"} {
++			if n, err := f.Write([]byte(p)); err != nil || n != len(p) {
++				t.Fatalf("Write = %d, %v", n, err)
++			}
++		}
++		if err := f.Sync(); err != nil {
++			t.Fatal(err)
++		}
++		if err := f.Close(); err != nil {
++			t.Fatal(err)
++		}
++		if got := read(t, d, "wal", "a"); string(got) != "hello world" {
++			t.Errorf("ReadFile = %q", got)
++		}
++		if err := d.Remove("wal", "a"); err != nil {
++			t.Fatal(err)
++		}
++		_, err = d.ReadFile("wal", "a")
++		isErr(t, "ReadFile after Remove", err, fs.ErrNotExist)
++	})
++	t.Run("OpenWrite", func(t *testing.T) {
++		d := mk(t)
++		wr(t, d, "wal", "a", "abcdef")
++		write := func(truncate bool) string {
++			f, err := d.OpenWrite("wal", "a", truncate)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if _, err := f.Write([]byte("XY")); err != nil {
++				t.Fatal(err)
++			}
++			if err := f.Close(); err != nil {
++				t.Fatal(err)
++			}
++			return string(read(t, d, "wal", "a"))
++		}
++		if got := write(false); got != "XYcdef" {
++			t.Errorf("OpenWrite without truncate: %q, want XYcdef", got)
++		}
++		if got := write(true); got != "XY" {
++			t.Errorf("OpenWrite with truncate: %q, want XY", got)
++		}
++		f, err := d.OpenWrite("wal", "new", false)
++		if err != nil {
++			t.Fatal(err)
++		}
++		f.Close()
++		if got := read(t, d, "wal", "new"); len(got) != 0 {
++			t.Errorf("new file holds %q", got)
++		}
++	})
++	t.Run("directory sync", func(t *testing.T) {
++		d := mk(t)
++		h, err := d.OpenDir("wal")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := h.Sync(); err != nil {
++			t.Fatal(err)
++		}
++		if err := h.Close(); err != nil {
++			t.Fatal(err)
++		}
++	})
++}
++
++// TestWS_AC11_OSAdapterOnly: rules of the OS adapter that the sim disk model
++// does not have.
++func TestWS_AC11_OSAdapterOnly(t *testing.T) {
++	d := osDisk(t)
++	for _, bad := range []string{"../x", "/abs", "a/../b", ""} {
++		_, err := d.ReadDir(bad)
++		isErr(t, fmt.Sprintf("ReadDir(%q)", bad), err, fs.ErrInvalid)
++	}
++	// Remove removes files only (os.Remove would also remove an empty directory).
++	isErr(t, "Remove of a directory", d.Remove(".", "wal"), fs.ErrInvalid)
++	if _, err := d.ReadDir("wal"); err != nil {
++		t.Errorf("wal/ is gone: %v", err)
++	}
++	wr(t, d, "wal", "f", "x")
++	_, err := d.OpenDir("wal/f")
++	isErr(t, "OpenDir of a file", err, fs.ErrInvalid)
++}
++
++// TestWS_AC11_Constructor: the constructor cases of A-02.
++func TestWS_AC11_Constructor(t *testing.T) {
++	type recorder struct{ paths []string }
++	rec := func(r *recorder, failAt int) func(string) error {
++		return func(p string) error {
++			r.paths = append(r.paths, p)
++			if len(r.paths) == failAt {
++				return errors.New("injected sync fault")
++			}
++			return nil
++		}
++	}
++	t.Run("absent dir", func(t *testing.T) {
++		parent := t.TempDir()
++		dir := filepath.Join(parent, "data")
++		var r recorder
++		if _, err := wal.NewOSDiskHook(dir, rec(&r, 0)); err != nil {
++			t.Fatal(err)
++		}
++		for _, sub := range []string{"", "wal", "blocks"} {
++			fi, err := os.Stat(filepath.Join(dir, sub))
++			if err != nil || !fi.IsDir() {
++				t.Errorf("%q: %v", sub, err)
++			}
++		}
++		if want := []string{parent, dir}; !slices.Equal(r.paths, want) {
++			t.Errorf("syncs %q, want the parent of dir and dir: %q", r.paths, want)
++		}
++	})
++	t.Run("present dir", func(t *testing.T) {
++		parent := t.TempDir()
++		dir := filepath.Join(parent, "data")
++		if _, err := wal.NewOSDisk(dir); err != nil {
++			t.Fatal(err)
++		}
++		var r recorder
++		if _, err := wal.NewOSDiskHook(dir, rec(&r, 0)); err != nil {
++			t.Fatal(err)
++		}
++		if want := []string{parent, dir}; !slices.Equal(r.paths, want) {
++			t.Errorf("syncs %q, want %q (also when nothing was created)", r.paths, want)
++		}
++	})
++	t.Run("a missing subdirectory is created", func(t *testing.T) {
++		parent := t.TempDir()
++		dir := filepath.Join(parent, "data")
++		if err := os.Mkdir(dir, 0o700); err != nil {
++			t.Fatal(err)
++		}
++		var r recorder
++		if _, err := wal.NewOSDiskHook(dir, rec(&r, 0)); err != nil {
++			t.Fatal(err)
++		}
++		for _, sub := range []string{"wal", "blocks"} {
++			if fi, err := os.Stat(filepath.Join(dir, sub)); err != nil || !fi.IsDir() {
++				t.Errorf("%s: %v", sub, err)
++			}
++		}
++		if want := []string{parent, dir}; !slices.Equal(r.paths, want) {
++			t.Errorf("syncs %q, want %q", r.paths, want)
++		}
++	})
++	t.Run("absent parent", func(t *testing.T) {
++		var r recorder
++		_, err := wal.NewOSDiskHook(filepath.Join(t.TempDir(), "no", "data"), rec(&r, 0))
++		if err == nil {
++			t.Fatal("no error for an absent parent")
++		}
++		if len(r.paths) != 0 {
++			t.Errorf("syncs %q", r.paths)
++		}
++	})
++	t.Run("sync fault", func(t *testing.T) {
++		for failAt := 1; failAt <= 2; failAt++ {
++			var r recorder
++			if _, err := wal.NewOSDiskHook(filepath.Join(t.TempDir(), "data"), rec(&r, failAt)); err == nil {
++				t.Errorf("no error for a fault at sync %d", failAt)
++			}
++		}
++	})
++	t.Run("creation fault", func(t *testing.T) {
++		if os.Geteuid() == 0 {
++			t.Skip("root ignores directory permissions")
++		}
++		parent := t.TempDir()
++		if err := os.Chmod(parent, 0o500); err != nil {
++			t.Fatal(err)
++		}
++		t.Cleanup(func() { os.Chmod(parent, 0o700) })
++		if _, err := wal.NewOSDisk(filepath.Join(parent, "data")); err == nil {
++			t.Fatal("no error for a parent that cannot be written")
++		}
++	})
++	t.Run("not a directory and empty", func(t *testing.T) {
++		parent := t.TempDir()
++		file := filepath.Join(parent, "f")
++		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := wal.NewOSDisk(file); err == nil {
++			t.Error("no error for a regular file as data directory")
++		}
++		if _, err := wal.NewOSDisk(filepath.Join(file, "data")); err == nil {
++			t.Error("no error for a parent that is a regular file")
++		}
++		if _, err := wal.NewOSDisk(""); err == nil {
++			t.Error("no error for an empty data directory")
++		}
++	})
++}
++
++// TestWS_AC15a_FileModes: files from Persist and Append have mode 0600; the
++// directories that the adapter created have mode 0700.
++func TestWS_AC15a_FileModes(t *testing.T) {
++	dir := filepath.Join(t.TempDir(), "data")
++	d, err := wal.NewOSDisk(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	g := golden(t)
++	w := wal.NewFileWAL(d)
++	for _, i := range g.intents {
++		if err := w.Persist(i); err != nil {
++			t.Fatal(err)
++		}
++	}
++	bs, cs := chainOf(t, 2)
++	s := wal.NewFileBlocks(d, genesisHash())
++	for k := range bs {
++		if err := s.Append(bs[k], cs[k]); err != nil {
++			t.Fatal(err)
++		}
++	}
++	for path, want := range map[string]fs.FileMode{
++		dir: 0o700, filepath.Join(dir, "wal"): 0o700, filepath.Join(dir, "blocks"): 0o700,
++		filepath.Join(dir, "wal", "3.wal"):    0o600,
++		filepath.Join(dir, "blocks", "1.blk"): 0o600,
++		filepath.Join(dir, "blocks", "2.blk"): 0o600,
++	} {
++		fi, err := os.Stat(path)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if got := fi.Mode().Perm(); got != want {
++			t.Errorf("%s: mode %v, want %v", path, got, want)
++		}
++	}
++}
++
++// TestWS_AC11_OSStores: the file stores on the OS adapter give the golden
++// bytes and survive a new adapter on the same directory.
++func TestWS_AC11_OSStores(t *testing.T) {
++	dir := filepath.Join(t.TempDir(), "data")
++	d, err := wal.NewOSDisk(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	g := golden(t)
++	w := wal.NewFileWAL(d)
++	for _, i := range g.intents {
++		if err := w.Persist(i); err != nil {
++			t.Fatal(err)
++		}
++	}
++	bs, cs := chainOf(t, 3)
++	s := wal.NewFileBlocks(d, genesisHash())
++	for k := range bs {
++		if err := s.Append(bs[k], cs[k]); err != nil {
++			t.Fatal(err)
++		}
++	}
++	d2, err := wal.NewOSDisk(dir)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got, _ := os.ReadFile(filepath.Join(dir, "wal", "3.wal")); !bytes.Equal(got, goldenSpec(t, g, 3).build()) {
++		t.Error("segment differs from the golden segment")
++	}
++	if intents, _, err := wal.NewFileWAL(d2).Load(goldenH); err != nil || len(intents) != 3 {
++		t.Errorf("Load: %d intents, %v", len(intents), err)
++	}
++	s2 := wal.NewFileBlocks(d2, genesisHash())
++	if h, err := s2.Height(); err != nil || h != 3 {
++		t.Errorf("Height = %d, %v", h, err)
++	}
++	if got, _ := os.ReadFile(filepath.Join(dir, "blocks", "2.blk")); !bytes.Equal(got, goldenBlockFile(t, bs, cs, 2)) {
++		t.Error("block file 2 differs from the golden file")
++	}
++	if err := s2.CleanTemps(); err != nil {
++		t.Error(err)
++	}
++	if err := s2.SyncDir(); err != nil {
++		t.Error(err)
++	}
++	if err := wal.NewFileWAL(d2).SyncDir(); err != nil {
++		t.Error(err)
++	}
++}
+diff --git a/internal/wal/export_test.go b/internal/wal/export_test.go
+new file mode 100644
+index 0000000..ee2c75f
+--- /dev/null
++++ b/internal/wal/export_test.go
+@@ -0,0 +1,17 @@
++package wal
++
++// Test access to unexported names for the external test package.
++
++var (
++	EncodeSegment   = encodeSegment
++	DecodeSegment   = decodeSegment
++	EncodeBlockFile = encodeBlockFile
++	DecodeBlockFile = decodeBlockFile
++)
++
++// NewOSDiskHook is NewOSDisk with a hook that is called with the absolute path
++// before each directory sync of the constructor; an error from it is the
++// result of that sync.
++func NewOSDiskHook(dir string, syncDir func(path string) error) (*OSDisk, error) {
++	return newOSDisk(dir, osHooks{syncDir: syncDir})
++}
+diff --git a/internal/wal/file.go b/internal/wal/file.go
+new file mode 100644
+index 0000000..89d0f14
+--- /dev/null
++++ b/internal/wal/file.go
+@@ -0,0 +1,119 @@
++package wal
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// FileWAL is the WAL of contract C5 on the disk port: one segment file
++// wal/<H>.wal per height. The constructor reads nothing. The caller serializes
++// all calls (C11).
++type FileWAL struct {
++	d Disk
++	// recorded holds the intents of each height that the object persisted or
++	// loaded: Persist writes all of them again with the new one as the last.
++	recorded map[types.Height][]Intent
++}
++
++// NewFileWAL returns a WAL on d. The directory wal/ must exist (C11).
++func NewFileWAL(d Disk) *FileWAL {
++	return &FileWAL{d: d, recorded: map[types.Height][]Intent{}}
++}
++
++// Persist writes the segment of i.H: the recorded intents of i.H, with i as the
++// last, the Snap of i and the trailer (C5 WriteAtomic steps 1-7). The intent is
++// durable only when Persist returns nil. An error leaves the recorded state
++// unchanged; the caller stops the node.
++func (w *FileWAL) Persist(i Intent) error {
++	prior, err := w.priorIntents(i.H)
++	if err != nil {
++		return err
++	}
++	all := append(append(make([]Intent, 0, len(prior)+1), prior...), i)
++	content, err := encodeSegment(i.H, all, i.Snap)
++	if err != nil {
++		return err
++	}
++	if err := writeAtomic(w.d, walDir, fileName(i.H, walExt), content); err != nil {
++		return err
++	}
++	w.recorded[i.H] = all
++	return nil
++}
++
++// priorIntents returns the intents of height h that a new segment must keep.
++// A height that this object did not see is read from its file, if there is one,
++// so that a write never drops a recorded intent.
++func (w *FileWAL) priorIntents(h types.Height) ([]Intent, error) {
++	if p, ok := w.recorded[h]; ok {
++		return p, nil
++	}
++	intents, _, err := w.Load(h)
++	switch {
++	case err == nil:
++		return intents, nil
++	case errors.Is(err, fs.ErrNotExist):
++		return nil, nil
++	default:
++		return nil, err
++	}
++}
++
++// Load reads and validates segment h (C5 "Validation at Load"). It returns the
++// intents in segment order (H, SignBytes and ProposalBlock set) and the Snap of
++// the last intent. It never changes the file. A damaged file gives an error
++// that wraps ErrCorrupt; an absent file gives an error that wraps
++// fs.ErrNotExist.
++func (w *FileWAL) Load(h types.Height) ([]Intent, consensus.Snapshot, error) {
++	data, err := w.d.ReadFile(walDir, fileName(h, walExt))
++	if err != nil {
++		return nil, consensus.Snapshot{}, err
++	}
++	hh, intents, snap, err := decodeSegment(data)
++	if err != nil {
++		return nil, consensus.Snapshot{}, fmt.Errorf("%s: %w", fileName(h, walExt), err)
++	}
++	if hh != h {
++		return nil, consensus.Snapshot{}, fmt.Errorf("%s: %w", fileName(h, walExt), corrupt("header height %d", hh))
++	}
++	w.recorded[h] = intents
++	return intents, snap, nil
++}
++
++// Segments lists the heights of the segment files in ascending order. An entry
++// that is not a *.tmp file and not a canonical name (A-08) gives an error that
++// wraps ErrBadName.
++func (w *FileWAL) Segments() ([]types.Height, error) { return listHeights(w.d, walDir, walExt) }
++
++// CleanTemps removes each *.tmp file of wal/.
++func (w *FileWAL) CleanTemps() error { return cleanTemps(w.d, walDir) }
++
++// SyncDir syncs the wal/ directory (restart step 1).
++func (w *FileWAL) SyncDir() error { return syncDir(w.d, walDir) }
++
++// DropBelow removes the segments of heights below h, with no directory sync
++// (C5). It tries each file and returns the first error.
++func (w *FileWAL) DropBelow(h types.Height) error {
++	for k := range w.recorded {
++		if k < h {
++			delete(w.recorded, k)
++		}
++	}
++	names, err := w.d.ReadDir(walDir)
++	if err != nil {
++		return err
++	}
++	var first error
++	for _, n := range names {
++		if k, ok := parseName(n, walExt); ok && k < h {
++			if err := w.d.Remove(walDir, n); err != nil && first == nil {
++				first = err
++			}
++		}
++	}
++	return first
++}
+diff --git a/internal/wal/fixtures_test.go b/internal/wal/fixtures_test.go
+new file mode 100644
+index 0000000..d1dbc56
+--- /dev/null
++++ b/internal/wal/fixtures_test.go
+@@ -0,0 +1,282 @@
++package wal_test
++
++import (
++	"bytes"
++	"encoding/binary"
++	"hash/crc32"
++	"testing"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// Fixtures and the hand-made byte builders. The builders write the bytes of
++// contract C5 and its revision 18 layouts without the code under test: only
++// hash/crc32 (Castagnoli) and encoding/binary are used for the layout. The
++// sign bytes and the block and commit encodings come from the frozen types
++// package (C3, C10).
++
++const testChain = "wal-test"
++
++var castagnoli = crc32.MakeTable(crc32.Castagnoli)
++
++func be32(v uint32) []byte { return binary.BigEndian.AppendUint32(nil, v) }
++func be64(v uint64) []byte { return binary.BigEndian.AppendUint64(nil, v) }
++
++func cat(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
++
++func crcOf(b []byte) []byte { return be32(crc32.Checksum(b, castagnoli)) }
++
++func lenBytes(b []byte) []byte { return cat(be32(uint32(len(b))), b) }
++
++func fixedSig(seed byte) types.Signature {
++	var s types.Signature
++	for i := range s {
++		s[i] = seed + byte(i)
++	}
++	return s
++}
++
++// mkBlock makes a real C10 block of height h on prev.
++func mkBlock(t testing.TB, h types.Height, prev types.Hash, txs ...string) types.Block {
++	t.Helper()
++	var tx [][]byte
++	for _, s := range txs {
++		tx = append(tx, []byte(s))
++	}
++	b := types.Block{Header: types.Header{ChainID: testChain, Height: h, PrevHash: prev, TxsHash: types.TxsHash(tx)}, Txs: tx}
++	b.Header.StateHash = types.HashBytes([]byte{byte(h)})
++	if h > 1 {
++		b.LastCommit = types.Commit{Height: h - 1, Round: 0, BlockHash: prev, Sigs: []types.CommitSig{
++			{Validator: 0, Sig: fixedSig(1)}, {Validator: 1, Sig: fixedSig(2)}, {Validator: 3, Sig: fixedSig(3)}}}
++		lc, err := b.LastCommit.Hash()
++		if err != nil {
++			t.Fatal(err)
++		}
++		b.Header.LastCommitHash = lc
++	}
++	return b
++}
++
++func mkCommit(h types.Height, round types.Round, blockHash types.Hash) types.Commit {
++	return types.Commit{Height: h, Round: round, BlockHash: blockHash, Sigs: []types.CommitSig{
++		{Validator: 0, Sig: fixedSig(10)}, {Validator: 2, Sig: fixedSig(11)}, {Validator: 3, Sig: fixedSig(12)}}}
++}
++
++func mustEnc(t testing.TB, b types.Block) []byte {
++	t.Helper()
++	enc, err := b.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	return enc
++}
++
++func mustCommitEnc(t testing.TB, c types.Commit) []byte {
++	t.Helper()
++	enc, err := c.Encode()
++	if err != nil {
++		t.Fatal(err)
++	}
++	return enc
++}
++
++// chainOf returns blocks 1..n with their commits.
++func chainOf(t testing.TB, n int) ([]types.Block, []types.Commit) {
++	var bs []types.Block
++	var cs []types.Commit
++	prev := genesisHash()
++	for h := 1; h <= n; h++ {
++		b := mkBlock(t, types.Height(h), prev, "tx-a", "tx-b")
++		bs = append(bs, b)
++		cs = append(cs, mkCommit(b.Header.Height, 0, b.Hash()))
++		prev = b.Hash()
++	}
++	return bs, cs
++}
++
++func genesisHash() types.Hash { return types.HashBytes([]byte("wal-test genesis")) }
++
++// --- the golden segment of height 3 ---
++
++const goldenH = types.Height(3)
++
++type goldenSet struct {
++	block   types.Block
++	intents []wal.Intent // Snap set on each intent
++}
++
++// golden returns the intents i1..i3 of height 3: a proposal with its block, a
++// prevote and a precommit, with different Snaps.
++func golden(t testing.TB) goldenSet {
++	t.Helper()
++	b1 := mkBlock(t, 1, genesisHash(), "x")
++	b2 := mkBlock(t, 2, b1.Hash(), "y")
++	blk := mkBlock(t, goldenH, b2.Hash(), "tx-1", "tx-2", "")
++	prop, err := types.Proposal{Height: goldenH, Round: 0, ValidRound: types.NoRound, Value: blk.Hash(), Validator: 1}.SignBytes(testChain)
++	if err != nil {
++		t.Fatal(err)
++	}
++	pv, err := types.Vote{Kind: types.KindPrevote, Height: goldenH, Round: 0, Value: types.ValueOf(blk.Hash()), Validator: 1}.SignBytes(testChain)
++	if err != nil {
++		t.Fatal(err)
++	}
++	pc, err := types.Vote{Kind: types.KindPrecommit, Height: goldenH, Round: 0, Value: types.ValueOf(blk.Hash()), Validator: 1}.SignBytes(testChain)
++	if err != nil {
++		t.Fatal(err)
++	}
++	other := blk
++	other.Header.StateHash = types.HashBytes([]byte("other"))
++	snap := func(step consensus.Step, lr types.Round, lb *types.Block, vr types.Round, vb *types.Block) consensus.Snapshot {
++		return consensus.Snapshot{H: goldenH, R: 0, Step: step, LockedRound: lr, LockedBlock: lb, ValidRound: vr, ValidBlock: vb}
++	}
++	return goldenSet{block: blk, intents: []wal.Intent{
++		{H: goldenH, SignBytes: prop, ProposalBlock: &blk, Snap: snap(consensus.StepPropose, -1, nil, -1, nil)},
++		{H: goldenH, SignBytes: pv, Snap: snap(consensus.StepPrevote, -1, nil, 0, &blk)},
++		{H: goldenH, SignBytes: pc, Snap: snap(consensus.StepPrecommit, 0, &blk, 0, &other)},
++	}}
++}
++
++// intentPayload builds the payload of an intent record by hand.
++func intentPayload(sign []byte, hasBlock byte, blk []byte) []byte {
++	p := cat(lenBytes(sign), []byte{hasBlock})
++	if blk != nil {
++		p = cat(p, lenBytes(blk))
++	}
++	return p
++}
++
++func goldenIntentPayload(t testing.TB, i wal.Intent) []byte {
++	if i.ProposalBlock != nil {
++		return intentPayload(i.SignBytes, 1, mustEnc(t, *i.ProposalBlock))
++	}
++	return intentPayload(i.SignBytes, 0, nil)
++}
++
++type snapFields struct {
++	h        uint64
++	r        uint32
++	step     byte
++	lr       int32
++	hasL     byte
++	lblk     []byte
++	vr       int32
++	hasV     byte
++	vblk     []byte
++	trailing []byte
++}
++
++func snapFieldsOf(t testing.TB, s consensus.Snapshot) snapFields {
++	f := snapFields{h: uint64(s.H), r: uint32(s.R), step: byte(s.Step), lr: int32(s.LockedRound), vr: int32(s.ValidRound)}
++	if s.LockedBlock != nil {
++		f.hasL, f.lblk = 1, mustEnc(t, *s.LockedBlock)
++	}
++	if s.ValidBlock != nil {
++		f.hasV, f.vblk = 1, mustEnc(t, *s.ValidBlock)
++	}
++	return f
++}
++
++// payload builds the Snap record payload by hand (A-01).
++func (f snapFields) payload() []byte {
++	p := cat(be64(f.h), be32(f.r), []byte{f.step}, be32(uint32(f.lr)), []byte{f.hasL})
++	if f.hasL == 1 {
++		p = cat(p, lenBytes(f.lblk))
++	}
++	p = cat(p, be32(uint32(f.vr)), []byte{f.hasV})
++	if f.hasV == 1 {
++		p = cat(p, lenBytes(f.vblk))
++	}
++	return cat(p, f.trailing)
++}
++
++// record builds `u32 len | u32 CRC-32C | payload`.
++func record(payload []byte) []byte { return cat(be32(uint32(len(payload))), crcOf(payload), payload) }
++
++// segSpec is the content of a segment file before the trailer.
++type segSpec struct {
++	magic   string
++	version byte
++	h       uint64
++	records [][]byte // complete records, the Snap record last
++	count   uint32   // trailer count
++}
++
++func (s segSpec) bytesNoTrailer() []byte {
++	b := cat([]byte(s.magic), []byte{s.version}, be64(s.h))
++	for _, r := range s.records {
++		b = cat(b, r)
++	}
++	return b
++}
++
++// build returns the file bytes with the trailer `u32 count | u32 CRC` over
++// all bytes before the trailer.
++func (s segSpec) build() []byte {
++	body := s.bytesNoTrailer()
++	return cat(body, be32(s.count), crcOf(body))
++}
++
++// goldenSpec is the correct segment of the first n golden intents.
++func goldenSpec(t testing.TB, g goldenSet, n int) segSpec {
++	s := segSpec{magic: "CNSWAL", version: 1, h: uint64(goldenH), count: uint32(n)}
++	for _, i := range g.intents[:n] {
++		s.records = append(s.records, record(goldenIntentPayload(t, i)))
++	}
++	s.records = append(s.records, record(snapFieldsOf(t, g.intents[n-1].Snap).payload()))
++	return s
++}
++
++// --- the golden block file ---
++
++// blockFileBytes builds a block file by hand (A-01 item 4).
++func blockFileBytes(magic string, version byte, h uint64, blk, commit []byte) []byte {
++	body := cat([]byte(magic), []byte{version}, be64(h), lenBytes(blk), lenBytes(commit))
++	return cat(body, crcOf(body))
++}
++
++// --- sim disk helpers ---
++
++func newWalDisk(t testing.TB) *sim.Disk {
++	t.Helper()
++	d := sim.NewDisk(7)
++	for _, dir := range []string{"wal", "blocks"} {
++		if err := d.Mkdir(dir); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return d
++}
++
++// put writes a file with the given bytes under dir/name (no sync, no atomicity).
++func put(t testing.TB, d wal.Disk, dir, name string, content []byte) {
++	t.Helper()
++	f, err := d.CreateExcl(dir, name)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := f.Write(content); err != nil {
++		t.Fatal(err)
++	}
++	if err := f.Close(); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func read(t testing.TB, d wal.Disk, dir, name string) []byte {
++	t.Helper()
++	b, err := d.ReadFile(dir, name)
++	if err != nil {
++		t.Fatalf("ReadFile %s/%s: %v", dir, name, err)
++	}
++	return b
++}
++
++func sameIntent(a, b wal.Intent) bool {
++	if a.H != b.H || !bytes.Equal(a.SignBytes, b.SignBytes) || (a.ProposalBlock == nil) != (b.ProposalBlock == nil) {
++		return false
++	}
++	return a.ProposalBlock == nil || a.ProposalBlock.Hash() == b.ProposalBlock.Hash()
++}
+diff --git a/internal/wal/fuzz_test.go b/internal/wal/fuzz_test.go
+new file mode 100644
+index 0000000..d0db7ee
+--- /dev/null
++++ b/internal/wal/fuzz_test.go
+@@ -0,0 +1,98 @@
++package wal_test
++
++import (
++	"bytes"
++	"testing"
++
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// FuzzSegmentDecode: the segment decoder never panics, and an input that
++// decodes encodes again to the same bytes (one canonical encoding, T-08). The
++// seeds are the AC-01 golden segments.
++func FuzzSegmentDecode(f *testing.F) {
++	g := golden(f)
++	for n := 1; n <= 3; n++ {
++		f.Add(goldenSpec(f, g, n).build())
++	}
++	s := goldenSpec(f, g, 3)
++	f.Add(s.bytesNoTrailer())
++	s.count = 0
++	f.Add(s.build())
++	f.Add([]byte("CNSWAL"))
++	f.Add([]byte{})
++	f.Fuzz(func(t *testing.T, data []byte) {
++		// The input as it is, and with the record and trailer CRCs repaired, so
++		// that a mutation reaches the payload decoders.
++		for _, in := range [][]byte{data, fixSegmentCRCs(data)} {
++			h, intents, snap, err := wal.DecodeSegment(in)
++			if err != nil {
++				continue
++			}
++			out, err := wal.EncodeSegment(h, intents, snap)
++			if err != nil {
++				t.Fatalf("a decoded segment does not encode: %v", err)
++			}
++			if !bytes.Equal(out, in) {
++				t.Fatalf("decode then encode differs:\n in  %x\n out %x", in, out)
++			}
++		}
++	})
++}
++
++// fixSegmentCRCs returns a copy of b with the CRC of each record that fits in
++// the file and the trailer CRC recomputed (best effort; the framing is not
++// checked).
++func fixSegmentCRCs(b []byte) []byte {
++	out := bytes.Clone(b)
++	if len(out) < 15+8 {
++		return out
++	}
++	end := len(out) - 8
++	for off := 15; off+8 <= end; {
++		n := uint64(be32v(out[off : off+4]))
++		if n > uint64(end-off-8) {
++			break
++		}
++		copy(out[off+4:off+8], crcOf(out[off+8:off+8+int(n)]))
++		off += 8 + int(n)
++	}
++	copy(out[end+4:], crcOf(out[:end]))
++	return out
++}
++
++// fixBlockFileCRC returns a copy of b with the trailer CRC recomputed.
++func fixBlockFileCRC(b []byte) []byte {
++	out := bytes.Clone(b)
++	if len(out) >= 4 {
++		copy(out[len(out)-4:], crcOf(out[:len(out)-4]))
++	}
++	return out
++}
++
++// FuzzBlockFileDecode: as FuzzSegmentDecode for block files. The seeds are the
++// AC-02 golden files.
++func FuzzBlockFileDecode(f *testing.F) {
++	bs, cs := chainOf(f, 3)
++	for h := 1; h <= 3; h++ {
++		f.Add(goldenBlockFile(f, bs, cs, h))
++	}
++	f.Add(blockFileBytes("CNSBLK", 1, 2, mustEnc(f, bs[2]), mustCommitEnc(f, cs[1])))
++	f.Add([]byte("CNSBLK"))
++	f.Add([]byte{})
++	f.Fuzz(func(t *testing.T, data []byte) {
++		for _, in := range [][]byte{data, fixBlockFileCRC(data)} {
++			h, b, c, err := wal.DecodeBlockFile(in)
++			if err != nil {
++				continue
++			}
++			out, err := wal.EncodeBlockFile(h, b, c)
++			if err != nil {
++				t.Fatalf("a decoded block file does not encode: %v", err)
++			}
++			if !bytes.Equal(out, in) {
++				t.Fatalf("decode then encode differs:\n in  %x\n out %x", in, out)
++			}
++		}
++	})
++}
+diff --git a/internal/wal/mem.go b/internal/wal/mem.go
+index 5e4a806..08f9c00 100644
+--- a/internal/wal/mem.go
++++ b/internal/wal/mem.go
+@@ -1,9 +1,15 @@
+-// Package wal holds the write-ahead log of signed intents (contract C5). The
+-// walking skeleton has an in-memory log only; the wal-signguard task adds the
+-// segment files, the sign guard and restart.
++// Package wal holds the write-ahead log of signed intents (contract C5): the
++// segment files (FileWAL), the block files (FileBlocks), the disk port (C11)
++// and its OS adapter. Mem and MemBlocks are test doubles that keep the same
++// data in memory.
+ package wal
+ 
+ import (
++	"fmt"
++	"io/fs"
++	"slices"
++
++	"github.com/adverax/consensus/internal/chain"
+ 	"github.com/adverax/consensus/internal/consensus"
+ 	"github.com/adverax/consensus/internal/types"
+ )
+@@ -26,18 +32,71 @@ func NewMem() *Mem { return &Mem{segments: map[types.Height][]Intent{}} }
+ 
+ // Persist records the intent. It never fails in memory.
+ func (w *Mem) Persist(i Intent) error {
++	if w.segments == nil {
++		w.segments = map[types.Height][]Intent{}
++	}
+ 	w.segments[i.H] = append(w.segments[i.H], i)
+ 	return nil
+ }
+ 
++// Load returns the intents of segment h and the Snap of the last one. An absent
++// segment gives an error that wraps fs.ErrNotExist.
++func (w *Mem) Load(h types.Height) ([]Intent, consensus.Snapshot, error) {
++	in := w.segments[h]
++	if len(in) == 0 {
++		return nil, consensus.Snapshot{}, fmt.Errorf("wal: no segment %d: %w", h, fs.ErrNotExist)
++	}
++	return slices.Clone(in), in[len(in)-1].Snap, nil
++}
++
++// Segments lists the heights that have a segment, in ascending order.
++func (w *Mem) Segments() ([]types.Height, error) {
++	hs := make([]types.Height, 0, len(w.segments))
++	for h := range w.segments {
++		hs = append(hs, h)
++	}
++	slices.Sort(hs)
++	return hs, nil
++}
++
++// CleanTemps has nothing to do in memory.
++func (w *Mem) CleanTemps() error { return nil }
++
++// SyncDir has nothing to do in memory.
++func (w *Mem) SyncDir() error { return nil }
++
+ // DropBelow removes the segments of heights below h.
+-func (w *Mem) DropBelow(h types.Height) {
++func (w *Mem) DropBelow(h types.Height) error {
+ 	for k := range w.segments {
+ 		if k < h {
+ 			delete(w.segments, k)
+ 		}
+ 	}
++	return nil
+ }
+ 
+ // Intents returns the recorded intents of height h.
+ func (w *Mem) Intents(h types.Height) []Intent { return w.segments[h] }
++
++// MemBlocks adapts the in-memory chain.MemStore to the block store port of the
++// node (a test double; the file store is FileBlocks). It cannot fail.
++type MemBlocks struct{ *chain.MemStore }
++
++// LastHash is the hash of the last block, or the genesis hash when empty.
++func (m *MemBlocks) LastHash() (types.Hash, error) { return m.MemStore.LastHash(), nil }
++
++// Load returns the stored block and commit of height h; an absent height gives
++// an error that wraps fs.ErrNotExist.
++func (m *MemBlocks) Load(h types.Height) (types.Block, types.Commit, error) {
++	b, c, ok := m.MemStore.Load(h)
++	if !ok {
++		return types.Block{}, types.Commit{}, fmt.Errorf("wal: no block %d: %w", h, fs.ErrNotExist)
++	}
++	return b, c, nil
++}
++
++// CleanTemps has nothing to do in memory.
++func (m *MemBlocks) CleanTemps() error { return nil }
++
++// SyncDir has nothing to do in memory.
++func (m *MemBlocks) SyncDir() error { return nil }
+diff --git a/internal/wal/osdisk.go b/internal/wal/osdisk.go
+new file mode 100644
+index 0000000..c08d63d
+--- /dev/null
++++ b/internal/wal/osdisk.go
+@@ -0,0 +1,214 @@
++package wal
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"strings"
++)
++
++// OSDisk is the OS adapter of the disk port (contract C11): the port on the
++// real file system under one root directory. The caller serializes all calls.
++// Durability on real hardware after a power loss is a residual risk (RISK-16);
++// Go's File.Sync uses F_FULLFSYNC on darwin.
++type OSDisk struct {
++	root string
++}
++
++var _ Disk = (*OSDisk)(nil)
++
++// osHooks are test hooks of the constructor.
++type osHooks struct {
++	// syncDir is called with the absolute path before each directory sync of
++	// the constructor; an error from it is the result of that sync.
++	syncDir func(path string) error
++}
++
++// NewOSDisk makes the data directories of the adapter and returns the adapter
++// (A-02). It creates dir, dir/wal and dir/blocks with mode 0700 if they are
++// absent; the parent of dir must exist, and no other ancestor is created. Then
++// it syncs the parent of dir and dir itself, at each start and also when it
++// created nothing, so that each new directory entry is durable before the
++// first port call. Any error is returned; the program stops.
++func NewOSDisk(dir string) (*OSDisk, error) { return newOSDisk(dir, osHooks{}) }
++
++func newOSDisk(dir string, hooks osHooks) (*OSDisk, error) {
++	if dir == "" {
++		return nil, errors.New("wal: empty data directory")
++	}
++	root, err := filepath.Abs(dir)
++	if err != nil {
++		return nil, err
++	}
++	parent := filepath.Dir(root)
++	if fi, err := os.Stat(parent); err != nil {
++		return nil, err
++	} else if !fi.IsDir() {
++		return nil, fmt.Errorf("wal: %s is not a directory", parent)
++	}
++	for _, p := range []string{root, filepath.Join(root, walDir), filepath.Join(root, blocksDir)} {
++		if err := mkdirIfAbsent(p); err != nil {
++			return nil, err
++		}
++	}
++	// The parents of the entries that the constructor can have created: the
++	// parent of root (entry root) and root (entries wal and blocks).
++	for _, p := range []string{parent, root} {
++		if hooks.syncDir != nil {
++			if err := hooks.syncDir(p); err != nil {
++				return nil, err
++			}
++		}
++		if err := syncPath(p); err != nil {
++			return nil, err
++		}
++	}
++	return &OSDisk{root: root}, nil
++}
++
++func mkdirIfAbsent(p string) error {
++	err := os.Mkdir(p, 0o700)
++	if err == nil {
++		return nil
++	}
++	if !errors.Is(err, fs.ErrExist) {
++		return err
++	}
++	if fi, serr := os.Stat(p); serr != nil {
++		return serr
++	} else if !fi.IsDir() {
++		return fmt.Errorf("wal: %s is not a directory", p)
++	}
++	return nil
++}
++
++func syncPath(p string) error {
++	f, err := os.Open(p)
++	if err != nil {
++		return err
++	}
++	if err := f.Sync(); err != nil {
++		f.Close()
++		return err
++	}
++	return f.Close()
++}
++
++func validElem(name string) bool {
++	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\x00")
++}
++
++// dirPath returns the path of dir under the root.
++func (d *OSDisk) dirPath(op, dir string) (string, error) {
++	if !fs.ValidPath(dir) || strings.Contains(dir, "\x00") {
++		return "", &fs.PathError{Op: op, Path: dir, Err: fs.ErrInvalid}
++	}
++	return filepath.Join(d.root, filepath.FromSlash(dir)), nil
++}
++
++// filePath returns the path of dir/name under the root.
++func (d *OSDisk) filePath(op, dir, name string) (string, error) {
++	p, err := d.dirPath(op, dir)
++	if err != nil {
++		return "", err
++	}
++	if !validElem(name) {
++		return "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
++	}
++	return filepath.Join(p, name), nil
++}
++
++func (d *OSDisk) open(op, dir, name string, flag int) (File, error) {
++	p, err := d.filePath(op, dir, name)
++	if err != nil {
++		return nil, err
++	}
++	f, err := os.OpenFile(p, flag, 0o600)
++	if err != nil {
++		return nil, err
++	}
++	return f, nil
++}
++
++func (d *OSDisk) CreateExcl(dir, name string) (File, error) {
++	return d.open("create", dir, name, os.O_CREATE|os.O_EXCL|os.O_WRONLY)
++}
++
++func (d *OSDisk) OpenWrite(dir, name string, truncate bool) (File, error) {
++	flag := os.O_CREATE | os.O_WRONLY
++	if truncate {
++		flag |= os.O_TRUNC
++	}
++	return d.open("openwrite", dir, name, flag)
++}
++
++func (d *OSDisk) Rename(dir, from, to string) error {
++	pf, err := d.filePath("rename", dir, from)
++	if err != nil {
++		return err
++	}
++	pt, err := d.filePath("rename", dir, to)
++	if err != nil {
++		return err
++	}
++	return os.Rename(pf, pt)
++}
++
++func (d *OSDisk) Remove(dir, name string) error {
++	p, err := d.filePath("remove", dir, name)
++	if err != nil {
++		return err
++	}
++	// os.Remove also removes an empty directory; the port removes files only.
++	if fi, err := os.Lstat(p); err != nil {
++		return err
++	} else if fi.IsDir() {
++		return &fs.PathError{Op: "remove", Path: p, Err: fs.ErrInvalid}
++	}
++	return os.Remove(p)
++}
++
++func (d *OSDisk) ReadFile(dir, name string) ([]byte, error) {
++	p, err := d.filePath("read", dir, name)
++	if err != nil {
++		return nil, err
++	}
++	return os.ReadFile(p)
++}
++
++func (d *OSDisk) ReadDir(dir string) ([]string, error) {
++	p, err := d.dirPath("readdir", dir)
++	if err != nil {
++		return nil, err
++	}
++	es, err := os.ReadDir(p) // sorted by file name, in byte order
++	if err != nil {
++		return nil, err
++	}
++	names := make([]string, len(es))
++	for i, e := range es {
++		names[i] = e.Name()
++	}
++	return names, nil
++}
++
++func (d *OSDisk) OpenDir(dir string) (Dir, error) {
++	p, err := d.dirPath("opendir", dir)
++	if err != nil {
++		return nil, err
++	}
++	f, err := os.Open(p)
++	if err != nil {
++		return nil, err
++	}
++	if fi, err := f.Stat(); err != nil || !fi.IsDir() {
++		f.Close()
++		if err == nil {
++			err = &fs.PathError{Op: "opendir", Path: p, Err: fs.ErrInvalid}
++		}
++		return nil, err
++	}
++	return f, nil
++}
+diff --git a/internal/wal/segment_test.go b/internal/wal/segment_test.go
+new file mode 100644
+index 0000000..9534412
+--- /dev/null
++++ b/internal/wal/segment_test.go
+@@ -0,0 +1,383 @@
++package wal_test
++
++import (
++	"bytes"
++	"errors"
++	"fmt"
++	"io/fs"
++	"runtime"
++	"testing"
++
++	"github.com/adverax/consensus/internal/consensus"
++	"github.com/adverax/consensus/internal/sim"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++func sameOptBlock(t testing.TB, a, b *types.Block) bool {
++	if (a == nil) != (b == nil) {
++		return false
++	}
++	return a == nil || bytes.Equal(mustEnc(t, *a), mustEnc(t, *b))
++}
++
++func sameSnap(t testing.TB, a, b consensus.Snapshot) bool {
++	return a.H == b.H && a.R == b.R && a.Step == b.Step &&
++		a.LockedRound == b.LockedRound && a.ValidRound == b.ValidRound &&
++		sameOptBlock(t, a.LockedBlock, b.LockedBlock) && sameOptBlock(t, a.ValidBlock, b.ValidBlock)
++}
++
++// TestWS_AC01_GoldenSegment: Persist(i1..i3) gives, after each call, exactly
++// the hand-built segment of the recorded intents; Load gives them back.
++func TestWS_AC01_GoldenSegment(t *testing.T) {
++	g := golden(t)
++	d := newWalDisk(t)
++	w := wal.NewFileWAL(d)
++	for n := 1; n <= 3; n++ {
++		if err := w.Persist(g.intents[n-1]); err != nil {
++			t.Fatalf("Persist(i%d): %v", n, err)
++		}
++		want := goldenSpec(t, g, n).build()
++		if got := read(t, d, "wal", "3.wal"); !bytes.Equal(got, want) {
++			t.Fatalf("after Persist(i%d) the file is not the golden segment:\n got %x\nwant %x", n, got, want)
++		}
++	}
++	// A new object on the same disk reads the golden bytes.
++	intents, snap, err := wal.NewFileWAL(d).Load(goldenH)
++	if err != nil {
++		t.Fatalf("Load: %v", err)
++	}
++	if len(intents) != 3 {
++		t.Fatalf("Load gave %d intents, want 3", len(intents))
++	}
++	for k, i := range intents {
++		if !sameIntent(i, g.intents[k]) {
++			t.Errorf("intent %d differs from the golden intent", k+1)
++		}
++	}
++	if !sameSnap(t, snap, g.intents[2].Snap) {
++		t.Errorf("Snap = %+v, want the Snap of i3", snap)
++	}
++	if hs, err := wal.NewFileWAL(d).Segments(); err != nil || len(hs) != 1 || hs[0] != goldenH {
++		t.Errorf("Segments() = %v, %v", hs, err)
++	}
++}
++
++// TestWS_AC01_GoldenLoad: Load of the hand-built segment gives the golden
++// intents, also for a disk that never saw Persist (no state in the object).
++func TestWS_AC01_GoldenLoad(t *testing.T) {
++	g := golden(t)
++	d := newWalDisk(t)
++	put(t, d, "wal", "3.wal", goldenSpec(t, g, 3).build())
++	w := wal.NewFileWAL(d)
++	intents, snap, err := w.Load(3)
++	if err != nil || len(intents) != 3 || !sameSnap(t, snap, g.intents[2].Snap) {
++		t.Fatalf("Load = %d intents, %v", len(intents), err)
++	}
++	if intents[0].ProposalBlock == nil || intents[1].ProposalBlock != nil || intents[2].ProposalBlock != nil {
++		t.Errorf("proposal blocks: %v %v %v", intents[0].ProposalBlock, intents[1].ProposalBlock, intents[2].ProposalBlock)
++	}
++	// The next Persist of the height keeps the loaded intents.
++	extra := g.intents[2]
++	extra.Snap.R = 1
++	extra.Snap.Step = consensus.StepPropose
++	if err := w.Persist(extra); err != nil {
++		t.Fatal(err)
++	}
++	if _, _, err := wal.NewFileWAL(d).Load(3); err != nil {
++		t.Fatalf("Load after Persist: %v", err)
++	}
++}
++
++// TestWS_AC01_PersistKeepsFileIntents: a WAL object that never loaded height h
++// reads its file in Persist, so no recorded intent is dropped.
++func TestWS_AC01_PersistKeepsFileIntents(t *testing.T) {
++	g := golden(t)
++	d := newWalDisk(t)
++	put(t, d, "wal", "3.wal", goldenSpec(t, g, 2).build())
++	if err := wal.NewFileWAL(d).Persist(g.intents[2]); err != nil {
++		t.Fatal(err)
++	}
++	if got := read(t, d, "wal", "3.wal"); !bytes.Equal(got, goldenSpec(t, g, 3).build()) {
++		t.Fatal("the segment lost an intent")
++	}
++}
++
++// TestWS_AC01_MinimumLength: an intent record of exactly 40 bytes (the minimum
++// of r18 item 3) parses; one byte less is damage.
++func TestWS_AC01_MinimumLength(t *testing.T) {
++	g := golden(t)
++	mk := func(signLen int) []byte {
++		s := goldenSpec(t, g, 1)
++		s.records[0] = record(intentPayload(bytes.Repeat([]byte{0xAB}, signLen), 0, nil))
++		return s.build()
++	}
++	d := newWalDisk(t)
++	put(t, d, "wal", "3.wal", mk(35)) // payload 4 + 35 + 1 = 40
++	if intents, _, err := wal.NewFileWAL(d).Load(3); err != nil || len(intents) != 1 {
++		t.Fatalf("payload of 40 bytes: %v", err)
++	}
++	d2 := newWalDisk(t)
++	put(t, d2, "wal", "3.wal", mk(34)) // 39 bytes
++	if _, _, err := wal.NewFileWAL(d2).Load(3); !errors.Is(err, wal.ErrCorrupt) {
++		t.Fatalf("payload of 39 bytes: %v, want ErrCorrupt", err)
++	}
++}
++
++type variant struct {
++	name  string
++	build func(t *testing.T, g goldenSet) []byte
++}
++
++// variants lists one corrupted segment per validation item of AC-01. Each has
++// recomputed record and trailer CRCs, except for the CRC items.
++func variants() []variant {
++	spec := func(t *testing.T, g goldenSet) segSpec { return goldenSpec(t, g, 3) }
++	withRec := func(k int, f func(p []byte) []byte) func(t *testing.T, g goldenSet) []byte {
++		return func(t *testing.T, g goldenSet) []byte {
++			s := spec(t, g)
++			s.records[k] = record(f(goldenPayloadOf(t, g, k)))
++			return s.build()
++		}
++	}
++	withSnap := func(f func(sf *snapFields)) func(t *testing.T, g goldenSet) []byte {
++		return func(t *testing.T, g goldenSet) []byte {
++			s := spec(t, g)
++			sf := snapFieldsOf(t, g.intents[2].Snap)
++			f(&sf)
++			s.records[3] = record(sf.payload())
++			return s.build()
++		}
++	}
++	mod := func(f func(s *segSpec)) func(t *testing.T, g goldenSet) []byte {
++		return func(t *testing.T, g goldenSet) []byte {
++			s := spec(t, g)
++			f(&s)
++			return s.build()
++		}
++	}
++	return []variant{
++		{"wrong magic", mod(func(s *segSpec) { s.magic = "CNSWAX" })},
++		{"wrong version", mod(func(s *segSpec) { s.version = 2 })},
++		{"version 0", mod(func(s *segSpec) { s.version = 0 })},
++		{"header H differs from the file name", func(t *testing.T, g goldenSet) []byte {
++			s := spec(t, g)
++			s.h = 4
++			sf := snapFieldsOf(t, g.intents[2].Snap)
++			sf.h = 4
++			s.records[3] = record(sf.payload())
++			return s.build()
++		}},
++		{"record of length 0", mod(func(s *segSpec) { s.records[1] = record(nil) })},
++		{"record length past the end of the file", mod(func(s *segSpec) {
++			r := s.records[1]
++			copy(r[0:4], be32(0x7FFFFFFF))
++		})},
++		{"record length 2^32-1", mod(func(s *segSpec) {
++			copy(s.records[1][0:4], be32(0xFFFFFFFF))
++		})},
++		{"record with a bad CRC", mod(func(s *segSpec) { s.records[1][4] ^= 1 })},
++		{"Snap record with a bad CRC", mod(func(s *segSpec) { s.records[3][7] ^= 0x80 })},
++		{"Snap record length past the end of the file", mod(func(s *segSpec) {
++			copy(s.records[3][0:4], be32(0x00100000))
++		})},
++		{"trailer count below the number of records", mod(func(s *segSpec) { s.count = 2 })},
++		{"trailer count above the number of records", mod(func(s *segSpec) { s.count = 4 })},
++		{"count 0", mod(func(s *segSpec) { s.count = 0 })},
++		{"count 2^32-1", mod(func(s *segSpec) { s.count = 0xFFFFFFFF })},
++		{"Snap.H differs from the header H", withSnap(func(f *snapFields) { f.h = 4 })},
++		{"bad trailer CRC", func(t *testing.T, g goldenSet) []byte {
++			b := spec(t, g).build()
++			b[len(b)-1] ^= 1
++			return b
++		}},
++		{"one extra byte after the trailer", func(t *testing.T, g goldenSet) []byte {
++			return append(spec(t, g).build(), 0)
++		}},
++		{"trailer removed, records and Snap kept (W7)", func(t *testing.T, g goldenSet) []byte {
++			return spec(t, g).bytesNoTrailer()
++		}},
++		{"hasBlock 2", withRec(1, func(p []byte) []byte {
++			p = bytes.Clone(p)
++			p[len(p)-1] = 2
++			return p
++		})},
++		{"hasBlock 2 with a block after it", withRec(0, func(p []byte) []byte {
++			p = bytes.Clone(p)
++			p[4+int(be32v(p[0:4]))] = 2 // the hasBlock byte follows the sign bytes
++			return p
++		})},
++		{"intent payload with one extra byte", withRec(1, func(p []byte) []byte { return append(bytes.Clone(p), 0) })},
++		{"intent sign bytes longer than the payload", withRec(1, func(p []byte) []byte {
++			p = bytes.Clone(p)
++			copy(p[0:4], be32(uint32(len(p))))
++			return p
++		})},
++		{"Snap step 4", withSnap(func(f *snapFields) { f.step = 4 })},
++		{"Snap step 0", withSnap(func(f *snapFields) { f.step = 0 })},
++		{"Snap R of 2^31", withSnap(func(f *snapFields) { f.r = 1 << 31 })},
++		{"Snap LockedRound -2", withSnap(func(f *snapFields) { f.lr = -2 })},
++		{"Snap ValidRound -2", withSnap(func(f *snapFields) { f.vr = -2 })},
++		{"Snap hasLocked 2", withSnap(func(f *snapFields) { f.hasL = 2 })},
++		{"Snap hasValid 2", withSnap(func(f *snapFields) { f.hasV = 2 })},
++		{"Snap payload with one extra byte", withSnap(func(f *snapFields) { f.trailing = []byte{0} })},
++		{"Snap block that the C10 decoder refuses", withSnap(func(f *snapFields) { f.lblk = f.lblk[:len(f.lblk)-1] })},
++		{"intent record of minimum length - 1 that otherwise parses", mod(func(s *segSpec) {
++			s.records[1] = record(intentPayload(bytes.Repeat([]byte{1}, 34), 0, nil))
++		})},
++	}
++}
++
++func be32v(b []byte) uint32 {
++	return uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
++}
++
++// goldenPayloadOf returns the payload of record k of the golden segment.
++func goldenPayloadOf(t *testing.T, g goldenSet, k int) []byte {
++	return goldenIntentPayload(t, g.intents[k])
++}
++
++// TestWS_AC01_Corrupted: Load of each corrupted variant returns an error, and
++// the file bytes are the same after the call.
++func TestWS_AC01_Corrupted(t *testing.T) {
++	g := golden(t)
++	for _, v := range variants() {
++		t.Run(v.name, func(t *testing.T) {
++			content := v.build(t, g)
++			d := newWalDisk(t)
++			put(t, d, "wal", "3.wal", content)
++			_, _, err := wal.NewFileWAL(d).Load(3)
++			if err == nil {
++				t.Fatal("Load returned nil")
++			}
++			if !errors.Is(err, wal.ErrCorrupt) {
++				t.Errorf("error %v does not wrap ErrCorrupt", err)
++			}
++			if got := read(t, d, "wal", "3.wal"); !bytes.Equal(got, content) {
++				t.Error("the file changed")
++			}
++		})
++	}
++}
++
++// TestWS_AC01_LoadAbsent: an absent segment gives fs.ErrNotExist.
++func TestWS_AC01_LoadAbsent(t *testing.T) {
++	_, _, err := wal.NewFileWAL(newWalDisk(t)).Load(5)
++	if !errors.Is(err, fs.ErrNotExist) {
++		t.Fatalf("Load of an absent segment: %v", err)
++	}
++}
++
++// TestWS_AC01_PersistRefusesBadIntent: an intent that Load would refuse is not
++// written.
++func TestWS_AC01_PersistRefusesBadIntent(t *testing.T) {
++	g := golden(t)
++	d := newWalDisk(t)
++	w := wal.NewFileWAL(d)
++	bad := g.intents[1]
++	bad.Snap.H = 4
++	if err := w.Persist(bad); err == nil {
++		t.Error("Persist with Snap.H != H returned nil")
++	}
++	bad = g.intents[1]
++	bad.SignBytes = []byte("short")
++	if err := w.Persist(bad); err == nil {
++		t.Error("Persist of a record below the minimum length returned nil")
++	}
++	bad = g.intents[1]
++	bad.Snap.Step = 4
++	if err := w.Persist(bad); err == nil {
++		t.Error("Persist with step 4 returned nil")
++	}
++	if names, _ := d.ReadDir("wal"); len(names) != 0 {
++		t.Errorf("wal/ holds %v", names)
++	}
++}
++
++// TestWS_AC01_SegmentsAndNames: A-08 names. Segments lists the canonical names
++// in numeric order, skips *.tmp, and refuses any other entry.
++func TestWS_AC01_SegmentsAndNames(t *testing.T) {
++	d := newWalDisk(t)
++	for _, n := range []string{"10.wal", "2.wal", "9.wal", "7.wal.tmp"} {
++		put(t, d, "wal", n, []byte("x"))
++	}
++	hs, err := wal.NewFileWAL(d).Segments()
++	if err != nil || fmt.Sprint(hs) != "[2 9 10]" {
++		t.Fatalf("Segments() = %v, %v", hs, err)
++	}
++	for _, bad := range []string{"05.wal", "x.wal", "0.wal", "3.wal.bak", "3.blk", "+3.wal", "-3.wal", ".wal", "99999999999999999999.wal", "3.WAL"} {
++		d := newWalDisk(t)
++		put(t, d, "wal", "1.wal", []byte("x"))
++		put(t, d, "wal", bad, []byte("x"))
++		if _, err := wal.NewFileWAL(d).Segments(); !errors.Is(err, wal.ErrBadName) {
++			t.Errorf("entry %q: Segments error %v, want ErrBadName", bad, err)
++		}
++	}
++}
++
++// TestWS_AC01_CleanTempsAndDropBelow.
++func TestWS_AC01_CleanTempsAndDropBelow(t *testing.T) {
++	d := newWalDisk(t)
++	for _, n := range []string{"1.wal", "2.wal", "3.wal", "4.wal", "2.wal.tmp", "9.wal.tmp"} {
++		put(t, d, "wal", n, []byte("x"))
++	}
++	w := wal.NewFileWAL(d)
++	if err := w.CleanTemps(); err != nil {
++		t.Fatal(err)
++	}
++	if names, _ := d.ReadDir("wal"); fmt.Sprint(names) != "[1.wal 2.wal 3.wal 4.wal]" {
++		t.Fatalf("after CleanTemps: %v", names)
++	}
++	before := len(d.Log())
++	if err := w.DropBelow(3); err != nil {
++		t.Fatal(err)
++	}
++	if names, _ := d.ReadDir("wal"); fmt.Sprint(names) != "[3.wal 4.wal]" {
++		t.Fatalf("after DropBelow(3): %v", names)
++	}
++	for _, op := range d.Log()[before:] {
++		if op.Op == sim.OpOpenDir || op.Op == sim.OpDirSync {
++			t.Errorf("DropBelow made a directory operation: %+v", op)
++		}
++	}
++	if err := w.DropBelow(10); err != nil {
++		t.Fatal(err)
++	}
++	if names, _ := d.ReadDir("wal"); len(names) != 0 {
++		t.Fatalf("after DropBelow(10): %v", names)
++	}
++}
++
++// TestWS_AC14_HugeLengthNoAllocation: a record length of 2^32-1 in a 100-byte
++// file gives an error, and the call allocates less than 1 MiB. Not parallel.
++func TestWS_AC14_HugeLengthNoAllocation(t *testing.T) {
++	// Header (15 bytes), one record head with len 2^32-1 and a CRC, zero padding
++	// to 92 bytes, and a valid trailer: 100 bytes with a correct trailer CRC, so
++	// that the length check is the one that refuses the file.
++	body := cat([]byte("CNSWAL"), []byte{1}, be64(3), be32(0xFFFFFFFF), be32(0))
++	body = cat(body, make([]byte, 92-len(body)))
++	file := cat(body, be32(1), crcOf(body))
++	if len(file) != 100 {
++		t.Fatalf("test file of %d bytes", len(file))
++	}
++	segment := func() error { _, _, _, err := wal.DecodeSegment(file); return err }
++	blockFile := func() error {
++		bf := cat([]byte("CNSBLK"), []byte{1}, be64(3), be32(0xFFFFFFFF))
++		bf = cat(bf, make([]byte, 96-len(bf)))
++		_, _, _, err := wal.DecodeBlockFile(cat(bf, crcOf(bf)))
++		return err
++	}
++	for name, f := range map[string]func() error{"segment": segment, "block file": blockFile} {
++		var m0, m1 runtime.MemStats
++		runtime.GC()
++		runtime.ReadMemStats(&m0)
++		err := f()
++		runtime.ReadMemStats(&m1)
++		if !errors.Is(err, wal.ErrCorrupt) {
++			t.Errorf("%s: error %v", name, err)
++		}
++		if got := m1.TotalAlloc - m0.TotalAlloc; got >= 1<<20 {
++			t.Errorf("%s: %d bytes allocated, want < 1 MiB", name, got)
++		}
++	}
++}
