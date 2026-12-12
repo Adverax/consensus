@@ -22,7 +22,8 @@ Linked risks: RISK-32 (open, monitor; response in this contract), RISK-37 (open,
 - Delegated to the implementer: Go names, file layout, actor hook form, seed functions inside A-03, detail text (goal §Delegated choices).
 
 ## Interface contracts
-- No change of C1–C11. New internal boundary `internal/byzantine` (goal §Interface contracts; the Go form is recorded here when slice 1 gives it); `internal/sim` scenario names, failure name `scenario`, counts; the caller-field rule for named scenarios.
+- No change of C1–C11. New internal boundary `internal/byzantine` (goal §Interface contracts); `internal/sim` scenario names, failure name `scenario`, counts; the caller-field rule for named scenarios.
+- `internal/byzantine` Go form (slice 1, d25e398; delegated choice, goal §Delegated choices; accepted by the coordinator as inside goal §Interface contracts and A-03, no ratification row because the goal delegates it): `byzantine.New(Config, inner node.Network) *Actor`; `*Actor` implements `node.Network` and wraps the real `Network`. `Config`: ChainID, Validators, Self, Key, Rand (`math/rand/v2`, one `Uint64` at `New`; later choices from that seed and the message identity), StateHash func, Behaviors (flags EquivocatingProposer, DoubleVote, Silent, BadSignature, SyncServer, InvalidProposal), Split (SplitGroups, SplitToX), VoteDelivery (VotesToAll, VotesSplitToX), SyncKind (0 mixed round, 1 body mismatch, 2 no answer), InvalidKind. Direct sends: `SendFarFuture(h)`, `SendConflictingPrevotes(to, h, r)`. Readers: `X()`, `Counts()` (Sent per inner call; Dropped, Changed, Added per recipient copy; Forged; Answered), `Alterations()`. The actor keeps no state across a restart of its node.
 
 ## Baseline
 - Recorded base run (delivery policy §4): the invariants full regression run (`proven/tasks/invariants/evidence.json`, steps static..compose-smoke, exit 0, 2026-12-12) is on code a848662; `git diff --stat a848662 ca37c23 -- . ':!proven'` is empty; same tools, same day. govulncheck and the full e2e ran less than one day ago (rule "Without CI").
@@ -38,8 +39,9 @@ Linked risks: RISK-32 (open, monitor; response in this contract), RISK-37 (open,
 Sequential: each slice uses the actor API of slice 1 and the sim hook of slice 2.
 
 ## Evidence
-None yet.
+- Slice 1 (`proven:integrator`, agent afd5b8dba341e2e77; model `pending (driver)`): baseline runs on 9ff92eb (code = base), all exit 0: BASE-test-race 276.4 s, BASE-sim-test-race-1 231.4 s, BASE-sim-test-race-2 204.3 s, BASE-quick 3.8 s, BASE-sim-full 2.9 s, BASE-seed42 (`PASS seed=42 scenario=happy heights=[10 10 10 10] events=267`); evidence 9f6df6e. Code: d25e398 (`internal/byzantine` and unit tests, AC-02 (b)), 6f589e7 (archtest, AC-02 (a), AC-13), 2a99a5a (AC-12 (a), (b)); CAND-T27-golist on a738aa0 (no `internal/byzantine` in `go list -deps ./cmd/node`). Worker checks (not candidate evidence): gofmt, `go vet ./...`, the race tests of the changed packages, `make check`, all exit 0.
+- Slice 1 open points, for slice 2: assert `Alterations()` not empty in AC-03 (b); the S-F6 "answered" count includes not-found answers.
 
 ## Blockers and next action
-No blocker. Next: slice 1.
+No blocker. Next: slice 2.
 Resume: `/proven:deliver byzantine-nodes --factory` (the driver), or `/proven:deliver byzantine-nodes` from a new Opus session in `~/factory/consensus`.
