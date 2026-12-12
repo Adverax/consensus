@@ -94,3 +94,12 @@ Reviewer: new `proven:reviewer` (Opus; agent aef338c0149663a35; model `pending (
 | BN-R1-08 | note | AC-10 tx kind | No mutant shows that the nil prevote comes from the `Execute` error. | Repair round 1: one more mutant (M11: `Valid` ignores the `Execute` error) must fail AC-10. |
 | BN-R1-09 | note | AC-15 | Host noise; candidate median below base. | Accepted: the limit holds by a wide margin. |
 | BN-R1-10 | note | R-11 / A-02; `sim.go:854-855` | Preconditions reported as `scenario`; a misplaced comment. | Precondition reporting accepted (A-02: the detail names the missing result). Comment moved in repair round 1. |
+
+### Round 2 — candidate dc82786
+Reviewer: new `proven:reviewer` (Opus; agent af5743b018dceb0c3; model `pending (driver)`), 2026-12-13. Scope: the repair diff 99c19e8..dc82786 (`review-evidence/round2/diff-repair.patch`, 359 lines), the repaired files in full, the round 1 findings, the evidence on dc82786, the M11 equivalence (`node.go` `Valid`, `kv.go` `Execute`, `chain.go` `CheckBlock`). Review gate before the review: PASS. Full regression on dc82786 before the review (factory mode). Verdict: PASS (0 blocker, 0 major, 1 minor, 1 note). Reviewer condition: `git diff --stat dc82786 ca1b2b4 -- . ':!proven'` is empty — confirmed by the coordinator after the review (the REG items are on ca1b2b4, code equal to dc82786). Round 1 findings: BN-R1-01, -02, -03, -04, -05, -08, -10 resolved; no regression; C-02..C-05 hold.
+
+| ID | Severity | Location | Finding (short) | Disposition |
+|---|---|---|---|---|
+| BN-R2-01 | minor | `scenario.go:278-280`, `:604-606`; `scenario_test.go:309`, `:599` | The sim-level counter `SentByB` has only "== 0" assertions; no positive control shows that it counts. | Recorded, not repaired (Q-122): the AC-05 check of the goal (actor counts 0) holds; the reviewer confirmed the wiring by reading (`planOf` sets the node of b); a test-only positive control is a candidate item for a later task that touches `scenario_test.go`. |
+| BN-R2-02 | note | `scenario.go:226`, `:257-271` | After the removal of `retired`/`addCounts`, a later test that restarts b would lose the actor counts from before the restart. | Accepted: no configuration restarts b (S-F6 c ≠ b; `byz` is unexported). |
+

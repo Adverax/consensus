@@ -57,6 +57,32 @@ Sequential: each slice uses the actor API of slice 1 and the sim hook of slice 2
 - Candidate checks on dc82786 (evidence ca1b2b4), all exit 0: CAND-test-race 193.8 s, CAND-sim-test-race-1 194.0 s, CAND-sim-test-race-2 194.8 s (AC-15: candidate median 194.4 s, base median 217.9 s; limit +120 s), CAND-quick, CAND-sim-full, CAND-seed42 (equal to BASE-seed42), CAND-golden-diff, CAND-sf1..CAND-sf6, CAND-sf2-repeat, CAND-quick-sf2, CAND-quick-sf6, CAND-evidence-table, CAND-check, CAND-T27-golist.
 - Full regression on dc82786 (evidence fc8725d): static, vuln, secrets, test-race (192 s), test-linux (202 s), sim-full, fuzz (553 s), demo-smoke (23 s), compose-smoke (8 s), all exit 0.
 
+- Code review round 2 (`review.md`): PASS on dc82786, 0 blocker, 0 major, 1 minor (BN-R2-01, recorded, Q-122), 1 note. Recorded with `proven-check set --review PASS --round 2`. Identity: `git diff --stat dc82786 ca1b2b4 -- . ':!proven'` empty.
+
+## Acceptance evidence (candidate dc82786)
+| AC | Result | Evidence |
+|---|---|---|
+| AC-01 | pass | `TestSF_AC01*`, `runner_test.go` (e), `cmd/sim/main_test.go` (d), `TestExitCodes` (c: binary exit 2; `go run` maps it to 1, Q-122); CAND-sf1..CAND-sf6, CAND-quick-sf2, CAND-quick-sf6 |
+| AC-02 | pass | `internal/byzantine` unit tests; `TestCheckerRules` cases; REG.static |
+| AC-03 | pass | `TestSF_AC03_EquivocatingProposer`; M7 |
+| AC-04 | pass | (a) `TestSF_AC04a_DoubleVote` (M3, M8); (b) split, 10 seeds, shape count 27, Evidence on 3 honest nodes per seed; (c) R2-06, X at h−1 at both deliveries |
+| AC-05 | pass | `TestSF_AC05_Silent` (actor counts 0, `SentByB` 0); BN-R2-01 recorded |
+| AC-06 | pass | `TestSF_AC06a_BadSignatures`, `TestSF_AC06b_DifferentialUndecodable`; M1 |
+| AC-07 | pass | `TestSF_AC07*`; M5 |
+| AC-08 | pass | `TestSF_AC08_CrashRestart` (kinds 0, 1, 2; both crash types in seeds 1..5); M4, M9 |
+| AC-09 | pass | carried test, target 20 and a target-100 variant for the sync-attempt clause (Q-122) |
+| AC-10 | pass | carried test, both kinds over the seeds; M2, M11b |
+| AC-11 | pass | `TestSF_AC11a_MissingResult`, `TestSF_AC11b*`, `TestSF_AC11c_Counts`; M9, M10 |
+| AC-12 | pass | `TestWS_AC09_NoEquivocationAcrossRestarts` (stricter), `TestWS_AC12a_FailureRule`, `TestWS_AC12b_RestartAfterEnd` |
+| AC-13 | pass | CAND-T27-golist (no `internal/byzantine`), `TestNodeBinaryHasNoByzantine`, archtest cases |
+| AC-14 | pass | CAND-golden-diff, CAND-seed42 = BASE-seed42, CAND-test-race; review: no weaker assertion |
+| AC-15 | pass | sim race median 194.4 s vs base 217.9 s; quick 3.0 s (≤ 2 min); full 2.1 s (≤ 10 min); CAND-test-race exit 0 |
+| AC-16 | pass | M1..M10 killed on dc82786 (`evidence-notes/mutants.md`) |
+
+Security: T-01, T-07 (AC-06, AC-04), T-09, T-13 (AC-09, AC-08), T-11 (AC-10), T-12 (AC-08), T-27 (AC-13) tested. Not applicable: injection, authentication matrix, SSRF, LLM, data exposure, file upload (test code only; no new input path, network or file in the product). Threat model r12: no change (no new trust boundary, asset or untrusted input of the product; the T-27 boundary is kept). Security tooling: REG.static (vet, staticcheck, gofmt, stdlib guard), REG.vuln, REG.secrets, REG.fuzz exit 0; no new decoder, no new fuzz target.
+Contracts: no change of C1–C11; the internal Go form is recorded above.
+Not necessary code removed: `SyncStartedC`, `retired`, `addCounts`, `addFrames`, `actorCounts`, `SyncFromB` (BN-R1-04).
+
 ## Blockers and next action
-No blocker. Next: review gate, code review round 2 (the repair diff 99c19e8..dc82786 and the round 1 findings).
+No blocker. Next: done gate; merge into `main` and the smoke set (integrator); run outcome.
 Resume: `/proven:deliver byzantine-nodes --factory` (the driver), or `/proven:deliver byzantine-nodes` from a new Opus session in `~/factory/consensus`.

@@ -230,7 +230,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 12 | tcp-transport | TCP transport | done |
 | 13 | block-sync | Block sync | done |
 | 14 | invariants | Invariant checker | done |
-| 15 | byzantine-nodes | Byzantine test nodes | ready |
+| 15 | byzantine-nodes | Byzantine test nodes | done |
 | 16 | mass-runner | Mass simulation runner | planned |
 | 17 | client-api | HTTP API, CLI, load generator | planned |
 | 18 | demo | Demo: make demo and docker-compose | planned |
