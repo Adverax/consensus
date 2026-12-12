@@ -35,3 +35,8 @@ This note maps each rule of R-01..R-07 to the code and to the tests. Test names 
 ## R-07 Strict decoder
 - Code: `internal/evidence/codec.go:114-122` (`Read`: reads not more than `MaxSize` + 1 bytes, 64 KiB); `:142-182` (`object`: unknown, missing, duplicate and case-folded keys refused); `:184-222` (strings, plain non-negative integers, `null` refused); `:224-231` (lowercase hex only); `:233-255` (64-byte signature); `:257-311` (`decodeObject`: one value only).
 - Tests: `TestEV_Codec_StrictDecoder`; `TestEV_AC08_DecoderReadsNotMoreThanLimitPlusOne` (counting reader of 1 GiB); `TestEV_AC08_VerifyFiles` variants 12–14; fuzz target `FuzzEvidenceFile` (`cmd/consensusctl`, R-08, round trip). Mutants E13, E14, E19.
+
+## Known limits (review round 1)
+- T-07 and DR-4: the verifier and the detector compare raw C3 sign bytes. This equals a comparison of decoded values because the C3 decoder accepts one encoding only (fixed widths, flag 0 or 1, no trailing bytes). `FuzzDecodeSignBytes` (`internal/types/fuzz_test.go`) asserts encode(decode(b)) = b. A change of C3 must keep this property (EV-S1-01, EV-R1-03).
+- Number ranges: the decoder refuses `validator_index` above 65535 and `round` above `types.MaxRound` with the `json` check. The next C7 revision states this (EV-R1-02).
+- The `--genesis` file is the trust anchor of the verifier. Use a genesis file from a trusted source (EV-S1-04).
