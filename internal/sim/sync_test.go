@@ -634,11 +634,22 @@ func TestAC14d_R203StallEndsByASecondAttempt(t *testing.T) {
 				})
 			}
 		}
-		c.rec = func(byte, int, []byte) { c.facts["dropped"], c.facts["injected"] = dropped, injected }
+		c.rec = func(kind byte, n int, data []byte) {
+			c.facts["dropped"], c.facts["injected"] = dropped, injected
+			// The first commit record of height 2 of node 2 (its catch-up): the drop count
+			// is read before the commit, at the append.
+			if kind == recDecide && n == 2 && types.Height(be64(data)) == 2 && c.facts["catchups"] == 0 {
+				c.facts["catchups"] = 1
+				c.facts["dropsBefore"] = int(c.s.nodes[2].BufferDrops())
+			}
+		}
 		return c
 	})
 	c.wantSilent(t)
 	c.wantSync(t, 2, 2)
+	if c.facts["catchups"] != 1 || c.facts["dropsBefore"] < 1 {
+		t.Errorf("the buffer of node 2 dropped %d messages before it committed height 2, want 1 or more", c.facts["dropsBefore"])
+	}
 	// The first attempt asks the 3 other validators; the request to the silent validator 3 is
 	// lost by the network model, so 2 requests reach the filter. The attempt gets no block.
 	if c.facts["dropped"] != 2 || c.facts["injected"] != 1 {
@@ -655,8 +666,8 @@ func TestAC14d_R203StallEndsByASecondAttempt(t *testing.T) {
 	if got := c.count(2, "sync_started"); got < 2 {
 		t.Errorf("node 2 ran %d attempts, want 2 or more", got)
 	}
-	// The h+1 buffer has no test view: the nil votes of validator 3 are of rounds 0..M+1,
-	// and the buffer keeps M rounds for each validator, so rounds above M-1 are dropped.
+	// The nil votes of validator 3 are of rounds 0..M+1, and the buffer keeps M rounds
+	// for each validator, so the rounds above the M lowest are dropped (BufferDrops, above).
 	if len(frames) <= 2*node.BufferRounds {
 		t.Errorf("%d injected votes do not exceed the buffer bound", len(frames))
 	}

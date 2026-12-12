@@ -178,6 +178,7 @@ type Node struct {
 	noDetect bool                          // test hook: the detector gets no message
 	future   map[futureKey]consensus.Input // authenticated messages of height h+1 (step 5)
 	syncSeen uint64                        // messages of height h+2 or more (step 6, sync trigger (a))
+	bufDrops uint64                        // h+1 messages that the buffer dropped (bound M rounds for each validator)
 	sync     syncState                     // the SyncDelay timer and the sync attempt (sync.go)
 
 	own []ownProposal // the own proposals of the current height, first broadcast frames, ascending round
@@ -227,6 +228,11 @@ func New(cfg Config, d Deps) *Node {
 // step 6 makes each of them sync trigger (a); the message itself gives no core
 // input and no buffer entry.
 func (n *Node) SyncDiscards() uint64 { return n.syncSeen }
+
+// BufferDrops counts the h+1 messages that the buffer dropped because of its
+// bound of M rounds for each validator (the new message, or an evicted one). It
+// is a read-only test view.
+func (n *Node) BufferDrops() uint64 { return n.bufDrops }
 
 // Err returns the fail-stop error, or nil.
 func (n *Node) Err() error { return n.err }
@@ -485,11 +491,13 @@ func (n *Node) buffer(key futureKey, in consensus.Input) {
 			highest = max(highest, r)
 		}
 		if key.round > highest {
+			n.bufDrops++
 			return // not among the M lowest rounds
 		}
 		for k := range n.future { // evict the highest round to make room
 			if k.validator == key.validator && k.round == highest {
 				delete(n.future, k)
+				n.bufDrops++
 			}
 		}
 	}

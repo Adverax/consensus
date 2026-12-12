@@ -766,3 +766,29 @@ func TestSyncAC08_DecideAndSyncCommitOnce(t *testing.T) {
 		t.Errorf("(b) decided lines %v, want one with source sync", ls)
 	}
 }
+
+// BufferDrops counts the h+1 messages that the buffer bound (M = 4 rounds for each
+// validator) drops: a new message above the M lowest rounds, and an evicted one.
+func TestBufferDropsCountsBoundDrops(t *testing.T) {
+	val := types.ValueOf(types.Hash{1})
+	r := newSyncRig(t, 4)
+	for rd := types.Round(0); rd < 4; rd++ { // the M lowest rounds fit
+		r.msg(Unknown, 1, vote(t, 3, types.KindPrevote, 2, rd, val))
+	}
+	if r.n.BufferDrops() != 0 {
+		t.Fatalf("drops %d after M rounds, want 0", r.n.BufferDrops())
+	}
+	r.msg(Unknown, 1, vote(t, 3, types.KindPrevote, 2, 3, val)) // a duplicate is not a drop
+	r.msg(Unknown, 1, vote(t, 3, types.KindPrevote, 2, 4, val)) // above the M lowest: dropped
+	r.msg(Unknown, 1, vote(t, 3, types.KindPrevote, 2, 9, val))
+	if r.n.BufferDrops() != 2 || len(r.n.future) != 4 {
+		t.Errorf("drops %d buffer %d, want 2 and 4", r.n.BufferDrops(), len(r.n.future))
+	}
+	r2 := newSyncRig(t, 4) // a lower round evicts the highest one
+	for _, rd := range []types.Round{5, 4, 3, 2, 1, 0} {
+		r2.msg(Unknown, 1, vote(t, 3, types.KindPrevote, 2, rd, val))
+	}
+	if r2.n.BufferDrops() != 2 || len(r2.n.future) != 4 {
+		t.Errorf("eviction: drops %d buffer %d, want 2 and 4", r2.n.BufferDrops(), len(r2.n.future))
+	}
+}
