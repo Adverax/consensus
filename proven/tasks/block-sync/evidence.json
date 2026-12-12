@@ -25,6 +25,66 @@
       "duration_ms": 2049,
       "recorder": "proven-check",
       "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "CAND-unit-acceptance",
+      "kind": "check",
+      "command": "go test -race -count=1 ./internal/node/... ./internal/sim/... ./internal/runtime/... ./internal/transport/... ./internal/archtest/...",
+      "commit": "8368f8b600a5d9dc4fafa04983ef84b13a492366",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/CAND-unit-acceptance.log",
+      "at": "2026-12-12T15:59:41.896Z",
+      "duration_ms": 163479,
+      "recorder": "proven-check",
+      "log_sha256": "7b8bc97aad3de0ceef902f3af7d627335398a251d5553c8ebcdf2fba5e317cf2"
+    },
+    {
+      "id": "CAND-quick-mode",
+      "kind": "check",
+      "command": "go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner/",
+      "commit": "8368f8b600a5d9dc4fafa04983ef84b13a492366",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/CAND-quick-mode.log",
+      "at": "2026-12-12T16:02:35.721Z",
+      "duration_ms": 2761,
+      "recorder": "proven-check",
+      "log_sha256": "3a2d724adcac86ce9691b82f8f634ab9188932d9ca62864fe0191e1f830620ba"
+    },
+    {
+      "id": "BASE-quick-mode",
+      "kind": "baseline",
+      "command": "go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner/",
+      "commit": "f28541a16c10bf31e9c8de8f016d8f9ae7c194df",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/BASE-quick-mode.log",
+      "at": "2026-12-12T16:02:38.685Z",
+      "duration_ms": 2931,
+      "recorder": "proven-check",
+      "log_sha256": "f4cb59dff088c53cbbc8ebd22c0328530af4e4439cc23fe2abfd2ff26d8a0014"
+    },
+    {
+      "id": "CAND-seed-1328081",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 1328081",
+      "commit": "8368f8b600a5d9dc4fafa04983ef84b13a492366",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/CAND-seed-1328081.log",
+      "at": "2026-12-12T16:02:44.702Z",
+      "duration_ms": 465,
+      "recorder": "proven-check",
+      "log_sha256": "5f29887d90f89353470eaf5d3d339524e5af5b67597e06038eb7c10db6f5cd01"
+    },
+    {
+      "id": "CAND-e2e-demo-smoke",
+      "kind": "check",
+      "command": "make demo-smoke",
+      "commit": "8368f8b600a5d9dc4fafa04983ef84b13a492366",
+      "exit": 0,
+      "log": "proven/tasks/block-sync/evidence/CAND-e2e-demo-smoke.log",
+      "at": "2026-12-12T16:02:47.483Z",
+      "duration_ms": 23663,
+      "recorder": "proven-check",
+      "log_sha256": "75fce113abffbf52fc4824bc2b90ca6eb5bd42876f06342d675bd7f3dec39d9a"
     }
   ],
   "base": {

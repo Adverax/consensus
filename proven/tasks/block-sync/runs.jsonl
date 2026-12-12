@@ -1,2 +1,8 @@
 {"at":"2026-12-12T15:08:33.692Z","id":"BASE-test-race","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":199587,"commit":"f28541a16c10bf31e9c8de8f016d8f9ae7c194df"}
 {"at":"2026-12-12T15:11:55.659Z","id":"BASE-sim-full","kind":"baseline","command":"make sim-full","exit":0,"duration_ms":2049,"commit":"f28541a16c10bf31e9c8de8f016d8f9ae7c194df"}
+{"at":"2026-12-12T15:59:41.896Z","id":"CAND-unit-acceptance","kind":"check","command":"go test -race -count=1 ./internal/node/... ./internal/sim/... ./internal/runtime/... ./internal/transport/... ./internal/archtest/...","exit":0,"duration_ms":163479,"commit":"8368f8b600a5d9dc4fafa04983ef84b13a492366"}
+{"at":"2026-12-12T16:02:27.968Z","id":"CAND-quick-mode","kind":"check","command":"go test -race -count=1 -run TestQuickMode -v ./internal/sim/","exit":0,"duration_ms":1365,"commit":"8368f8b600a5d9dc4fafa04983ef84b13a492366"}
+{"at":"2026-12-12T16:02:35.721Z","id":"CAND-quick-mode","kind":"check","command":"go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner/","exit":0,"duration_ms":2761,"commit":"8368f8b600a5d9dc4fafa04983ef84b13a492366"}
+{"at":"2026-12-12T16:02:38.685Z","id":"BASE-quick-mode","kind":"baseline","command":"go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner/","exit":0,"duration_ms":2931,"commit":"f28541a16c10bf31e9c8de8f016d8f9ae7c194df"}
+{"at":"2026-12-12T16:02:44.702Z","id":"CAND-seed-1328081","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 1328081","exit":0,"duration_ms":465,"commit":"8368f8b600a5d9dc4fafa04983ef84b13a492366"}
+{"at":"2026-12-12T16:02:47.483Z","id":"CAND-e2e-demo-smoke","kind":"check","command":"make demo-smoke","exit":0,"duration_ms":23663,"commit":"8368f8b600a5d9dc4fafa04983ef84b13a492366"}
