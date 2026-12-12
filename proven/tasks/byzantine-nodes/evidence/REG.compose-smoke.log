@@ -1,5 +1,5 @@
 go test -tags e2e -count=1 -timeout 15m -v -run '^TestComposeSmoke$' ./e2e
 === RUN   TestComposeSmoke
---- PASS: TestComposeSmoke (7.99s)
+--- PASS: TestComposeSmoke (7.68s)
 PASS
-ok  	github.com/adverax/consensus/e2e	8.128s
+ok  	github.com/adverax/consensus/e2e	7.819s
