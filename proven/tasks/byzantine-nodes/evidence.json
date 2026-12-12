@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "byzantine-nodes",
+  "evidence": [],
+  "base": {
+    "commit": "ca37c2386e57909d51ceee75c3f6bd4bdca7e2de"
+  },
+  "contract": {
+    "revision": 6,
+    "approval": "mandate r10, issue rule, contract review round 5"
+  }
+}
