@@ -1,0 +1,26 @@
+--- FAIL: TestBN_AC10_InvalidProposal (1.23s)
+    --- FAIL: TestBN_AC10_InvalidProposal/seeds (0.00s)
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/1000 (0.05s)
+            carried_test.go:511: seed 1000: validity: node 3 height 1: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/4 (0.05s)
+            carried_test.go:511: seed 4: validity: node 2 height 1: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/5 (0.11s)
+            carried_test.go:511: seed 5: validity: node 3 height 2: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/2 (0.16s)
+            carried_test.go:511: seed 2: validity: node 0 height 3: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/7 (0.21s)
+            carried_test.go:511: seed 7: validity: node 2 height 4: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/1 (0.57s)
+            carried_test.go:511: seed 1: validity: node 3 height 6: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/6 (0.60s)
+            carried_test.go:511: seed 6: validity: node 3 height 7: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/42 (0.62s)
+            carried_test.go:511: seed 42: validity: node 3 height 7: the application refuses the block: app: invalid transaction
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/3 (0.66s)
+            carried_test.go:511: seed 3: validity: node 0 height 8: the application refuses the block: app: invalid transaction
+    carried_test.go:507: AC10 seed=1099511627776 result=pass b=0 altered_rounds=3 state_hash=3 tx=0 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=3 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:559: AC10 total altered_rounds=3 kinds=map[state-hash:3] rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=3
+    carried_test.go:561: both changes must occur over the test seeds: map[state-hash:3]
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	1.479s
+FAIL

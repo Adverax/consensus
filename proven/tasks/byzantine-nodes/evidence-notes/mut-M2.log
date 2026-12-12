@@ -1,0 +1,26 @@
+--- FAIL: TestBN_AC10_InvalidProposal (1.06s)
+    --- FAIL: TestBN_AC10_InvalidProposal/seeds (0.00s)
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/1099511627776 (0.49s)
+            carried_test.go:511: seed 1099511627776: validity: node 1 height 1: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/6 (0.78s)
+            carried_test.go:511: seed 6: validity: node 0 height 3: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/42 (0.78s)
+            carried_test.go:511: seed 42: validity: node 0 height 3: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/7 (0.78s)
+            carried_test.go:511: seed 7: validity: node 0 height 8: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/3 (0.79s)
+            carried_test.go:511: seed 3: validity: node 0 height 4: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/1000 (1.02s)
+            carried_test.go:511: seed 1000: validity: node 1 height 5: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/1 (1.03s)
+            carried_test.go:511: seed 1: validity: node 0 height 2: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/4 (1.03s)
+            carried_test.go:511: seed 4: validity: node 1 height 9: StateHash is not the state hash after the transactions
+        --- FAIL: TestBN_AC10_InvalidProposal/seeds/5 (1.06s)
+            carried_test.go:511: seed 5: validity: node 0 height 10: StateHash is not the state hash after the transactions
+    carried_test.go:507: AC10 seed=2 result=pass b=2 altered_rounds=3 state_hash=0 tx=3 rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=2 highest_commit_round=1 bound=short ratio=0.032
+    carried_test.go:559: AC10 total altered_rounds=3 kinds=map[tx:3] rounds_with_honest_prevotes=3 rounds_with_three_nil_prevotes=2
+    carried_test.go:561: both changes must occur over the test seeds: map[tx:3]
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	1.375s
+FAIL

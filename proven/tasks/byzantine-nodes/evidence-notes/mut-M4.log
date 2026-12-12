@@ -1,0 +1,20 @@
+--- FAIL: TestSF_AC08_CrashRestart (0.00s)
+    --- FAIL: TestSF_AC08_CrashRestart/3 (5.56s)
+        scenario_test.go:59: sf6-crash-restart seed 3: integrity: node 3 height 11 (sync commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC08_CrashRestart/6 (5.58s)
+        scenario_test.go:59: sf6-crash-restart seed 6: integrity: node 2 height 11 (sync commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC08_CrashRestart/42 (5.64s)
+        scenario_test.go:59: sf6-crash-restart seed 42: integrity: node 2 height 10 (sync commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC08_CrashRestart/1000 (10.11s)
+        scenario_test.go:59: sf6-crash-restart seed 1000: validity: node 0 height 12: TxsHash is not the hash of the transactions
+    --- FAIL: TestSF_AC08_CrashRestart/4 (10.13s)
+        scenario_test.go:59: sf6-crash-restart seed 4: validity: node 0 height 10: TxsHash is not the hash of the transactions
+    --- FAIL: TestSF_AC08_CrashRestart/1 (10.13s)
+        scenario_test.go:59: sf6-crash-restart seed 1: validity: node 1 height 11: TxsHash is not the hash of the transactions
+    --- FAIL: TestSF_AC08_CrashRestart/1099511627776 (10.31s)
+        scenario_test.go:59: sf6-crash-restart seed 1099511627776: validity: node 0 height 12: TxsHash is not the hash of the transactions
+    --- FAIL: TestSF_AC08_CrashRestart/7 (10.50s)
+        scenario_test.go:59: sf6-crash-restart seed 7: validity: node 3 height 11: TxsHash is not the hash of the transactions
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	10.759s
+FAIL

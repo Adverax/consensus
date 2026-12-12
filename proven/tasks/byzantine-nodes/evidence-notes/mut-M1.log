@@ -1,0 +1,45 @@
+--- FAIL: TestSF_AC06b_DifferentialUndecodable (0.00s)
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/3 (1.22s)
+        scenario_test.go:427: S-F4: integrity node 0 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/1000 (1.44s)
+        scenario_test.go:427: S-F4: integrity node 3 height 8 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/5 (1.70s)
+        scenario_test.go:427: S-F4: integrity node 0 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/4 (2.16s)
+        scenario_test.go:427: S-F4: integrity node 3 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/42 (2.45s)
+        scenario_test.go:427: S-F4: integrity node 0 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/1099511627776 (2.75s)
+        scenario_test.go:427: S-F4: integrity node 2 height 2 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/1 (3.26s)
+        scenario_test.go:427: S-F4: integrity node 3 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/6 (33.03s)
+        scenario_test.go:427: S-F4: integrity node 3 height 6 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/7 (34.51s)
+        scenario_test.go:427: S-F4: integrity node 0 height 8 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06b_DifferentialUndecodable/2 (37.43s)
+        scenario_test.go:427: S-F4: integrity node 0 height 1 (commit): the commit certificate is not valid
+--- FAIL: TestSF_AC06a_BadSignatures (0.00s)
+    --- FAIL: TestSF_AC06a_BadSignatures/3 (1.41s)
+        scenario_test.go:59: sf4-bad-signatures seed 3: integrity: node 0 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/1000 (1.53s)
+        scenario_test.go:59: sf4-bad-signatures seed 1000: integrity: node 3 height 8 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/5 (1.88s)
+        scenario_test.go:59: sf4-bad-signatures seed 5: integrity: node 0 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/4 (3.06s)
+        scenario_test.go:59: sf4-bad-signatures seed 4: integrity: node 3 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/1099511627776 (4.20s)
+        scenario_test.go:59: sf4-bad-signatures seed 1099511627776: integrity: node 2 height 2 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/1 (5.00s)
+        scenario_test.go:59: sf4-bad-signatures seed 1: integrity: node 3 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/42 (3.73s)
+        scenario_test.go:59: sf4-bad-signatures seed 42: integrity: node 0 height 1 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/6 (64.62s)
+        scenario_test.go:59: sf4-bad-signatures seed 6: integrity: node 3 height 6 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/7 (67.06s)
+        scenario_test.go:59: sf4-bad-signatures seed 7: integrity: node 0 height 8 (commit): the commit certificate is not valid
+    --- FAIL: TestSF_AC06a_BadSignatures/2 (72.91s)
+        scenario_test.go:59: sf4-bad-signatures seed 2: integrity: node 0 height 1 (commit): the commit certificate is not valid
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	73.216s
+FAIL

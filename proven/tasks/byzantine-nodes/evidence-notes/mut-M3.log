@@ -1,0 +1,45 @@
+--- FAIL: TestSF_AC04a_DoubleVote (0.00s)
+    --- FAIL: TestSF_AC04a_DoubleVote/6 (0.71s)
+        scenario_test.go:59: sf2-double-vote seed 6: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+    --- FAIL: TestSF_AC04a_DoubleVote/7 (0.72s)
+        scenario_test.go:59: sf2-double-vote seed 7: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+    --- FAIL: TestSF_AC04a_DoubleVote/3 (0.73s)
+        scenario_test.go:59: sf2-double-vote seed 3: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+    --- FAIL: TestSF_AC04a_DoubleVote/2 (0.74s)
+        scenario_test.go:59: sf2-double-vote seed 2: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+    --- FAIL: TestSF_AC04a_DoubleVote/4 (0.74s)
+        scenario_test.go:59: sf2-double-vote seed 4: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+    --- FAIL: TestSF_AC04a_DoubleVote/1 (0.75s)
+        scenario_test.go:59: sf2-double-vote seed 1: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+    --- FAIL: TestSF_AC04a_DoubleVote/42 (0.75s)
+        scenario_test.go:59: sf2-double-vote seed 42: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+    --- FAIL: TestSF_AC04a_DoubleVote/1000 (0.75s)
+        scenario_test.go:59: sf2-double-vote seed 1000: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+    --- FAIL: TestSF_AC04a_DoubleVote/1099511627776 (0.76s)
+        scenario_test.go:59: sf2-double-vote seed 1099511627776: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+    --- FAIL: TestSF_AC04a_DoubleVote/5 (1.23s)
+        scenario_test.go:59: sf2-double-vote seed 5: scenario: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+--- FAIL: TestSF_AC03_EquivocatingProposer (0.00s)
+    --- FAIL: TestSF_AC03_EquivocatingProposer/6 (1.01s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 6: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 0, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/3 (1.06s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 3: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 2, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/7 (1.29s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 7: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 1, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/42 (1.29s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 42: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 3, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/1000 (1.32s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 1000: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 3, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/1099511627776 (1.44s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 1099511627776: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 3, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/1 (1.53s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 1: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 3, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/4 (1.78s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 4: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 2, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/2 (1.15s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 2: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 1, which receives both proposals
+    --- FAIL: TestSF_AC03_EquivocatingProposer/5 (1.37s)
+        scenario_test.go:59: sf1-equivocating-proposer seed 5: scenario: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 0, which receives both proposals
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	2.375s
+FAIL

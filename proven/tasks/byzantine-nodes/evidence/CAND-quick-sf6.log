@@ -1,2 +1,2 @@
-mode=quick base=609033656884 seeds=5 (repeat: -mode quick -base 609033656884 -seeds 5)
-5 seeds, 16888 events (mean 3377 per seed), exit 0
+mode=quick base=485356752877 seeds=5 (repeat: -mode quick -base 485356752877 -seeds 5)
+5 seeds, 17024 events (mean 3404 per seed), exit 0
