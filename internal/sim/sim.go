@@ -132,6 +132,12 @@ type Config struct {
 	// deliver a node.RetransmitTick to the node, so retransmission is off. It is
 	// not part of the product: the node, the runtime and cmd/* have no such switch.
 	noRetransmit bool
+
+	// byz is a test option (task byzantine-nodes): an actor on the Network of one
+	// node. The named scenarios set it themselves; a test of a run that is not a
+	// named scenario sets it together with NonHonest. A caller value does not
+	// combine with a named scenario.
+	byz *byzSpec
 }
 
 // ClientTx is one client transaction of a workload: the sim calls SubmitTx of
@@ -154,6 +160,11 @@ type Result struct {
 	Failure  string         // name of the violated invariant (the first in the order of invOrder), or ""
 	Detail   string
 	Checks   Checks // what the oracles checked (A-08); empty for usage and internal
+	// NonHonest is the honest set of the run (Config.NonHonest; a named scenario sets it).
+	NonHonest []int
+	// Counts are the counts of a named scenario or of a run with an actor (task
+	// byzantine-nodes A-05); nil for the other runs.
+	Counts *ScenarioCounts
 }
 
 type eventKind byte
@@ -308,6 +319,14 @@ type sim struct {
 	col    collector
 	faults Faults
 	tweak  func(*oracleInput)
+
+	// Named scenarios and actors (scenario.go). scn is nil for a run with neither.
+	// scnTweak changes the input of the expected-result check, and mutate changes
+	// a frame at its send (input seams of the tests; nil by default).
+	seed     uint64
+	scn      *scenarioState
+	scnTweak func(*scnInput)
+	mutate   func(from, to int, frame []byte) []byte
 }
 
 // reported is the last state that a node told the sim: its committed height
@@ -392,6 +411,9 @@ func (s *sim) build(i int) *node.Node {
 	s.wals[i] = wal.NewFileWAL(s.disks[i])
 	s.stores[i] = wal.NewFileBlocks(s.disks[i], s.gen)
 	n := s.newNode(i)
+	if s.scn != nil {
+		s.scn.insts = append(s.scn.insts, instRec{node: i, n: n})
+	}
 	if s.onBuild != nil {
 		s.onBuild(i, n, s.wals[i], s.stores[i])
 	}
@@ -399,6 +421,10 @@ func (s *sim) build(i int) *node.Node {
 }
 
 func (s *sim) newNode(i int) *node.Node {
+	var net node.Network = &simNet{s: s, self: i}
+	if s.scn != nil {
+		net = s.scn.network(s, i, net, s.apps[i])
+	}
 	return node.New(
 		node.Config{ChainID: chainID, Self: types.ValidatorIndex(i), Validators: s.vs, BufferRounds: node.BufferRounds,
 			// P, the sync delay and the sync request timeout of the liveness bound (A-05): the node gets them from the sim, not from its defaults.
@@ -408,16 +434,20 @@ func (s *sim) newNode(i int) *node.Node {
 				PrevoteBase: toBase, PrevoteDelta: toDelta,
 				PrecommitBase: toBase, PrecommitDelta: toDelta,
 			}},
-		node.Deps{Net: &simNet{s: s, self: i}, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
+		node.Deps{Net: net, Timers: &simTimers{s: s, self: i, inst: s.inst[i]}, Clock: s, WAL: s.walOf(i),
 			Store: &recStore{FileBlocks: s.stores[i], s: s, self: i}, App: s.apps[i], Signer: signer{s.keys[i]}, Log: s.logger(i)})
 }
 
 // logger is the log of node i: discarded, or the handler of the test seam.
 func (s *sim) logger(i int) *slog.Logger {
+	var h slog.Handler = slog.DiscardHandler
 	if s.newLog != nil {
-		return slog.New(s.newLog(i))
+		h = s.newLog(i)
 	}
-	return slog.New(slog.DiscardHandler)
+	if s.scn != nil { // the counts read the events, then pass them on
+		h = &scnLog{inner: h, st: s.scn, node: i}
+	}
+	return slog.New(h)
 }
 
 // runSim is run that also gives the sim (tests only).
@@ -428,10 +458,23 @@ func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, 
 // runSimHook is runSim with an optional observer of the persisted intents (tests only).
 func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onIntent func(node int, in wal.Intent)) (*sim, Result) {
 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
+	var plan scenarioPlan
+	named := false
 	if cfg.Scenario != ScenarioHappy {
-		res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
-		return nil, res
+		if plan, named = planOf(cfg.Scenario, cfg.Seed); !named {
+			res.Failure, res.Detail = "usage", "unknown scenario "+cfg.Scenario
+			return nil, res
+		}
+		// A named scenario sets Faults and NonHonest (and the actor) itself: a caller
+		// value that is not zero is refused before the first event.
+		if !cfg.Faults.isZero() || len(cfg.NonHonest) != 0 || cfg.byz != nil {
+			res.Failure, res.Detail = "usage", "scenario "+cfg.Scenario+" sets Faults and NonHonest: the caller value must be zero"
+			return nil, res
+		}
+		cfg.Faults, cfg.NonHonest, cfg.byz = plan.faults, plan.nonHonest, plan.byz
+		cfg.TargetHeight = max(cfg.TargetHeight, plan.target)
 	}
+	res.NonHonest = slices.Clone(cfg.NonHonest)
 	if err := cfg.Faults.validate(nodes); err != nil {
 		res.Failure, res.Detail = "usage", "faults: "+err.Error()
 		return nil, res
@@ -446,7 +489,17 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 	}
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
-		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults}
+		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults, seed: cfg.Seed}
+	if named || cfg.byz != nil {
+		if !named {
+			plan = scenarioPlan{b: -1, c: -1}
+			if cfg.byz != nil {
+				plan.b = cfg.byz.node
+			}
+			plan.faults = cfg.Faults
+		}
+		s.scn = newScenarioState(cfg.Scenario, plan, cfg.byz)
+	}
 	if cfg.onNew != nil {
 		cfg.onNew(s)
 	}
@@ -544,6 +597,9 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 			if s.onDeliver != nil {
 				s.onDeliver(e.node, e.from, from, conn, e.frame)
 			}
+			if s.scn != nil {
+				s.scn.onDeliver(s, e.node, e.from, e.frame)
+			}
 			err = s.nodes[e.node].OnMessage(from, conn, e.frame)
 			s.armed[e.node] = false
 		case evCall:
@@ -575,8 +631,14 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 				s.onRestart(e.node, s.disks[e.node])
 			}
 			s.down[e.node] = false
+			if s.scn != nil {
+				s.scn.onRestart(e.node, s.now)
+			}
 			s.nodes[e.node] = s.build(e.node)
 			err = s.nodes[e.node].Start()
+			if s.scn != nil && err == nil {
+				s.scn.onStarted(s, e.node)
+			}
 		}
 		if err != nil {
 			return fail(InvNodeAlive, fmt.Sprintf("node %d: %v", e.node, err))
@@ -711,6 +773,9 @@ func (s *sim) recordSend(node int, frame []byte) {
 	fh := sum(frame)
 	s.record(kind, node, fh)
 	s.col.frame(node, s.now, true, fh, frame)
+	if s.scn != nil {
+		s.scn.onSend(node, frame)
+	}
 }
 
 func (s *sim) recordTimerFire(node int, ev node.TimerEvent) {
@@ -788,8 +853,14 @@ func (s *sim) deliver(from int, to types.ValidatorIndex, frame []byte) {
 	}
 	// A send before a crash with the delivery in the crash window is lost at the
 	// delivery time, so that the run before the crash is the same (R-04).
-	if s.filter != nil && s.filter(from, int(to), frame, false) {
+	if s.scn != nil {
+		s.scn.onCopy(s, from, int(to), frame)
+	}
+	if s.filter != nil && s.filter(from, int(to), frame, false) || s.scn != nil && s.scn.drop(int(to), frame) {
 		return
+	}
+	if s.mutate != nil {
+		frame = s.mutate(from, int(to), frame)
 	}
 	s.schedule(r.at-s.now, event{kind: evDeliver, node: int(to), from: from, frame: frame, doomed: r.late, sent: s.now, sinst: s.inst[from]})
 }
@@ -857,14 +928,15 @@ type recStore struct {
 // height that the node reported: the sim keeps its hash for the checks of a
 // node that is down.
 func (r *recStore) Append(b types.Block, c types.Commit) error {
-	syncCommit := r.s.armed[r.self]
-	if syncCommit { // the first Append in the delivery of a BlockResponse is its sync commit (R-08)
+	syncCommit, peer := r.s.armed[r.self], -1
+	if syncCommit {
+		peer = r.s.armedPeer[r.self] // the first Append in the delivery of a BlockResponse is its sync commit (R-08)
 		r.s.armed[r.self] = false
 		d := binary.BigEndian.AppendUint64(nil, uint64(b.Header.Height))
 		r.s.record(recSync, r.self, append(d, byte(r.s.armedPeer[r.self])))
 	}
 	r.s.recordDecide(r.self, b, c)
-	r.s.col.commits = append(r.s.col.commits, commitRec{node: r.self, at: r.s.now, sync: syncCommit, b: b, c: c})
+	r.s.col.commits = append(r.s.col.commits, commitRec{node: r.self, at: r.s.now, sync: syncCommit, peer: peer, b: b, c: c})
 	if err := r.FileBlocks.Append(b, c); err != nil {
 		return err
 	}

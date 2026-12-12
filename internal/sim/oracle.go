@@ -80,6 +80,7 @@ type commitRec struct {
 	node int
 	at   time.Duration
 	sync bool
+	peer int // the source peer of a sync commit, -1 otherwise (read by the scenario checks only)
 	b    types.Block
 	c    types.Commit
 }
@@ -656,5 +657,8 @@ func (s *sim) verdict(res Result) Result {
 		v.detail[k] = res.Detail
 	}
 	res.Failure, res.Detail = v.first()
+	if s.scn != nil { // the expected result of a named scenario comes after the F-13 names (A-02)
+		res = s.scenarioVerdict(res)
+	}
 	return res
 }
