@@ -43,7 +43,6 @@ const (
 const (
 	BoundChecked  = "checked"
 	BoundShort    = "short"
-	BoundOff      = "off (test)"
 	BoundNALoss   = "not applicable (loss)"
 	BoundNAFaulty = "not applicable (faulty > f)"
 )
@@ -122,7 +121,6 @@ type oracleInput struct {
 	stored  [nodes]*stored // nil: the node is down at the end, or not honest
 	faults  Faults
 	end     time.Duration // virtual time at the end of the run
-	off     bool          // test option: the time bound is off
 	vcMemo  map[string]bool
 }
 
@@ -475,9 +473,6 @@ func (in *oracleInput) liveness(ck *Checks) string {
 	// A-05 (2): loss after T0 gives no bound.
 	lossless := f.HasGST && f.PostLoss == 0 || !f.HasGST && f.PreLoss == 0 && len(f.Partitions) == 0
 	switch {
-	case in.off:
-		b.Status = BoundOff
-		return ""
 	case !lossless:
 		b.Status = BoundNALoss
 		return ""
@@ -621,7 +616,7 @@ func (c *collector) round(node int, at time.Duration, h types.Height, r types.Ro
 // is up gives its stored blocks (a read error is kept for the check).
 func (s *sim) oracleInput() oracleInput {
 	in := oracleInput{vs: s.vs, chainID: chainID, genesis: s.gen, honest: s.honest, commits: s.col.commits, msgs: s.col.msgs,
-		rounds: s.col.rounds, faults: s.faults, end: s.now, off: s.noTimeBound}
+		rounds: s.col.rounds, faults: s.faults, end: s.now}
 	for i := range s.nodes {
 		if s.down[i] || !s.honest[i] {
 			continue

@@ -251,6 +251,7 @@ func (c *syncCase) wantPass(t *testing.T) {
 // the nodes 0, 1 and 2 reach the target.
 func (c *syncCase) wantSilent(t *testing.T) {
 	t.Helper()
+	logLiveness(t, t.Name(), c.res)
 	if c.res.Failure != InvLiveness {
 		t.Fatalf("result %q (%s), want liveness at the time limit", c.res.Failure, c.res.Detail)
 	}

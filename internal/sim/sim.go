@@ -124,10 +124,6 @@ type Config struct {
 	// all validators honest.
 	NonHonest []int
 
-	// noTimeBound is a test option (C-04): the liveness time bound is off (status
-	// "off (test)"). It is not part of the product.
-	noTimeBound bool
-
 	// onNew is a hook for in-package tests: it gets the sim before the first
 	// event, so an Observer or a record callback can read the applications.
 	onNew func(*sim)
@@ -308,11 +304,10 @@ type sim struct {
 	// The oracles (oracle.go): the honest set, the records that they read, the
 	// fault configuration and the test options. tweak changes the oracle input
 	// before the check (an input seam of the tests; nil by default).
-	honest      [nodes]bool
-	col         collector
-	faults      Faults
-	noTimeBound bool
-	tweak       func(*oracleInput)
+	honest [nodes]bool
+	col    collector
+	faults Faults
+	tweak  func(*oracleInput)
 }
 
 // reported is the last state that a node told the sim: its committed height
@@ -448,7 +443,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 	}
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
-		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults, noTimeBound: cfg.noTimeBound}
+		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults}
 	if cfg.onNew != nil {
 		cfg.onNew(s)
 	}

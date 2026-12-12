@@ -129,6 +129,7 @@ func TestCC_AC07_FaultRunsStoreVerifiableChains(t *testing.T) {
 	var hookedTotal, checkedTotal, laterTotal, liveness int
 	for seed := uint64(1); seed <= seeds; seed++ {
 		s, res, hooked := ccRun(t, seed, 6, lpSimFaults())
+		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
 		if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
 			t.Fatalf("seed %d: %q %s", seed, res.Failure, res.Detail)
 		}

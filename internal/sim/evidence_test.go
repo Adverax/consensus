@@ -46,6 +46,7 @@ func TestEV_AC10_NoFalseDetectionInRuns(t *testing.T) {
 				cfg := Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: c.target, Faults: c.f}
 				o.hook(&cfg)
 				res := Run(cfg)
+				logLiveness(t, fmt.Sprintf("%s %s seed %d", t.Name(), c.name, seed), res)
 				// A lost run (liveness, as in the other fault tests) is not a false detection.
 				if res.Failure != "" && res.Failure != InvLiveness {
 					t.Fatalf("seed %d: run failed: %s %s", seed, res.Failure, res.Detail)
@@ -67,7 +68,9 @@ func TestEV_AC10_ObserverKeepsCrashedInstances(t *testing.T) {
 	o := &evObserver{}
 	cfg := Config{Seed: 1, Scenario: ScenarioHappy, TargetHeight: 10, Faults: allFaults()}
 	o.hook(&cfg)
-	if res := Run(cfg); res.Failure != "" && res.Failure != InvLiveness {
+	res := Run(cfg)
+	logLiveness(t, t.Name(), res)
+	if res.Failure != "" && res.Failure != InvLiveness {
 		t.Fatal(res.Failure, res.Detail)
 	}
 	if len(o.insts) != nodes+2 {

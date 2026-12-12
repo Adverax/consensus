@@ -167,6 +167,7 @@ func TestLP_AC05_SimPartitionsKeepAgreement(t *testing.T) {
 	for _, seed := range seeds {
 		t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
 			s, res, r := lpSimOne(seed)
+			logLiveness(t, t.Name(), res)
 			if s == nil || (res.Failure != "" && res.Failure != InvLiveness) {
 				t.Fatalf("seed %d: result %q (%s); repeat: %s", seed, res.Failure, res.Detail, lpSimRepeat(seed))
 			}

@@ -4,6 +4,7 @@ package sim
 // GST and after a partition heal, with the non-vacuity runs (retransmission off).
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -49,6 +50,7 @@ func checkRetransmit(t *testing.T, target types.Height, f Faults, notBefore time
 			t.Errorf("seed %d: two runs differ (events %d and %d)", seed, res.Events, again.Events)
 		}
 		s, off, _ := retransmitRun(seed, target, f, true)
+		logLiveness(t, fmt.Sprintf("%s seed %d retransmission off", t.Name(), seed), off)
 		if off.Failure != InvLiveness {
 			t.Errorf("seed %d: with retransmission off: result %q, want liveness (non-vacuity)", seed, off.Failure)
 		}

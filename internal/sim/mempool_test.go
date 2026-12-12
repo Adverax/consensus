@@ -89,6 +89,7 @@ func mpRun(t *testing.T, seed uint64) (sign string, digest [32]byte) {
 				before[[2]int{node, h - 1}] = sm.apps[node].StateHash()
 			}
 		})
+	logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
 	if res.Failure != "" {
 		if res.Failure == InvLiveness && s != nil {
 			for i, n := range s.nodes {

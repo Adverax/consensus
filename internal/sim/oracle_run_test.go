@@ -6,6 +6,7 @@ package sim
 
 import (
 	"crypto/ed25519"
+	"flag"
 	"fmt"
 	"slices"
 	"strings"
@@ -299,13 +300,50 @@ func boundRun(t *testing.T, seed uint64, window time.Duration, extra func(*sim))
 	return s, res
 }
 
+var fullRatio = flag.Bool("inv.fullratio", false, "run TestINV_FullModeRatio (1000 seeds of full mode)")
+
+// TestINV_FullModeRatio measures the largest gap / bound ratio of the 1000 `happy`
+// seeds of full mode (base 1, target 10, no faults; RISK-37). It runs only with
+// `go test -run TestINV_FullModeRatio ./internal/sim/ -args -inv.fullratio -test.v`.
+func TestINV_FullModeRatio(t *testing.T) {
+	if !*fullRatio {
+		t.Skip("measurement: set -inv.fullratio")
+	}
+	status, worst, at := map[string]int{}, 0.0, uint64(0)
+	for seed := uint64(1); seed <= 1000; seed++ {
+		res := Run(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10})
+		wantRun(t, res, "")
+		status[res.Checks.Bound.Status]++
+		if r := res.Checks.Bound.Ratio; r > worst {
+			worst, at = r, seed
+		}
+	}
+	t.Logf("FULLRATIO seeds=1000 largest gap/bound=%.5f (seed %d) status counts=%v", worst, at, status)
+}
+
+// logLiveness records, for a run that ends with liveness, which part of R-06 failed:
+// (a) the target is not reached (the detail of the run stop: "heights ... after N
+// events"), or (b) the time bound (the detail of the oracle: "... exceeds the
+// bound"). It is a log line, not an assertion (task invariants, RISK-37).
+func logLiveness(t *testing.T, label string, res Result) {
+	t.Helper()
+	if res.Failure != InvLiveness {
+		return
+	}
+	part := "(b) time bound"
+	if strings.HasPrefix(res.Detail, "heights ") {
+		part = "(a) target not reached"
+	}
+	t.Logf("LIVENESS %s: part %s: %s", label, part, res.Detail)
+}
+
 // AC-06 (c) and (d): the time bound. A drop window of 2 B1 fails the run with node
 // 3, the gap and B1 in the detail, though node 3 catches up and the run reaches
 // the target; a window of 0.25 B1 passes.
 func TestINV_AC06_TimeBound(t *testing.T) {
 	t.Parallel()
 	_, b1 := bounds(defaultDelay.Max, 1, 0)
-	for _, seed := range fixedSeeds[:1] { // 1 seed in place of 3 (A-07: the time limit of the package)
+	for _, seed := range fixedSeeds[:3] {
 		_, res := boundRun(t, seed, 2*b1, nil)
 		wantRun(t, res, InvLiveness, "node 3", "gap", b1.String())
 		reachedTarget(t, res, 10, 0, 1, 2, 3)
@@ -344,7 +382,7 @@ func TestINV_AC06e_RoundsAboveZeroAtT0(t *testing.T) {
 	const target = 20
 	high := 0
 	var rows []string
-	for _, seed := range fixedSeeds[:5] { // 5 seeds in place of 10 (A-07)
+	for _, seed := range fixedSeeds {
 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: target, Faults: f}, nil)
 		wantRun(t, res, "")
 		b := res.Checks.Bound
@@ -370,7 +408,7 @@ func TestINV_AC06e_RoundsAboveZeroAtT0(t *testing.T) {
 	if high == 0 {
 		t.Error("R0 is 0 for each seed: the faults do not give a round above 0 at T0")
 	}
-	t.Logf("%d of 5 seeds with R0 >= 1\n%s", high, strings.Join(rows, "\n"))
+	t.Logf("%d of 10 seeds with R0 >= 1\n%s", high, strings.Join(rows, "\n"))
 }
 
 // AC-06 (f): a crash at 9 s and a restart at 10 s of node 1 move T0 to 10 s, though
@@ -451,7 +489,7 @@ func TestINV_AC07_HonestSet(t *testing.T) {
 			t.Errorf("%v: failure %q, %d events, %d observations, %d records", bad, res.Failure, res.Events, calls, records)
 		}
 	}
-	for _, seed := range fixedSeeds[:5] { // 5 seeds in place of 10 (A-07)
+	for _, seed := range fixedSeeds {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			_, res := requireTwice(t, Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 10, NonHonest: []int{3}})

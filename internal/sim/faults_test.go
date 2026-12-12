@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"reflect"
@@ -200,6 +201,7 @@ func TestAC04b_PartitionBlocksCommit(t *testing.T) {
 				firstCommit = clock.at
 			}
 		})
+		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
 		if res.Failure != "" && res.Failure != InvLiveness {
 			t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
 		}
@@ -274,6 +276,7 @@ func TestAC05_TimeLimit(t *testing.T) {
 		s, res := runSim(Config{Seed: seed, Scenario: ScenarioHappy, TargetHeight: 3,
 			Faults:   Faults{PreLoss: 1, TimeLimit: 500 * ms},
 			Observer: func(o Observation) { latest = max(latest, o.At) }}, nil)
+		logLiveness(t, fmt.Sprintf("%s seed %d", t.Name(), seed), res)
 		if res.Failure != InvLiveness {
 			t.Errorf("seed %d: result %q, want liveness", seed, res.Failure)
 		}
@@ -572,6 +575,7 @@ func TestAC07_CrashRestart(t *testing.T) {
 					t.Errorf("seed %d: %v for node 2 at %v after the crash", seed, o.Kind, o.At)
 				}
 			}}, nil)
+		logLiveness(t, fmt.Sprintf("%s seed %d no restart", t.Name(), seed), res2)
 		if res2.Failure != "" && res2.Failure != InvLiveness {
 			t.Errorf("seed %d: no restart: %s: %s", seed, res2.Failure, res2.Detail)
 		}
@@ -600,6 +604,7 @@ func TestAC08_CrashDigest(t *testing.T) {
 				crashes += b2i(kind == recCrash)
 				restarts += b2i(kind == recRestart)
 			})
+			logLiveness(t, fmt.Sprintf("%s seed %d %s", t.Name(), seed, name), res)
 			if res.Failure != "" && res.Failure != InvLiveness {
 				t.Fatalf("seed %d %s: %s: %s", seed, name, res.Failure, res.Detail)
 			}
