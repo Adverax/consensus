@@ -24,12 +24,12 @@ Exclusion from the candidate identity: only `proven/`.
 | `git diff --stat 8621673 9983be4 -- . ':!proven'` | empty (0 bytes of output): base commit and baseline code are identical outside `proven/` |
 | `git diff f28541a 2e9d0e9 -- . ':!proven'` | empty |
 | `git diff f28541a e4ae8a4 -- . ':!proven'` | empty |
-| `git diff f28541a 6ef2295 -- . ':!proven'` | empty |
+| `git diff f28541a 6ef2295 -- . ':!proven'` | NOT empty (coordinator correction after review round 2, TT-R2-01): `transport.go` 32 lines, `tt_test.go` 323 lines; 6ef2295 is the round 1 candidate, before the round 1 and round 2 repairs |
 | `git diff --stat 9983be4 f28541a -- . ':!proven'` | 4 files changed, 1270 insertions(+), 44 deletions(-) (see `changed-paths.txt`) |
 | `git status --short --untracked-files=all` (before this package was written) | empty (clean) |
 | `git ls-files --others --exclude-standard` (before this package was written) | empty: no untracked files in scope |
 
-Commits that `evidence.json` names for the runs (`2e9d0e9`, `e4ae8a4`) and the commit of the earlier review verdict (`6ef2295`) have the same code as `f28541a` outside `proven/` (the diff commands above).
+Commits that `evidence.json` names for the runs (`2e9d0e9`, `e4ae8a4`) have the same code as `f28541a` outside `proven/` (the diff commands above). The commit of the earlier review verdict (`6ef2295`) has different code (correction, TT-R2-01). Coordinator check after the review, at HEAD fb219bb plus records: `git diff --stat f28541a 2e9d0e9|e4ae8a4|HEAD -- . ':!proven'` empty for each; `git status --short` clean.
 
 ## Worktrees (`git worktree list`)
 
