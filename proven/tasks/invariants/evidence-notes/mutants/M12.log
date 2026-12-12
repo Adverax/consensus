@@ -1,0 +1,9 @@
+--- FAIL: TestINV_AC06_OpenGap (0.00s)
+    oracle_test.go:441: failure "" (), want "liveness"
+    oracle_test.go:441: detail "" does not name "node 3"
+    oracle_test.go:441: detail "" does not name "open gap"
+--- FAIL: TestINV_AC06_TimeBound (0.20s)
+    oracle_run_test.go:348: failure "" (), want "liveness"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.505s
+FAIL

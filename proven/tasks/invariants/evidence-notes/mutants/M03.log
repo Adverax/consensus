@@ -1,0 +1,7 @@
+--- FAIL: TestINV_AC02_Agreement (0.00s)
+    --- FAIL: TestINV_AC02_Agreement/d:_a_node_that_is_down_at_the_end (0.00s)
+        oracle_test.go:214: failure "" (), want "agreement"
+        oracle_test.go:214: detail "" does not name "height 2"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.207s
+FAIL

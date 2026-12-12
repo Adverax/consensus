@@ -1,0 +1,15 @@
+=== RUN   TestBaseAC06bThird
+    base_ac06b_third_test.go:16: seed 1: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 2: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 3: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 4: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 5: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 6: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 7: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 42: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 1000: off "liveness" on ""
+    base_ac06b_third_test.go:16: seed 1099511627776: off "liveness" on ""
+    base_ac06b_third_test.go:24: retransmission off: liveness for 10 of 10 seeds; on: pass for 10 of 10
+--- PASS: TestBaseAC06bThird (0.18s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	0.408s

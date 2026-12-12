@@ -1,0 +1,5 @@
+--- FAIL: TestINV_AC05_ConflictAcrossARestart (0.03s)
+    oracle_run_test.go:227: failure "" (), want "equivocation"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.241s
+FAIL

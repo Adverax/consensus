@@ -1,0 +1,45 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..bcb8b5b 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -92,6 +92,7 @@ type signedMsg struct {
+ 	val       types.Value
+ 	validator types.ValidatorIndex
+ 	sig       types.Signature
++	at        time.Duration
+ }
+ 
+ // roundRec tells that node was in round r of height h at time at (a timeout
+@@ -374,6 +375,15 @@ func (in *oracleInput) equivocation(ck *Checks) (detail string) {
+ 		h    types.Height
+ 		r    types.Round
+ 		v    types.ValidatorIndex
++		inst int
++	}
++	instOf := func(m signedMsg) (n int) {
++		for _, c := range in.faults.Crashes {
++			if types.ValidatorIndex(c.Node) == m.validator && c.RestartAt != 0 && c.RestartAt <= m.at {
++				n++
++			}
++		}
++		return n
+ 	}
+ 	type cand struct {
+ 		sb  []byte
+@@ -405,7 +415,7 @@ func (in *oracleInput) equivocation(ck *Checks) (detail string) {
+ 		if id := string(sb) + string(m.sig[:]); !have[id] { // a retransmission has the same bytes
+ 			have[id] = true
+ 			ck.Messages++
+-			k := key{m.kind, m.h, m.r, m.validator}
++			k := key{m.kind, m.h, m.r, m.validator, instOf(m)}
+ 			if cands[k] == nil {
+ 				order = append(order, k)
+ 			}
+@@ -598,6 +608,7 @@ func (c *collector) frame(node int, at time.Duration, sent bool, fh []byte, fram
+ 	if !ok {
+ 		return
+ 	}
++	m.at = at
+ 	if !c.seenMsg[m] {
+ 		c.seenMsg[m] = true
+ 		c.msgs = append(c.msgs, m)

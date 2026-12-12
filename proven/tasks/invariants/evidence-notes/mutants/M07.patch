@@ -1,0 +1,13 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..0ae7eb9 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -329,7 +329,7 @@ func (in *oracleInput) validity(ck *Checks) (detail string) {
+ 				bad("TxsHash is not the hash of the transactions")
+ 			case err != nil:
+ 				bad("the application refuses the block: %v", err)
+-			case sh != b.Header.StateHash:
++			case false && sh != b.Header.StateHash:
+ 				bad("StateHash is not the state hash after the transactions")
+ 			default:
+ 				if err := kv.Apply(b); err != nil {

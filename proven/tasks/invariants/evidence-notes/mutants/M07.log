@@ -1,0 +1,8 @@
+--- FAIL: TestINV_AC04_Validity (0.00s)
+    --- FAIL: TestINV_AC04_Validity/b:_StateHash_is_not_the_state_after_the_execution (0.00s)
+        oracle_test.go:372: failure "" (), want "validity"
+        oracle_test.go:372: detail "" does not name "node 0"
+        oracle_test.go:372: detail "" does not name "height 3"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.209s
+FAIL

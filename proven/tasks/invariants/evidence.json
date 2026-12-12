@@ -15,18 +15,6 @@
       "log_sha256": "688ef9bc2543babb7b17bd84be760b73996cc422840cc943b5b71532f903796a"
     },
     {
-      "id": "BASE-sim-test-race",
-      "kind": "baseline",
-      "command": "go test -race -count=1 ./internal/sim/...",
-      "commit": "c0619527b66c804751e9d1c0407e8a05fdbf8dd1",
-      "exit": 0,
-      "log": "proven/tasks/invariants/evidence/BASE-sim-test-race.log",
-      "at": "2026-12-12T18:30:46.120Z",
-      "duration_ms": 164421,
-      "recorder": "proven-check",
-      "log_sha256": "4d8ac06db9935a28677aaa5e3054955ba7f3819d13852a5597e6ffe9711a95ec"
-    },
-    {
       "id": "BASE-quick",
       "kind": "baseline",
       "command": "go test -race -count=1 -run TestQuickMode ./internal/sim/runner/",
@@ -286,6 +274,54 @@
       "duration_ms": 7278,
       "recorder": "proven-check",
       "log_sha256": "c564694e27d25932d192f426e62665d64c2bbdf364f7c37b7e0f51dca2e48045"
+    },
+    {
+      "id": "CAND-ac06e",
+      "kind": "check",
+      "command": "go test -count=1 -v -run TestINV_AC06e_RoundsAboveZeroAtT0 ./internal/sim/",
+      "commit": "a848662b82a5d49f1750bc7e4dfd87b52ee5c543",
+      "exit": 0,
+      "log": "proven/tasks/invariants/evidence/CAND-ac06e.log",
+      "at": "2026-12-12T20:11:41.646Z",
+      "duration_ms": 938,
+      "recorder": "proven-check",
+      "log_sha256": "d1d4fc72065edf4662856b37a7773e5a8fe3777a46ed0235aacd7e26083fa1bc"
+    },
+    {
+      "id": "CAND-ac06i",
+      "kind": "check",
+      "command": "go test -count=1 -v -run TestINV_AC06i_R203StallWithNode3NotHonest ./internal/sim/",
+      "commit": "a848662b82a5d49f1750bc7e4dfd87b52ee5c543",
+      "exit": 0,
+      "log": "proven/tasks/invariants/evidence/CAND-ac06i.log",
+      "at": "2026-12-12T20:11:45.164Z",
+      "duration_ms": 317,
+      "recorder": "proven-check",
+      "log_sha256": "ac14790ece19cabcd4ad543253c85b97cf93c19ebd2d0a27139305d5b81c5578"
+    },
+    {
+      "id": "BASE-ac06b-third",
+      "kind": "baseline",
+      "command": "go test -count=1 -v -run TestBaseAC06bThird ./internal/sim/",
+      "manifest": "sha256:df5b50aca2be112bda64d93a742872ac21c87308de0e8e8d7ef79cef9da4b3c9",
+      "exit": 0,
+      "log": "proven/tasks/invariants/evidence/BASE-ac06b-third.log",
+      "at": "2026-12-12T20:11:59.560Z",
+      "duration_ms": 946,
+      "recorder": "proven-check",
+      "log_sha256": "c5b0a4c9e322e28d57d61a282dbc3125ac44a539980b29984d6f8621219bb86a"
+    },
+    {
+      "id": "BASE-sim-test-race",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./internal/sim/...",
+      "commit": "970c7b093b801a8048463212e7ea861769e263e3",
+      "exit": 0,
+      "log": "proven/tasks/invariants/evidence/BASE-sim-test-race.log",
+      "at": "2026-12-12T20:12:04.224Z",
+      "duration_ms": 177541,
+      "recorder": "proven-check",
+      "log_sha256": "26360bb9a02c262d848d73e185621f8c3415c4a7604b1b66c536c89b216a4715"
     }
   ],
   "base": {

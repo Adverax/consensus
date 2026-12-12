@@ -1,0 +1,5 @@
+--- FAIL: TestINV_AC05_InvalidFramesGiveNoViolation (0.02s)
+    oracle_run_test.go:248: failure "equivocation" (validator 2 signs two prevotes of height 2 round 0: value 46e505ac905b and value nil), want ""
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.340s
+FAIL

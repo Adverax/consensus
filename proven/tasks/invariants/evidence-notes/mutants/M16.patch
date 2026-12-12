@@ -1,0 +1,14 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..7ca7e9f 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -171,9 +171,6 @@ func (in *oracleInput) agreement(ck *Checks) (detail string) {
+ 	}
+ 	seen := map[types.Height]first{}
+ 	for _, r := range in.commits {
+-		if !in.honest[r.node] {
+-			continue
+-		}
+ 		ck.Nodes[r.node].Commits++
+ 		if r.sync {
+ 			ck.Nodes[r.node].SyncCommits++

@@ -1,0 +1,6 @@
+--- FAIL: TestINV_AC02_Agreement (0.01s)
+    --- FAIL: TestINV_AC02_Agreement/e:_the_changed_node_is_not_honest (0.00s)
+        oracle_test.go:221: a non-honest node fails the oracles: [height 2: node 0 commits block d1bf3e7f5bc8 and node 1 commits block e775703cb7ae     ]
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.328s
+FAIL

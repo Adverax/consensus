@@ -1,0 +1,13 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..9841bfb 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -259,7 +259,7 @@ func (in *oracleInput) integrity(ck *Checks) (detail string) {
+ 		}
+ 	}
+ 	for _, r := range in.commits {
+-		if !in.honest[r.node] {
++		if !in.honest[r.node] || r.sync {
+ 			continue
+ 		}
+ 		ck.Nodes[r.node].Integrity++

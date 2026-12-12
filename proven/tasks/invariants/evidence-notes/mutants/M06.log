@@ -1,0 +1,11 @@
+--- FAIL: TestINV_AC03_CertificateFaults (0.00s)
+    --- FAIL: TestINV_AC03_CertificateFaults/xiii:_a_stored_commit,_the_commit_record_is_correct (0.00s)
+        oracle_test.go:266: failure "" (), want "integrity"
+        oracle_test.go:266: detail "" does not name "node 2"
+        oracle_test.go:266: detail "" does not name "height 2"
+        oracle_test.go:266: detail "" does not name "stored block"
+--- FAIL: TestINV_AC03_StoredCommitOfARun (0.00s)
+    oracle_run_test.go:547: failure "" (), want "integrity"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.204s
+FAIL

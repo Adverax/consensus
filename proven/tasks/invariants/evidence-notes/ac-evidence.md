@@ -42,7 +42,7 @@ Code commits: 9aa63af (oracles, `internal/sim/oracle.go`, `internal/sim/sim.go`)
 | AC-09 (c) | AC-03 (xi) |
 | AC-10 | `TestWS_AC10_CrashFreeDigestsEqualBase` (passes in `CAND-test-race`); `CAND-golden-diff` exit 0; sim-full: 267317 events at base and at candidate |
 | AC-11 | durations below |
-| AC-12 | `mutants.md` (19 of 19 killed) |
+| AC-12 | `mutants.md` (19 of 19 killed on K = a848662, patch and log for each mutant) |
 
 ## AC-06 (a) table
 The 50 rows (status and reason, T0, R0, B0, B1, end - T0, largest gap / bound, checked set) are in `proven/tasks/invariants/evidence/CAND-ac06a-table.log` (lines starting with `ROW`). All 50 rows pass. Summary of the statuses: `happy` (T0 0), `partition`, `lockprops`: `short` (runs of less than 1.5 s after T0, B0 = B1 = 33.32 s, R0 = 0 in the golden rows); `loss` and `allfaults-nocrash`: `not applicable (loss)`.
@@ -78,10 +78,25 @@ None. The unused test option `noTimeBound` (status `off (test)`) was removed in 
 | Check | Base | Candidate |
 |---|---|---|
 | `go test -race -count=1 ./internal/sim/...` | 164.4 s | 188.7 s (+24.3 s; limit +90 s) at ca7ea65 with the A-07 reduced counts (not permitted: the addition is below 90 s) |
-| same, at the repair commit 2687226 with the contract counts (AC-02 (f), AC-05 (g) 10 seeds; AC-06 (c)-(d) 3; AC-06 (e) 10; AC-07 (b) 10) | 164.4 s | 188.1 s (+23.7 s; limit +90 s), working run during the repair; the recorded run is `CAND-sim-test-race` on the next candidate. No A-07 reduction is used. |
+| same, at the repair commit 2687226 with the contract counts (AC-02 (f), AC-05 (g) 10 seeds; AC-06 (c)-(d) 3; AC-06 (e) 10; AC-07 (b) 10) | 164.4 s | working run during the repair: 188.1 s (+23.7 s). This working figure was not the recorded one: the recorded run `CAND-test-race` on that code gave +74.1 s (limit +90 s). No A-07 reduction is used. |
+| same, base 970c7b0 in a clean worktree `bin/inv-base3`, recorded `BASE-sim-test-race` (INV-R1-04) | 177.5 s (`sim` package 176.3 s, `runner` 8.0 s) | measured at K, no recorded ID (the coordinator records the candidate): 324.7 s (`sim` 324.7 s, `runner` 7.8 s) in the run that followed the base run at once, then 217.7 s (`sim` 217.7 s, `runner` 15.2 s) in a repeat; one run at K during the repair (same command with `cmd/sim`) gave `sim` 181.7 s. The three values differ by a factor of 1.8 on the same code (the `runner` package also changed from 7.8 s to 15.2 s), so the host load changes the times. Against the recorded base 177.5 s: +147 s, +40 s and +4 s. Only the first exceeds the limit of +90 s; the coordinator must record the candidate on a quiet host before the AC-11 verdict. |
 | `go test -race ./...` | 162.9 s | 196.2 s |
 | quick mode (`TestQuickMode`, race) | 2.9 s | 3.1 s |
 | `make sim-full` (1000 seeds) | 1.96 s | 2.18 s |
+
+## Repair of review round 1 (commit K = a848662)
+- INV-R1-06: `oracle_test.go` signs the changed certificates (AC-02 alternative chains from height `at` on, AC-03 (v), (viii)) in round 1; the honest chain uses round 0. `wantOnly` asserts that all other verdict slots are empty; it is used for AC-02 (a)-(d), AC-03 (i)-(x), (xi), (xiii) and AC-04 (b)-(f).
+- INV-R1-10: `liveness` ignores a crash with `At` after the end of the run, and a restart after the end (the node is then down at the end). `TestINV_AC06f_RestartMovesT0` has a second crash of node 2 at 50 s (the run ends before it) and asserts T0 = 10 s and the checked set [0 1 2 3].
+- INV-R1-11: `NodeChecks.SyncIntegr` counts the sync commits that Integrity checks; AC-09 (b) asserts `SyncIntegr == SyncCommits >= 1`.
+- INV-R1-08: `newNode` (sim.go) sets `RetransmitPeriod`, `SyncDelay` and `SyncRequestTimeout` from the sim constants P, S, Q of the bound (the values equal the node defaults, so no run changes; `internal/node` unchanged).
+- INV-R1-05: the restart run of `TestAC07_CrashRestart` calls `logLiveness`.
+
+## AC-06 (e) and (i), recorded runs (INV-R1-02, INV-R1-03)
+- AC-06 (e): `CAND-ac06e` (`go test -count=1 -v -run TestINV_AC06e_RoundsAboveZeroAtT0 ./internal/sim/`, exit 0, log `evidence/CAND-ac06e.log`, on K). R0 >= 1 for 9 of 10 seeds: seeds 1, 2, 3, 4, 5, 6, 7, 42 and 1099511627776 give R0 = 1 and B0 = 39.32 s; seed 1000 gives R0 = 0 and B0 = 33.32 s. All ten runs have status `short`.
+- AC-06 (i): `CAND-ac06i` (`go test -count=1 -v -run TestINV_AC06i_R203StallWithNode3NotHonest ./internal/sim/`, exit 0, log `evidence/CAND-ac06i.log`, on K). Status `short`, largest gap / bound 0.2705. The setup has a time limit of 30 s, below B0, so the run is `short`: the check covers only R-06 (a) (nodes 0, 1 and 2 reach the target after the stall), and does not cover the time bound (b) of this scenario.
+
+## Base calibration of AC-06 (b), third configuration (INV-R1-07)
+`BASE-ac06b-third` (baseline, `proven-check` accepted the worktree `bin/inv-base2` at 970c7b0 with one extra temporary test file; the file is not committed, a copy is `evidence-notes/base-ac06b-third_test.go.txt`; log `evidence/BASE-ac06b-third.log`): configuration `Faults{HasGST, GST 3 s, Delta 20 ms, PreLoss 1, PostLoss 0.1, TimeLimit 30 s}`, target 5, 10 `fixedSeeds`: retransmission off gives `liveness` for 10 of 10 seeds; retransmission on gives pass for 10 of 10 seeds.
 
 ## Calibrated values
 - AC-06 (b) third configuration: `Faults{HasGST, GST 3 s, Delta 20 ms, PreLoss 1, PostLoss 0.1, TimeLimit 30 s}`, target 5. With retransmission off: `liveness` for each of the 10 `fixedSeeds`; with it on: pass for each; both at the candidate (test) and at the base c061952 (temporary test in a detached worktree, 10 of 10 each). Other probes (candidate): PreLoss 1/0.5 with target 10 also 10 of 10; PreLoss 0.3, GST 2 s, target 20 gave 9 of 10 (not used).

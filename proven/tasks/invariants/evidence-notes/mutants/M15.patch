@@ -1,0 +1,12 @@
+diff --git a/internal/sim/oracle.go b/internal/sim/oracle.go
+index d488849..a08041e 100644
+--- a/internal/sim/oracle.go
++++ b/internal/sim/oracle.go
+@@ -533,7 +533,6 @@ func (in *oracleInput) liveness(ck *Checks) string {
+ 				prev, bound, news = r.at, b.B1, news+1
+ 			}
+ 		}
+-		gap(in.end, "open gap")
+ 		enough = enough && news >= minNewHeights
+ 	}
+ 	b.Status = BoundShort
