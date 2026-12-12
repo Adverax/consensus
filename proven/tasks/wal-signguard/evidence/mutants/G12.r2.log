@@ -1,0 +1,13 @@
+--- FAIL: TestWS_AC11_Constructor (0.01s)
+    --- FAIL: TestWS_AC11_Constructor/absent_dir (0.00s)
+        disk_test.go:273: syncs [], want the parent of dir and dir: ["/var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestWS_AC11_Constructorabsent_dir2140315645/001" "/var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestWS_AC11_Constructorabsent_dir2140315645/001/data"]
+    --- FAIL: TestWS_AC11_Constructor/present_dir (0.00s)
+        disk_test.go:287: syncs [], want ["/var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestWS_AC11_Constructorpresent_dir3433100267/001" "/var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestWS_AC11_Constructorpresent_dir3433100267/001/data"] (also when nothing was created)
+    --- FAIL: TestWS_AC11_Constructor/a_missing_subdirectory_is_created (0.00s)
+        disk_test.go:306: syncs [], want ["/var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestWS_AC11_Constructora_missing_subdirectory_is_created4119145212/001" "/var/folders/s3/nk_klx2j1dx54nc2zq_g16nw0000gn/T/TestWS_AC11_Constructora_missing_subdirectory_is_created4119145212/001/data"]
+    --- FAIL: TestWS_AC11_Constructor/sync_fault (0.00s)
+        disk_test.go:323: no error for a fault at sync 1
+        disk_test.go:323: no error for a fault at sync 2
+FAIL
+FAIL	github.com/adverax/consensus/internal/wal	0.244s
+FAIL

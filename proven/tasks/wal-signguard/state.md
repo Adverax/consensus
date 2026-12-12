@@ -12,7 +12,7 @@ Contract: `goal.md` revision 5; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r18 (written this session: r17 plus "C5 record layouts (revision 18)" and one C6 line, A-01, A-09, C-01); ADR-0005 r10; ADR-0006 r6; ADR-0008 r2; threat model T-08, T-14..T-17; skeleton.md §Test strategy
 Base commit for delivery: e9faf55 (`evidence.json` base)
-Candidate: 193ff0579b (merge of `ws-fix` 4f4a7b5 into a090e24; code paths only C-02)
+Candidate: f97599a2f9 (merge of `ws-fix2` 1932023 into the branch; code paths only C-02)
 
 ## Design and contracts
 - Interface contracts: contracts.md r18 "C5 record layouts" (A-01; minimum intent record length 40 = 4 + 35 + 1, from C3: a vote with a 1-byte chain ID and a nil Value) and the C6 line for a node that has not started (A-09). Accepted (mandate) under RAT-89 and RAT-97 (the issue session recorded them); the text adds no decision beyond A-01 and A-09. CLI `-data` flag: A-02 (RAT-90). Internal Go interfaces: delegated to the implementer (goal §Interface contracts).
@@ -44,7 +44,7 @@ Candidate: 193ff0579b (merge of `ws-fix` 4f4a7b5 into a090e24; code paths only C
 - Candidate 193ff0579b: regression steps all exit 0 (run identity cfdfd35, `proven/` only after the candidate); `test-linux` run 1 exit 2 (`runs.jsonl` line 19): `internal/runtime` `TestWS_AC12_RestartResignsLoadedIntents` timeout 30 s, "B = 2, 1 intents in segment 3", "timeout (30s) waiting for node 3 sends each loaded intent again", all nodes Height 130; the log was overwritten by run 2 (exit 0). AC18-fscheck 0, AC16-sim-quick 0, AC18-diffstat 0 (49 files, +7246 −160). `--gate review` PASS.
 - Code review round 1 (two `proven:reviewer`, parts A and B): CHANGES_REQUIRED, blocker 0, major 2 (WS-R1B-01 flaky AC-12 test; WS-R1B-02 no evidence of the AC-10 (b) base digest origin); `review.md`.
 - AC-12 flake analysis (`proven:integrator`, branch `ws-fix2` 752cd8f in `bin/ws-mut`): test at fault. Restart step 6 sends nothing; the first retransmission tick (500 ms) sends the re-signed messages; if node 3 decides B+1 from the queued peer votes before that tick, the frames have no reason to exist. Repair: the peers' outbound network is muted from the stop of node 3 until its first tick; assertions unchanged. Not reproduced (macOS 20 of 20 before and after); Linux not run by the worker (driver denied a narrow `docker run`); the regression `test-linux` step is the Linux check.
-- Review round 1 repairs (`proven:integrator`, `ws-fix2`): WS-R1A-01, 02, WS-R1B-02..07, mutant run round 2 on the final code, AC10b base digest records — started.
+- Review round 1 repairs (`proven:integrator`, `ws-fix2` 1932023, merged as f97599a2f9): WS-R1A-01 (constructor sync through the hook), WS-R1A-02 (`syncDir` closes the handle after a `Sync` error; `TestWS_C5_DirSyncFaultClosesTheHandle`), WS-R1B-03 (`Node.Height()` makes no store call after a stop; `Run` does not publish after a refused start; `TestWS_AC23_RefusedStartReadsNoStoreEntry`), WS-R1B-04 (AC-12 compares block file B after the final stop), WS-R1B-05 (`publish` returns the `LastHash` error), WS-R1B-06 (commit returns after a `Height()` error), WS-R1B-07 (package comment). Mutant round 2 on 1932023: 29 of 29 killed (27 earlier + G12b + G18; `evidence/mutants/mutants.md`, `*.r2.log`). AC10b-base-digests (baseline, worktree e9faf55, temporary test file deleted) exit 0; AC10b-base-diff (check, on f97599a2f9) exit 0: base digests equal `internal/sim/testdata/ws_base_digests.txt` (WS-R1B-02).
 - Not applicable for this task (explanation note): C2 commit path step 3 `App.Apply` failure (no change in this task; kv-app) and step 5 `SyncDelay` (block-sync).
 
 ## Registers
@@ -52,7 +52,7 @@ Candidate: 193ff0579b (merge of `ws-fix` 4f4a7b5 into a090e24; code paths only C
 - Mandate decisions: RAT-89..RAT-98 pending.
 - Risks: RISK-10, RISK-14, RISK-20, RISK-23, RISK-29, RISK-30, RISK-31 connected; no blocking risk.
 
-Next: merge of the round 1 repairs, regression run on the new candidate, review round 2.
+Next: regression run on f97599a2f9, review round 2 (delta), done gate, merge into `main`.
 
 ## Change history
 - 2026-12-12 — delivery session 1 start: branch fast-forwarded to 2dbfbfc; `proven-check project` PASS (0 fail); `evidence.json` base e9faf55, contract 5; contracts.md r18 written.

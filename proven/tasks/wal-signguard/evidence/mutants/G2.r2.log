@@ -1,0 +1,5 @@
+--- FAIL: TestWS_AC05_c_ConflictAfterRestartIsRefused (0.01s)
+    ws_guard_test.go:381: Start: node: stopped: restart step 6: a loaded intent is not in the guard
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.261s
+FAIL

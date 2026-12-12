@@ -1,0 +1,14 @@
+--- FAIL: TestWS_AC23_RefusedStartReadsNoStoreEntry (0.05s)
+    --- FAIL: TestWS_AC23_RefusedStartReadsNoStoreEntry/blocks (0.03s)
+        ws_test.go:619: a store entry is read after a refused start: ReadDir blocks
+        ws_test.go:619: a store entry is read after a refused start: ReadFile blocks/1.blk
+        ws_test.go:619: a store entry is read after a refused start: ReadFile blocks/2.blk
+        ws_test.go:624: status after the refused start: height 0, hash 412ff07d48fe379f7839b234b2eacd393f34569ff3420a40345592a3031dbb5d; want 0 and d15b13d9f2c74a979c2c23635a1fd113c95d82ef084eb182fddfca3cd3609f6d
+    --- FAIL: TestWS_AC23_RefusedStartReadsNoStoreEntry/wal (0.03s)
+        ws_test.go:619: a store entry is read after a refused start: ReadDir blocks
+        ws_test.go:619: a store entry is read after a refused start: ReadFile blocks/1.blk
+        ws_test.go:619: a store entry is read after a refused start: ReadFile blocks/2.blk
+        ws_test.go:624: status after the refused start: height 0, hash 4552a29e12491781bef83cfc2e46b45899b649ec4dee801b94c96c73118a179b; want 0 and e30bafe5d813e81b887e2a8efc8f1a0163176deb7711c1be70b72fd474efc6f4
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	0.383s
+FAIL

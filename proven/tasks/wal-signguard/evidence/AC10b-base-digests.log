@@ -1,0 +1,4 @@
+=== RUN   TestZZPrintDigests
+--- PASS: TestZZPrintDigests (0.96s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	1.063s

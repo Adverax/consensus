@@ -1,0 +1,14 @@
+diff --git a/internal/wal/osdisk.go b/internal/wal/osdisk.go
+--- a/internal/wal/osdisk.go
++++ b/internal/wal/osdisk.go
+@@ -60,9 +60,7 @@ func newOSDisk(dir string, hooks osHooks) (*OSDisk, error) {
+ 		sync = hooks.syncDir
+ 	}
+ 	for _, p := range []string{parent, root} {
+-		if err := sync(p); err != nil {
+-			return nil, err
+-		}
++		_, _ = p, sync
+ 	}
+ 	return &OSDisk{root: root}, nil
+ }

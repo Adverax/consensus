@@ -190,6 +190,30 @@
       "duration_ms": 31,
       "recorder": "proven-check",
       "log_sha256": "456b5adcd6031d56bb872031b08d10b3a713daffed62954a236a903b21f2c97f"
+    },
+    {
+      "id": "AC10b-base-digests",
+      "kind": "baseline",
+      "command": "go test -count=1 -run TestZZPrintDigests -v ./internal/sim/",
+      "manifest": "sha256:bd8cf1cd9bd9b706701297827d859a63c52ea9cc041f5a5768c9e118688f514e",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/AC10b-base-digests.log",
+      "at": "2026-12-12T08:56:18.651Z",
+      "duration_ms": 1225,
+      "recorder": "proven-check",
+      "log_sha256": "48c2a12c8bb6eacafcded8fdda13f1759e13114093e9b373f0eee6322f3f3d0b"
+    },
+    {
+      "id": "AC10b-base-diff",
+      "kind": "check",
+      "command": "diff bin/ws-base/digests-base.txt internal/sim/testdata/ws_base_digests.txt",
+      "commit": "f97599a2f90499ef27fdfa57acda48ea085626b2",
+      "exit": 0,
+      "log": "proven/tasks/wal-signguard/evidence/AC10b-base-diff.log",
+      "at": "2026-12-12T08:56:29.269Z",
+      "duration_ms": 2,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   ],
   "base": {
@@ -200,8 +224,8 @@
     "approval": "mandate r10, issue rule, contract review round 4"
   },
   "candidate": {
-    "commit": "193ff0579b106a9fb0edfeb3c5d84101524e2d10",
-    "tree": "05826d4e9b677224eccebd1ac1480ca963237f2b"
+    "commit": "f97599a2f90499ef27fdfa57acda48ea085626b2",
+    "tree": "a3c280a6140e4a32941aa8b5473b1a37cca85e14"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",

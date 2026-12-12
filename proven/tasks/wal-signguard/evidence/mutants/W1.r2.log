@@ -1,0 +1,16 @@
+--- FAIL: TestWS_AC04_g_NoSignatureBeforeDirectorySync (0.01s)
+    --- FAIL: TestWS_AC04_g_NoSignatureBeforeDirectorySync/order (0.00s)
+        ws_guard_test.go:238: at the Sign call the log has the Rename at 23 and no successful directory Sync after it (-1)
+    --- FAIL: TestWS_AC04_g_NoSignatureBeforeDirectorySync/fault_mode_0 (0.00s)
+        ws_guard_test.go:248: error <nil>, want ErrStopped
+    --- FAIL: TestWS_AC04_g_NoSignatureBeforeDirectorySync/fault_mode_1 (0.00s)
+        ws_guard_test.go:248: error <nil>, want ErrStopped
+--- FAIL: TestWS_AC05_d_PowerLossAfterRenameBeforeDirectorySync (0.13s)
+    ws_guard_test.go:458: boundary 18, PL, plan map[wal:[]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:458: boundary 18, PL, plan map[wal:[]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 2)
+    ws_guard_test.go:458: boundary 18, PL, plan map[wal:[0]], torn {Form:0 K:0}: an intent was signed, and the restart has neither the segment nor the block
+    ws_guard_test.go:458: boundary 18, PL, plan map[wal:[0]], torn {Form:0 K:0}: EQUIVOCATION: two different sign bytes for (H 1, R 0, step 2)
+    ws_guard_test.go:460: 19 boundaries, 46 crash states
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.429s
+FAIL

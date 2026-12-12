@@ -1,0 +1,14 @@
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -178,9 +178,7 @@ func (r *Runtime) Run(ctx context.Context) error {
+ 		case <-ctx.Done():
+ 			return nil
+ 		}
+-		if starting && err != nil {
+-			return err // a refused start: no store entry is read for the status
+-		}
++		_ = starting
+ 		perr := r.publish()
+ 		if err != nil {
+ 			return err

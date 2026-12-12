@@ -36,6 +36,49 @@
 | G16 | A-08 name check removed (`listHeights` skips a bad name) | internal/wal/atomic.go:102 | AC-07 (f) | `TestWS_AC07_f_`, node | KILLED | TestWS_AC07_f_NonCanonicalNames (all 6 subtests) |
 | G17 | A-07 order rule and Snap-below-last-intent rule removed (other A-07 rules kept) | internal/node/restart.go:154, 180-181, 185-187 | AC-07 (e) | `TestWS_AC07_e_`, node | KILLED | TestWS_AC07_e_IntentBreaksAnA07Rule/two_prevotes_(1,_0)_for_x_and_y, /precommit_then_prevote_at_(1,_0), /Snap_(R,_step)_below_the_last_intent |
 
+## Round 2 on the final code (WS-R1A-03)
+
+- Final code: commit 1932023 on branch ws-fix2 (the repairs of code review round 1 on top of 752cd8f), worktree `bin/ws-mut`. Date 2026-12-12.
+- Method as in round 1: each mutant of `<ID>.diff` was re-applied by hand with the Edit tool (the lines moved, so each edit was matched to the current code), the paired test was run, the output is saved as `<ID>.r2.log`, and the edit was undone; `git diff --stat` showed only the edit of that mutant before each run, and `git status --short` is empty at the end.
+- Commands: as in the table, `go test -race -count=1 -run '<regexp>' ./internal/<pkg>/...`.
+- New: G12b (`G12b.diff`): the real directory sync of the constructor is deleted and the injectable function stays (WS-R1A-01; since the repair, the test hook records the path and then calls the real `syncPath`, so a missing call fails the path lists). G18 (`G18.diff`): the runtime loop publishes the status after a refused start (WS-R1B-03), paired with `TestWS_AC23_RefusedStartReadsNoStoreEntry`.
+- G14 (publish reads the store before the start) now also fails `TestWS_AC23_RefusedStartReadsNoStoreEntry`.
+- Result: 29 of 29 mutants KILLED (27 of round 1, G12b, G18), 0 SURVIVED.
+
+| ID | Round 2 | Failing tests (round 2) |
+|----|---------|-------------------------|
+| W1 | KILLED | TestWS_AC04_g_*, TestWS_AC05_d_* (package FAIL) |
+| W2 | KILLED | TestWS_AC03_PersistSecondIntent, _PersistFirstIntentNewSegment, _PersistWithLeftoverTemp, _Append |
+| W3 | KILLED | TestWS_AC03_PersistSecondIntent, _PersistFirstIntentNewSegment, _PersistWithLeftoverTemp, _Append |
+| W4 | KILLED | TestWS_AC05_b_SyncErrorOnTheTempThenConflict |
+| W5 | KILLED | TestWS_AC06_g_LeftoverTempsOfThreeHeights |
+| W6 | KILLED | TestWS_AC05_e_ProcessCrashRestartResignsThenPowerLoss |
+| W7 | KILLED | TestWS_AC01_Corrupted/bad_trailer_CRC |
+| W7b | KILLED | TestWS_AC01_MinimumLength, TestWS_AC01_Corrupted (8 subtests) |
+| B1 | KILLED | TestWS_AC05_f_PowerLossAfterBlockRenameBeforeDirectorySync |
+| B2 | KILLED | TestWS_AC02_Damaged/(a)_block_2_removed, /a_file_above_a_gap |
+| G1 | KILLED | TestWS_AC05_a_RefusedIntentLeavesNoRecordAndNoSecondSignature |
+| G2 | KILLED | TestWS_AC05_c_ConflictAfterRestartIsRefused |
+| G3 | KILLED | TestWS_AC08_LockSurvivesARestart (PC, PL) |
+| G4 | KILLED | TestWS_AC05_g_ProcessCrashAfterBlockRenameRestartThenPowerLoss |
+| G5 | KILLED | TestWS_AC04_d_StepZeroHeightChecks |
+| G6 | KILLED | TestWS_AC06_h_TwoSendsOfOneHandleThenCrashBetweenPersists |
+| G7 | KILLED | TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder |
+| G8 | KILLED | TestWS_AC06_d_RestartRestoresSnapAndResignsInSegmentOrder |
+| G9 | KILLED | TestWS_AC07_a_SegmentAboveTheNextHeight |
+| G10 | KILLED | TestWS_AC07_d_SnapBreaksACoreRule/LockedRound_above_R |
+| G11 | KILLED | TestWS_AC21_CommitPathAndRestartStepOneBoundaries |
+| G12 | KILLED | TestWS_AC11_Constructor/{absent_dir, present_dir, a_missing_subdirectory_is_created, sync_fault} |
+| G12b | KILLED | TestWS_AC11_Constructor/{absent_dir, present_dir, a_missing_subdirectory_is_created, sync_fault} |
+| G13 | KILLED | TestWS_AC07_e_IntentBreaksAnA07Rule/{sign_bytes_do_not_decode, proposal_with_hasBlock_=_0} |
+| G14 | KILLED | TestWS_AC23_NoStoreReadBeforeRestartStep1, _NewReadsNothing, _RefusedStartReadsNoStoreEntry |
+| G15 | KILLED | TestWS_AC09_NoEquivocationAcrossRestarts/{all-PL, mixed, all-PC} |
+| G16 | KILLED | TestWS_AC07_f_NonCanonicalNames (6 subtests) |
+| G17 | KILLED | TestWS_AC07_e_IntentBreaksAnA07Rule/{two_prevotes..., precommit_then_prevote..., Snap_(R,_step)_below_the_last_intent} |
+| G18 | KILLED | TestWS_AC23_RefusedStartReadsNoStoreEntry/{blocks, wal} |
+
+Limit of G12b: the paired hook calls the real `syncPath` itself, so the test shows that the constructor calls the sync function for the parent and for the root, in this order. It cannot show that the default function is the real one (a mutant `sync := func(string) error { return nil }` for the default is not killed by a hook that replaces it); the default is covered by the production use of `NewOSDisk` in the other tests.
+
 ## Notes
 
 - Line numbers are the lines of the candidate (a090e24) that the edit changes; they are approximate for multi-line edits.
