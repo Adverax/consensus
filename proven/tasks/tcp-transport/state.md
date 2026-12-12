@@ -1,6 +1,7 @@
 # Task state: tcp-transport
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session 3: regression steps complete, code review round 2 PASS, done gate PASS at ca87763)
 Previous status: blocked (Docker daemon not running; OQ-62 answered on `main` 30f9bef: Docker started)
 Previous status: in-progress (delivery sessions 1 and 2)
 Previous status: ready (issue session, goal r2)

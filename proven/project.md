@@ -227,7 +227,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 9 | retransmission | Retransmission | done |
 | 10 | wal-signguard | WAL and sign guard | done |
 | 11 | evidence | Equivocation detection and Evidence | done |
-| 12 | tcp-transport | TCP transport | blocked |
+| 12 | tcp-transport | TCP transport | done |
 | 13 | block-sync | Block sync | planned |
 | 14 | invariants | Invariant checker | planned |
 | 15 | byzantine-nodes | Byzantine test nodes | planned |
