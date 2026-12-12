@@ -120,4 +120,12 @@ Reviewer: a new `proven:reviewer` (Opus). Input: `review-evidence/diff-round2.pa
 | WS-R2-06 | note | `atomic.go:27-28` comment out of date. | Fixed (f577141). |
 
 ### Round 3 — candidate f5771411fe (delta of WS-R2-01 and WS-R2-06)
-Pending.
+Reviewer: a new `proven:reviewer` (Opus). Input: `review-evidence/diff-round3.patch`, `node.go`, `runtime.go`, `atomic.go`, AC-23 test, goal r5, contracts r18, the regression logs on f5771411fe (run identity e0318d2). Verdict: PASS for the full candidate f5771411fe (rounds 1–2 cover the rest); blocker 0, major 0, minor 0. WS-R2-01 and WS-R2-06 closed. The `Run` guard alone keeps R-04 for a refused start; AC-23 covers it (by reasoning; mutant G18 ran on f97599a2f9).
+
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| WS-R3-01 | note | No test injects an `Apply` error to check the C6 pairing after a stop. | Recorded; kv-app owns the `Apply` path. |
+| WS-R3-02 | note | The round 3 `AC10b-base-diff` record shows only that `internal/sim` did not change after f97599a2f9; the AC-10 (b) guard is `TestWS_AC10_CrashFreeDigestsEqualBase` in the uncached run (exit 0). The base digest comparison record of round 2 is in commit 8d66f9a. | Recorded. |
+| WS-R3-03 | note | The review block of `evidence.json` still showed round 1. | Fixed: `proven-check set --review PASS --round 3`. |
+
+Residual items that stay open (not blocker or major): WS-R2-02 (AC-10 (b) evidence keeps the equality, not the lines), WS-R2-03 (small AC-12 race through peer queues), WS-R2-04, WS-R2-05, WS-R3-01, the sim end-of-run store read of a node whose start was refused (reviewer note; R-06 permits the read at the end of the run), WS-R1A-06, WS-R1A-07 (deferred).

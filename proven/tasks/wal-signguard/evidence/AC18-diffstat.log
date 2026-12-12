@@ -12,7 +12,7 @@
  internal/node/ingress_test.go             |   2 +-
  internal/node/kvapp_test.go               |   2 +-
  internal/node/mempool_test.go             |   2 +-
- internal/node/node.go                     | 200 +++++----
+ internal/node/node.go                     | 197 +++++----
  internal/node/node_test.go                |   2 +-
  internal/node/restart.go                  | 189 ++++++++
  internal/node/retransmit_split_test.go    |   2 +-
@@ -34,7 +34,7 @@
  internal/sim/sim.go                       | 224 ++++++++--
  internal/sim/testdata/ws_base_digests.txt |  50 +++
  internal/sim/ws_test.go                   | 305 +++++++++++++
- internal/wal/atomic.go                    | 126 ++++++
+ internal/wal/atomic.go                    | 127 ++++++
  internal/wal/blocks.go                    | 134 ++++++
  internal/wal/blocks_test.go               | 295 +++++++++++++
  internal/wal/codec.go                     | 450 +++++++++++++++++++
@@ -47,4 +47,4 @@
  internal/wal/mem.go                       |  67 ++-
  internal/wal/osdisk.go                    | 213 +++++++++
  internal/wal/segment_test.go              | 383 +++++++++++++++++
- 49 files changed, 7419 insertions(+), 174 deletions(-)
+ 49 files changed, 7417 insertions(+), 174 deletions(-)
