@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,6 +51,22 @@ func (t *Transport) openConns() int {
 	return len(t.conns)
 }
 
+// connEnded reports whether the connection is closed (its reader can still run).
+func (t *Transport) connEnded(id node.ConnID) bool {
+	t.mu.Lock()
+	cn := t.conns[id]
+	t.mu.Unlock()
+	if cn == nil {
+		return true
+	}
+	select {
+	case <-cn.done:
+		return true
+	default:
+		return false
+	}
+}
+
 // Helpers.
 
 type logBuf struct {
@@ -84,8 +101,14 @@ func ttListen(t *testing.T) net.Listener {
 // each peer that runs; the other peers get an address where nothing listens.
 func ttStart(t *testing.T, self types.ValidatorIndex, ln net.Listener, addrs map[types.ValidatorIndex]string, log *slog.Logger) (*Transport, context.CancelFunc) {
 	t.Helper()
+	return ttStartN(t, 4, self, ln, addrs, log)
+}
+
+// ttStartN starts validator self of a cluster of n (L = 2 × (n − 1)).
+func ttStartN(t *testing.T, n int, self types.ValidatorIndex, ln net.Listener, addrs map[types.ValidatorIndex]string, log *slog.Logger) (*Transport, context.CancelFunc) {
+	t.Helper()
 	var peers []Peer
-	for i := types.ValidatorIndex(0); i < 4; i++ {
+	for i := types.ValidatorIndex(0); int(i) < n; i++ {
 		if i == self {
 			continue
 		}
@@ -543,6 +566,10 @@ func TestTT_AC04_Reply(t *testing.T) {
 
 	// (d) an unknown conn, and a closed conn whose slot is free.
 	a.Reply(node.ConnID(1<<40), f)
+	time.Sleep(200 * time.Millisecond) // a late frame would show here
+	if got := impBytes.get(); !bytes.Equal(got, f) {
+		t.Fatalf("after Reply on an unknown ConnID the impostor read %d bytes, want exactly the BlockResponse (%d bytes)", len(got), len(f))
+	}
 	imp.Close()
 	waitWithin(t, 5*time.Second, "the impostor's slot to be free", func() bool { return a.inboundSlots() == 1 }) // B's connection stays
 	a.Reply(impID, f)
@@ -624,6 +651,140 @@ func TestTT_AC06_Reconnect(t *testing.T) {
 		}
 		if m.Conn == oldConn {
 			t.Errorf("A: frame %d came on the old ConnID %d", i, oldConn)
+		}
+	}
+}
+
+// TT-R1-01 (R-03, R-04 (f)): a frame that the reader has read in full is
+// delivered once, also when its connection fails while the reader waits for
+// room in the inbox. An impostor sends a request and more Vote frames than the
+// inbox and the pump hold, A replies, the reply write fails, and the runtime
+// reads afterwards. Every frame that A read in full is delivered, in order.
+func TestTT_R1_01_FullFrameDeliveredAfterConnectionFails(t *testing.T) {
+	var read atomic.Int64
+	ln := ttListen(t)
+	a, _ := ttStart(t, 0, countListener{ln, &read}, nil, ttLog(io.Discard))
+	imp := ttRawHello(t, ln.Addr().String())
+	req := ttRequest(t, 5)
+	imp.Write(req)
+	m := ttRecv(t, a)
+	impID := m.Conn
+
+	const votes = inboxSize + 2 + 300 // the inbox, the pump, the reader, and a surplus in the socket
+	var buf []byte
+	for i := 0; i < votes; i++ {
+		buf = append(buf, ttVote(t, i+1)...) // Height 0 is invalid
+	}
+	voteLen := len(ttVote(t, 1))
+	imp.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if _, err := imp.Write(buf); err != nil {
+		t.Fatal(err)
+	}
+	// The reader holds a full frame and waits for the inbox: the inbox, the pump and the reader hold 4098 frames.
+	waitWithin(t, 10*time.Second, "the reader to wait with a full frame", func() bool {
+		return a.heldBytes() == (inboxSize+2)*(voteLen-4)
+	})
+
+	f := ttResponse(t, 5)
+	a.Reply(impID, f)
+	imp.(*net.TCPConn).SetLinger(0) // close with a reset: the next write on A fails
+	imp.Close()
+	waitWithin(t, 10*time.Second, "the reply write to fail and close the connection", func() bool {
+		a.Reply(impID, f)
+		return a.connEnded(impID)
+	})
+	// A reader that gives up its frame frees its slot now; a correct reader keeps the slot until the frame is delivered.
+	deadline := time.Now().Add(300 * time.Millisecond)
+	for a.inboundSlots() != 0 && time.Now().Before(deadline) {
+		time.Sleep(2 * time.Millisecond)
+	}
+
+	var got [][]byte
+	for end := time.Now().Add(10 * time.Second); a.inboundSlots() != 0 || a.heldBytes() != 0; {
+		if time.Now().After(end) {
+			t.Fatalf("the reader did not end: %d slots, %d bytes held", a.inboundSlots(), a.heldBytes())
+		}
+		select {
+		case m := <-a.In():
+			got = append(got, m.Frame)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	// Frames that A read in full: the request, then whole Vote frames (at most one partial frame was read).
+	fromVotes := int(read.Load()) - len(ttHello(t)) - len(req)
+	want := fromVotes / voteLen
+	if len(got) != want {
+		t.Fatalf("delivered %d Vote frames, but A read %d bytes = %d whole frames", len(got), read.Load(), want)
+	}
+	for i, fr := range got {
+		if !bytes.Equal(fr, ttVote(t, i+1)) {
+			t.Fatalf("frame %d differs or is out of order", i)
+		}
+	}
+	ttNothing(t, a, 50*time.Millisecond) // each frame once
+}
+
+// TT-S1-01 (RAT-115, R-03): a connection that sends a frame header and no body
+// holds its reservation only until the body read deadline. 16 such
+// connections hold the whole budget; after the deadline the budget is free,
+// the connections are closed, and an honest frame is delivered. n = 10, so
+// that L = 18 holds the 16 stalled connections and one honest connection.
+func TestTT_S1_01_StalledBodyReleasesBudget(t *testing.T) {
+	old := bodyReadTimeout
+	bodyReadTimeout = time.Second
+	t.Cleanup(func() { bodyReadTimeout = old })
+	ln := ttListen(t)
+	a, _ := ttStartN(t, 10, 0, ln, nil, ttLog(io.Discard))
+
+	nStalled := (ttBudget + types.MaxFrameSize - 1) / types.MaxFrameSize // ceil(B / MaxFrameSize) = 16
+	var stalled []net.Conn
+	for i := 0; i < nStalled; i++ {
+		c := ttRawHello(t, ln.Addr().String())
+		if _, err := c.Write(be32(types.MaxFrameSize)); err != nil {
+			t.Fatal(err)
+		}
+		stalled = append(stalled, c)
+	}
+	waitWithin(t, 5*time.Second, "the stalled connections to hold the budget", func() bool { return a.heldBytes() == ttBudget })
+
+	honest := ttRawHello(t, ln.Addr().String())
+	vote := ttVote(t, 1)
+	if _, err := honest.Write(vote); err != nil {
+		t.Fatal(err)
+	}
+	// After the deadline only the honest frame is held (the vote did not fit before).
+	waitWithin(t, 5*time.Second, "the budget to return to the honest frame", func() bool { return a.heldBytes() == len(vote)-4 })
+	for i, c := range stalled {
+		if !ttClosed(c, 2*time.Second) {
+			t.Errorf("stalled connection %d is still open", i)
+		}
+	}
+	if m := ttRecv(t, a); !bytes.Equal(m.Frame, vote) {
+		t.Fatal("the honest frame differs")
+	}
+	waitWithin(t, 5*time.Second, "the budget to be free", func() bool { return a.heldBytes() == 0 })
+	waitWithin(t, 5*time.Second, "the stalled slots to be free", func() bool { return a.inboundSlots() == 1 })
+	ttNothing(t, a, 50*time.Millisecond)
+}
+
+// TT-S1-03, TT-R1-02 (R-01, T-08): a header above MaxFrameSize closes the
+// connection and the transport allocates nothing near the announced length.
+func TestTT_S1_03_OversizeHeaderAllocatesNothing(t *testing.T) {
+	ln := ttListen(t)
+	ttStart(t, 1, ln, nil, ttLog(io.Discard))
+	for _, n := range []uint32{0xFFFFFFFF, types.MaxFrameSize + 1} {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		c := ttRawHello(t, ln.Addr().String())
+		if _, err := c.Write(be32(n)); err != nil {
+			t.Fatal(err)
+		}
+		if !ttClosed(c, 2*time.Second) {
+			t.Fatalf("length %d: connection still open after 2 s", n)
+		}
+		runtime.ReadMemStats(&after)
+		if grew := after.TotalAlloc - before.TotalAlloc; grew > 64<<20 {
+			t.Errorf("length %d: the process allocated %d bytes", n, grew)
 		}
 	}
 }

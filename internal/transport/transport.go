@@ -7,12 +7,13 @@
 // comes from the C3 signatures, not from the transport.
 //
 // Loss rules: a frame for a peer whose queue is full is dropped and counted
-// (the fault model permits loss). A frame that arrived is never dropped: the
-// reader waits until the runtime has room for it, so TCP back-pressure holds
-// the sender. Memory is bounded (T-08): a limit on inbound connections, and a
-// byte budget for the received frames that wait for the runtime. The walking
-// skeleton has no retransmission or sync, so the runtime uses Ready as its
-// start barrier (RAT-10).
+// (the fault model permits loss). A frame that the reader has read in full is
+// delivered once, in the order of its connection: the reader waits until the
+// runtime has room for it, so TCP back-pressure holds the sender. A partial
+// frame of a connection that closes or times out is not a received frame.
+// Memory is bounded (T-08): a limit on inbound connections, a byte budget for
+// the received frames that wait for the runtime, and a deadline for the read of
+// a frame body. The runtime uses Ready as its start barrier (RAT-10).
 package transport
 
 import (
@@ -40,6 +41,12 @@ const (
 	minBackoff   = 20 * time.Millisecond
 	maxBackoff   = time.Second
 )
+
+// bodyReadTimeout bounds the read of a frame body after the reservation
+// (RAT-115): the value of the write timeout, so an honest sender that writes
+// the whole frame within its own write timeout is not refused. It is a
+// variable only so that a test can lower it.
+var bodyReadTimeout = writeTimeout
 
 // Peer is another validator and the address that the genesis gives for it.
 type Peer struct {
@@ -412,21 +419,24 @@ func (t *Transport) read(ctx context.Context, cn *conn, from node.Peer) {
 		}
 		frame := make([]byte, 4+int(n)) // the frame as C4 encodes it: header and payload
 		copy(frame, hdr[:])
+		// A peer that sends a header and no body must not hold its reservation
+		// for ever (RAT-115). A partial frame is not a received frame.
+		cn.c.SetReadDeadline(time.Now().Add(bodyReadTimeout))
 		if _, err := io.ReadFull(cn.c, frame[4:]); err != nil {
 			t.recv.release(int(n))
 			return
 		}
+		cn.c.SetReadDeadline(time.Time{})
 		typ, _, err := types.DecodeFrame(frame)
 		if err != nil || typ == types.FrameHello {
 			t.recv.release(int(n))
 			return
 		}
+		// The frame was read in full: it is delivered even when the connection
+		// has ended since (R-03, R-04 (f)). Only the stop of the transport ends the wait.
 		select {
 		case t.inbox <- Inbound{From: from, Conn: cn.id, Frame: frame}:
 		case <-ctx.Done():
-			return
-		case <-cn.done:
-			t.recv.release(int(n))
 			return
 		}
 	}
@@ -475,7 +485,9 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
 		defer close(broken)
 		t.read(ctx, cn, node.Peer(p.Index))
 	}()
-	defer func() { cn.close(); <-broken }()
+	// The session does not wait for the reader when it ends: the reader can still
+	// wait for room in the inbox with a frame that it has read in full (R-03).
+	// It ends on its own, and Wait covers it.
 
 	for {
 		select {
