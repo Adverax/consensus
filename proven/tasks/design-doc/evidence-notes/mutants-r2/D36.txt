@@ -1,0 +1,7 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:266: design doc introduction: no text between the title and the first level-2 heading
+    designdoc_test.go:274: design doc introduction: no link to ../README.md
+    designdoc_test.go:274: design doc introduction: no link to spec-map.md
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.087s
+FAIL

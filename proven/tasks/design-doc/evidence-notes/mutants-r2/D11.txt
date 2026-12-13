@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:348: design doc section "Fault model": the required string "GST" is missing
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.083s
+FAIL

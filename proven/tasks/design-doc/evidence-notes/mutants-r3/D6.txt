@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:348: design doc section "Proposer rotation and locks": the required string (case-sensitive) "lockedRound" is missing
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.081s
+FAIL

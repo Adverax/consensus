@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:274: design doc introduction: no link to spec-map.md
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.085s
+FAIL

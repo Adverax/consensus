@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:438: design doc line 9: a hex string of 64 characters (no key, seed or hash)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.086s
+FAIL

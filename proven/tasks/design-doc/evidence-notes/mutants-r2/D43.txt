@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:453: design doc: a performance figure or a timeout value "500 ms." (NFR-10: the document has no figure)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.090s
+FAIL

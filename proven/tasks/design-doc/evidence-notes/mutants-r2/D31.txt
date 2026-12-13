@@ -1,0 +1,17 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:256: the design doc docs/cft-vs-bft.md cannot be read (it must exist): open ../docs/cft-vs-bft.md: no such file or directory
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:334: the design doc docs/cft-vs-bft.md cannot be read (it must exist): open ../docs/cft-vs-bft.md: no such file or directory
+--- FAIL: TestDesignDoc_CodePaths (0.00s)
+    designdoc_test.go:368: the design doc docs/cft-vs-bft.md cannot be read (it must exist): open ../docs/cft-vs-bft.md: no such file or directory
+--- FAIL: TestDesignDoc_References (0.00s)
+    designdoc_test.go:391: the design doc docs/cft-vs-bft.md cannot be read (it must exist): open ../docs/cft-vs-bft.md: no such file or directory
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:419: the design doc docs/cft-vs-bft.md cannot be read (it must exist): open ../docs/cft-vs-bft.md: no such file or directory
+--- FAIL: TestDesignDoc_Links (0.00s)
+    designdoc_test.go:459: the design doc docs/cft-vs-bft.md cannot be read (it must exist): open ../docs/cft-vs-bft.md: no such file or directory
+--- FAIL: TestDesignDoc_Length (0.00s)
+    designdoc_test.go:496: the design doc docs/cft-vs-bft.md cannot be read (it must exist): open ../docs/cft-vs-bft.md: no such file or directory
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.079s
+FAIL

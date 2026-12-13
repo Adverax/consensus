@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_CodePaths (0.00s)
+    designdoc_test.go:383: design doc line 206: the code path "internal/foo" is not a directory with Go files of internal/ or cmd/, and not a Go file in one
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.081s
+FAIL

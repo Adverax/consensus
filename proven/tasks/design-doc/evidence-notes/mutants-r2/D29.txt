@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:348: design doc section "Costs and limits": the required string "not a goal" is missing
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.108s
+FAIL

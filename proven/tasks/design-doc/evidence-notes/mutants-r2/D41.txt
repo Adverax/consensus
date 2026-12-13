@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_Links (0.00s)
+    designdoc_test.go:472: design doc line 9: the link "#no-such-heading" names no heading of the document
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.086s
+FAIL

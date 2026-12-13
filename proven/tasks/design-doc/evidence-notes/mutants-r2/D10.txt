@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:348: design doc section "Equivocation and Evidence": the required string "consensusctl evidence verify" is missing
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.084s
+FAIL

@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:433: design doc line 9: a Cyrillic letter (the document is English and has no text of the TZ)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.091s
+FAIL

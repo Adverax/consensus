@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:424: design doc: the word "teaching", which a public document of this project must not have
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.081s
+FAIL
