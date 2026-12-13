@@ -232,7 +232,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 14 | invariants | Invariant checker | done |
 | 15 | byzantine-nodes | Byzantine test nodes | done |
 | 16 | mass-runner | Mass simulation runner | done |
-| 17 | client-api | HTTP API, CLI, load generator | planned |
+| 17 | client-api | HTTP API, CLI, load generator | ready |
 | 18 | demo | Demo: make demo and docker-compose | planned |
 | 19 | spec-map | Specification map to Algorithm 1 and TLA+ | planned |
 | 20 | readme | README | planned |

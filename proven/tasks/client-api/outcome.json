@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "client-api",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-156", "RAT-157", "RAT-158", "RAT-159", "RAT-160", "RAT-161", "RAT-162", "RAT-163", "RAT-164", "RAT-165", "RAT-166", "RAT-167", "RAT-168"],
+  "reason": "The client-api contract (HTTP API, CLI and load generator) is issued under the mandate as revision 5 after contract review round 4 passed."
+}
