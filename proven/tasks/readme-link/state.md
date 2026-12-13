@@ -29,7 +29,14 @@ Delivery session: coordinator and each subagent `pending (driver)`.
 ## Work assignments
 | Worker | Agent | Checkout | Owned paths | ACs | Base |
 |---|---|---|---|---|---|
-| W1 | `proven:integrator` (Sonnet) | main checkout, branch `factory/readme-link` | `README.md` (section "Architecture", added lines only), one new `docs/<name>_test.go` | AC-01..AC-05, AC-07 | d6718e6 (code) / 1164004 (HEAD) |
+| W1 | `proven:integrator` (Sonnet) a67831d947773ceb8 | main checkout, branch `factory/readme-link` | `README.md` (section "Architecture", added lines only), one new `docs/<name>_test.go` | AC-01..AC-05, AC-07 | d6718e6 (code) / 1164004 (HEAD) |
+| W2 | `proven:integrator` (Sonnet) a7527367d7f9a2db3 | same | same; commit, mutants, checks | AC-01..AC-05, AC-07 | same |
+| W3 | `proven:integrator` (Sonnet) aaa1fa9aa778a6e0c | `bin/rl-base` | none (diagnostic, read and run only) | - | d6718e6 |
+| W4 | `proven:integrator` (Sonnet) a78406226c525c2c7 | main checkout | records only | AC-03 (b) | d034b0e |
+| Clerk | `proven:clerk` (Sonnet) abf4753df51183af5 | main checkout | `evidence-notes/review-package.md` | - | d034b0e |
+| Reviewer | `proven:reviewer` (Opus) a1fcd09aa79a42a8b | read only | - | AC-06, all | d034b0e |
+
+All delivery-session agents: model confirmation `pending (driver)`.
 
 Baseline run: `BASE` = `go test -race ./...` on d6718e6 in a detached worktree (`--checkout`). "Without CI": the design-doc full regression run (2026-12-13, 9/9 exit 0, includes `make vuln`, demo-smoke and compose-smoke) is less than one day old; `git diff --stat 23705e1 d6718e6 -- . ':!proven'` is empty. Go: `go1.27.5 darwin/arm64` local; the `vuln` step of the regression run examines the standard library.
 
@@ -49,14 +56,29 @@ No architect session: the contract fixes the place, the link form and the check;
 - Full regression run on d034b0e (W4; `proven-check regress readme-link --step <name>`, one step at a time, in table order; macOS arm64, Go 1.27.5, Docker Desktop; HEAD 6563f16, code = d034b0e): static 0 (2 s), vuln 0 (2 s), secrets 0 (14 s), test-race 0 (3 s; Go test cache of earlier passes with the same inputs), test-linux 0 (294 s, `-count=1` in the pinned golang container), sim-full 0 (13 s), fuzz 0 (590 s), demo-smoke 0 (164 s), compose-smoke 0 (76 s). 9/9 pass. Records commit 68c25e7. Failed from the baseline: none. Not run: none.
 - Record correction: `proven-check set --approval "mandate r11"` (was Q-146; Q-146 is the coordinator log entry; the earlier factory tasks record the mandate revision). Review gate: PASS (0 fail, 0 warn).
 - Candidate checks on d034b0e (all exit 0): DOCS `go test -race -count=1 ./docs/...`; LSTREE `100644 blob e98089c5… docs/cft-vs-bft.md`; BLOB `e98089c550236e3c3a24421f3934e0176fd923fb`; SCOPE outside `proven/` only `M README.md`, `A docs/readmelink_test.go`, no `D`; RDIFF one hunk `@@ -108,0 +109,4 @@`, 0 removed lines.
-- AC-07 mutants L1..L13 on d034b0e: 13/13 found; `TestReadme_DesignDocLink` failed for each (L5 also `TestReadme_Links`; L7 also `TestDesignDoc_Structure`). `evidence-notes/mutants.md`. Mutant worktree `.claude/worktrees/readme-link-mut` (detached, clean); base worktree `bin/rl-base`. Delivery: AC-01..AC-07 of `goal.md` r3; full regression run `proven-check regress readme-link`.
+- AC-07 mutants L1..L13 on d034b0e: 13/13 found; `TestReadme_DesignDocLink` failed for each (L5 also `TestReadme_Links`; L7 also `TestDesignDoc_Structure`). `evidence-notes/mutants.md`. Mutant worktree `.claude/worktrees/readme-link-mut` (detached, clean); base worktree `bin/rl-base`.
+
+## Acceptance
+| AC | Result on d034b0e | Evidence |
+|---|---|---|
+| AC-01 | pass | DOCS (`TestReadme_DesignDocLink`); mutants L1..L4, L6..L13 |
+| AC-02 | pass | DOCS (`TestReadme_Links`); LSTREE |
+| AC-03 | pass | DOCS; full regression run 9/9 (`REG.*`) |
+| AC-04 | pass | BLOB = e98089c550236e3c3a24421f3934e0176fd923fb |
+| AC-05 | pass | SCOPE, RDIFF (read by the code reviewer) |
+| AC-06 | pass | code review round 1 (`review.md`) |
+| AC-07 | pass | `evidence-notes/mutants.md` 13/13 |
+
+Security: no new asset, trust boundary or untrusted input (goal §Security). Public-text rules: `TestReadme_PublicText` in DOCS; `make secrets` (gitleaks) in the regression run. Security tooling baseline (static, vuln, secrets, race, fuzz) in the regression run: all exit 0. Not applicable: injection, authentication, SSRF, LLM, data exposure beyond the public-text rules (the task changes a public document and a test only).
 
 ## Review and minimality
-Contract review: `review.md` rounds 1 (CHANGES_REQUIRED) and 2 (PASS). Code review: the delivery.
+Contract review: `review.md` rounds 1 (CHANGES_REQUIRED) and 2 (PASS). Code review round 1 (`proven:reviewer` a1fcd09aa79a42a8b): PASS, 0 blocker, 0 major, 1 minor (RL-R1-01, open, recorded with RISK-42), 4 notes (no action). Identity examined before and after the review (HEAD c574ea7; no code change after d034b0e). Minimality: one 3-line README paragraph and a 92-line test; no new dependency, no unused code. Removed or not added: no architect session, no ADR, no change of `docs/readme_test.go`.
+
+Register: readme-link/R-01..R-02, C-01..C-05, A-01..A-04 delivery status `verified` (candidate d034b0e). Risks: RISK-42 reviewed, stays open (history row 2026-12-13). Ratification: RAT-202..RAT-206 pending; owner queue OQ-90 (ratification), OQ-91 (worktree removal).
 
 ## Checkpoints and recovery
-Contract commits on `main`: 433fa39 (r1), f52376b (r2), and the r3 commit of this session.
+Contract commits on `main`: 433fa39 (r1), f52376b (r2), 1164004 (r3). Branch `factory/readme-link`: d034b0e (candidate code), f7a38d9, 6563f16, 68c25e7, c574ea7 and the close-out commits (records only). Worktrees: `bin/rl-base` (d6718e6), `.claude/worktrees/readme-link-mut` (d034b0e, clean).
 
 ## Blockers and next action
-None. Next: `/proven:deliver readme-link --factory` (the driver starts it).
+None. Next: done gate; `proven:integrator` merges `factory/readme-link` into `main` and runs the smoke set; run outcome.
 Resume: `/proven:deliver readme-link` from a new Opus session in the specified checkout.
