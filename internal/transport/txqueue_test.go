@@ -7,6 +7,8 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,5 +153,44 @@ func TestTxQueue_ClassificationOfBadHeader(t *testing.T) {
 	tr.Send(1, append(good, byte(types.FrameTx), 1))
 	if len(tr.txOut[1]) != 1 {
 		t.Fatalf("a valid Tx frame is not in the Tx queue")
+	}
+}
+
+// The log steps of the drops of other frames count only those drops (1st, 2nd,
+// 4th, ...), as at the base; Tx drops have their own steps (CA-CODE-03).
+func TestTxQueue_OtherDropLogStepsIgnoreTxDrops(t *testing.T) {
+	var buf bytes.Buffer
+	tr, err := New(Config{Self: 0, ChainID: "c", Peers: []Peer{{Index: 1, Addr: "127.0.0.1:1"}}, Log: ttLog(&buf)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx := txFrame(t, 10)
+	for i := 0; i < txQueue+4; i++ { // 4 Tx drops: the next total of drops is 5, not a power of 2
+		tr.Send(1, tx)
+	}
+	if tr.TxDropped() != 4 {
+		t.Fatalf("TxDropped %d, want 4", tr.TxDropped())
+	}
+	for i := 0; i < cap(tr.out[1]); i++ {
+		tr.Send(1, ttVote(t, i+1))
+	}
+	if tr.Dropped() != 4 {
+		t.Fatalf("Dropped %d after filling the queue, want 4", tr.Dropped())
+	}
+	buf.Reset()
+	for i := 0; i < 4; i++ { // the 1st, 2nd, 3rd and 4th drop of other frames
+		tr.Send(1, ttVote(t, 9000+i))
+	}
+	if got := tr.Dropped() - tr.TxDropped(); got != 4 {
+		t.Fatalf("drops of other frames %d, want 4", got)
+	}
+	var steps []string
+	for _, line := range strings.Split(buf.String(), "\n") {
+		if i := strings.Index(line, " dropped="); i >= 0 && strings.Contains(line, "outbound queue full") {
+			steps = append(steps, strings.Fields(line[i+1:])[0])
+		}
+	}
+	if want := []string{"dropped=1", "dropped=2", "dropped=4"}; !slices.Equal(steps, want) {
+		t.Fatalf("logged steps %v, want %v\n%s", steps, want, buf.String())
 	}
 }

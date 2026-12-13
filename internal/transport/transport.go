@@ -144,19 +144,20 @@ type Transport struct {
 	limit int // inbound connection limit L = 2 × (n − 1) (A-02)
 	recv  budget
 
-	mu       sync.Mutex
-	everUp   map[types.ValidatorIndex]bool
-	cur      map[types.ValidatorIndex]node.ConnID // the current outbound connection to each peer
-	conns    map[node.ConnID]*conn                // open connections that Reply can reach
-	inbound  int                                  // inbound connections that hold a slot
-	up       atomic.Int32                         // peers whose outbound connection is up now
-	dropped  atomic.Uint64
-	txDrop   atomic.Uint64 // Tx frames among the dropped
-	refused  atomic.Uint64 // inbound peers refused by the Hello check
-	overLim  atomic.Uint64 // inbound connections refused by the connection limit
-	replyDrp atomic.Uint64 // replies dropped on a full reply queue
-	nextConn atomic.Uint64
-	wg       sync.WaitGroup
+	mu        sync.Mutex
+	everUp    map[types.ValidatorIndex]bool
+	cur       map[types.ValidatorIndex]node.ConnID // the current outbound connection to each peer
+	conns     map[node.ConnID]*conn                // open connections that Reply can reach
+	inbound   int                                  // inbound connections that hold a slot
+	up        atomic.Int32                         // peers whose outbound connection is up now
+	dropped   atomic.Uint64
+	txDrop    atomic.Uint64 // Tx frames among the dropped
+	otherDrop atomic.Uint64 // other frames among the dropped (the steps of their log line)
+	refused   atomic.Uint64 // inbound peers refused by the Hello check
+	overLim   atomic.Uint64 // inbound connections refused by the connection limit
+	replyDrp  atomic.Uint64 // replies dropped on a full reply queue
+	nextConn  atomic.Uint64
+	wg        sync.WaitGroup
 }
 
 // New builds a transport. Call Start to run it.
@@ -262,7 +263,8 @@ func (t *Transport) Send(to types.ValidatorIndex, frame []byte) {
 	select {
 	case q <- frame:
 	default:
-		if n := t.dropped.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... drop
+		t.dropped.Add(1)
+		if n := t.otherDrop.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... drop of another frame
 			t.cfg.Log.Warn("outbound queue full: frame dropped", "event", "send_dropped", "node", t.cfg.Self, "to", to, "dropped", n)
 		}
 	}
@@ -531,21 +533,21 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
 	// It ends on its own, and Wait covers it.
 
 	for {
-		// Frames of other types go before Tx frames.
-		select {
-		case f := <-t.out[p.Index]:
-			if write(c, f) != nil {
-				return
-			}
-			continue
-		default:
-		}
+		// The choice among the other frames, the replies, a broken connection and
+		// the end is the base choice. Only between the queue of the other frames
+		// and the Tx queue is there a priority: a Tx frame waits for the other
+		// frames that are queued now.
 		select {
 		case f := <-t.out[p.Index]:
 			if write(c, f) != nil {
 				return
 			}
 		case f := <-t.txOut[p.Index]:
+			for len(t.out[p.Index]) > 0 {
+				if write(c, <-t.out[p.Index]) != nil {
+					return
+				}
+			}
 			if write(c, f) != nil {
 				return
 			}
