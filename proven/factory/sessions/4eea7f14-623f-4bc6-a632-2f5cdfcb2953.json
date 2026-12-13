@@ -1,0 +1,57 @@
+{
+  "prompt": "/proven:elicit design-doc --factory",
+  "startedAt": 1797169407593,
+  "endedAt": 1797171229754,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a3ba4603562e7f491",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a64e732e8d9365b62",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aaa27510ad816e319",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ae789fe11755d55b4",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 11.756641400000003,
+  "denials": [
+    {
+      "at": "2026-12-13T13:43:58.339Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^#\\\" docs/source/tz-bft-consensus.public.md; awk '/9\\\\.3/{p=1} p{print; n++} n>40{exit}' docs/source/tz-bft-consensus.public.md; git log --oneline -3 -- docs/source/tz-bft-consensus.public.md\",\"description\":\"Read TZ section 9.3\"}",
+      "reason": "command not in the mandate: awk /9\\.3/{p=1} p{print; n++} n>40{exit} docs/source/tz-bft-consensus.public.md (use grep, sed -n or the Read tool)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "4eea7f14-623f-4bc6-a632-2f5cdfcb2953"
+}
