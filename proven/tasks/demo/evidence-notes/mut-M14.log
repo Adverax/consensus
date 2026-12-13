@@ -1,0 +1,6 @@
+--- FAIL: TestByznodeAndRuntimeDeps (0.41s)
+    arch_test.go:366: ./cmd/consensusctl depends on internal/byzantine (T-27)
+    arch_test.go:369: ./cmd/consensusctl depends on internal/sim (T-27)
+FAIL
+FAIL	github.com/adverax/consensus/internal/archtest	0.852s
+FAIL
