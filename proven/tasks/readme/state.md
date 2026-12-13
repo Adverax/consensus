@@ -1,6 +1,7 @@
 # Task state: readme
 
-Status: in-progress
+Status: done
+Previous status: in-progress (factory delivery session)
 Previous status: ready (factory issue session, goal r4)
 Previous status: planned (plan; no contract)
 Last updated: 2026-12-13 (factory delivery session, `/proven:deliver readme --factory`)
