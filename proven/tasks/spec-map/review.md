@@ -69,3 +69,14 @@ Reviewer: new `proven:reviewer` (agent a48806a34fbf59635), 2026-12-13. Read-only
 | SM-R2-04 | note | Three small checks beyond A-04 remain (lines 1, 2–9 kinds; "no behavior" text; reason length); `Test\w*` accepts `TestMain`, files with `_`/`.` prefix not ignored (AC-02 (d) catches these). | Recorded; no change (they agree with R-01; AC-02 (d) pass events cover the false-pass cases). |
 | SM-R2-05 | note | `specmap_facts_test.go:85` line-36 sub-test discriminates only through the internal flag `lockRuleRun`. | Recorded; no change (non-vacuous). |
 | SM-R2-06 | note | `state.md` Evidence section stale (d54b4ea, K1..K20); mutant and AC-02 (d) runs not tied to the candidate by a recorded diff. | Accepted; coordinator corrects `state.md`; the repair records the diff. |
+
+### Round 3 — candidate 56599c9 (tree 8097fc7) — PASS
+Reviewer: new `proven:reviewer` (agent a23ccef4fe5f88a5b), 2026-12-13. Read-only; no network. Inputs: goal r3, rounds 1–2, the exact repair diff `evidence-notes/review-repair-r2.patch` (`git diff f8be730 56599c9`, written by `git diff --output`, sha256 66296e63…; the first clerk copy did not agree and was replaced), `review-package-r3.md`, `docs/spec-map.md`, `docs/specmap_test.go`, `internal/node/restart.go`, C1 inv. 8, 13, C2 restart step 6, the regression logs, `mutants.md`. SM-R2-01, SM-R2-02 (a)–(c), SM-R2-03: resolved. No new error. Evidence sufficient: full regression run on a31f459 (same code); `docs` test ran fresh; AC-02 (d) set of named tests unchanged by the repair; mutant evidence holds (see SM-R3-03). Minimality: 12 map lines and one 4-line presence check, each for one finding. Security N/A.
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| SM-R3-01 | note | D-4 Clause line names only C1 inv. 8; the derived liveness sentence also uses C2 restart step 6. | Recorded; no change (the derived sentence names its source). |
+| SM-R3-02 | note | D-2 wording "leave the round" for a nil precommit is not exact (it goes to step precommit). | Recorded; no change (wording; no wrong safety claim). |
+| SM-R3-03 | note | Mutants on f872b16 ran in groups; the one-at-a-time run is on 25b04cb; the check changed only by one added failure path. | Recorded; evidence accepted (reviewer and coordinator agree). |
+
+Result: no open blocker or major finding at candidate 56599c9. Notes SM-R2-04, SM-R2-05, SM-R3-01..03 stay recorded as lower-risk items.
