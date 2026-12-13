@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "task": "readme",
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "cf0173ce45c9ed809e91e80e6aafc9dbb48c0301",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/BASE.log",
+      "at": "2026-12-13T12:05:53.497Z",
+      "duration_ms": 6008,
+      "recorder": "proven-check",
+      "log_sha256": "51694e1a332cc4dda62f969ded8429d6d73d85c1a41278080616325b32d61185"
+    },
+    {
+      "id": "SIM-1",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/SIM-1.log",
+      "at": "2026-12-13T12:54:51.337Z",
+      "duration_ms": 488,
+      "recorder": "proven-check",
+      "log_sha256": "b39a56008a045f8718f437f038947e27c8ad2dc849630417051308d163f41ced"
+    },
+    {
+      "id": "SIM-2",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf2-double-vote",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/SIM-2.log",
+      "at": "2026-12-13T12:54:54.188Z",
+      "duration_ms": 386,
+      "recorder": "proven-check",
+      "log_sha256": "6024c166555e3614946a6ea4965742e31e933d1c4462229460609bde11eb0bbe"
+    },
+    {
+      "id": "SIM-3",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf3-silent",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/SIM-3.log",
+      "at": "2026-12-13T12:54:56.901Z",
+      "duration_ms": 161,
+      "recorder": "proven-check",
+      "log_sha256": "dd7509035e881d3f5d5f48aa59e650ca8d86d9585abcb5da626e0f5a798be039"
+    },
+    {
+      "id": "SIM-4",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf4-bad-signatures",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/SIM-4.log",
+      "at": "2026-12-13T12:54:59.332Z",
+      "duration_ms": 177,
+      "recorder": "proven-check",
+      "log_sha256": "4e740b373fdd0bb1fe68b519ca2cf6722c3796d652b9e3557bb6905b80fb5dbd"
+    },
+    {
+      "id": "SIM-5",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf5-partition",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/SIM-5.log",
+      "at": "2026-12-13T12:55:01.967Z",
+      "duration_ms": 164,
+      "recorder": "proven-check",
+      "log_sha256": "bfd3e12a6d6e205116392d025263f34815e6e32bf68537a6578786020bd4992e"
+    },
+    {
+      "id": "SIM-6",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf6-crash-restart",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/SIM-6.log",
+      "at": "2026-12-13T12:55:04.402Z",
+      "duration_ms": 298,
+      "recorder": "proven-check",
+      "log_sha256": "1e3a4f87449c4a82e9bd54b9ac58f8368703371e72c615932a0739e11ecf1621"
+    },
+    {
+      "id": "LINKS",
+      "kind": "check",
+      "command": "git ls-files --error-unmatch docs/spec-map.md proven/architecture LICENSE",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/LINKS.log",
+      "at": "2026-12-13T12:55:07.019Z",
+      "duration_ms": 8,
+      "recorder": "proven-check",
+      "log_sha256": "7361165747b8d8dfd67ecbaec3948b62720b66cde5b0902c46a1a2749e5395f8"
+    },
+    {
+      "id": "SCOPE",
+      "kind": "check",
+      "command": "git diff --name-only 1d7e553 3363afa",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/SCOPE.log",
+      "at": "2026-12-13T12:55:09.934Z",
+      "duration_ms": 9,
+      "recorder": "proven-check",
+      "log_sha256": "8a9b5ef1a4e92966ff1f7d5001351aeead61abb01361a03fdca9528b7f1afe7b"
+    },
+    {
+      "id": "DOCS",
+      "kind": "check",
+      "command": "go test -race -count=1 ./docs/",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/DOCS.log",
+      "at": "2026-12-13T12:55:12.475Z",
+      "duration_ms": 1630,
+      "recorder": "proven-check",
+      "log_sha256": "6fb5ae2c907a8a84608d47901b23665c2667f31dc05189a99420ba5ee31e9ae1"
+    },
+    {
+      "id": "REG.static",
+      "kind": "full-regression",
+      "step": "static",
+      "command": "make check",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.static.log",
+      "at": "2026-12-13T12:55:16.751Z",
+      "duration_ms": 967,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "REG.vuln",
+      "kind": "full-regression",
+      "step": "vuln",
+      "command": "make vuln",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.vuln.log",
+      "at": "2026-12-13T12:55:19.978Z",
+      "duration_ms": 1581,
+      "recorder": "proven-check",
+      "log_sha256": "8ab522a426c2484da7a6e5d139353b2b5e1d0945647a8ce0615f77d17d3d1614"
+    },
+    {
+      "id": "REG.secrets",
+      "kind": "full-regression",
+      "step": "secrets",
+      "command": "make secrets",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.secrets.log",
+      "at": "2026-12-13T12:55:23.772Z",
+      "duration_ms": 7506,
+      "recorder": "proven-check",
+      "log_sha256": "4c8568453afc2cbb8883d1be7bcbd7c0eb75879fafba306b01a8352a6b29975e"
+    },
+    {
+      "id": "REG.test-race",
+      "kind": "full-regression",
+      "step": "test-race",
+      "command": "go test -race ./...",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.test-race.log",
+      "at": "2026-12-13T12:55:33.858Z",
+      "duration_ms": 2414,
+      "recorder": "proven-check",
+      "log_sha256": "707293996d32b7bae4507a870efda75bfdb0eaa8c4df28d8ffa8323f9f269f20"
+    },
+    {
+      "id": "REG.test-linux",
+      "kind": "full-regression",
+      "step": "test-linux",
+      "command": "make test-linux",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.test-linux.log",
+      "at": "2026-12-13T12:55:38.894Z",
+      "duration_ms": 264962,
+      "recorder": "proven-check",
+      "log_sha256": "1dea672465eb72c9d2cc16018a530de29c2ec3892ef99404e89c0215474b03fe"
+    },
+    {
+      "id": "REG.sim-full",
+      "kind": "full-regression",
+      "step": "sim-full",
+      "command": "make sim-full",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.sim-full.log",
+      "at": "2026-12-13T13:00:06.299Z",
+      "duration_ms": 10044,
+      "recorder": "proven-check",
+      "log_sha256": "a9dad9b47bae20c900abdea73099308fdb62768256756e94c39cfe1b8559b3fd"
+    },
+    {
+      "id": "REG.fuzz",
+      "kind": "full-regression",
+      "step": "fuzz",
+      "command": "make fuzz FUZZTIME=30s",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.fuzz.log",
+      "at": "2026-12-13T13:00:18.575Z",
+      "duration_ms": 585625,
+      "recorder": "proven-check",
+      "log_sha256": "61261266b54a9b3dc89408a892401271bd15049ff82011e50157148849cf5149"
+    },
+    {
+      "id": "REG.demo-smoke",
+      "kind": "full-regression",
+      "step": "demo-smoke",
+      "command": "make demo-smoke",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.demo-smoke.log",
+      "at": "2026-12-13T13:10:09.880Z",
+      "duration_ms": 154300,
+      "recorder": "proven-check",
+      "log_sha256": "3ae30377016e520d2b0e002f7e719c08c504756a0995ba13aebd6dfd507cca02"
+    },
+    {
+      "id": "REG.compose-smoke",
+      "kind": "full-regression",
+      "step": "compose-smoke",
+      "command": "make compose-smoke",
+      "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+      "exit": 0,
+      "log": "proven/tasks/readme/evidence/REG.compose-smoke.log",
+      "at": "2026-12-13T13:12:46.676Z",
+      "duration_ms": 74446,
+      "recorder": "proven-check",
+      "log_sha256": "37711cef704457ac0e6ac88aaf8418b5af6cd92353aa1f3051b71278cf22827e"
+    }
+  ],
+  "base": {
+    "commit": "1d7e553bfd030d48f0054f4f99d971e5cc2a3c98"
+  },
+  "contract": {
+    "revision": 4,
+    "approval": "mandate r10"
+  },
+  "candidate": {
+    "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+    "tree": "d1bc557b9c5b2abf3062c68ea97834531e91c53a"
+  },
+  "review": {
+    "verdict": "PASS",
+    "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+    "round": 2,
+    "open": {
+      "blocker": 0,
+      "major": 0
+    }
+  }
+}

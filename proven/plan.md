@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-13, readme issue session (ready)
+Last updated: 2026-12-13, readme delivery session (done)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -30,7 +30,7 @@ Parked by: `OQ-` IDs, or `-`.
 | client-api | M6 | F-21; S-05 | mempool, evidence | done | - |
 | demo | M6 | F-15; S-02 | tcp-transport, byzantine-nodes, client-api | done | - |
 | spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | done | - |
-| readme | M7 | F-16; S-01 | demo, spec-map | ready | - |
+| readme | M7 | F-16; S-01 | demo, spec-map | done | - |
 
 `design-doc` (F-17) is outside the mandate scope: the owner writes it (Q-019); it stays in the profile task sequence, not in this plan.
 
@@ -73,8 +73,10 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | `cmd/byznode` (the Byzantine process of the demo) uses only the `internal/byzantine` actors on the TCP `Network`; `go list -deps ./cmd/node` stays free of `internal/byzantine` (T-27); if the byzantine-nodes split variant (AC-04 (b)) showed seeds with no Evidence (RISK-32 residual), the demo uses the S-F2 behavior that sends both votes to each honest validator | byzantine-nodes (goal r6, A-07) | demo | F-12, F-15, S-02, NFR-07, T-27; RISK-32; RAT-147 |
 | `make demo` and `make demo-smoke` use `consensusctl put` and `get` for the S-05 transaction; the demo runs `consensusctl load` against the four validator processes, so that the NFR-10 output (tx/s, mean time to commit) exists on real processes; the demo genesis keeps `127.0.0.1` HTTP addresses (client-api/A-05 Host rule) | client-api (goal r5, non-goals; AC-11 (e) uses the in-process cluster) | demo | F-15, F-21, NFR-10, S-02, S-05; RAT-168 |
 | Maintenance text repair of `CLAUDE.md` (repository instructions): line 15 exit codes to C8 ("2 usage or internal error"; WS-R3-07); line 22 "The core and the node have … no I/O (ADR-0002)" to the C1 inv. 1 / C2 / ADR-0002 wording (the node calls the clock, the network, the timers and the WAL only through ports) | readme (contract review RM-C2-08, RM-C2-18; out of the readme scope: no profile item) | release gate (owner list; no factory task) | C8, C1 inv. 1, C2, ADR-0002; WS-R3-07 |
+| README text points for the owner read before the first push: the Liveness bullet of "Fault model" gets a pointer to the TCP connection-slot limit of "Limits" (RISK-34); "one named scenario for each failure of the fault model" becomes "for each failure scenario S-F1..S-F6"; replace "for a moment" with an exact phrase | readme (code review RM-R2-01 minor, RM-R2-06 note; open at done) | release gate (with the owner read of the README) | C-05, R-01, R-05 (i); RISK-34 |
 
 ## Change history
+- 2026-12-13 — readme `done` (candidate 3363afa; code review round 1 CHANGES_REQUIRED, round 2 PASS; full regression run pass); new maintenance row "README text points" → release gate (RM-R2-01, RM-R2-06; OQ-83); OQ-81 (ratification RAT-185..RAT-192), OQ-82 (worktrees); no sequence or dependency change.
 - 2026-12-13 — readme `ready` (goal r4, issued under the mandate; contract review round 3 PASS after rounds 1–2 FAIL; RAT-185..RAT-192; RISK-42 new); it takes the carried checks mempool → readme (RAT-68, readme part; corrected form, RM-C2-06) as R-05 (c) and wal-signguard → readme (RAT-98) as R-05 (d); new maintenance row `CLAUDE.md` text repair → release gate (OQ-80, preparing); no sequence or dependency change.
 - 2026-12-13 — spec-map `done` (candidate 56599c9; code review rounds 1–3, round 3 PASS; full regression run pass; carried check vote-conflicts → spec-map RAT-80 (3) done: map deviation D-1); RAT-184; OQ-77 (TLA+ owner check at the release gate), OQ-78 (ratification), OQ-79 (worktree); no sequence or dependency change.
 - 2026-12-13 — spec-map `ready` (goal r3, issued under the mandate; contract review round 2 PASS after round 1 FAIL; RAT-179..RAT-183; RISK-41 new); it takes the carried check vote-conflicts → spec-map (RAT-80 (3)) as R-03 / AC-03 (a), (b); no new carried check; no sequence or dependency change.

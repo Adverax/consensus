@@ -1,0 +1,38 @@
+diff --git a/README.md b/README.md
+index e977bf7..1255632 100644
+--- a/README.md
++++ b/README.md
+@@ -92,8 +92,9 @@ cmd/node   cmd/byznode   cmd/consensusctl   cmd/sim      binaries
+   in both runtimes.
+ - `internal/byzantine` holds the Byzantine test behavior. Only `cmd/byznode` and
+   `internal/sim` import it. The honest `cmd/node` does not.
+-- Only `internal/sim/runner`, `internal/runtime`, `internal/transport`,
+-  `internal/api` and the binaries start goroutines.
++- Goroutines are permitted only in `internal/sim/runner` (one goroutine for each
++  seed) and in the real-runtime packages: `internal/transport`,
++  `internal/runtime`, `internal/api` and the binaries.
+ 
+ [docs/spec-map.md](docs/spec-map.md) maps each line of Algorithm 1 to the code
+ and to the tests. The decisions and the contracts are in
+diff --git a/docs/readme_test.go b/docs/readme_test.go
+index d531bb1..73decc9 100644
+--- a/docs/readme_test.go
++++ b/docs/readme_test.go
+@@ -880,13 +880,16 @@ var rdFigureRe = regexp.MustCompile(`(?i)[0-9][0-9.,]*\s*(tx/s|tps|transactions
+ 
+ func TestReadme_NoPerformanceFigure(t *testing.T) {
+ 	r := loadReadme(t)
++	found := false
+ 	for _, l := range r.lines {
+ 		if m := rdFigureRe.FindString(l.text); m != "" {
++			found = true
+ 			t.Errorf("README line %d: a performance figure %q (performance is not a goal; the README gives no figure)", l.no, m)
+ 		}
+ 	}
++	// A number at the end of a line with its unit at the start of the next line.
+ 	flat := strings.Join(strings.Fields(r.text), " ")
+-	if m := rdFigureRe.FindString(flat); m != "" {
++	if m := rdFigureRe.FindString(flat); m != "" && !found {
+ 		t.Errorf("README: a performance figure %q across a line break", m)
+ 	}
+ }

@@ -1,0 +1,1 @@
+PASS seed=42 scenario=sf5-partition heights=[10 10 10 10] events=715 digest=4629da04a7e5862f9c0eabde4b5083e9b2fdc766de49fc7a0745f538d9d1bbb8
