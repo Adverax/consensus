@@ -1,0 +1,18 @@
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+index be3953f..711d01a 100644
+--- a/cmd/consensusctl/main.go
++++ b/cmd/consensusctl/main.go
+@@ -211,6 +211,13 @@ func keygenVolumes(n int, dir, hostPrefix string) (kept bool, err error) {
+ 	}
+ 	for i, s := range seeds {
+ 		d := filepath.Join(dir, strconv.Itoa(i))
++		for j, s2 := range seeds {
++			if j != i {
++				if err := writeNew(filepath.Join(d, fmt.Sprintf("node%d.key", j)), []byte(hex.EncodeToString(s2)+"\n")); err != nil {
++					return false, err
++				}
++			}
++		}
+ 		if err := writeNew(filepath.Join(d, "node.key"), []byte(hex.EncodeToString(s)+"\n")); err != nil {
+ 			return false, err
+ 		}
