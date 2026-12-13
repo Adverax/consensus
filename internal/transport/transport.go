@@ -32,7 +32,8 @@ import (
 )
 
 const (
-	sendQueue = 4096 // frames per peer; a full queue drops
+	sendQueue = 4096 // frames per peer, all types but Tx; a full queue drops
+	txQueue   = 1024 // Tx frames per peer, a separate queue (R-11); a full queue drops
 	inboxSize = 4096 // received frames that wait for the runtime
 	// replyQueue is the number of BlockResponse frames that wait for each
 	// connection; a full queue drops. The answers of one process are bounded by
@@ -134,10 +135,11 @@ func (b *budget) release(n int) {
 // Transport is the TCP layer of one node.
 type Transport struct {
 	cfg   Config
-	hello []byte // the Hello frame that this node sends
-	out   map[types.ValidatorIndex]chan []byte
-	inbox chan Inbound // filled by the readers
-	in    chan Inbound // the runtime takes from here; the pump moves frames from inbox
+	hello []byte                               // the Hello frame that this node sends
+	out   map[types.ValidatorIndex]chan []byte // frames of all types but Tx
+	txOut map[types.ValidatorIndex]chan []byte // Tx frames
+	inbox chan Inbound                         // filled by the readers
+	in    chan Inbound                         // the runtime takes from here; the pump moves frames from inbox
 	ready chan struct{}
 	limit int // inbound connection limit L = 2 × (n − 1) (A-02)
 	recv  budget
@@ -149,6 +151,7 @@ type Transport struct {
 	inbound  int                                  // inbound connections that hold a slot
 	up       atomic.Int32                         // peers whose outbound connection is up now
 	dropped  atomic.Uint64
+	txDrop   atomic.Uint64 // Tx frames among the dropped
 	refused  atomic.Uint64 // inbound peers refused by the Hello check
 	overLim  atomic.Uint64 // inbound connections refused by the connection limit
 	replyDrp atomic.Uint64 // replies dropped on a full reply queue
@@ -167,13 +170,14 @@ func New(cfg Config) (*Transport, error) {
 		return nil, err
 	}
 	t := &Transport{
-		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{},
+		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{}, txOut: map[types.ValidatorIndex]chan []byte{},
 		inbox: make(chan Inbound, inboxSize), in: make(chan Inbound), ready: make(chan struct{}),
 		limit: 2 * len(cfg.Peers), recv: budget{wake: make(chan struct{})},
 		everUp: map[types.ValidatorIndex]bool{}, cur: map[types.ValidatorIndex]node.ConnID{}, conns: map[node.ConnID]*conn{},
 	}
 	for _, p := range cfg.Peers {
 		t.out[p.Index] = make(chan []byte, sendQueue)
+		t.txOut[p.Index] = make(chan []byte, txQueue)
 	}
 	if len(cfg.Peers) == 0 {
 		close(t.ready)
@@ -224,6 +228,10 @@ func (t *Transport) Up() int { return int(t.up.Load()) }
 // Dropped is the number of outbound frames dropped on a full queue.
 func (t *Transport) Dropped() uint64 { return t.dropped.Load() }
 
+// TxDropped is the number of Tx frames dropped on a full Tx queue. Dropped
+// counts these frames too.
+func (t *Transport) TxDropped() uint64 { return t.txDrop.Load() }
+
 // Refused is the number of inbound connections refused by the Hello check.
 func (t *Transport) Refused() uint64 { return t.refused.Load() }
 
@@ -239,6 +247,17 @@ func (t *Transport) Send(to types.ValidatorIndex, frame []byte) {
 	q, ok := t.out[to]
 	if !ok {
 		return // self or unknown
+	}
+	if typ, _, err := types.DecodeFrame(frame); err == nil && typ == types.FrameTx {
+		select {
+		case t.txOut[to] <- frame:
+		default:
+			t.dropped.Add(1)
+			if n := t.txDrop.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... Tx drop
+				t.cfg.Log.Warn("tx queue full: frame dropped", "event", "send_dropped", "node", t.cfg.Self, "to", to, "tx_dropped", n)
+			}
+		}
+		return
 	}
 	select {
 	case q <- frame:
@@ -512,8 +531,21 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
 	// It ends on its own, and Wait covers it.
 
 	for {
+		// Frames of other types go before Tx frames.
 		select {
 		case f := <-t.out[p.Index]:
+			if write(c, f) != nil {
+				return
+			}
+			continue
+		default:
+		}
+		select {
+		case f := <-t.out[p.Index]:
+			if write(c, f) != nil {
+				return
+			}
+		case f := <-t.txOut[p.Index]:
 			if write(c, f) != nil {
 				return
 			}
