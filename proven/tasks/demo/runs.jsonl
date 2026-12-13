@@ -1,1 +1,10 @@
 {"at":"2026-12-13T06:52:34.058Z","id":"BASE","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":2492,"commit":"7ea9d7732a3b5ee606f4153cead056f514e9a5ce"}
+{"at":"2026-12-13T07:42:12.766Z","id":"REG.static","kind":"full-regression","step":"static","command":"make check","exit":0,"duration_ms":1544,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:42:12.766Z","id":"REG.vuln","kind":"full-regression","step":"vuln","command":"make vuln","exit":0,"duration_ms":1749,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:42:12.766Z","id":"REG.secrets","kind":"full-regression","step":"secrets","command":"make secrets","exit":0,"duration_ms":5852,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:42:18.669Z","id":"REG.test-race","kind":"full-regression","step":"test-race","command":"go test -race ./...","exit":0,"duration_ms":2272,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:42:20.991Z","id":"REG.test-linux","kind":"full-regression","step":"test-linux","command":"make test-linux","exit":0,"duration_ms":271218,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:46:52.274Z","id":"REG.sim-full","kind":"full-regression","step":"sim-full","command":"make sim-full","exit":0,"duration_ms":11598,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:47:03.925Z","id":"REG.fuzz","kind":"full-regression","step":"fuzz","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":587671,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:56:51.664Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":145809,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}
+{"at":"2026-12-13T07:59:17.528Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":76226,"commit":"9f67797f5a650ee80b825a3b006c201a63ad5051"}

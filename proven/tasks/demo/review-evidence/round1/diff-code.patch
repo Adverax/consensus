@@ -1,0 +1,2867 @@
+diff --git a/Dockerfile b/Dockerfile
+index 4da5f9a..0642961 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -4,10 +4,18 @@ WORKDIR /src
+ COPY go.mod ./
+ COPY cmd ./cmd
+ COPY internal ./internal
+-# A static binary: no cgo, no VCS stamp, no debug data.
+-RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/node ./cmd/node
++# Static binaries: no cgo, no VCS stamp, no debug data. Each binary is built from its cmd/ folder.
++RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/node ./cmd/node \
++ && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/consensusctl ./cmd/consensusctl \
++ && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/byznode ./cmd/byznode
+ 
+-# Runtime: nothing but the binary.
+-FROM scratch
++# Honest image (the validators and the key service): /node and /consensusctl. No attack code (T-27).
++FROM scratch AS honest
+ COPY --from=build /out/node /node
++COPY --from=build /out/consensusctl /consensusctl
+ ENTRYPOINT ["/node"]
++
++# Byzantine image (validator 3 of the demo): /byznode only.
++FROM scratch AS byzantine
++COPY --from=build /out/byznode /byznode
++ENTRYPOINT ["/byznode"]
+diff --git a/Makefile b/Makefile
+index 2aabc83..9c781ca 100644
+--- a/Makefile
++++ b/Makefile
+@@ -94,30 +94,66 @@ fuzz:
+ sim-full:
+ 	$(GO) run -buildvcs=true ./cmd/sim -mode full
+ 
+-# `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
+-# processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.
++# `make demo`: fresh keys and genesis in the ignored demo directory, and 4
++# validator processes on 127.0.0.1: indexes 0..2 run bin/node, index 3 runs
++# bin/byznode (the Byzantine validator: it signs two conflicting votes for each
++# own vote). All use the default block interval (1 s). Then the client step: one
++# `put`, a `get` from each honest node, and `consensusctl load` against the four
++# validators. A failure of the client step prints the error, stops all processes
++# and exits with a non-zero code. Then it runs until Ctrl-C.
++# Logs: .demo/node<i>.log (look for `equivocation_detected` and `decided`).
+ # Status: curl 127.0.0.1:27000/status (ports 27000..27003).
+ # Data: .demo/node<i> holds the WAL and the blocks of node i (ignored by Git).
+ demo:
+ 	$(GO) build -o $(BIN_DIR)/node ./cmd/node
++	$(GO) build -o $(BIN_DIR)/byznode ./cmd/byznode
+ 	$(GO) build -o $(BIN_DIR)/consensusctl ./cmd/consensusctl
+ 	rm -rf .demo
+ 	$(BIN_DIR)/consensusctl keygen --n 4 --out .demo
+-	@pids=""; trap 'kill $$pids 2>/dev/null; wait' INT TERM EXIT; \
+-	for i in 0 1 2 3; do \
++	@pids=""; \
++	stopall() { trap - INT TERM EXIT; kill $$pids 2>/dev/null; wait; }; \
++	trap 'stopall; exit 130' INT TERM; trap 'stopall' EXIT; \
++	fail() { echo "make demo: $$1" >&2; exit 1; }; \
++	ctl=$(BIN_DIR)/consensusctl; \
++	for i in 0 1 2; do \
+ 		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i -data .demo/node$$i 2> .demo/node$$i.log & \
+ 		pids="$$pids $$!"; \
+ 	done; \
+-	echo "4 nodes run; logs in .demo/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
++	$(BIN_DIR)/byznode -genesis .demo/genesis.json -key .demo/node3.key -index 3 -data .demo/node3 2> .demo/node3.log & \
++	pids="$$pids $$!"; \
++	echo "4 validators run (3 honest, validator 3 is Byzantine); logs in .demo/node<i>.log; Ctrl-C stops"; \
++	n=0; ready=""; \
++	while [ $$n -lt 60 ] && [ -z "$$ready" ]; do \
++		ready=1; \
++		for i in 0 1 2; do \
++			$$ctl status --addr 127.0.0.1:$$((27000+i)) 2>/dev/null | grep -Eq '"height": *[1-9]' || ready=""; \
++		done; \
++		[ -n "$$ready" ] || { n=$$((n+1)); sleep 1; }; \
++	done; \
++	[ -n "$$ready" ] || fail "the honest validators did not reach height 1 within 60 s (see .demo/node<i>.log)"; \
++	$$ctl put --addr 127.0.0.1:27000 demo-key demo-value || fail "put failed"; \
++	for i in 0 1 2; do \
++		n=0; got=""; \
++		while [ $$n -lt 30 ] && [ -z "$$got" ]; do \
++			got="$$($$ctl get --addr 127.0.0.1:$$((27000+i)) demo-key 2>/dev/null)" || { got=""; n=$$((n+1)); sleep 1; }; \
++		done; \
++		[ -n "$$got" ] || fail "get demo-key from node $$i: not committed within 30 s"; \
++		echo "$$got"; \
++	done; \
++	$$ctl load || fail "load failed"; \
++	echo "demo runs; Ctrl-C stops"; \
+ 	wait
+ 
+-# Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
++# Process end-to-end tests (task demo): the real `make demo` (default ports; AC-01), the
++# demo composition with a Byzantine process (TestDemoSmoke: AC-02..AC-05), the restart
++# with the default pause (AC-06), and the earlier process tests. The timeout is a guard:
++# it is not less than the sum of the worst-case bounds of the tests (C-08).
+ demo-smoke:
+-	$(GO) test $(TAGS) -count=1 -timeout 10m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$$' ./e2e
++	$(GO) test $(TAGS) -count=1 -timeout 35m -v -run '^(TestDemo_AC01_MakeDemo|TestDemoSmoke|TestDemoAC06_KillRestartCatchUp|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$$' ./e2e
+ 
+-# Compose end-to-end test (AC-13): build, up, poll /status, check ports and volumes, down -v.
++# Compose end-to-end test (AC-07): needs only Docker: build, up, checks, stop and up, partial set, down -v.
+ compose-smoke:
+-	$(GO) test $(TAGS) -count=1 -timeout 15m -v -run '^TestComposeSmoke$$' ./e2e
++	$(GO) test $(TAGS) -count=1 -timeout 30m -v -run '^TestComposeSmoke$$' ./e2e
+ 
+ # All tests on Linux, in the pinned golang container (NFR-09). The repository is
+ # mounted read-only; the build cache and the file system check volume are named volumes.
+diff --git a/cmd/byznode/main.go b/cmd/byznode/main.go
+new file mode 100644
+index 0000000..bd36c7f
+--- /dev/null
++++ b/cmd/byznode/main.go
+@@ -0,0 +1,158 @@
++// Command byznode runs one Byzantine validator process, for the demo (S-02, F-15).
++//
++//	byznode -genesis <file> -key <file> -index <i> -data <dir> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>] [-seed <u64>]
++//
++// It has the flags of cmd/node with the same meaning, defaults and HTTP address
++// rule (threat T-18), plus -seed. It runs the product node through internal/runtime
++// and puts the internal/byzantine actor with the behavior DoubleVote and the
++// delivery VotesToAll (S-F2) between the node and the TCP network: for each own
++// prevote and precommit it sends two conflicting votes to each peer. No flag
++// selects another behavior (RAT-171). One start line names the behavior:
++// event=byzantine_start, attributes node and behavior="double-vote".
++//
++// Only the demo (make demo, docker-compose) and the tests start this binary. The
++// honest binary cmd/node does not contain this code (T-27).
++//
++// Exit codes: 0 stopped by a signal, 1 runtime failure, 2 usage or configuration error.
++package main
++
++import (
++	"context"
++	"errors"
++	"flag"
++	"fmt"
++	"io"
++	"log/slog"
++	"math/rand/v2"
++	"net"
++	"net/http"
++	"net/netip"
++	"os"
++	"os/signal"
++	"syscall"
++	"time"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/byzantine"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/runtime"
++	"github.com/adverax/consensus/internal/types"
++)
++
++const (
++	usage       = "usage: byznode -genesis <file> -key <file> -index <i> -data <dir> [-p2p-listen <addr>] [-http-listen <addr>] [-block-interval <d>] [-seed <u64>]"
++	defaultSeed = 1
++	behavior    = "double-vote"
++)
++
++func main() {
++	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
++	defer stop()
++	os.Exit(run(ctx, os.Args[1:], os.Stderr))
++}
++
++func run(ctx context.Context, args []string, stderr io.Writer) int {
++	fs := flag.NewFlagSet("byznode", flag.ContinueOnError)
++	fs.SetOutput(stderr)
++	genesisPath := fs.String("genesis", "", "genesis file (required)")
++	keyPath := fs.String("key", "", "key file, mode 0600 (required)")
++	index := fs.Int("index", -1, "validator index (required)")
++	p2p := fs.String("p2p-listen", "", "P2P listen address (default: p2p_addr of the genesis)")
++	httpAddr := fs.String("http-listen", "", "HTTP listen address (default: http_addr of the genesis, loopback only)")
++	interval := fs.Duration("block-interval", time.Second, "pause after each commit")
++	dataDir := fs.String("data", "", "data directory of this node for the WAL and the block files (required; one directory for each node)")
++	seed := fs.Uint64("seed", defaultSeed, "seed of the random source of the actor")
++	if err := fs.Parse(args); err != nil {
++		return 2
++	}
++	log := slog.New(slog.NewJSONHandler(stderr, nil))
++	fail := func(msg string, err error) int {
++		log.Error(msg, "event", "config_error", "err", err)
++		return 2
++	}
++	if fs.NArg() != 0 || *genesisPath == "" || *keyPath == "" || *index < 0 || *index > 0xFFFF || *dataDir == "" {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++	g, err := runtime.LoadGenesis(*genesisPath)
++	if err != nil {
++		return fail("cannot load the genesis", err)
++	}
++	if *index >= len(g.Validators) {
++		return fail("bad index", fmt.Errorf("index %d is not in the genesis (%d validators)", *index, len(g.Validators)))
++	}
++	key, err := runtime.LoadKey(*keyPath)
++	if err != nil {
++		return fail("cannot load the key", err)
++	}
++	self := g.Validators[*index]
++	httpListen, err := resolveHTTP(self.HTTPAddr, *httpAddr)
++	if err != nil {
++		return fail("bad http address", err)
++	}
++	p2pListen := self.P2PAddr
++	if *p2p != "" {
++		p2pListen = *p2p
++	}
++	p2pLn, err := net.Listen("tcp", p2pListen)
++	if err != nil {
++		return fail("cannot listen for peers", err)
++	}
++	httpLn, err := net.Listen("tcp", httpListen)
++	if err != nil {
++		p2pLn.Close()
++		return fail("cannot listen for HTTP", err)
++	}
++	defer httpLn.Close()
++	acfg := byzantine.Config{
++		ChainID: g.ChainID, Validators: g.Set(), Self: types.ValidatorIndex(*index), Key: key,
++		Rand:      rand.New(rand.NewPCG(*seed, 0)),
++		Behaviors: byzantine.DoubleVote, VoteDelivery: byzantine.VotesToAll,
++	}
++	rt, err := runtime.New(runtime.Config{
++		Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval, DataDir: *dataDir,
++		WrapNetwork: func(inner node.Network) node.Network { return byzantine.New(acfg, inner) },
++	})
++	if err != nil {
++		p2pLn.Close()
++		return fail("cannot start the runtime", err)
++	}
++
++	ctx, cancel := context.WithCancel(ctx)
++	defer cancel()
++	srv := api.NewServer(api.Handler(rt))
++	go func() {
++		if err := srv.Serve(httpLn); !errors.Is(err, http.ErrServerClosed) {
++			log.Error("http server stopped", "event", "http_stopped", "err", err)
++			cancel()
++		}
++	}()
++	log.Info("byzantine validator", "event", "byzantine_start", "node", *index, "behavior", behavior)
++	log.Info("node listening", "event", "listening", "node", *index, "p2p", p2pLn.Addr().String(), "http", httpLn.Addr().String())
++
++	code := 0
++	if err := rt.Run(ctx); err != nil {
++		log.Error("node stopped", "event", "node_failed", "node", *index, "err", err)
++		code = 1
++	}
++	shutdown, done := context.WithTimeout(context.Background(), 2*time.Second)
++	defer done()
++	srv.Shutdown(shutdown)
++	return code
++}
++
++// resolveHTTP returns the HTTP listen address: the explicit flag, or the
++// genesis address when its host is a loopback IP (the rule of cmd/node, T-18).
++func resolveHTTP(genesisAddr, flagValue string) (string, error) {
++	if flagValue != "" {
++		return flagValue, nil
++	}
++	host, _, err := net.SplitHostPort(genesisAddr)
++	if err != nil {
++		return "", err
++	}
++	if ip, err := netip.ParseAddr(host); err != nil || !ip.IsLoopback() {
++		return "", fmt.Errorf("http_addr %q of the genesis is not a loopback address: pass -http-listen to choose another", genesisAddr)
++	}
++	return genesisAddr, nil
++}
+diff --git a/cmd/byznode/main_test.go b/cmd/byznode/main_test.go
+new file mode 100644
+index 0000000..b250cd2
+--- /dev/null
++++ b/cmd/byznode/main_test.go
+@@ -0,0 +1,195 @@
++package main
++
++import (
++	"bytes"
++	"context"
++	"crypto/ed25519"
++	"crypto/rand"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"net"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/runtime"
++)
++
++// syncBuf is a log sink that the test reads while the process runs.
++type syncBuf struct {
++	mu sync.Mutex
++	b  bytes.Buffer
++}
++
++func (s *syncBuf) Write(p []byte) (int, error) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return s.b.Write(p)
++}
++
++func (s *syncBuf) String() string {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return s.b.String()
++}
++
++func freePort(t *testing.T) int {
++	t.Helper()
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln.Close()
++	return ln.Addr().(*net.TCPAddr).Port
++}
++
++// setup writes a genesis of 4 validators and the key of validator 3 into a new
++// directory. The HTTP address of validator 3 is httpHost:httpPort.
++func setup(t *testing.T, httpHost string) (genesis, key string, httpPort int) {
++	t.Helper()
++	dir := t.TempDir()
++	httpPort = freePort(t)
++	g := runtime.Genesis{ChainID: "c", Timeouts: runtime.Timeouts{BaseMS: 1000}}
++	var seed3 []byte
++	for i := 0; i < 4; i++ {
++		pub, priv, err := ed25519.GenerateKey(rand.Reader)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if i == 3 {
++			seed3 = priv.Seed()
++		}
++		g.Validators = append(g.Validators, runtime.GenesisValidator{Index: i, PubkeyHex: hex.EncodeToString(pub),
++			P2PAddr: fmt.Sprintf("127.0.0.1:%d", freePort(t)), HTTPAddr: fmt.Sprintf("127.0.0.1:%d", freePort(t))})
++	}
++	g.Validators[3].HTTPAddr = net.JoinHostPort(httpHost, fmt.Sprint(httpPort))
++	b, _ := json.Marshal(g)
++	genesis, key = filepath.Join(dir, "genesis.json"), filepath.Join(dir, "node3.key")
++	if err := os.WriteFile(genesis, b, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(key, []byte(hex.EncodeToString(seed3)+"\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	return genesis, key, httpPort
++}
++
++// AC-11 (demo): a genesis whose http_addr is not loopback is refused, with no HTTP
++// listener; the same with an explicit -http-listen starts. T-18, NFR-08.
++func TestHTTPAddressRule(t *testing.T) {
++	genesis, key, port := setup(t, "0.0.0.0")
++	data := filepath.Join(t.TempDir(), "data")
++	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", data, "-p2p-listen", "127.0.0.1:0"}
++
++	var out syncBuf
++	if code := run(context.Background(), args, &out); code != 2 {
++		t.Fatalf("exit %d, want 2: %s", code, out.String())
++	}
++	if !strings.Contains(out.String(), "not a loopback address") {
++		t.Errorf("no error line about the address: %q", out.String())
++	}
++	if c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 200*time.Millisecond); err == nil {
++		c.Close()
++		t.Error("an HTTP listener is open after the refusal")
++	}
++
++	// The same genesis with an explicit -http-listen starts.
++	ctx, cancel := context.WithCancel(context.Background())
++	defer cancel()
++	var out2 syncBuf
++	done := make(chan int, 1)
++	go func() { done <- run(ctx, append(args, "-http-listen", "127.0.0.1:0"), &out2) }()
++	deadline := time.Now().Add(10 * time.Second)
++	for !strings.Contains(out2.String(), `"event":"listening"`) {
++		select {
++		case code := <-done:
++			t.Fatalf("exit %d before the listening line: %s", code, out2.String())
++		default:
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("no listening line: %s", out2.String())
++		}
++		time.Sleep(20 * time.Millisecond)
++	}
++	cancel()
++	select {
++	case code := <-done:
++		if code != 0 {
++			t.Errorf("exit %d after the stop, want 0: %s", code, out2.String())
++		}
++	case <-time.After(10 * time.Second):
++		t.Fatal("no stop after cancel")
++	}
++}
++
++// A loopback genesis address is used without a flag.
++func TestResolveHTTP(t *testing.T) {
++	for _, c := range []struct {
++		genesis, flag, want string
++		ok                  bool
++	}{
++		{"127.0.0.1:27000", "", "127.0.0.1:27000", true},
++		{"[::1]:27000", "", "[::1]:27000", true},
++		{"0.0.0.0:27000", "", "", false},
++		{"192.168.1.5:27000", "", "", false},
++		{"node0:27000", "", "", false},
++		{"bad", "", "", false},
++		{"0.0.0.0:27000", ":8080", ":8080", true},
++	} {
++		got, err := resolveHTTP(c.genesis, c.flag)
++		if (err == nil) != c.ok || got != c.want {
++			t.Errorf("resolveHTTP(%q, %q) = %q, %v", c.genesis, c.flag, got, err)
++		}
++	}
++}
++
++// R-02: the start line names the Byzantine behavior; usage errors exit with 2.
++func TestStartLineAndUsage(t *testing.T) {
++	genesis, key, _ := setup(t, "127.0.0.1")
++	data := filepath.Join(t.TempDir(), "data")
++	ctx, cancel := context.WithCancel(context.Background())
++	defer cancel()
++	var out syncBuf
++	done := make(chan int, 1)
++	go func() {
++		done <- run(ctx, []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", data, "-p2p-listen", "127.0.0.1:0"}, &out)
++	}()
++	deadline := time.Now().Add(10 * time.Second)
++	for !strings.Contains(out.String(), `"event":"listening"`) {
++		if time.Now().After(deadline) {
++			t.Fatalf("no listening line: %s", out.String())
++		}
++		time.Sleep(20 * time.Millisecond)
++	}
++	cancel()
++	<-done
++	line := ""
++	for _, l := range strings.Split(out.String(), "\n") {
++		if strings.Contains(l, `"event":"byzantine_start"`) {
++			line = l
++		}
++	}
++	var ev struct {
++		Node     int    `json:"node"`
++		Behavior string `json:"behavior"`
++	}
++	if err := json.Unmarshal([]byte(line), &ev); err != nil || ev.Node != 3 || ev.Behavior != "double-vote" {
++		t.Errorf("start line %q: node %d behavior %q", line, ev.Node, ev.Behavior)
++	}
++	for name, args := range map[string][]string{
++		"no flags":      {},
++		"bad flag":      {"-nope"},
++		"no data flag":  {"-genesis", genesis, "-key", key, "-index", "3"},
++		"bad index":     {"-genesis", genesis, "-key", key, "-index", "9", "-data", data},
++		"missing files": {"-genesis", "g", "-key", "k", "-index", "0", "-data", data},
++	} {
++		var o syncBuf
++		if code := run(context.Background(), args, &o); code != 2 {
++			t.Errorf("%s: exit %d, want 2 (%s)", name, code, strings.TrimSpace(o.String()))
++		}
++	}
++}
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+index 8978a7e..be3953f 100644
+--- a/cmd/consensusctl/main.go
++++ b/cmd/consensusctl/main.go
+@@ -1,6 +1,6 @@
+ // Command consensusctl is the operator tool (contract C7). It has these commands:
+ //
+-//	consensusctl keygen --n <n> --out <dir>
++//	consensusctl keygen --n <n> --out <dir> [--volumes] [--host-prefix <p>]
+ //	consensusctl evidence verify --genesis <file> <evidence.json>
+ //	consensusctl evidence list [--addr <host:port>]
+ //	consensusctl put|get|status [--addr <host:port>] ... (client.go)
+@@ -11,6 +11,13 @@
+ // hex of an ed25519 seed). Files have mode 0600. It never overwrites a file.
+ // The default addresses are on 127.0.0.1 (threat T-18).
+ //
++// Two optional flags serve the compose key service (task demo, A-04).
++// --host-prefix <p> makes the host of validator i "<p><i>" in the genesis
++// addresses. --volumes writes <out>/<i>/genesis.json and <out>/<i>/node.key (only
++// the key of validator i) and applies the rerun rule: with every file present it
++// writes nothing and exits 0; with some files missing it writes nothing and exits
++// 1 with one error line that names the missing files.
++//
+ // Exit codes: 0 done, 1 failure, 2 usage error.
+ package main
+ 
+@@ -19,13 +26,16 @@ import (
+ 	"crypto/rand"
+ 	"encoding/hex"
+ 	"encoding/json"
++	"errors"
+ 	"flag"
+ 	"fmt"
+ 	"io"
++	"io/fs"
+ 	"net"
+ 	"os"
+ 	"path/filepath"
+ 	"strconv"
++	"strings"
+ 
+ 	"github.com/adverax/consensus/internal/api"
+ 	"github.com/adverax/consensus/internal/runtime"
+@@ -41,7 +51,7 @@ const (
+ 
+ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+ 
+-const usage = "usage: consensusctl keygen --n <n> --out <dir>\n" +
++const usage = "usage: consensusctl keygen --n <n> --out <dir> [--volumes] [--host-prefix <p>]\n" +
+ 	"       consensusctl evidence verify --genesis <file> <evidence.json>\n" +
+ 	"       consensusctl put [--addr <host:port>] <key> <value>\n" +
+ 	"       consensusctl get [--addr <host:port>] <key>\n" +
+@@ -69,6 +79,8 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 	fs.SetOutput(stderr)
+ 	n := fs.Int("n", 0, "number of validators (n = 3f+1, at least 4)")
+ 	out := fs.String("out", "", "output directory")
++	volumes := fs.Bool("volumes", false, "one directory for each validator: <out>/<i>/genesis.json and <out>/<i>/node.key (the own key only); an existing complete set is kept, an incomplete set is an error")
++	hostPrefix := fs.String("host-prefix", "", "host name prefix of the addresses: <prefix><i>:<port> instead of 127.0.0.1:<port> (compose service names)")
+ 	if err := fs.Parse(args[1:]); err != nil {
+ 		return 2
+ 	}
+@@ -76,7 +88,20 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		fmt.Fprintln(stderr, usage)
+ 		return 2
+ 	}
+-	if err := keygen(*n, *out); err != nil {
++	if *volumes {
++		kept, err := keygenVolumes(*n, *out, *hostPrefix)
++		if err != nil {
++			fmt.Fprintln(stderr, "keygen:", err)
++			return 1
++		}
++		if kept {
++			fmt.Fprintf(stdout, "keygen: every genesis.json and node.key exists in %s: wrote nothing\n", *out)
++		} else {
++			fmt.Fprintf(stdout, "keygen: wrote genesis.json and node.key in each of %d validator directories in %s\n", *n, *out)
++		}
++		return 0
++	}
++	if err := keygen(*n, *out, *hostPrefix); err != nil {
+ 		fmt.Fprintln(stderr, "keygen:", err)
+ 		return 1
+ 	}
+@@ -84,36 +109,59 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 	return 0
+ }
+ 
+-func keygen(n int, dir string) error {
++// newGenesis makes a genesis of n validators and the seed of each key. With an
++// empty hostPrefix the addresses are loopback addresses (T-18); else the host of
++// validator i is <hostPrefix><i> (a compose service name).
++func newGenesis(n int, hostPrefix string) (runtime.Genesis, [][]byte, error) {
+ 	g := runtime.Genesis{ChainID: chainID, Timeouts: runtime.Timeouts{BaseMS: 1000, DeltaMS: 500}}
+ 	if n < 1 || n > 1000 {
+-		return fmt.Errorf("n = %d is out of range", n)
++		return g, nil, fmt.Errorf("n = %d is out of range", n)
+ 	}
+ 	seeds := make([][]byte, n)
+ 	for i := range seeds {
+ 		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+ 		if err != nil {
+-			return err
++			return g, nil, err
+ 		}
+ 		seeds[i] = priv.Seed()
++		host := api.DefaultHost
++		if hostPrefix != "" {
++			host = hostPrefix + strconv.Itoa(i)
++		}
+ 		g.Validators = append(g.Validators, runtime.GenesisValidator{
+ 			Index: i, PubkeyHex: hex.EncodeToString(pub),
+-			P2PAddr:  net.JoinHostPort(api.DefaultHost, strconv.Itoa(p2pBase+i)),
+-			HTTPAddr: net.JoinHostPort(api.DefaultHost, strconv.Itoa(httpBase+i)),
++			P2PAddr:  net.JoinHostPort(host, strconv.Itoa(p2pBase+i)),
++			HTTPAddr: net.JoinHostPort(host, strconv.Itoa(httpBase+i)),
+ 		})
+ 	}
++	return g, seeds, nil
++}
++
++// genesisBytes encodes the genesis and checks it like the node does, before anything is written.
++func genesisBytes(g runtime.Genesis) ([]byte, error) {
+ 	data, err := json.MarshalIndent(g, "", "  ")
+ 	if err != nil {
+-		return err
++		return nil, err
+ 	}
+-	// Check the result like the node does, before anything is written.
+ 	if _, err := runtime.ParseGenesis(data); err != nil {
++		return nil, err
++	}
++	return append(data, '\n'), nil
++}
++
++func keygen(n int, dir, hostPrefix string) error {
++	g, seeds, err := newGenesis(n, hostPrefix)
++	if err != nil {
++		return err
++	}
++	data, err := genesisBytes(g)
++	if err != nil {
+ 		return err
+ 	}
+ 	if err := os.MkdirAll(dir, 0o700); err != nil {
+ 		return err
+ 	}
+-	if err := writeNew(filepath.Join(dir, "genesis.json"), append(data, '\n')); err != nil {
++	if err := writeNew(filepath.Join(dir, "genesis.json"), data); err != nil {
+ 		return err
+ 	}
+ 	for i, s := range seeds {
+@@ -124,6 +172,55 @@ func keygen(n int, dir string) error {
+ 	return nil
+ }
+ 
++// keygenVolumes writes <dir>/<i>/genesis.json and <dir>/<i>/node.key for each
++// validator i: the same genesis everywhere, and only the own key in each
++// directory (demo A-04). The directories must exist (compose mounts the volumes).
++// Rerun rule: when every file exists it writes nothing and kept is true; when
++// some files exist and some are missing it writes nothing and the error names
++// the missing files; when no file exists it writes all of them.
++func keygenVolumes(n int, dir, hostPrefix string) (kept bool, err error) {
++	if n < 1 || n > 1000 {
++		return false, fmt.Errorf("n = %d is out of range", n)
++	}
++	var missing []string
++	for i := 0; i < n; i++ {
++		for _, f := range []string{"genesis.json", "node.key"} {
++			p := filepath.Join(dir, strconv.Itoa(i), f)
++			switch _, err := os.Lstat(p); {
++			case err == nil:
++			case errors.Is(err, fs.ErrNotExist):
++				missing = append(missing, p)
++			default:
++				return false, err
++			}
++		}
++	}
++	switch {
++	case len(missing) == 0:
++		return true, nil
++	case len(missing) < 2*n:
++		return false, fmt.Errorf("an incomplete set of files, wrote nothing; missing: %s", strings.Join(missing, ", "))
++	}
++	g, seeds, err := newGenesis(n, hostPrefix)
++	if err != nil {
++		return false, err
++	}
++	data, err := genesisBytes(g)
++	if err != nil {
++		return false, err
++	}
++	for i, s := range seeds {
++		d := filepath.Join(dir, strconv.Itoa(i))
++		if err := writeNew(filepath.Join(d, "node.key"), []byte(hex.EncodeToString(s)+"\n")); err != nil {
++			return false, err
++		}
++		if err := writeNew(filepath.Join(d, "genesis.json"), data); err != nil {
++			return false, err
++		}
++	}
++	return false, nil
++}
++
+ // writeNew creates a file with mode 0600 and fails if it exists.
+ func writeNew(path string, data []byte) error {
+ 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+diff --git a/cmd/consensusctl/volumes_test.go b/cmd/consensusctl/volumes_test.go
+new file mode 100644
+index 0000000..1026a59
+--- /dev/null
++++ b/cmd/consensusctl/volumes_test.go
+@@ -0,0 +1,121 @@
++package main
++
++import (
++	"bytes"
++	"fmt"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/adverax/consensus/internal/runtime"
++)
++
++func execOut(args ...string) (int, string, string) {
++	var out, errb bytes.Buffer
++	code := run(args, &out, &errb)
++	return code, out.String(), errb.String()
++}
++
++func mkVolumes(t *testing.T) string {
++	t.Helper()
++	root := t.TempDir()
++	for i := 0; i < 4; i++ {
++		if err := os.Mkdir(filepath.Join(root, fmt.Sprint(i)), 0o755); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return root
++}
++
++// demo A-04: --volumes writes the same genesis with service addresses and only the
++// own key (mode 0600) into each directory; the 4 keys differ.
++func TestKeygenVolumes(t *testing.T) {
++	root := mkVolumes(t)
++	if code, _, msg := execOut("keygen", "--n", "4", "--out", root, "--volumes", "--host-prefix", "node"); code != 0 {
++		t.Fatalf("exit %d: %s", code, msg)
++	}
++	var gen0 []byte
++	seen := map[string]bool{}
++	for i := 0; i < 4; i++ {
++		d := filepath.Join(root, fmt.Sprint(i))
++		ents, _ := os.ReadDir(d)
++		if len(ents) != 2 {
++			t.Errorf("directory %d has %d entries, want genesis.json and node.key", i, len(ents))
++		}
++		fi, err := os.Stat(filepath.Join(d, "node.key"))
++		if err != nil || fi.Mode().Perm() != 0o600 {
++			t.Errorf("node.key of %d: %v %v, want mode 0600", i, fi, err)
++		}
++		key, _ := os.ReadFile(filepath.Join(d, "node.key"))
++		if seen[string(key)] {
++			t.Errorf("key %d repeats", i)
++		}
++		seen[string(key)] = true
++		g, err := os.ReadFile(filepath.Join(d, "genesis.json"))
++		if err != nil {
++			t.Fatal(err)
++		}
++		if i == 0 {
++			gen0 = g
++		} else if !bytes.Equal(g, gen0) {
++			t.Errorf("genesis %d differs from genesis 0", i)
++		}
++		if _, err := runtime.LoadKey(filepath.Join(d, "node.key")); err != nil {
++			t.Errorf("key %d: %v", i, err)
++		}
++	}
++	g, err := runtime.LoadGenesis(filepath.Join(root, "0", "genesis.json"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	for i, v := range g.Validators {
++		if v.P2PAddr != fmt.Sprintf("node%d:%d", i, 26000+i) || v.HTTPAddr != fmt.Sprintf("node%d:%d", i, 27000+i) {
++			t.Errorf("validator %d addresses %s %s", i, v.P2PAddr, v.HTTPAddr)
++		}
++	}
++}
++
++// Rerun rule: a complete set is kept (exit 0, nothing written, the last line says so);
++// a partial set writes nothing and fails with a line that names the missing file.
++func TestKeygenVolumesRerun(t *testing.T) {
++	root := mkVolumes(t)
++	args := []string{"keygen", "--n", "4", "--out", root, "--volumes", "--host-prefix", "node"}
++	if code, _, msg := execOut(args...); code != 0 {
++		t.Fatalf("first run: exit %d: %s", code, msg)
++	}
++	snapshot := func() string {
++		var b strings.Builder
++		for i := 0; i < 4; i++ {
++			for _, f := range []string{"genesis.json", "node.key"} {
++				data, _ := os.ReadFile(filepath.Join(root, fmt.Sprint(i), f))
++				b.WriteString(string(data))
++			}
++		}
++		return b.String()
++	}
++	before := snapshot()
++	code, out, msg := execOut(args...)
++	if code != 0 || !strings.HasSuffix(strings.TrimSpace(out), "wrote nothing") || msg != "" {
++		t.Errorf("second run: exit %d, stdout %q, stderr %q", code, out, msg)
++	}
++	if snapshot() != before {
++		t.Error("the second run changed a file")
++	}
++
++	missing := filepath.Join(root, "2", "node.key")
++	if err := os.Remove(missing); err != nil {
++		t.Fatal(err)
++	}
++	before = snapshot()
++	code, out, msg = execOut(args...)
++	if code != 1 || out != "" || strings.Count(strings.TrimSpace(msg), "\n") != 0 || !strings.Contains(msg, missing) {
++		t.Errorf("partial set: exit %d, stdout %q, stderr %q", code, out, msg)
++	}
++	if snapshot() != before {
++		t.Error("the partial-set run changed a file")
++	}
++	if _, err := os.Stat(missing); err == nil {
++		t.Error("the partial-set run wrote the missing file")
++	}
++}
+diff --git a/cmd/node/http_test.go b/cmd/node/http_test.go
+new file mode 100644
+index 0000000..5bf42dc
+--- /dev/null
++++ b/cmd/node/http_test.go
+@@ -0,0 +1,117 @@
++package main
++
++import (
++	"bytes"
++	"context"
++	"crypto/ed25519"
++	"crypto/rand"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"net"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/runtime"
++)
++
++type syncBuf struct {
++	mu sync.Mutex
++	b  bytes.Buffer
++}
++
++func (s *syncBuf) Write(p []byte) (int, error) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return s.b.Write(p)
++}
++
++func (s *syncBuf) String() string {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return s.b.String()
++}
++
++func freePort(t *testing.T) int {
++	t.Helper()
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln.Close()
++	return ln.Addr().(*net.TCPAddr).Port
++}
++
++// AC-11 (demo, regression for cmd/node; the same table as cmd/byznode): a genesis
++// whose http_addr is not loopback is refused, with no HTTP listener; the same
++// genesis with an explicit -http-listen starts. T-18, NFR-08.
++func TestHTTPAddressRule(t *testing.T) {
++	dir := t.TempDir()
++	port := freePort(t)
++	g := runtime.Genesis{ChainID: "c", Timeouts: runtime.Timeouts{BaseMS: 1000}}
++	var seed3 []byte
++	for i := 0; i < 4; i++ {
++		pub, priv, err := ed25519.GenerateKey(rand.Reader)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if i == 3 {
++			seed3 = priv.Seed()
++		}
++		g.Validators = append(g.Validators, runtime.GenesisValidator{Index: i, PubkeyHex: hex.EncodeToString(pub),
++			P2PAddr: fmt.Sprintf("127.0.0.1:%d", freePort(t)), HTTPAddr: fmt.Sprintf("127.0.0.1:%d", freePort(t))})
++	}
++	g.Validators[3].HTTPAddr = fmt.Sprintf("0.0.0.0:%d", port)
++	b, _ := json.Marshal(g)
++	genesis, key := filepath.Join(dir, "genesis.json"), filepath.Join(dir, "node3.key")
++	if err := os.WriteFile(genesis, b, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(key, []byte(hex.EncodeToString(seed3)+"\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", filepath.Join(dir, "data"), "-p2p-listen", "127.0.0.1:0"}
++
++	var out syncBuf
++	if code := run(context.Background(), args, &out); code != 2 {
++		t.Fatalf("exit %d, want 2: %s", code, out.String())
++	}
++	if !strings.Contains(out.String(), "not a loopback address") {
++		t.Errorf("no error line about the address: %q", out.String())
++	}
++	if c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 200*time.Millisecond); err == nil {
++		c.Close()
++		t.Error("an HTTP listener is open after the refusal")
++	}
++
++	ctx, cancel := context.WithCancel(context.Background())
++	defer cancel()
++	var out2 syncBuf
++	done := make(chan int, 1)
++	go func() { done <- run(ctx, append(args, "-http-listen", "127.0.0.1:0"), &out2) }()
++	deadline := time.Now().Add(10 * time.Second)
++	for !strings.Contains(out2.String(), `"event":"listening"`) {
++		select {
++		case code := <-done:
++			t.Fatalf("exit %d before the listening line: %s", code, out2.String())
++		default:
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("no listening line: %s", out2.String())
++		}
++		time.Sleep(20 * time.Millisecond)
++	}
++	cancel()
++	select {
++	case code := <-done:
++		if code != 0 {
++			t.Errorf("exit %d after the stop, want 0: %s", code, out2.String())
++		}
++	case <-time.After(10 * time.Second):
++		t.Fatal("no stop after cancel")
++	}
++}
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 0b47cbb..2523333 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -1,30 +1,32 @@
+-# Four validators on one compose network. Run it with `make compose-smoke`, which
+-# makes the keys and the genesis in .demo/compose (ignored by Git, never committed)
+-# and checks the result. Each node has one named volume (ADR-0008), mounted at
+-# /data: the node keeps its WAL and its block files there (`-data /data`).
++# Four validators on one compose network; validator 3 is the Byzantine one
++# (cmd/byznode, a separate image). The host needs only Docker: `docker compose up
++# --build` makes the keys and the genesis inside Docker. Check it with `make compose-smoke`.
+ #
+-# Inside a container the node binds the container address (RAT-05). The host
+-# reaches the HTTP port only on its loopback address, as 127.0.0.1:<port>:<port> (T-18).
++# The one-shot service `keys` (the honest image, entrypoint consensusctl) mounts the
++# 4 data volumes and writes into the volume of validator i the genesis and only the
++# key of validator i (/data/genesis.json, /data/node.key, mode 0600). The validators
++# start after `keys` completes successfully. Rerun rule: when every file exists,
++# `keys` writes nothing and exits 0; when some files are missing, it writes nothing
++# and exits non-zero (the validators do not start). `docker compose down -v` removes
++# the volumes, so the next `up` makes new keys.
++#
++# Each validator has one named volume (ADR-0008), mounted at /data: the genesis, the
++# key, the WAL and the block files (`-data /data`). Inside a container the node binds
++# the container address (RAT-05). The host reaches the HTTP port only on its loopback
++# address, as 127.0.0.1:<port>:<port> (T-18); no P2P port is published.
+ name: consensus
+ 
+-x-node: &node
+-  build: .
+-  image: consensus-node:local
++x-common: &common
+   read_only: true
+   security_opt: ["no-new-privileges:true"]
+-  configs:
+-    - source: genesis
+-      target: /genesis.json
+ 
+-configs:
+-  genesis:
+-    file: ./.demo/compose/genesis.json
++x-honest-build: &honest-build
++  context: .
++  target: honest
+ 
+-secrets:
+-  key0: {file: ./.demo/compose/node0.key}
+-  key1: {file: ./.demo/compose/node1.key}
+-  key2: {file: ./.demo/compose/node2.key}
+-  key3: {file: ./.demo/compose/node3.key}
++x-byzantine-build: &byzantine-build
++  context: .
++  target: byzantine
+ 
+ volumes:
+   data0:
+@@ -33,27 +35,48 @@ volumes:
+   data3:
+ 
+ services:
++  keys:
++    <<: *common
++    build: *honest-build
++    image: consensus-node:local
++    entrypoint: ["/consensusctl"]
++    command: ["keygen", "--n", "4", "--out", "/vol", "--volumes", "--host-prefix", "node"]
++    restart: "no"
++    volumes: ["data0:/vol/0", "data1:/vol/1", "data2:/vol/2", "data3:/vol/3"]
++
+   node0:
+-    <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key0", "-index", "0", "-data", "/data", "-p2p-listen", ":26000", "-http-listen", ":27000"]
+-    secrets: [key0]
++    <<: *common
++    build: *honest-build
++    image: consensus-node:local
++    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "0", "-data", "/data", "-p2p-listen", ":26000", "-http-listen", ":27000"]
++    depends_on:
++      keys: {condition: service_completed_successfully}
+     volumes: ["data0:/data"]
+     ports: ["127.0.0.1:27000:27000"]
+   node1:
+-    <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key1", "-index", "1", "-data", "/data", "-p2p-listen", ":26001", "-http-listen", ":27001"]
+-    secrets: [key1]
++    <<: *common
++    build: *honest-build
++    image: consensus-node:local
++    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "1", "-data", "/data", "-p2p-listen", ":26001", "-http-listen", ":27001"]
++    depends_on:
++      keys: {condition: service_completed_successfully}
+     volumes: ["data1:/data"]
+     ports: ["127.0.0.1:27001:27001"]
+   node2:
+-    <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key2", "-index", "2", "-data", "/data", "-p2p-listen", ":26002", "-http-listen", ":27002"]
+-    secrets: [key2]
++    <<: *common
++    build: *honest-build
++    image: consensus-node:local
++    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "2", "-data", "/data", "-p2p-listen", ":26002", "-http-listen", ":27002"]
++    depends_on:
++      keys: {condition: service_completed_successfully}
+     volumes: ["data2:/data"]
+     ports: ["127.0.0.1:27002:27002"]
+   node3:
+-    <<: *node
+-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key3", "-index", "3", "-data", "/data", "-p2p-listen", ":26003", "-http-listen", ":27003"]
+-    secrets: [key3]
++    <<: *common
++    build: *byzantine-build
++    image: consensus-byznode:local
++    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "3", "-data", "/data", "-p2p-listen", ":26003", "-http-listen", ":27003"]
++    depends_on:
++      keys: {condition: service_completed_successfully}
+     volumes: ["data3:/data"]
+     ports: ["127.0.0.1:27003:27003"]
+diff --git a/e2e/compose_test.go b/e2e/compose_test.go
+index a1593ee..587dc1f 100644
+--- a/e2e/compose_test.go
++++ b/e2e/compose_test.go
+@@ -3,43 +3,144 @@
+ package e2e
+ 
+ import (
++	"archive/tar"
+ 	"encoding/json"
+ 	"fmt"
++	"io"
+ 	"os"
+ 	"os/exec"
+ 	"path/filepath"
+ 	"regexp"
++	"slices"
+ 	"strings"
+ 	"testing"
+ 	"time"
+ )
+ 
+-// Compose ports: inside the container the node binds these ports; compose
+-// publishes each one only to the loopback address of the host (T-18, RAT-05).
+-const (
+-	composeP2PBase  = 26000
+-	composeHTTPBase = 27000
+-)
++// Compose HTTP ports: inside the container the node binds this port; compose
++// publishes it only to the loopback address of the host (T-18, RAT-05).
++const composeHTTPBase = 27000
+ 
+ func docker(t *testing.T, dir string, args ...string) string {
+ 	t.Helper()
++	out, err := dockerTry(dir, args...)
++	if err != nil {
++		t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
++	}
++	return out
++}
++
++// dockerTry runs docker and gives the combined output and the error (no failure of the test).
++func dockerTry(dir string, args ...string) (string, error) {
+ 	cmd := exec.Command("docker", args...)
+ 	cmd.Dir = dir
+ 	out, err := cmd.CombinedOutput()
++	return string(out), err
++}
++
++// composeLogLines returns the JSON log lines of `docker compose logs` output of the services,
++// with the compose prefix ("node0-1  | ") removed, as a map per service name.
++func composeLogLines(logs string) map[string][]string {
++	m := map[string][]string{}
++	re := regexp.MustCompile(`^([a-z0-9]+)-\d+\s*\| (.*)$`)
++	for _, l := range strings.Split(logs, "\n") {
++		if g := re.FindStringSubmatch(l); g != nil {
++			m[g[1]] = append(m[g[1]], g[2])
++		}
++	}
++	return m
++}
++
++// tarNames returns the file names of the file system of an image (`docker create` and `docker export`).
++func tarNames(t *testing.T, image string) []string {
++	t.Helper()
++	id := strings.TrimSpace(docker(t, "", "create", image))
++	defer exec.Command("docker", "rm", id).Run()
++	cmd := exec.Command("docker", "export", id)
++	pipe, err := cmd.StdoutPipe()
+ 	if err != nil {
+-		t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
++		t.Fatal(err)
++	}
++	if err := cmd.Start(); err != nil {
++		t.Fatal(err)
++	}
++	var names []string
++	tr := tar.NewReader(pipe)
++	for {
++		h, err := tr.Next()
++		if err == io.EOF {
++			break
++		}
++		if err != nil {
++			t.Fatalf("docker export %s: %v", image, err)
++		}
++		names = append(names, strings.TrimPrefix(h.Name, "/"))
++	}
++	io.Copy(io.Discard, pipe)
++	if err := cmd.Wait(); err != nil {
++		t.Fatalf("docker export %s: %v", image, err)
++	}
++	return names
++}
++
++type volumeState struct {
++	keyFiles []string // paths of the *.key files
++	mode     string
++	sha      map[string]string // file name -> sha256
++}
++
++// inspectVolume reads a volume with the pinned builder image (a read-only mount).
++func inspectVolume(t *testing.T, builder, volume string) volumeState {
++	t.Helper()
++	out := docker(t, "", "run", "--rm", "-v", volume+":/v:ro", builder, "sh", "-c",
++		"find /v -name '*.key'; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key")
++	st := volumeState{sha: map[string]string{}}
++	section := 0
++	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
++		switch {
++		case l == "MODE":
++			section = 1
++		case l == "SHA":
++			section = 2
++		case section == 0:
++			st.keyFiles = append(st.keyFiles, l)
++		case section == 1:
++			st.mode = l
++		default:
++			if f := strings.Fields(l); len(f) == 2 {
++				st.sha[filepath.Base(f[1])] = f[0]
++			}
++		}
+ 	}
+-	return string(out)
++	return st
+ }
+ 
+-// AC-13: the image builds from the pinned golang image to a scratch image;
+-// compose starts 4 nodes; each GET /status from the host on 127.0.0.1 shows
+-// height >= 1 within 120 s; each published port has the form
+-// 127.0.0.1:<port>:<port>; each node has one named volume.
++type composeService struct {
++	Image       string   `json:"image"`
++	Entrypoint  []string `json:"entrypoint"`
++	Command     []string `json:"command"`
++	ReadOnly    bool     `json:"read_only"`
++	SecurityOpt []string `json:"security_opt"`
++	Ports       []struct {
++		HostIP    string `json:"host_ip"`
++		Published string `json:"published"`
++		Target    int    `json:"target"`
++	} `json:"ports"`
++	Volumes []struct {
++		Type   string `json:"type"`
++		Source string `json:"source"`
++		Target string `json:"target"`
++	} `json:"volumes"`
++	Configs []json.RawMessage `json:"configs"`
++	Secrets []json.RawMessage `json:"secrets"`
++}
++
++// TestComposeSmoke (demo AC-07): the compose form needs only Docker. It runs only docker and
++// docker compose commands: no Go program runs on the host for the compose run.
+ func TestComposeSmoke(t *testing.T) {
+ 	r := root(t)
+ 
+-	// The Dockerfile: pinned golang builder (tag and digest), scratch runtime, static build.
++	// (a) The Dockerfile: a pinned builder (tag and digest), each runtime stage FROM scratch, static build.
+ 	df, err := os.ReadFile(filepath.Join(r, "Dockerfile"))
+ 	if err != nil {
+ 		t.Fatal(err)
+@@ -50,116 +151,321 @@ func TestComposeSmoke(t *testing.T) {
+ 			froms = append(froms, l)
+ 		}
+ 	}
+-	if len(froms) != 2 || !regexp.MustCompile(`^FROM golang:1\.\d+\.\d+@sha256:[0-9a-f]{64} AS `).MatchString(froms[0]) || froms[1] != "FROM scratch" {
+-		t.Fatalf("Dockerfile stages %q: want a pinned golang builder and a scratch runtime", froms)
++	if len(froms) < 2 || !regexp.MustCompile(`^FROM golang:1\.\d+\.\d+@sha256:[0-9a-f]{64} AS `).MatchString(froms[0]) {
++		t.Fatalf("Dockerfile stages %q: want a pinned golang builder first", froms)
++	}
++	for _, f := range froms[1:] {
++		if !regexp.MustCompile(`^FROM scratch( AS \w+)?$`).MatchString(f) {
++			t.Errorf("Dockerfile runtime stage %q, want FROM scratch", f)
++		}
+ 	}
+ 	if !strings.Contains(string(df), "CGO_ENABLED=0") {
+-		t.Fatal("Dockerfile: the build is not static (no CGO_ENABLED=0)")
++		t.Error("Dockerfile: the build is not static (no CGO_ENABLED=0)")
+ 	}
++	builder := strings.TrimSuffix(strings.TrimPrefix(froms[0], "FROM "), " AS build")
+ 
+-	// Keys and genesis for the compose network, in the ignored demo directory (C-04).
+-	keyDir := filepath.Join(r, ".demo", "compose")
+-	if err := os.RemoveAll(keyDir); err != nil {
++	// (i) The compose file has no host file that Go makes.
++	cf, err := os.ReadFile(filepath.Join(r, "docker-compose.yml"))
++	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	tmp := t.TempDir()
+-	_, ctlBin := build(t, tmp)
+-	run(t, r, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", keyDir)
+-	t.Cleanup(func() { os.RemoveAll(keyDir) })
+-	gpath := filepath.Join(keyDir, "genesis.json")
+-	g := readGenesis(t, gpath)
+-	var addrs []string
+-	for i := range g.Validators {
+-		g.Validators[i].P2PAddr = fmt.Sprintf("node%d:%d", i, composeP2PBase+i) // service names resolve in the compose network
+-		g.Validators[i].HTTPAddr = fmt.Sprintf("node%d:%d", i, composeHTTPBase+i)
+-		addrs = append(addrs, fmt.Sprintf("127.0.0.1:%d", composeHTTPBase+i))
+-	}
+-	writeGenesis(t, gpath, g)
+-
+-	// Docker Desktop (macOS) can need a moment before a new file is visible to a
+-	// bind mount ("bind source path does not exist"). Wait for each file that
+-	// compose mounts, with the same kind of mount, before compose starts.
+-	builder := strings.TrimSuffix(strings.TrimPrefix(froms[0], "FROM "), " AS build")
+-	for _, f := range []string{"genesis.json", "node0.key", "node1.key", "node2.key", "node3.key"} {
+-		src := filepath.Join(keyDir, f)
+-		waitFor(t, 60*time.Second, "Docker to see "+f, func() string {
+-			out, err := exec.Command("docker", "run", "--rm", "-v", src+":/f:ro", builder, "test", "-f", "/f").CombinedOutput()
+-			if err != nil {
+-				return strings.TrimSpace(string(out))
+-			}
+-			return ""
+-		})
++	if strings.Contains(string(cf), ".demo") {
++		t.Error("(i) docker-compose.yml refers to .demo")
++	}
++	for _, l := range strings.Split(string(cf), "\n") {
++		if strings.HasPrefix(l, "configs:") || strings.HasPrefix(l, "secrets:") {
++			t.Errorf("(i) docker-compose.yml has a top-level %q (host files)", l)
++		}
++	}
++	if err := os.RemoveAll(filepath.Join(r, ".demo", "compose")); err != nil { // no stale host files
++		t.Fatal(err)
+ 	}
+ 
+ 	project := fmt.Sprintf("consensus-smoke-%d", time.Now().UnixNano()%1_000_000)
+ 	compose := func(args ...string) string {
+ 		return docker(t, r, append([]string{"compose", "-p", project, "-f", "docker-compose.yml"}, args...)...)
+ 	}
++	composeTry := func(args ...string) (string, error) {
++		return dockerTry(r, append([]string{"compose", "-p", project, "-f", "docker-compose.yml"}, args...)...)
++	}
++	downed := false
+ 	t.Cleanup(func() { // logs on failure, then down -v (also on failure)
++		if downed {
++			return
++		}
+ 		if t.Failed() {
+-			cmd := exec.Command("docker", "compose", "-p", project, "-f", "docker-compose.yml", "logs", "--no-color", "--tail", "30")
+-			cmd.Dir = r
+-			out, _ := cmd.CombinedOutput()
++			out, _ := composeTry("logs", "--no-color", "--tail", "30")
+ 			t.Logf("compose logs:\n%s", out)
+ 		}
+-		cmd := exec.Command("docker", "compose", "-p", project, "-f", "docker-compose.yml", "down", "-v", "--remove-orphans")
+-		cmd.Dir = r
+-		if out, err := cmd.CombinedOutput(); err != nil {
++		if out, err := composeTry("down", "-v", "--remove-orphans"); err != nil {
+ 			t.Errorf("docker compose down -v: %v\n%s", err, out)
+ 		}
+ 	})
++	compose("down", "-v", "--remove-orphans") // an older run of the project
++
++	// Start: only docker compose; the key service makes the keys and the genesis inside Docker.
++	tUp := time.Now()
++	compose("up", "-d", "--build")
++	t.Logf("docker compose up -d --build took %v", time.Since(tUp).Round(time.Second))
+ 
+-	// The resolved configuration: published ports and volumes.
++	// (d) The resolved configuration.
+ 	var cfg struct {
+-		Services map[string]struct {
+-			Command []string `json:"command"`
+-			Ports   []struct {
+-				HostIP    string `json:"host_ip"`
+-				Published string `json:"published"`
+-				Target    int    `json:"target"`
+-			} `json:"ports"`
+-			Volumes []struct {
+-				Type   string `json:"type"`
+-				Source string `json:"source"`
+-				Target string `json:"target"`
+-			} `json:"volumes"`
+-		} `json:"services"`
++		Services map[string]composeService `json:"services"`
+ 	}
+ 	if err := json.Unmarshal([]byte(compose("config", "--format", "json")), &cfg); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if len(cfg.Services) != nodes {
+-		t.Fatalf("%d services, want %d", len(cfg.Services), nodes)
++	validators := []string{"node0", "node1", "node2", "node3"}
++	if len(cfg.Services) != 5 {
++		t.Errorf("%d services, want the key service and 4 validators", len(cfg.Services))
++	}
++	keysSvc, ok := cfg.Services["keys"]
++	if !ok {
++		t.Fatal("no key service `keys`")
++	}
++	if len(keysSvc.Ports) != 0 {
++		t.Errorf("(d) the key service publishes ports: %+v", keysSvc.Ports)
+ 	}
+-	seen := map[string]string{}
++	shared := map[string]string{}
+ 	for name, s := range cfg.Services {
+-		if len(s.Ports) != 1 || s.Ports[0].HostIP != "127.0.0.1" || s.Ports[0].Published != fmt.Sprint(s.Ports[0].Target) {
+-			t.Errorf("%s: ports %+v, want one port of the form 127.0.0.1:<port>:<port>", name, s.Ports)
++		if !s.ReadOnly || !slices.Contains(s.SecurityOpt, "no-new-privileges:true") {
++			t.Errorf("(d) %s: read_only %v, security_opt %v, want read_only and no-new-privileges:true", name, s.ReadOnly, s.SecurityOpt)
+ 		}
+-		if len(s.Volumes) != 1 || s.Volumes[0].Type != "volume" || s.Volumes[0].Source == "" {
+-			t.Errorf("%s: volumes %+v, want exactly one named volume", name, s.Volumes)
+-			continue
++		if slices.Contains(s.Command, "-block-interval") || slices.Contains(s.Entrypoint, "-block-interval") {
++			t.Errorf("(d) %s: the command has -block-interval (C-02)", name)
++		}
++		if len(s.Configs) != 0 || len(s.Secrets) != 0 {
++			t.Errorf("(i) %s uses a compose config or secret (a host file)", name)
++		}
++		for _, v := range s.Volumes {
++			if v.Type != "volume" {
++				t.Errorf("(i) %s: mount of type %s (%s), want only named volumes", name, v.Type, v.Source)
++			}
++		}
++	}
++	for i, name := range validators {
++		s := cfg.Services[name]
++		if len(s.Ports) != 1 || s.Ports[0].HostIP != "127.0.0.1" || s.Ports[0].Published != fmt.Sprint(s.Ports[0].Target) || s.Ports[0].Target != composeHTTPBase+i {
++			t.Errorf("(d) %s: ports %+v, want one HTTP port of the form 127.0.0.1:%d:%d", name, s.Ports, composeHTTPBase+i, composeHTTPBase+i)
+ 		}
+-		if other, dup := seen[s.Volumes[0].Source]; dup {
+-			t.Errorf("%s and %s share the volume %s", name, other, s.Volumes[0].Source)
++		if len(s.Volumes) != 1 || s.Volumes[0].Type != "volume" || s.Volumes[0].Source == "" || s.Volumes[0].Target != "/data" {
++			t.Errorf("(d) %s: volumes %+v, want exactly one named volume mounted at /data", name, s.Volumes)
++			continue
+ 		}
+-		seen[s.Volumes[0].Source] = name
+-		// wal-signguard AC-13 (c): the named volume is the data directory of the node (A-02).
+-		if s.Volumes[0].Target != "/data" {
+-			t.Errorf("%s: the volume is mounted at %q, want /data", name, s.Volumes[0].Target)
++		if other, dup := shared[s.Volumes[0].Source]; dup {
++			t.Errorf("(d) %s and %s share the volume %s", name, other, s.Volumes[0].Source)
+ 		}
++		shared[s.Volumes[0].Source] = name
+ 		hasData := false
+ 		for k, a := range s.Command {
+ 			hasData = hasData || (a == "-data" && k+1 < len(s.Command) && s.Command[k+1] == "/data")
+ 		}
+ 		if !hasData {
+-			t.Errorf("%s: command %q has no `-data /data`", name, s.Command)
++			t.Errorf("(d) %s: command %q has no `-data /data`", name, s.Command)
++		}
++	}
++	if len(keysSvc.Volumes) != nodes {
++		t.Errorf("(d) the key service mounts %d volumes, want %d", len(keysSvc.Volumes), nodes)
++	}
++	honestImage, byzImage := cfg.Services["node0"].Image, cfg.Services["node3"].Image
++	for _, n := range []string{"node1", "node2", "keys"} {
++		if cfg.Services[n].Image != honestImage {
++			t.Errorf("(d) %s uses the image %s, want the honest image %s", n, cfg.Services[n].Image, honestImage)
+ 		}
+ 	}
++	if honestImage == "" || byzImage == "" || honestImage == byzImage {
++		t.Fatalf("(d) the honest image %q and the Byzantine image %q must be two images", honestImage, byzImage)
++	}
++	for _, c := range []struct{ image, entry, absent, present string }{
++		{honestImage, "/node", "byznode", "node"},
++		{byzImage, "/byznode", "node", "byznode"},
++	} {
++		out := strings.TrimSpace(docker(t, "", "image", "inspect", "--format", "{{json .Config.Entrypoint}}", c.image))
++		if out != fmt.Sprintf(`["%s"]`, c.entry) {
++			t.Errorf("(d) image %s entrypoint %s, want [%q]", c.image, out, c.entry)
++		}
++		names := tarNames(t, c.image)
++		if slices.Contains(names, c.absent) {
++			t.Errorf("(d) image %s has the file %s", c.image, c.absent)
++		}
++		if !slices.Contains(names, c.present) {
++			t.Errorf("(d) image %s has no file %s: %v", c.image, c.present, names)
++		}
++	}
++	if !slices.Contains(tarNames(t, honestImage), "consensusctl") {
++		t.Error("(d) the honest image has no consensusctl")
++	}
+ 
+-	compose("build")
+-	// AC-13 (c): no volume of an earlier run stays, so each node starts with an empty data directory.
+-	compose("down", "-v", "--remove-orphans")
++	// (b) Progress of the honest validators.
++	addrs := []string{"127.0.0.1:27000", "127.0.0.1:27001", "127.0.0.1:27002"}
++	waitFor(t, 120*time.Second, "(b) height >= 1 on each honest node", allHeightAtLeast(addrs, 1))
++	first := map[string]uint64{}
++	for _, a := range addrs {
++		st, err := getStatus(a)
++		if err != nil {
++			t.Fatal(err)
++		}
++		first[a] = st.Height
++	}
++	time.Sleep(60 * time.Second)
++	for _, a := range addrs {
++		st, err := getStatus(a)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if st.Height < first[a]+5 {
++			t.Errorf("(b) %s: height %d after 60 s, was %d (want +5)", a, st.Height, first[a])
++		}
++	}
++
++	t.Logf("(b) honest heights: first %v", first)
++
++	// (c) Detection of validator 3 and the start line of validator 3.
++	var logs string
++	waitFor(t, 120*time.Second, "(c) an equivocation_detected line for validator 3 in an honest service log, and the byzantine_start line", func() string {
++		logs = compose("logs", "--no-color")
++		m := composeLogLines(logs)
++		found := false
++		for _, n := range []string{"node0", "node1", "node2"} {
++			tmp := filepath.Join(t.TempDir(), n+".log")
++			os.WriteFile(tmp, []byte(strings.Join(m[n], "\n")+"\n"), 0o600)
++			for _, v := range equivocations(tmp) {
++				if v != nodes-1 {
++					t.Errorf("(c) %s has an equivocation_detected line for validator %d", n, v)
++				}
++				found = found || v == nodes-1
++			}
++		}
++		tmp := filepath.Join(t.TempDir(), "node3.log")
++		os.WriteFile(tmp, []byte(strings.Join(m["node3"], "\n")+"\n"), 0o600)
++		if !found {
++			return "no equivocation_detected line yet"
++		}
++		if !hasEvent(tmp, "byzantine_start", "behavior", "double-vote") {
++			return "no byzantine_start line in the node3 log"
++		}
++		return ""
++	})
++
++	// (e) The volumes: genesis.json and node.key (mode 0600), no other key file, 4 different keys.
++	vols := make([]volumeState, nodes)
++	keySeen := map[string]int{}
++	for i := range vols {
++		vols[i] = inspectVolume(t, builder, fmt.Sprintf("%s_data%d", project, i))
++		if len(vols[i].keyFiles) != 1 || vols[i].keyFiles[0] != "/v/node.key" {
++			t.Errorf("(e) volume %d: key files %v, want only /v/node.key", i, vols[i].keyFiles)
++		}
++		if vols[i].mode != "600" {
++			t.Errorf("(e) volume %d: node.key mode %s, want 600", i, vols[i].mode)
++		}
++		if vols[i].sha["genesis.json"] == "" || vols[i].sha["node.key"] == "" {
++			t.Errorf("(e) volume %d: missing genesis.json or node.key: %v", i, vols[i].sha)
++		}
++		if j, dup := keySeen[vols[i].sha["node.key"]]; dup {
++			t.Errorf("(e) volumes %d and %d have the same node.key", j, i)
++		}
++		keySeen[vols[i].sha["node.key"]] = i
++		if vols[i].sha["genesis.json"] != vols[0].sha["genesis.json"] {
++			t.Errorf("(e) volume %d has another genesis.json than volume 0", i)
++		}
++	}
++
++	// (f) No key seed in the logs of all services: the count is printed, never the seed.
++	logDir := filepath.Join(r, ".demo", "compose-logs-"+project)
++	if err := os.MkdirAll(logDir, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { os.RemoveAll(logDir) })
++	all := compose("logs", "--no-color")
++	if err := os.WriteFile(filepath.Join(logDir, "logs.txt"), []byte(all), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	for i := 0; i < nodes; i++ {
++		out := strings.TrimSpace(docker(t, "", "run", "--rm", "-v", fmt.Sprintf("%s_data%d:/v:ro", project, i), "-v", logDir+":/l:ro", builder,
++			"sh", "-c", "grep -c -F -f /v/node.key /l/logs.txt || true"))
++		if out != "0" {
++			t.Errorf("(f) the seed of key %d appears in the compose logs: count %q", i, out)
++		}
++	}
++
++	// (g) stop and up -d again: same keys and genesis; the chain continues.
++	before := map[string]uint64{}
++	for _, a := range addrs {
++		st, err := getStatus(a)
++		if err != nil {
++			t.Fatal(err)
++		}
++		before[a] = st.Height
++	}
++	compose("stop")
+ 	compose("up", "-d")
+-	waitFor(t, 120*time.Second, "height >= 1 on every node", allHeightAtLeast(addrs, 1))
++	keysLog := composeLogLines(compose("logs", "--no-color", "keys"))["keys"]
++	if len(keysLog) == 0 || !strings.HasSuffix(keysLog[len(keysLog)-1], "wrote nothing") {
++		t.Errorf("(g) the last line of the key service log is %q, want a line that says it wrote nothing", keysLog)
++	}
++	if len(keysLog) > 0 {
++		t.Logf("(g) last key service line: %s", keysLog[len(keysLog)-1])
++	}
++	for i := range vols {
++		again := inspectVolume(t, builder, fmt.Sprintf("%s_data%d", project, i))
++		if again.sha["genesis.json"] != vols[i].sha["genesis.json"] || again.sha["node.key"] != vols[i].sha["node.key"] {
++			t.Errorf("(g) volume %d: genesis.json or node.key changed after stop and up", i)
++		}
++	}
++	waitFor(t, 120*time.Second, "(g) each honest height >= its height before stop + 1", func() string {
++		for _, a := range addrs {
++			st, err := getStatus(a)
++			if err != nil {
++				return err.Error()
++			}
++			if st.Height < before[a]+1 {
++				return fmt.Sprintf("%s: height %d, before the stop %d", a, st.Height, before[a])
++			}
++		}
++		return ""
++	})
++
++	// (j) Partial set: validator 2 lost its key. The key service writes nothing and fails; no validator starts.
++	compose("stop")
++	docker(t, "", "run", "--rm", "-v", project+"_data2:/v", builder, "rm", "/v/node.key")
++	snap := func() map[string]string {
++		m := map[string]string{}
++		for i := 0; i < nodes; i++ {
++			out := docker(t, "", "run", "--rm", "-v", fmt.Sprintf("%s_data%d:/v:ro", project, i), builder, "sh", "-c",
++				"sha256sum /v/genesis.json; if [ -e /v/node.key ]; then sha256sum /v/node.key; else echo absent /v/node.key; fi")
++			m[fmt.Sprint(i)] = out
++		}
++		return m
++	}
++	beforeJ := snap()
++	linesBefore := len(composeLogLines(compose("logs", "--no-color", "keys"))["keys"])
++	if out, err := composeTry("up", "-d"); err == nil {
++		t.Errorf("(j) docker compose up -d succeeded with a partial set of key files:\n%s", out)
++	}
++	keysAfter := composeLogLines(compose("logs", "--no-color", "keys"))["keys"]
++	if len(keysAfter) != linesBefore+1 || !strings.Contains(keysAfter[len(keysAfter)-1], "/vol/2/node.key") {
++		t.Errorf("(j) the key service log has new lines %q, want one error line that names /vol/2/node.key", keysAfter[min(linesBefore, len(keysAfter)):])
++	}
++	t.Logf("(j) new key service lines: %q", keysAfter[min(linesBefore, len(keysAfter)):])
++	if id := strings.TrimSpace(compose("ps", "-a", "-q", "keys")); id == "" {
++		t.Error("(j) no key service container")
++	} else if code := strings.TrimSpace(docker(t, "", "inspect", "--format", "{{.State.ExitCode}}", id)); code == "0" || code == "" {
++		t.Errorf("(j) the key service exit code is %q, want non-zero", code)
++	}
++	if running := strings.TrimSpace(compose("ps", "--status", "running", "-q")); running != "" {
++		t.Errorf("(j) containers run after the failed start: %s", running)
++	}
++	afterJ := snap()
++	for k, v := range beforeJ {
++		if afterJ[k] != v {
++			t.Errorf("(j) volume %s changed:\nbefore %safter %s", k, v, afterJ[k])
++		}
++	}
++
++	// (h) down -v removes all volumes of the project.
++	compose("down", "-v", "--remove-orphans")
++	downed = true
++	if left := strings.TrimSpace(docker(t, "", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project)); left != "" {
++		t.Errorf("(h) volumes remain after down -v: %s", left)
++	}
+ }
+diff --git a/e2e/demo_test.go b/e2e/demo_test.go
+new file mode 100644
+index 0000000..b173ab0
+--- /dev/null
++++ b/e2e/demo_test.go
+@@ -0,0 +1,429 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"bufio"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"math/rand/v2"
++	"os"
++	"path/filepath"
++	"regexp"
++	"strconv"
++	"testing"
++	"time"
++)
++
++// emptyStateHash is the kv-app A-02 hash of the empty state (written here by
++// hand): SHA-256 of "consensus.kvs.v1" and the u32 count 0.
++func emptyStateHash() string {
++	h := sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0))
++	return hex.EncodeToString(h[:])
++}
++
++// equivocations returns the validator index of the evidence of each
++// `equivocation_detected` line of a node log.
++func equivocations(path string) []int {
++	f, err := os.Open(path)
++	if err != nil {
++		return nil
++	}
++	defer f.Close()
++	var out []int
++	sc := bufio.NewScanner(f)
++	sc.Buffer(nil, 1<<20)
++	for sc.Scan() {
++		var l struct {
++			Event    string `json:"event"`
++			Evidence struct {
++				ValidatorIndex int `json:"validator_index"`
++			} `json:"evidence"`
++		}
++		if json.Unmarshal(sc.Bytes(), &l) == nil && l.Event == "equivocation_detected" {
++			out = append(out, l.Evidence.ValidatorIndex)
++		}
++	}
++	return out
++}
++
++// hasEvent reports whether a node log has a line with this `event` and, when attr is
++// not "", this string attribute value.
++func hasEvent(path, event, attr, value string) bool {
++	f, err := os.Open(path)
++	if err != nil {
++		return false
++	}
++	defer f.Close()
++	sc := bufio.NewScanner(f)
++	sc.Buffer(nil, 1<<20)
++	for sc.Scan() {
++		var l map[string]any
++		if json.Unmarshal(sc.Bytes(), &l) != nil || l["event"] != event {
++			continue
++		}
++		if attr == "" || l[attr] == value {
++			return true
++		}
++	}
++	return false
++}
++
++var (
++	putRe  = regexp.MustCompile(`"tx_hash"\s*:\s*"[0-9a-f]{64}"`)
++	loadRe = regexp.MustCompile(`^load: submitted=(\d+) accepted=(\d+) rejected=(\d+) committed=(\d+) duration_s=([0-9.]+) tps=([0-9.]+) mean_commit_ms=(\d+)$`)
++)
++
++// loadResult is the last line of `consensusctl load` (C7 note r21).
++type loadResult struct {
++	accepted, committed int
++	tps                 float64
++	meanMS              int
++}
++
++func parseLoadLine(line string) (loadResult, bool) {
++	m := loadRe.FindStringSubmatch(line)
++	if m == nil {
++		return loadResult{}, false
++	}
++	var r loadResult
++	r.accepted, _ = strconv.Atoi(m[2])
++	r.committed, _ = strconv.Atoi(m[4])
++	r.tps, _ = strconv.ParseFloat(m[6], 64)
++	r.meanMS, _ = strconv.Atoi(m[7])
++	return r, true
++}
++
++// lastLine returns the last non-empty line of s.
++func lastLine(s string) string {
++	last := ""
++	for _, l := range regexp.MustCompile(`\r?\n`).Split(s, -1) {
++		if l != "" {
++			last = l
++		}
++	}
++	return last
++}
++
++type getResult struct {
++	Key    string `json:"key"`
++	Value  string `json:"value"`
++	Height uint64 `json:"height"`
++}
++
++// demoCluster is 3 honest validator processes (0..2) and one Byzantine process (3) on free ports.
++type demoCluster struct {
++	dir, ctlBin string
++	genesis     string
++	httpAddrs   []string
++	procs       []*proc
++}
++
++func (c *demoCluster) honestAddrs() []string { return c.httpAddrs[:nodes-1] }
++func (c *demoCluster) honestLogs() []string {
++	var l []string
++	for _, p := range c.procs[:nodes-1] {
++		l = append(l, p.log)
++	}
++	return l
++}
++
++// crashed names the first process that has exited, or "".
++func (c *demoCluster) crashed() string {
++	for i, p := range c.procs {
++		if p.exited() {
++			return fmt.Sprintf("node %d exited: %v\n%s", i, p.err, logTail(p.log))
++		}
++	}
++	return ""
++}
++
++// startDemoCluster starts validators 0..2 with bin/node and validator 3 with bin/byznode, all with
++// the default -block-interval, in a random order with random delays up to 3 s (the seed is logged).
++func startDemoCluster(t *testing.T) *demoCluster {
++	t.Helper()
++	seed := uint64(time.Now().UnixNano())
++	t.Logf("start order seed %d", seed)
++	rng := rand.New(rand.NewPCG(seed, 1))
++
++	c := &demoCluster{dir: t.TempDir()}
++	nodeBin, ctlBin := build(t, c.dir)
++	byzBin := buildByznode(t, c.dir)
++	c.ctlBin = ctlBin
++	run(t, c.dir, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", c.dir)
++	c.genesis = filepath.Join(c.dir, "genesis.json")
++	g := readGenesis(t, c.genesis)
++	ports := freePorts(t, 2*nodes) // other tools or a running demo can use the default ports
++	for i := range g.Validators {
++		g.Validators[i].P2PAddr = fmt.Sprintf("127.0.0.1:%d", ports[i])
++		g.Validators[i].HTTPAddr = fmt.Sprintf("127.0.0.1:%d", ports[nodes+i])
++		c.httpAddrs = append(c.httpAddrs, g.Validators[i].HTTPAddr)
++	}
++	writeGenesis(t, c.genesis, g)
++
++	c.procs = make([]*proc, nodes)
++	t.Cleanup(func() { // also on failure: no process stays
++		for _, p := range c.procs {
++			if p != nil {
++				p.stop()
++			}
++		}
++	})
++	for _, i := range rng.Perm(nodes) {
++		d := time.Duration(rng.Int64N(int64(3 * time.Second)))
++		t.Logf("start node %d after %v", i, d.Round(time.Millisecond))
++		time.Sleep(d) // the scenario: a random start delay
++		bin := nodeBin
++		if i == nodes-1 {
++			bin = byzBin
++		}
++		c.procs[i] = startNode(t, bin, c.dir, i)
++	}
++	return c
++}
++
++// TestDemoSmoke is the process end-to-end test of the demo composition (AC-02..AC-05, AC-09):
++// 3 honest validators and one Byzantine validator (byznode) on real processes.
++func TestDemoSmoke(t *testing.T) {
++	c := startDemoCluster(t)
++	honest := c.honestAddrs()
++
++	waitFor(t, 60*time.Second, "height >= 1 on each honest node", func() string {
++		if s := c.crashed(); s != "" {
++			t.Fatal(s)
++		}
++		return allHeightAtLeast(honest, 1)()
++	})
++	t0 := time.Now()
++	var want string
++	for i, p := range c.procs[:nodes-1] {
++		var got string
++		waitFor(t, 60*time.Second, fmt.Sprintf("the height-1 decided event of node %d", i), func() string {
++			if got = decidedHash(p.log, 1); got == "" {
++				return "no decided line yet"
++			}
++			return ""
++		})
++		if i == 0 {
++			want = got
++		} else if got != want {
++			t.Errorf("node %d decided %s at height 1, node 0 decided %s", i, got, want)
++		}
++	}
++	// kv-app AC-14 (AC-02 (e)): before the first transaction each honest node shows the empty-state hash.
++	for i, a := range honest {
++		st, err := getStatus(a)
++		if err != nil {
++			t.Fatalf("node %d: %v", i, err)
++		}
++		if st.StateHash != emptyStateHash() {
++			t.Errorf("AC-02 (e) node %d: state_hash %s, want the empty-state hash %s", i, st.StateHash, emptyStateHash())
++		}
++	}
++	if !hasEvent(c.procs[nodes-1].log, "byzantine_start", "behavior", "double-vote") {
++		t.Errorf("validator 3 log has no byzantine_start line with behavior double-vote\n%s", logTail(c.procs[nodes-1].log))
++	}
++
++	// AC-02 (a): detection of validator 3.
++	waitFor(t, 60*time.Second, "(a) an equivocation_detected line for validator 3 in an honest log", func() string {
++		if s := c.crashed(); s != "" {
++			t.Fatal(s)
++		}
++		for _, l := range c.honestLogs() {
++			for _, v := range equivocations(l) {
++				if v == nodes-1 {
++					return ""
++				}
++			}
++		}
++		return "no line yet"
++	})
++	t.Logf("AC-02 (a): first detection %v after the honest height >= 1", time.Since(t0).Round(time.Millisecond))
++
++	t.Run("AC-02_evidence", func(t *testing.T) {
++		// (b) no line names an honest validator.
++		for i, l := range c.honestLogs() {
++			for _, v := range equivocations(l) {
++				if v != nodes-1 {
++					t.Errorf("(b) honest log %d has an equivocation_detected line for validator %d", i, v)
++				}
++			}
++		}
++		// (c) the evidence list of each honest node names only validator 3; the sum is >= 1.
++		total := 0
++		for i, a := range honest {
++			out, errs, code := ctl(t, c.ctlBin, "evidence", "list", "--addr", a)
++			if code != 0 {
++				t.Errorf("(c) evidence list on node %d: exit %d: %s", i, code, errs)
++				continue
++			}
++			var items []json.RawMessage
++			if err := json.Unmarshal([]byte(out), &items); err != nil {
++				t.Errorf("(c) node %d: not a JSON array: %v", i, err)
++				continue
++			}
++			for k, it := range items {
++				var e struct {
++					ValidatorIndex int `json:"validator_index"`
++				}
++				if err := json.Unmarshal(it, &e); err != nil || e.ValidatorIndex != nodes-1 {
++					t.Errorf("(c) node %d item %d: validator_index %d (%v), want %d", i, k, e.ValidatorIndex, err, nodes-1)
++				}
++				// (d) the item passes the offline verifier.
++				f := filepath.Join(t.TempDir(), fmt.Sprintf("ev%d-%d.json", i, k))
++				if err := os.WriteFile(f, it, 0o600); err != nil {
++					t.Fatal(err)
++				}
++				if _, errs, code := ctl(t, c.ctlBin, "evidence", "verify", "--genesis", c.genesis, f); code != 0 {
++					t.Errorf("(d) node %d item %d: verify exit %d: %s", i, k, code, errs)
++				}
++			}
++			total += len(items)
++		}
++		t.Logf("evidence items on the 3 honest nodes: %d", total)
++		if total < 1 {
++			t.Error("(c) no Evidence item on the honest nodes")
++		}
++	})
++
++	t.Run("AC-03_progress", func(t *testing.T) {
++		before := make([]uint64, len(honest))
++		for i, a := range honest {
++			st, err := getStatus(a)
++			if err != nil {
++				t.Fatal(err)
++			}
++			before[i] = st.Height
++		}
++		time.Sleep(60 * time.Second)
++		for i, a := range honest {
++			st, err := getStatus(a)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if st.Height < before[i]+5 {
++				t.Errorf("node %d: height %d after 60 s, was %d (want +5)", i, st.Height, before[i])
++			}
++			// a decided line for each height from 1 to the status height, in order
++			var hs []uint64
++			for _, e := range readEvents(c.procs[i].log) {
++				if e.Event == "decided" {
++					hs = append(hs, e.Height)
++				}
++			}
++			if uint64(len(hs)) < st.Height {
++				t.Errorf("node %d: %d decided lines, status height %d", i, len(hs), st.Height)
++				continue
++			}
++			for k := uint64(0); k < st.Height; k++ {
++				if hs[k] != k+1 {
++					t.Errorf("node %d: decided line %d has height %d, want %d", i, k, hs[k], k+1)
++					break
++				}
++			}
++		}
++	})
++
++	t.Run("AC-04_put_get_load", func(t *testing.T) {
++		out, errs, code := ctl(t, c.ctlBin, "put", "--addr", honest[0], "demo-key", "demo-value")
++		if code != 0 || !putRe.MatchString(out) {
++			t.Fatalf("(a) put: exit %d, stdout %q, stderr %q", code, out, errs)
++		}
++		for i, a := range honest {
++			var got getResult
++			waitFor(t, 30*time.Second, fmt.Sprintf("(b) get on node %d", i), func() string {
++				out, errs, code := ctl(t, c.ctlBin, "get", "--addr", a, "demo-key")
++				if code != 0 {
++					return fmt.Sprintf("exit %d: %s", code, errs)
++				}
++				if err := json.Unmarshal([]byte(out), &got); err != nil {
++					return err.Error()
++				}
++				return ""
++			})
++			if got.Key != "demo-key" || got.Value != "demo-value" || got.Height < 1 {
++				t.Errorf("(b) node %d: get gave %+v", i, got)
++			}
++		}
++		out, errs, code = ctl(t, c.ctlBin, "load", "--addr", joinAddrs(c.httpAddrs), "--rate", "20", "--duration", "10s")
++		if code != 0 {
++			t.Fatalf("(c) load: exit %d: %s %s", code, out, errs)
++		}
++		line := lastLine(out)
++		r, ok := parseLoadLine(line)
++		if !ok || r.accepted < 1 || r.committed < 1 || !(r.tps > 0) || r.meanMS <= 0 {
++			t.Errorf("(c) load line %q: %+v ok=%v", line, r, ok)
++		}
++		t.Logf("load: %s", line)
++	})
++
++	t.Run("AC-05_agreement", func(t *testing.T) {
++		// (b) one poll round gives the same height, state hash and last block hash.
++		var st0 status
++		waitFor(t, 30*time.Second, "(b) one poll round with equal height on the honest nodes", func() string {
++			var round []status
++			for _, a := range honest {
++				st, err := getStatus(a)
++				if err != nil {
++					return err.Error()
++				}
++				round = append(round, st)
++			}
++			for i := 1; i < len(round); i++ {
++				if round[i].Height != round[0].Height {
++					return fmt.Sprintf("heights %d %d %d", round[0].Height, round[1].Height, round[2].Height)
++				}
++			}
++			st0 = round[0]
++			for i, st := range round {
++				if st.StateHash != st0.StateHash || st.LastBlockHash != st0.LastBlockHash {
++					t.Errorf("(b) node %d: state %s block %s, node 0: state %s block %s", i, st.StateHash, st.LastBlockHash, st0.StateHash, st0.LastBlockHash)
++				}
++			}
++			return ""
++		})
++		// (c) not the empty state.
++		if st0.StateHash == emptyStateHash() {
++			t.Errorf("(c) the state hash %s is the empty-state hash after the transactions", st0.StateHash)
++		}
++		// (a) the same block hash at each height 1..lowest height.
++		low := st0.Height
++		for h := uint64(1); h <= low; h++ {
++			var first string
++			for i, l := range c.honestLogs() {
++				got := decidedHash(l, h)
++				if got == "" {
++					t.Errorf("(a) honest log %d has no decided line for height %d", i, h)
++				} else if i == 0 {
++					first = got
++				} else if got != first {
++					t.Errorf("(a) height %d: node %d decided %s, node 0 decided %s", h, i, got, first)
++				}
++			}
++		}
++	})
++
++	// R-09: a clean stop on SIGTERM of each process, also byznode.
++	if s := c.crashed(); s != "" {
++		t.Fatal(s)
++	}
++	for i, p := range c.procs {
++		p.stop()
++		if p.err != nil {
++			t.Errorf("node %d did not stop cleanly on SIGTERM: %v\n%s", i, p.err, logTail(p.log))
++		}
++	}
++}
++
++func joinAddrs(a []string) string {
++	s := ""
++	for i, x := range a {
++		if i > 0 {
++			s += ","
++		}
++		s += x
++	}
++	return s
++}
+diff --git a/e2e/demomake_test.go b/e2e/demomake_test.go
+new file mode 100644
+index 0000000..4a049f0
+--- /dev/null
++++ b/e2e/demomake_test.go
+@@ -0,0 +1,332 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"encoding/json"
++	"fmt"
++	"net"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"regexp"
++	"strings"
++	"syscall"
++	"testing"
++	"time"
++)
++
++// demoPorts are the default ports of `make demo` (P2P 26000..26003, HTTP 27000..27003).
++func demoPorts() []int {
++	var p []int
++	for i := 0; i < nodes; i++ {
++		p = append(p, 26000+i)
++	}
++	for i := 0; i < nodes; i++ {
++		p = append(p, 27000+i)
++	}
++	return p
++}
++
++func portOpen(port int) bool {
++	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 300*time.Millisecond)
++	if err != nil {
++		return false
++	}
++	c.Close()
++	return true
++}
++
++// demoProcessLines returns the command lines of the processes that run the demo genesis.
++func demoProcessLines(t *testing.T) []string {
++	t.Helper()
++	out, err := exec.Command("ps", "-ax", "-o", "command=").Output()
++	if err != nil {
++		t.Fatalf("ps: %v", err)
++	}
++	var lines []string
++	for _, l := range strings.Split(string(out), "\n") {
++		l = strings.TrimSpace(l)
++		// The recipe shell has the same text inside its script: take only the node processes.
++		if (strings.HasPrefix(l, "bin/node ") || strings.HasPrefix(l, "bin/byznode ")) && strings.Contains(l, "-genesis .demo/genesis.json") {
++			lines = append(lines, l)
++		}
++	}
++	return lines
++}
++
++// TestDemo_AC01_MakeDemo runs the real `make demo` (default ports, own process group) and
++// checks R-01, R-02, R-04, R-05, C-02, C-04, C-05 (demo AC-01), then sends SIGINT to the group.
++func TestDemo_AC01_MakeDemo(t *testing.T) {
++	r := root(t)
++	for _, p := range demoPorts() {
++		if portOpen(p) {
++			t.Fatalf("the default demo port %d is in use before the start: stop the process that uses it (no skip)", p)
++		}
++	}
++	demoDir := filepath.Join(r, ".demo")
++	outPath := filepath.Join(t.TempDir(), "make.out")
++	outFile, err := os.Create(outPath)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cmd := exec.Command("make", "demo")
++	cmd.Dir = r
++	cmd.Stdout, cmd.Stderr = outFile, outFile
++	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
++	if err := cmd.Start(); err != nil {
++		t.Fatal(err)
++	}
++	outFile.Close()
++	done := make(chan error, 1)
++	go func() { done <- cmd.Wait() }()
++	exited := false
++	t.Cleanup(func() {
++		if !exited {
++			syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
++			select {
++			case <-done:
++			case <-time.After(10 * time.Second):
++				syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
++			}
++		}
++		if t.Failed() {
++			b, _ := os.ReadFile(outPath)
++			if len(b) > 3000 {
++				b = b[len(b)-3000:]
++			}
++			t.Logf("make output tail:\n%s", b)
++		}
++		os.RemoveAll(demoDir)
++	})
++	makeOut := func() string { b, _ := os.ReadFile(outPath); return string(b) }
++	logPath := func(i int) string { return filepath.Join(demoDir, fmt.Sprintf("node%d.log", i)) }
++	httpAddrs := []string{"127.0.0.1:27000", "127.0.0.1:27001", "127.0.0.1:27002", "127.0.0.1:27003"}
++	honest := httpAddrs[:nodes-1]
++
++	// (c): within 60 s of the first line of the 4 logs, the status of each honest node shows height >= 1.
++	var firstLine time.Time
++	waitFor(t, 180*time.Second, "the first line of the 4 logs (after the build)", func() string {
++		select {
++		case err := <-done:
++			exited = true
++			t.Fatalf("make demo exited early: %v\n%s", err, makeOut())
++		default:
++		}
++		for i := 0; i < nodes; i++ {
++			if fi, err := os.Stat(logPath(i)); err != nil || fi.Size() == 0 {
++				return fmt.Sprintf("log %d is empty", i)
++			}
++		}
++		return ""
++	})
++	firstLine = time.Now()
++	waitFor(t, 60*time.Second, "(c) height >= 1 on each honest node", allHeightAtLeast(honest, 1))
++	tc := time.Now()
++	t.Logf("(c) height >= 1 on each honest node %v after the first log line", tc.Sub(firstLine).Round(time.Millisecond))
++	atC := map[string]uint64{}
++	for _, a := range honest {
++		st, err := getStatus(a)
++		if err != nil {
++			t.Fatal(err)
++		}
++		atC[a] = st.Height
++	}
++
++	// (a) files and modes; addresses.
++	for i := 0; i < nodes; i++ {
++		fi, err := os.Stat(filepath.Join(demoDir, fmt.Sprintf("node%d.key", i)))
++		if err != nil || fi.Mode().Perm() != 0o600 {
++			t.Errorf("(a) node%d.key: %v, %v, want mode 0600", i, fi, err)
++		}
++	}
++	g := readGenesis(t, filepath.Join(demoDir, "genesis.json"))
++	for i, v := range g.Validators {
++		if v.HTTPAddr != fmt.Sprintf("127.0.0.1:%d", 27000+i) || v.P2PAddr != fmt.Sprintf("127.0.0.1:%d", 26000+i) {
++			t.Errorf("(a) validator %d addresses p2p %s http %s", i, v.P2PAddr, v.HTTPAddr)
++		}
++	}
++
++	// (i) the command lines have no -block-interval; (b) validators 0..2 run bin/node, validator 3 bin/byznode.
++	lines := demoProcessLines(t)
++	if len(lines) != nodes {
++		t.Errorf("(i) %d demo processes in ps, want %d: %q", len(lines), nodes, lines)
++	}
++	for _, l := range lines {
++		if strings.Contains(l, "-block-interval") {
++			t.Errorf("(i) the command line has -block-interval: %s", l)
++		}
++		i := regexp.MustCompile(`-index (\d)`).FindStringSubmatch(l)
++		want := "bin/node "
++		if i != nil && i[1] == "3" {
++			want = "bin/byznode "
++		}
++		if i == nil || !strings.HasPrefix(l, want) {
++			t.Errorf("(b) process %q, want a command that starts with %q", l, want)
++		}
++	}
++	for i := 0; i < nodes; i++ {
++		got := hasEvent(logPath(i), "byzantine_start", "behavior", "double-vote")
++		if got != (i == nodes-1) {
++			t.Errorf("(b) validator %d: byzantine_start line present = %v", i, got)
++		}
++	}
++
++	// (e) within 60 s after (c), an honest log has an equivocation_detected line for validator 3.
++	waitFor(t, 60*time.Second, "(e) an equivocation_detected line for validator 3", func() string {
++		for i := 0; i < nodes-1; i++ {
++			for _, v := range equivocations(logPath(i)) {
++				if v == nodes-1 {
++					return ""
++				}
++			}
++		}
++		return "no line yet"
++	})
++	t.Logf("(e) detection %v after (c)", time.Since(tc).Round(time.Millisecond))
++
++	// (d) the client step: put, get on each honest node, the load line; the recipe runs load without --addr.
++	waitFor(t, 180*time.Second, "(d) the load line in the make output", func() string {
++		select {
++		case err := <-done:
++			exited = true
++			t.Fatalf("make demo exited before the load line: %v\n%s", err, makeOut())
++		default:
++		}
++		if !strings.Contains(makeOut(), "load: submitted=") {
++			return "no load line yet"
++		}
++		return ""
++	})
++	out := makeOut()
++	if !putRe.MatchString(out) {
++		t.Errorf("(d) no put JSON with a 64-hex tx_hash in the make output")
++	}
++	gets := 0
++	for _, l := range strings.Split(out, "\n") {
++		var gr getResult
++		if json.Unmarshal([]byte(l), &gr) == nil && gr.Key == "demo-key" && gr.Value == "demo-value" && gr.Height >= 1 {
++			gets++
++		}
++	}
++	if gets != nodes-1 {
++		t.Errorf("(d) %d get JSON lines with the value of the put, want %d", gets, nodes-1)
++	}
++	var loadLine string
++	for _, l := range strings.Split(out, "\n") {
++		if strings.HasPrefix(l, "load: submitted=") {
++			loadLine = l
++		}
++	}
++	if lr, ok := parseLoadLine(loadLine); !ok || lr.committed < 1 {
++		t.Errorf("(d) load line %q: %+v ok=%v, want the C7 form with committed >= 1", loadLine, lr, ok)
++	}
++	t.Logf("make output load line: %s", loadLine)
++	mk, err := os.ReadFile(filepath.Join(r, "Makefile"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	loadInRecipe := 0
++	inDemo := false
++	for _, l := range strings.Split(string(mk), "\n") {
++		if strings.HasPrefix(l, "demo:") {
++			inDemo = true
++			continue
++		}
++		if inDemo && l != "" && l[0] != '\t' {
++			break
++		}
++		if inDemo && regexp.MustCompile(`(consensusctl|\$\$ctl) load\b`).MatchString(l) {
++			loadInRecipe++
++			if strings.Contains(l, "--addr") || strings.Contains(l, "-addr") {
++				t.Errorf("(d) the demo recipe passes --addr to load: %s", strings.TrimSpace(l))
++			}
++		}
++	}
++	if loadInRecipe != 1 {
++		t.Errorf("(d) the demo recipe has %d `consensusctl load` commands, want 1", loadInRecipe)
++	}
++
++	// (e) no honest log names an honest validator (the detection itself was checked above).
++	for i := 0; i < nodes-1; i++ {
++		for _, v := range equivocations(logPath(i)) {
++			if v != nodes-1 {
++				t.Errorf("(e) honest log %d has an equivocation_detected line for validator %d", i, v)
++			}
++		}
++	}
++
++	// (f) each honest height increases by >= 5 between (c) and the SIGINT.
++	waitFor(t, 60*time.Second, "(f) height >= (height at (c)) + 5 on each honest node", func() string {
++		for _, a := range honest {
++			st, err := getStatus(a)
++			if err != nil {
++				return err.Error()
++			}
++			if st.Height < atC[a]+5 {
++				return fmt.Sprintf("%s: height %d, at (c) %d", a, st.Height, atC[a])
++			}
++		}
++		return ""
++	})
++
++	// RISK-33 data: the Evidence count and the log sizes of the run.
++	ctlBin := filepath.Join(r, "bin", "consensusctl")
++	for i, a := range honest {
++		out, _, code := ctl(t, ctlBin, "evidence", "list", "--addr", a)
++		var items []json.RawMessage
++		if code == 0 && json.Unmarshal([]byte(out), &items) == nil {
++			t.Logf("RISK-33: node %d Evidence items %d", i, len(items))
++		}
++	}
++	for i := 0; i < nodes; i++ {
++		fi, _ := os.Stat(logPath(i))
++		t.Logf("RISK-33: log node%d.log size %d bytes, equivocation_detected lines %d", i, fi.Size(), len(equivocations(logPath(i))))
++	}
++
++	// (h) the key seeds are in no log file and not in the make output (read before the stop).
++	var seeds []string
++	for i := 0; i < nodes; i++ {
++		b, err := os.ReadFile(filepath.Join(demoDir, fmt.Sprintf("node%d.key", i)))
++		if err != nil {
++			t.Fatal(err)
++		}
++		seeds = append(seeds, strings.TrimSpace(string(b)))
++	}
++
++	// (g) SIGINT to the process group of make: make exits and the 8 ports close within 10 s.
++	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
++		t.Fatal(err)
++	}
++	select {
++	case <-done:
++		exited = true
++	case <-time.After(10 * time.Second):
++		t.Fatal("(g) make did not exit within 10 s after SIGINT")
++	}
++	waitFor(t, 10*time.Second, "(g) the 8 default ports closed", func() string {
++		for _, p := range demoPorts() {
++			if portOpen(p) {
++				return fmt.Sprintf("port %d accepts a connection", p)
++			}
++		}
++		return ""
++	})
++	if l := demoProcessLines(t); len(l) != 0 {
++		t.Errorf("(g) demo processes remain: %q", l)
++	}
++	all := makeOut()
++	for i := 0; i < nodes; i++ {
++		b, _ := os.ReadFile(logPath(i))
++		all += "\n" + string(b)
++		_ = i
++	}
++	for i, s := range seeds {
++		if s == "" || len(s) < 32 {
++			t.Fatalf("(h) key %d seed is not read", i)
++		}
++		if strings.Contains(all, s) {
++			t.Errorf("(h) the hex seed of key %d is in a log file or in the make output", i)
++		}
++	}
++}
+diff --git a/e2e/e2e_test.go b/e2e/e2e_test.go
+index 417224d..ebaa77b 100644
+--- a/e2e/e2e_test.go
++++ b/e2e/e2e_test.go
+@@ -7,11 +7,8 @@ package e2e
+ 
+ import (
+ 	"bufio"
+-	"crypto/sha256"
+-	"encoding/hex"
+ 	"encoding/json"
+ 	"fmt"
+-	"math/rand/v2"
+ 	"net"
+ 	"net/http"
+ 	"os"
+@@ -54,6 +51,30 @@ func build(t *testing.T, dir string) (nodeBin, ctlBin string) {
+ 	return
+ }
+ 
++// buildByznode compiles the Byzantine validator binary into dir (the demo composition).
++func buildByznode(t *testing.T, dir string) string {
++	t.Helper()
++	byzBin := filepath.Join(dir, "byznode")
++	run(t, root(t), "go", "build", "-o", byzBin, "./cmd/byznode")
++	return byzBin
++}
++
++// ctl runs the consensusctl binary and gives its stdout, its stderr and its exit code.
++func ctl(t *testing.T, ctlBin string, args ...string) (stdout, stderr string, code int) {
++	t.Helper()
++	cmd := exec.Command(ctlBin, args...)
++	var o, e strings.Builder
++	cmd.Stdout, cmd.Stderr = &o, &e
++	err := cmd.Run()
++	code = 0
++	if ee, ok := err.(*exec.ExitError); ok {
++		code = ee.ExitCode()
++	} else if err != nil {
++		t.Fatalf("%s %s: %v", ctlBin, strings.Join(args, " "), err)
++	}
++	return o.String(), e.String(), code
++}
++
+ // freePorts returns n distinct loopback ports that are free at this moment.
+ func freePorts(t *testing.T, n int) []int {
+ 	t.Helper()
+@@ -227,92 +248,3 @@ func decidedHash(path string, h uint64) string {
+ 	}
+ 	return ""
+ }
+-
+-// AC-11: 4 processes start in a random order with random delays of 0-3 s. Within
+-// 60 s after the last start, each GET /status shows height >= 1 and the height-1
+-// `decided` events carry one block hash.
+-func TestDemoSmoke(t *testing.T) {
+-	seed := uint64(time.Now().UnixNano())
+-	t.Logf("start order seed %d", seed)
+-	rng := rand.New(rand.NewPCG(seed, 1))
+-
+-	dir := t.TempDir()
+-	nodeBin, ctlBin := build(t, dir)
+-	run(t, dir, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", dir)
+-	g := readGenesis(t, filepath.Join(dir, "genesis.json"))
+-	ports := freePorts(t, 2*nodes) // other tools or a running demo can use the default ports
+-	var httpAddrs []string
+-	for i := range g.Validators {
+-		g.Validators[i].P2PAddr = fmt.Sprintf("127.0.0.1:%d", ports[i])
+-		g.Validators[i].HTTPAddr = fmt.Sprintf("127.0.0.1:%d", ports[nodes+i])
+-		httpAddrs = append(httpAddrs, g.Validators[i].HTTPAddr)
+-	}
+-	writeGenesis(t, filepath.Join(dir, "genesis.json"), g)
+-
+-	procs := make([]*proc, nodes)
+-	t.Cleanup(func() { // also on failure: no process stays
+-		for _, p := range procs {
+-			if p != nil {
+-				p.stop()
+-			}
+-		}
+-	})
+-	for _, i := range rng.Perm(nodes) {
+-		d := time.Duration(rng.Int64N(int64(3 * time.Second)))
+-		t.Logf("start node %d after %v", i, d.Round(time.Millisecond))
+-		time.Sleep(d) // the scenario: a random start delay
+-		procs[i] = startNode(t, nodeBin, dir, i)
+-	}
+-
+-	crashed := func() string {
+-		for i, p := range procs {
+-			if p.exited() {
+-				return fmt.Sprintf("node %d exited: %v\n%s", i, p.err, logTail(p.log))
+-			}
+-		}
+-		return ""
+-	}
+-	waitFor(t, 60*time.Second, "height >= 1 on every node", func() string {
+-		if c := crashed(); c != "" {
+-			t.Fatal(c)
+-		}
+-		return allHeightAtLeast(httpAddrs, 1)()
+-	})
+-	var want string
+-	for i, p := range procs {
+-		var got string
+-		waitFor(t, 60*time.Second, fmt.Sprintf("the height-1 decided event of node %d", i), func() string {
+-			if got = decidedHash(p.log, 1); got == "" {
+-				return "no decided line yet"
+-			}
+-			return ""
+-		})
+-		if i == 0 {
+-			want = got
+-		} else if got != want {
+-			t.Errorf("node %d decided %s at height 1, node 0 decided %s", i, got, want)
+-		}
+-	}
+-	if c := crashed(); c != "" {
+-		t.Fatal(c)
+-	}
+-	// kv-app AC-14: no block has a transaction, so each node shows the A-02
+-	// hash of the empty state (written here by hand): SHA-256 of
+-	// "consensus.kvs.v1" and the u32 count 0.
+-	emptyState := sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0))
+-	for i, a := range httpAddrs {
+-		st, err := getStatus(a)
+-		if err != nil {
+-			t.Fatalf("node %d: %v", i, err)
+-		}
+-		if want := hex.EncodeToString(emptyState[:]); st.StateHash != want {
+-			t.Errorf("node %d: state_hash %s, want the empty-state hash %s", i, st.StateHash, want)
+-		}
+-	}
+-	for i, p := range procs {
+-		p.stop()
+-		if p.err != nil {
+-			t.Errorf("node %d did not stop cleanly on SIGTERM: %v\n%s", i, p.err, logTail(p.log))
+-		}
+-	}
+-}
+diff --git a/e2e/restartsync_test.go b/e2e/restartsync_test.go
+new file mode 100644
+index 0000000..24073a2
+--- /dev/null
++++ b/e2e/restartsync_test.go
+@@ -0,0 +1,212 @@
++//go:build e2e
++
++package e2e
++
++import (
++	"bufio"
++	"encoding/json"
++	"fmt"
++	"math/rand/v2"
++	"os"
++	"path/filepath"
++	"time"
++
++	"testing"
++)
++
++// logEvent is the subset of a node log line that AC-06 reads.
++type logEvent struct {
++	Event     string `json:"event"`
++	Height    uint64 `json:"height"`
++	BlockHash string `json:"block_hash"`
++	Source    string `json:"source"`
++}
++
++// readEvents returns the JSON log lines of a node log (lines that are not JSON are skipped).
++func readEvents(path string) []logEvent {
++	f, err := os.Open(path)
++	if err != nil {
++		return nil
++	}
++	defer f.Close()
++	var out []logEvent
++	sc := bufio.NewScanner(f)
++	sc.Buffer(nil, 1<<20)
++	for sc.Scan() {
++		var l logEvent
++		if json.Unmarshal(sc.Bytes(), &l) == nil && l.Event != "" {
++			out = append(out, l)
++		}
++	}
++	return out
++}
++
++// lowestOtherHeight returns the lowest /status height of the nodes except skip.
++func lowestOtherHeight(addrs []string, skip int) (uint64, error) {
++	var low uint64
++	first := true
++	for i, a := range addrs {
++		if i == skip {
++			continue
++		}
++		st, err := getStatus(a)
++		if err != nil {
++			return 0, fmt.Errorf("node %d: %w", i, err)
++		}
++		if first || st.Height < low {
++			low, first = st.Height, false
++		}
++	}
++	return low, nil
++}
++
++// AC-06 (demo goal r3, R-08, RISK-35): 4 honest processes with the default 1 s pause; one
++// validator is killed with SIGKILL, stays down for D, starts again with the same data folder
++// and catches up by block sync.
++func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
++	const down = 10 * time.Second // D (A-05)
++	seed := uint64(time.Now().UnixNano())
++	rng := rand.New(rand.NewPCG(seed, 6))
++	v := rng.IntN(nodes)
++	t.Logf("seed %d: chosen validator %d, D = %v", seed, v, down)
++
++	// No -block-interval flag: the default 1 s pause (C-02).
++	dir, nodeBin, procs, httpAddrs := startCluster(t)
++	waitFor(t, 90*time.Second, "height >= 3 on every node", allHeightAtLeast(httpAddrs, 3))
++	waitFor(t, 30*time.Second, "a WAL segment above the last block on the chosen node", func() string {
++		if segmentAhead(filepath.Join(dir, fmt.Sprintf("data%d", v))) {
++			return ""
++		}
++		return "no segment B+1"
++	})
++	before, err := getStatus(httpAddrs[v])
++	if err != nil {
++		t.Fatal(err)
++	}
++	hk := before.Height
++	if err := procs[v].cmd.Process.Kill(); err != nil { // SIGKILL
++		t.Fatal(err)
++	}
++	<-procs[v].done
++	killedAt := time.Now()
++	time.Sleep(down)
++	hr, err := lowestOtherHeight(httpAddrs, v)
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Logf("H_k = %d, H_r = %d, D = %v", hk, hr, time.Since(killedAt).Round(time.Millisecond))
++	// (a)
++	if hr < hk+5 {
++		t.Fatalf("(a) H_r = %d is below H_k + 5 = %d: the cluster did not progress while the node was down; the check is void", hr, hk+5)
++	}
++	oldLog := filepath.Join(dir, fmt.Sprintf("node%d.before.log", v))
++	if err := os.Rename(procs[v].log, oldLog); err != nil {
++		t.Fatal(err)
++	}
++	procs[v] = startNode(t, nodeBin, dir, v) // same data folder, same flags
++	startedAt := time.Now()
++
++	// (b)
++	var ev restartLine
++	waitFor(t, 10*time.Second, "the restart_done line", func() string {
++		var found bool
++		if ev, found, _ = restartDone(procs[v].log); !found {
++			return "no restart_done line\n" + logTail(procs[v].log)
++		}
++		return ""
++	})
++	if ev.Height < hk {
++		t.Errorf("(b) restart_done height %d is below H_k %d", ev.Height, hk)
++	}
++	if _, _, stopped := restartDone(procs[v].log); stopped {
++		t.Errorf("(b) node_stopped line in the log\n%s", logTail(procs[v].log))
++	}
++	// (c)
++	waitFor(t, 60*time.Second, "(c) height >= H_r", func() string {
++		if procs[v].exited() {
++			t.Fatalf("restarted node exited: %v\n%s", procs[v].err, logTail(procs[v].log))
++		}
++		st, err := getStatus(httpAddrs[v])
++		if err != nil {
++			return err.Error()
++		}
++		if st.Height < hr {
++			return fmt.Sprintf("height %d, want %d", st.Height, hr)
++		}
++		return ""
++	})
++	tc := time.Since(startedAt)
++	// (d)
++	waitFor(t, 120*time.Second, "(d) height >= the lowest other height - 1", func() string {
++		low, err := lowestOtherHeight(httpAddrs, v)
++		if err != nil {
++			return err.Error()
++		}
++		st, err := getStatus(httpAddrs[v])
++		if err != nil {
++			return err.Error()
++		}
++		if st.Height+1 < low {
++			return fmt.Sprintf("height %d, lowest other %d", st.Height, low)
++		}
++		return ""
++	})
++	td := time.Since(startedAt) - tc
++	// (e), (g)
++	var syncN, decideN int
++	for _, e := range readEvents(procs[v].log) {
++		if e.Event == "decided" && e.Height > hk && e.Height <= hr {
++			switch e.Source {
++			case "sync":
++				syncN++
++			case "decide":
++				decideN++
++			}
++		}
++	}
++	t.Logf("H_k = %d, H_r = %d, D = %v, (c) after %v, (d) %v after (c), decided in (H_k, H_r]: source=sync %d, source=decide %d",
++		hk, hr, down, tc.Round(time.Millisecond), td.Round(time.Millisecond), syncN, decideN)
++	if syncN == 0 {
++		t.Errorf("(e) no decided line with source=sync at a height in (%d, %d] (RISK-36)", hk, hr)
++	}
++	// (f)
++	logs := make([]string, nodes)
++	for i, p := range procs {
++		logs[i] = p.log
++	}
++	for _, l := range append([]string{oldLog}, logs...) {
++		for _, e := range readEvents(l) {
++			if e.Event == "equivocation_detected" {
++				t.Errorf("(f) equivocation_detected line in %s", l)
++				break
++			}
++		}
++	}
++	hashes := func(paths ...string) map[uint64]string {
++		m := map[uint64]string{}
++		for _, p := range paths {
++			for _, e := range readEvents(p) {
++				if e.Event == "decided" {
++					m[e.Height] = e.BlockHash
++				}
++			}
++		}
++		return m
++	}
++	mine := hashes(oldLog, procs[v].log)
++	for i, p := range procs {
++		if i == v {
++			continue
++		}
++		for h, bh := range hashes(p.log) {
++			if m, ok := mine[h]; ok && m != bh {
++				t.Errorf("(f) height %d: node %d decided %s, node %d decided %s", h, v, m, i, bh)
++			}
++		}
++	}
++	for i, p := range procs {
++		if p.exited() {
++			t.Errorf("node %d exited: %v\n%s", i, p.err, logTail(p.log))
++		}
++	}
++}
+diff --git a/internal/archtest/arch_test.go b/internal/archtest/arch_test.go
+index 7eaf0e3..8f206d3 100644
+--- a/internal/archtest/arch_test.go
++++ b/internal/archtest/arch_test.go
+@@ -324,6 +324,52 @@ func TestNodeBinaryHasNoByzantine(t *testing.T) {
+ 	}
+ }
+ 
++// goListDeps returns the import paths that `go list -deps` gives for pkg.
++func goListDeps(t *testing.T, pkg string) []string {
++	t.Helper()
++	cmd := exec.Command("go", "list", "-deps", pkg)
++	cmd.Dir = moduleRoot(t)
++	out, err := cmd.Output()
++	if err != nil {
++		t.Fatalf("go list -deps %s: %v", pkg, err)
++	}
++	return strings.Fields(string(out))
++}
++
++func isPkg(dep, pkg string) bool {
++	return strings.HasSuffix(dep, "/"+pkg) || strings.Contains(dep, "/"+pkg+"/")
++}
++
++// demo AC-08 (T-27, R-10, C-06): cmd/byznode has the attack actors and not the
++// simulator; internal/runtime has no attack code (it only offers a network-wrap
++// option); cmd/node has neither.
++func TestByznodeAndRuntimeDeps(t *testing.T) {
++	for _, c := range []struct {
++		pkg                string
++		wantByz, forbidByz bool
++		forbidSim          bool
++	}{
++		{pkg: "./cmd/byznode", wantByz: true, forbidSim: true},
++		{pkg: "./internal/runtime", forbidByz: true},
++		{pkg: "./cmd/node", forbidByz: true, forbidSim: true},
++	} {
++		hasByz, hasSim := false, false
++		for _, d := range goListDeps(t, c.pkg) {
++			hasByz = hasByz || isPkg(d, "internal/byzantine")
++			hasSim = hasSim || isPkg(d, "internal/sim")
++		}
++		if c.wantByz && !hasByz {
++			t.Errorf("%s does not depend on internal/byzantine", c.pkg)
++		}
++		if c.forbidByz && hasByz {
++			t.Errorf("%s depends on internal/byzantine (T-27)", c.pkg)
++		}
++		if c.forbidSim && hasSim {
++			t.Errorf("%s depends on internal/sim (T-27)", c.pkg)
++		}
++	}
++}
++
+ // The checker itself: each rule must fire on a violation and stay quiet on
+ // permitted code. Without this the test is vacuous while the packages are missing.
+ func TestCheckerRules(t *testing.T) {
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index 6f5b56b..7021b46 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -60,10 +60,13 @@ type Config struct {
+ 	// wrapDisk is a test hook: it wraps the disk port, so a test can log the port
+ 	// calls. It is nil in the product.
+ 	wrapDisk func(wal.Disk) wal.Disk
+-	// signHook (test only) sees each signature of the node; wrapNet (test only)
+-	// wraps the network port, so a test can see each frame that the node sends.
++	// signHook (test only) sees each signature of the node.
+ 	signHook func(signBytes []byte, sig types.Signature)
+-	wrapNet  func(node.Network) node.Network
++	// WrapNetwork, if set, wraps the network port of the node (the TCP transport):
++	// New calls it once and gives the node the result. cmd/byznode puts an attack
++	// actor there; tests use it to see or to change the frames that the node sends.
++	// Unset (nil) means no change: the node uses the transport (C-06 of task demo).
++	WrapNetwork func(node.Network) node.Network
+ 	// BlockInterval is the pause after each commit: the loop reads no frames
+ 	// for this time (they wait in the transport). The skeleton has no
+ 	// transactions, so without a pause a node commits thousands of empty
+@@ -156,8 +159,8 @@ func New(cfg Config) (*Runtime, error) {
+ 	}
+ 	r.connView = r.tr.CurrentConn
+ 	var nw node.Network = r.tr
+-	if cfg.wrapNet != nil {
+-		nw = cfg.wrapNet(nw)
++	if cfg.WrapNetwork != nil {
++		nw = cfg.WrapNetwork(nw)
+ 	}
+ 	r.node = node.New(
+ 		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: node.BufferRounds},
+diff --git a/internal/runtime/sync_test.go b/internal/runtime/sync_test.go
+index 33fc1b9..75406e0 100644
+--- a/internal/runtime/sync_test.go
++++ b/internal/runtime/sync_test.go
+@@ -136,7 +136,7 @@ func newSeamRuntime(t *testing.T, c *cluster, ln net.Listener) *seamRuntime {
+ 	t.Helper()
+ 	s := &seamRuntime{dec: newDecisions(), done: make(chan error, 1)}
+ 	rt, err := New(Config{Genesis: c.g, Self: 0, Key: c.keys[0], Listener: ln, Log: slog.New(s.dec), DataDir: t.TempDir(),
+-		wrapNet: func(n node.Network) node.Network { s.rec = &reqRecorder{Network: n}; return s.rec }})
++		WrapNetwork: func(n node.Network) node.Network { s.rec = &reqRecorder{Network: n}; return s.rec }})
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+diff --git a/internal/runtime/ws_test.go b/internal/runtime/ws_test.go
+index da509f2..a18c929 100644
+--- a/internal/runtime/ws_test.go
++++ b/internal/runtime/ws_test.go
+@@ -228,7 +228,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
+ 	var mute atomic.Bool
+ 	c.hook = func(i int, cfg *Config) {
+ 		if i != 3 {
+-			cfg.wrapNet = func(n node.Network) node.Network { return muteNet{Network: n, mute: &mute} }
++			cfg.WrapNetwork = func(n node.Network) node.Network { return muteNet{Network: n, mute: &mute} }
+ 			return
+ 		}
+ 		cfg.signHook = func(sb []byte, sig types.Signature) {
+@@ -253,7 +253,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
+ 				}
+ 			}
+ 		}
+-		cfg.wrapNet = func(n node.Network) node.Network {
++		cfg.WrapNetwork = func(n node.Network) node.Network {
+ 			return tapNet{Network: n, tap: func(frame []byte) {
+ 				if sb, sig, ok := signedPart(frame, 3); ok {
+ 					mu.Lock()
+@@ -353,7 +353,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
+ 	frames = map[string]bool{}
+ 	mu.Unlock()
+ 
+-	// The new runtime for node 3: same directory, same address. The tap (wrapNet) is
++	// The new runtime for node 3: same directory, same address. The tap (WrapNetwork) is
+ 	// in the configuration before Start, and the frame map was cleared above. The
+ 	// peers are still muted (see the hook), so node 3 stays at height B+1 until it
+ 	// sends its frames.
