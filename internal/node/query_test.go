@@ -4,7 +4,6 @@ package node
 // written with kvSet (A-01 layout); the expected state hash comes from kvRef.
 
 import (
-	"bytes"
 	"errors"
 	"testing"
 
@@ -22,15 +21,21 @@ type aliasApp struct {
 }
 
 func (a *aliasApp) Get(key []byte) ([]byte, bool) {
+	if c, have := a.cache[string(key)]; have {
+		return c, true
+	}
 	v, ok := a.KV.Get(key)
 	if !ok {
 		return nil, false
 	}
-	if c, have := a.cache[string(key)]; have && bytes.Equal(c, v) {
-		return c, true
-	}
 	a.cache[string(key)] = v
 	return v, true
+}
+
+// Apply drops the cache, so a stored slice never outlives its state.
+func (a *aliasApp) Apply(b types.Block) error {
+	clear(a.cache)
+	return a.KV.Apply(b)
 }
 
 // toggleWAL fails each Persist after fail is set.

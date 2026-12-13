@@ -405,7 +405,7 @@ func goroutinesSettle(want int) int {
 
 // callsAll makes 1000 concurrent SubmitTx and Query calls with a 200 ms context
 // each and returns their errors.
-func callsAll(rt *Runtime) []error {
+func callsAll(t *testing.T, rt *Runtime) []error {
 	const calls = 1000 // more than the capacity of the request channel (0: unbuffered)
 	errs := make([]error, calls)
 	var wg sync.WaitGroup
@@ -422,7 +422,13 @@ func callsAll(rt *Runtime) []error {
 			}
 		}()
 	}
-	wg.Wait()
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second): // a call that ignores its context
+		t.Fatal("the calls did not return within 10 s")
+	}
 	return errs
 }
 
@@ -451,7 +457,7 @@ func TestCA_AC18a_NotRunYet(t *testing.T) {
 	rt := idleRuntime(t)
 	before := runtime.NumGoroutine()
 	start := time.Now()
-	for i, err := range callsAll(rt) {
+	for i, err := range callsAll(t, rt) {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("call %d: %v, want a deadline error", i, err)
 		}
@@ -477,8 +483,8 @@ func TestCA_AC18b_AfterRun(t *testing.T) {
 	}
 	before := goroutinesSettle(0)
 	start := time.Now()
-	for i, err := range callsAll(rt) {
-		if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, node.ErrStopped) {
+	for i, err := range callsAll(t, rt) {
+		if !errors.Is(err, context.DeadlineExceeded) &&!errors.Is(err, node.ErrStopped) {
 			t.Fatalf("call %d: %v, want a deadline error or ErrStopped", i, err)
 		}
 	}
