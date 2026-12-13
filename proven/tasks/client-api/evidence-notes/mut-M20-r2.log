@@ -1,12 +1,21 @@
---- FAIL: TestCA_AC17_ServerLimits (0.00s)
+=== RUN   TestCA_AC17_ServerLimits
     client_test.go:526: server limits 5s 0s 10s 1m0s 8192
-FAIL
-FAIL	github.com/adverax/consensus/internal/api	0.284s
-FAIL
+=== RUN   TestCA_AC17_ServerLimits/b_slow_body
+=== PAUSE TestCA_AC17_ServerLimits/b_slow_body
+=== RUN   TestCA_AC17_ServerLimits/c_silent_client
+=== PAUSE TestCA_AC17_ServerLimits/c_silent_client
+=== RUN   TestCA_AC17_ServerLimits/d_big_header
+=== CONT  TestCA_AC17_ServerLimits/b_slow_body
+=== CONT  TestCA_AC17_ServerLimits/c_silent_client
+=== NAME  TestCA_AC17_ServerLimits/b_slow_body
+    client_test.go:584: the connection was not closed (and no error answer came) within 12 s of the first byte: it lived 30.004149041s
+=== NAME  TestCA_AC17_ServerLimits
+    client_test.go:606: SubmitTx got 1 calls, want none
 --- FAIL: TestCA_AC17_ServerLimits (0.00s)
-    client_test.go:526: server limits 5s 0s 10s 1m0s 8192
-    --- FAIL: TestCA_AC17_ServerLimits/b_slow_body (15.00s)
-        client_test.go:563: the connection lived 15.002143958s
+    --- PASS: TestCA_AC17_ServerLimits/d_big_header (0.00s)
+    --- PASS: TestCA_AC17_ServerLimits/c_silent_client (5.00s)
+    --- FAIL: TestCA_AC17_ServerLimits/b_slow_body (30.00s)
 FAIL
-FAIL	github.com/adverax/consensus/internal/api	15.306s
+FAIL	github.com/adverax/consensus/internal/api	30.285s
 FAIL
+exit status: 1
