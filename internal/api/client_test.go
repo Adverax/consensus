@@ -551,16 +551,37 @@ func TestCA_AC17_ServerLimits(t *testing.T) {
 		for len(body) < 30 {
 			body = append(body, ' ')
 		}
+		// The reader notes when the server closes the connection or the read fails.
+		type end struct{ at time.Time }
+		ended := make(chan end, 1)
 		go func() {
-			for i := range body {
-				time.Sleep(time.Second)
-				if _, err := conn.Write(body[i : i+1]); err != nil {
-					return
-				}
-			}
+			io.Copy(io.Discard, conn)
+			ended <- end{time.Now()}
 		}()
-		if d := closedWithin(t, conn, start); d > 12*time.Second {
-			t.Errorf("the connection lived %v", d)
+		// Send 1 byte per second until the server closes or all 30 bytes are sent.
+		tick := time.NewTicker(time.Second)
+		defer tick.Stop()
+		var e end
+		done := false
+	send:
+		for i := range body {
+			select {
+			case e = <-ended:
+				done = true
+				break send
+			case <-tick.C:
+			}
+			if _, err := conn.Write(body[i : i+1]); err != nil {
+				break
+			}
+		}
+		if !done {
+			// All bytes sent (or a write error): read the answer for about 5 s.
+			conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+			e = <-ended
+		}
+		if d := e.at.Sub(start); d > 12*time.Second {
+			t.Errorf("the connection was not closed (and no error answer came) within 12 s of the first byte: it lived %v", d)
 		}
 	})
 	t.Run("c silent client", func(t *testing.T) {
