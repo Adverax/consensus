@@ -136,7 +136,7 @@ func newSeamRuntime(t *testing.T, c *cluster, ln net.Listener) *seamRuntime {
 	t.Helper()
 	s := &seamRuntime{dec: newDecisions(), done: make(chan error, 1)}
 	rt, err := New(Config{Genesis: c.g, Self: 0, Key: c.keys[0], Listener: ln, Log: slog.New(s.dec), DataDir: t.TempDir(),
-		wrapNet: func(n node.Network) node.Network { s.rec = &reqRecorder{Network: n}; return s.rec }})
+		WrapNetwork: func(n node.Network) node.Network { s.rec = &reqRecorder{Network: n}; return s.rec }})
 	if err != nil {
 		t.Fatal(err)
 	}

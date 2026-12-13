@@ -1,30 +1,32 @@
-# Four validators on one compose network. Run it with `make compose-smoke`, which
-# makes the keys and the genesis in .demo/compose (ignored by Git, never committed)
-# and checks the result. Each node has one named volume (ADR-0008), mounted at
-# /data: the node keeps its WAL and its block files there (`-data /data`).
+# Four validators on one compose network; validator 3 is the Byzantine one
+# (cmd/byznode, a separate image). The host needs only Docker: `docker compose up
+# --build` makes the keys and the genesis inside Docker. Check it with `make compose-smoke`.
 #
-# Inside a container the node binds the container address (RAT-05). The host
-# reaches the HTTP port only on its loopback address, as 127.0.0.1:<port>:<port> (T-18).
+# The one-shot service `keys` (the honest image, entrypoint consensusctl) mounts the
+# 4 data volumes and writes into the volume of validator i the genesis and only the
+# key of validator i (/data/genesis.json, /data/node.key, mode 0600). The validators
+# start after `keys` completes successfully. Rerun rule: when every file exists,
+# `keys` writes nothing and exits 0; when some files are missing, it writes nothing
+# and exits non-zero (the validators do not start). `docker compose down -v` removes
+# the volumes, so the next `up` makes new keys.
+#
+# Each validator has one named volume (ADR-0008), mounted at /data: the genesis, the
+# key, the WAL and the block files (`-data /data`). Inside a container the node binds
+# the container address (RAT-05). The host reaches the HTTP port only on its loopback
+# address, as 127.0.0.1:<port>:<port> (T-18); no P2P port is published.
 name: consensus
 
-x-node: &node
-  build: .
-  image: consensus-node:local
+x-common: &common
   read_only: true
   security_opt: ["no-new-privileges:true"]
-  configs:
-    - source: genesis
-      target: /genesis.json
 
-configs:
-  genesis:
-    file: ./.demo/compose/genesis.json
+x-honest-build: &honest-build
+  context: .
+  target: honest
 
-secrets:
-  key0: {file: ./.demo/compose/node0.key}
-  key1: {file: ./.demo/compose/node1.key}
-  key2: {file: ./.demo/compose/node2.key}
-  key3: {file: ./.demo/compose/node3.key}
+x-byzantine-build: &byzantine-build
+  context: .
+  target: byzantine
 
 volumes:
   data0:
@@ -33,27 +35,48 @@ volumes:
   data3:
 
 services:
+  keys:
+    <<: *common
+    build: *honest-build
+    image: consensus-node:local
+    entrypoint: ["/consensusctl"]
+    command: ["keygen", "--n", "4", "--out", "/vol", "--volumes", "--host-prefix", "node"]
+    restart: "no"
+    volumes: ["data0:/vol/0", "data1:/vol/1", "data2:/vol/2", "data3:/vol/3"]
+
   node0:
-    <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key0", "-index", "0", "-data", "/data", "-p2p-listen", ":26000", "-http-listen", ":27000"]
-    secrets: [key0]
+    <<: *common
+    build: *honest-build
+    image: consensus-node:local
+    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "0", "-data", "/data", "-p2p-listen", ":26000", "-http-listen", ":27000"]
+    depends_on:
+      keys: {condition: service_completed_successfully}
     volumes: ["data0:/data"]
     ports: ["127.0.0.1:27000:27000"]
   node1:
-    <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key1", "-index", "1", "-data", "/data", "-p2p-listen", ":26001", "-http-listen", ":27001"]
-    secrets: [key1]
+    <<: *common
+    build: *honest-build
+    image: consensus-node:local
+    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "1", "-data", "/data", "-p2p-listen", ":26001", "-http-listen", ":27001"]
+    depends_on:
+      keys: {condition: service_completed_successfully}
     volumes: ["data1:/data"]
     ports: ["127.0.0.1:27001:27001"]
   node2:
-    <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key2", "-index", "2", "-data", "/data", "-p2p-listen", ":26002", "-http-listen", ":27002"]
-    secrets: [key2]
+    <<: *common
+    build: *honest-build
+    image: consensus-node:local
+    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "2", "-data", "/data", "-p2p-listen", ":26002", "-http-listen", ":27002"]
+    depends_on:
+      keys: {condition: service_completed_successfully}
     volumes: ["data2:/data"]
     ports: ["127.0.0.1:27002:27002"]
   node3:
-    <<: *node
-    command: ["-genesis", "/genesis.json", "-key", "/run/secrets/key3", "-index", "3", "-data", "/data", "-p2p-listen", ":26003", "-http-listen", ":27003"]
-    secrets: [key3]
+    <<: *common
+    build: *byzantine-build
+    image: consensus-byznode:local
+    command: ["-genesis", "/data/genesis.json", "-key", "/data/node.key", "-index", "3", "-data", "/data", "-p2p-listen", ":26003", "-http-listen", ":27003"]
+    depends_on:
+      keys: {condition: service_completed_successfully}
     volumes: ["data3:/data"]
     ports: ["127.0.0.1:27003:27003"]

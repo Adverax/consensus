@@ -228,7 +228,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	var mute atomic.Bool
 	c.hook = func(i int, cfg *Config) {
 		if i != 3 {
-			cfg.wrapNet = func(n node.Network) node.Network { return muteNet{Network: n, mute: &mute} }
+			cfg.WrapNetwork = func(n node.Network) node.Network { return muteNet{Network: n, mute: &mute} }
 			return
 		}
 		cfg.signHook = func(sb []byte, sig types.Signature) {
@@ -253,7 +253,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 				}
 			}
 		}
-		cfg.wrapNet = func(n node.Network) node.Network {
+		cfg.WrapNetwork = func(n node.Network) node.Network {
 			return tapNet{Network: n, tap: func(frame []byte) {
 				if sb, sig, ok := signedPart(frame, 3); ok {
 					mu.Lock()
@@ -353,7 +353,7 @@ func TestWS_AC12_RestartResignsLoadedIntents(t *testing.T) {
 	frames = map[string]bool{}
 	mu.Unlock()
 
-	// The new runtime for node 3: same directory, same address. The tap (wrapNet) is
+	// The new runtime for node 3: same directory, same address. The tap (WrapNetwork) is
 	// in the configuration before Start, and the frame map was cleared above. The
 	// peers are still muted (see the hook), so node 3 stays at height B+1 until it
 	// sends its frames.

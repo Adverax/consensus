@@ -1,0 +1,1 @@
+{"at":"2026-12-13T06:52:34.058Z","id":"BASE","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":2492,"commit":"7ea9d7732a3b5ee606f4153cead056f514e9a5ce"}

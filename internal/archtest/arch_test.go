@@ -324,6 +324,52 @@ func TestNodeBinaryHasNoByzantine(t *testing.T) {
 	}
 }
 
+// goListDeps returns the import paths that `go list -deps` gives for pkg.
+func goListDeps(t *testing.T, pkg string) []string {
+	t.Helper()
+	cmd := exec.Command("go", "list", "-deps", pkg)
+	cmd.Dir = moduleRoot(t)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list -deps %s: %v", pkg, err)
+	}
+	return strings.Fields(string(out))
+}
+
+func isPkg(dep, pkg string) bool {
+	return strings.HasSuffix(dep, "/"+pkg) || strings.Contains(dep, "/"+pkg+"/")
+}
+
+// demo AC-08 (T-27, R-10, C-06): cmd/byznode has the attack actors and not the
+// simulator; internal/runtime has no attack code (it only offers a network-wrap
+// option); cmd/node has neither.
+func TestByznodeAndRuntimeDeps(t *testing.T) {
+	for _, c := range []struct {
+		pkg                string
+		wantByz, forbidByz bool
+		forbidSim          bool
+	}{
+		{pkg: "./cmd/byznode", wantByz: true, forbidSim: true},
+		{pkg: "./internal/runtime", forbidByz: true},
+		{pkg: "./cmd/node", forbidByz: true, forbidSim: true},
+	} {
+		hasByz, hasSim := false, false
+		for _, d := range goListDeps(t, c.pkg) {
+			hasByz = hasByz || isPkg(d, "internal/byzantine")
+			hasSim = hasSim || isPkg(d, "internal/sim")
+		}
+		if c.wantByz && !hasByz {
+			t.Errorf("%s does not depend on internal/byzantine", c.pkg)
+		}
+		if c.forbidByz && hasByz {
+			t.Errorf("%s depends on internal/byzantine (T-27)", c.pkg)
+		}
+		if c.forbidSim && hasSim {
+			t.Errorf("%s depends on internal/sim (T-27)", c.pkg)
+		}
+	}
+}
+
 // The checker itself: each rule must fire on a violation and stay quiet on
 // permitted code. Without this the test is vacuous while the packages are missing.
 func TestCheckerRules(t *testing.T) {

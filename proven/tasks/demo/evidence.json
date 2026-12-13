@@ -1,7 +1,20 @@
 {
   "schema": 1,
   "task": "demo",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "7ea9d7732a3b5ee606f4153cead056f514e9a5ce",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/BASE.log",
+      "at": "2026-12-13T06:52:34.058Z",
+      "duration_ms": 2492,
+      "recorder": "proven-check",
+      "log_sha256": "bad09e47d13fd7bb8e584e209639292ae951097046ac69b478f5630a142cbf99"
+    }
+  ],
   "base": {
     "commit": "7e35dbb20464dd26badc0f3c6c0ecf8cb3218636"
   },

@@ -94,30 +94,66 @@ fuzz:
 sim-full:
 	$(GO) run -buildvcs=true ./cmd/sim -mode full
 
-# `make demo`: fresh keys and genesis in the ignored demo directory, and 4 node
-# processes on 127.0.0.1. Ctrl-C stops them. Logs: .demo/node<i>.log.
+# `make demo`: fresh keys and genesis in the ignored demo directory, and 4
+# validator processes on 127.0.0.1: indexes 0..2 run bin/node, index 3 runs
+# bin/byznode (the Byzantine validator: it signs two conflicting votes for each
+# own vote). All use the default block interval (1 s). Then the client step: one
+# `put`, a `get` from each honest node, and `consensusctl load` against the four
+# validators. A failure of the client step prints the error, stops all processes
+# and exits with a non-zero code. Then it runs until Ctrl-C.
+# Logs: .demo/node<i>.log (look for `equivocation_detected` and `decided`).
 # Status: curl 127.0.0.1:27000/status (ports 27000..27003).
 # Data: .demo/node<i> holds the WAL and the blocks of node i (ignored by Git).
 demo:
 	$(GO) build -o $(BIN_DIR)/node ./cmd/node
+	$(GO) build -o $(BIN_DIR)/byznode ./cmd/byznode
 	$(GO) build -o $(BIN_DIR)/consensusctl ./cmd/consensusctl
 	rm -rf .demo
 	$(BIN_DIR)/consensusctl keygen --n 4 --out .demo
-	@pids=""; trap 'kill $$pids 2>/dev/null; wait' INT TERM EXIT; \
-	for i in 0 1 2 3; do \
+	@pids=""; \
+	stopall() { trap - INT TERM EXIT; kill $$pids 2>/dev/null; wait; }; \
+	trap 'stopall; exit 130' INT TERM; trap 'stopall' EXIT; \
+	fail() { echo "make demo: $$1" >&2; exit 1; }; \
+	ctl=$(BIN_DIR)/consensusctl; \
+	for i in 0 1 2; do \
 		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i -data .demo/node$$i 2> .demo/node$$i.log & \
 		pids="$$pids $$!"; \
 	done; \
-	echo "4 nodes run; logs in .demo/node<i>.log; try: curl 127.0.0.1:27000/status; Ctrl-C stops"; \
+	$(BIN_DIR)/byznode -genesis .demo/genesis.json -key .demo/node3.key -index 3 -data .demo/node3 2> .demo/node3.log & \
+	pids="$$pids $$!"; \
+	echo "4 validators run (3 honest, validator 3 is Byzantine); logs in .demo/node<i>.log; Ctrl-C stops"; \
+	n=0; ready=""; \
+	while [ $$n -lt 60 ] && [ -z "$$ready" ]; do \
+		ready=1; \
+		for i in 0 1 2; do \
+			$$ctl status --addr 127.0.0.1:$$((27000+i)) 2>/dev/null | grep -Eq '"height": *[1-9]' || ready=""; \
+		done; \
+		[ -n "$$ready" ] || { n=$$((n+1)); sleep 1; }; \
+	done; \
+	[ -n "$$ready" ] || fail "the honest validators did not reach height 1 within 60 s (see .demo/node<i>.log)"; \
+	$$ctl put --addr 127.0.0.1:27000 demo-key demo-value || fail "put failed"; \
+	for i in 0 1 2; do \
+		n=0; got=""; \
+		while [ $$n -lt 30 ] && [ -z "$$got" ]; do \
+			got="$$($$ctl get --addr 127.0.0.1:$$((27000+i)) demo-key 2>/dev/null)" || { got=""; n=$$((n+1)); sleep 1; }; \
+		done; \
+		[ -n "$$got" ] || fail "get demo-key from node $$i: not committed within 30 s"; \
+		echo "$$got"; \
+	done; \
+	$$ctl load || fail "load failed"; \
+	echo "demo runs; Ctrl-C stops"; \
 	wait
 
-# Process end-to-end test (AC-11): random start order and delays, height >= 1 within 60 s.
+# Process end-to-end tests (task demo): the real `make demo` (default ports; AC-01), the
+# demo composition with a Byzantine process (TestDemoSmoke: AC-02..AC-05), the restart
+# with the default pause (AC-06), and the earlier process tests. The timeout is a guard:
+# it is not less than the sum of the worst-case bounds of the tests (C-08).
 demo-smoke:
-	$(GO) test $(TAGS) -count=1 -timeout 10m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$$' ./e2e
+	$(GO) test $(TAGS) -count=1 -timeout 35m -v -run '^(TestDemo_AC01_MakeDemo|TestDemoSmoke|TestDemoAC06_KillRestartCatchUp|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$$' ./e2e
 
-# Compose end-to-end test (AC-13): build, up, poll /status, check ports and volumes, down -v.
+# Compose end-to-end test (AC-07): needs only Docker: build, up, checks, stop and up, partial set, down -v.
 compose-smoke:
-	$(GO) test $(TAGS) -count=1 -timeout 15m -v -run '^TestComposeSmoke$$' ./e2e
+	$(GO) test $(TAGS) -count=1 -timeout 30m -v -run '^TestComposeSmoke$$' ./e2e
 
 # All tests on Linux, in the pinned golang container (NFR-09). The repository is
 # mounted read-only; the build cache and the file system check volume are named volumes.

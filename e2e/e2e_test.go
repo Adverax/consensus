@@ -7,11 +7,8 @@ package e2e
 
 import (
 	"bufio"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -52,6 +49,30 @@ func build(t *testing.T, dir string) (nodeBin, ctlBin string) {
 	run(t, root(t), "go", "build", "-o", nodeBin, "./cmd/node")
 	run(t, root(t), "go", "build", "-o", ctlBin, "./cmd/consensusctl")
 	return
+}
+
+// buildByznode compiles the Byzantine validator binary into dir (the demo composition).
+func buildByznode(t *testing.T, dir string) string {
+	t.Helper()
+	byzBin := filepath.Join(dir, "byznode")
+	run(t, root(t), "go", "build", "-o", byzBin, "./cmd/byznode")
+	return byzBin
+}
+
+// ctl runs the consensusctl binary and gives its stdout, its stderr and its exit code.
+func ctl(t *testing.T, ctlBin string, args ...string) (stdout, stderr string, code int) {
+	t.Helper()
+	cmd := exec.Command(ctlBin, args...)
+	var o, e strings.Builder
+	cmd.Stdout, cmd.Stderr = &o, &e
+	err := cmd.Run()
+	code = 0
+	if ee, ok := err.(*exec.ExitError); ok {
+		code = ee.ExitCode()
+	} else if err != nil {
+		t.Fatalf("%s %s: %v", ctlBin, strings.Join(args, " "), err)
+	}
+	return o.String(), e.String(), code
 }
 
 // freePorts returns n distinct loopback ports that are free at this moment.
@@ -226,93 +247,4 @@ func decidedHash(path string, h uint64) string {
 		}
 	}
 	return ""
-}
-
-// AC-11: 4 processes start in a random order with random delays of 0-3 s. Within
-// 60 s after the last start, each GET /status shows height >= 1 and the height-1
-// `decided` events carry one block hash.
-func TestDemoSmoke(t *testing.T) {
-	seed := uint64(time.Now().UnixNano())
-	t.Logf("start order seed %d", seed)
-	rng := rand.New(rand.NewPCG(seed, 1))
-
-	dir := t.TempDir()
-	nodeBin, ctlBin := build(t, dir)
-	run(t, dir, ctlBin, "keygen", "--n", fmt.Sprint(nodes), "--out", dir)
-	g := readGenesis(t, filepath.Join(dir, "genesis.json"))
-	ports := freePorts(t, 2*nodes) // other tools or a running demo can use the default ports
-	var httpAddrs []string
-	for i := range g.Validators {
-		g.Validators[i].P2PAddr = fmt.Sprintf("127.0.0.1:%d", ports[i])
-		g.Validators[i].HTTPAddr = fmt.Sprintf("127.0.0.1:%d", ports[nodes+i])
-		httpAddrs = append(httpAddrs, g.Validators[i].HTTPAddr)
-	}
-	writeGenesis(t, filepath.Join(dir, "genesis.json"), g)
-
-	procs := make([]*proc, nodes)
-	t.Cleanup(func() { // also on failure: no process stays
-		for _, p := range procs {
-			if p != nil {
-				p.stop()
-			}
-		}
-	})
-	for _, i := range rng.Perm(nodes) {
-		d := time.Duration(rng.Int64N(int64(3 * time.Second)))
-		t.Logf("start node %d after %v", i, d.Round(time.Millisecond))
-		time.Sleep(d) // the scenario: a random start delay
-		procs[i] = startNode(t, nodeBin, dir, i)
-	}
-
-	crashed := func() string {
-		for i, p := range procs {
-			if p.exited() {
-				return fmt.Sprintf("node %d exited: %v\n%s", i, p.err, logTail(p.log))
-			}
-		}
-		return ""
-	}
-	waitFor(t, 60*time.Second, "height >= 1 on every node", func() string {
-		if c := crashed(); c != "" {
-			t.Fatal(c)
-		}
-		return allHeightAtLeast(httpAddrs, 1)()
-	})
-	var want string
-	for i, p := range procs {
-		var got string
-		waitFor(t, 60*time.Second, fmt.Sprintf("the height-1 decided event of node %d", i), func() string {
-			if got = decidedHash(p.log, 1); got == "" {
-				return "no decided line yet"
-			}
-			return ""
-		})
-		if i == 0 {
-			want = got
-		} else if got != want {
-			t.Errorf("node %d decided %s at height 1, node 0 decided %s", i, got, want)
-		}
-	}
-	if c := crashed(); c != "" {
-		t.Fatal(c)
-	}
-	// kv-app AC-14: no block has a transaction, so each node shows the A-02
-	// hash of the empty state (written here by hand): SHA-256 of
-	// "consensus.kvs.v1" and the u32 count 0.
-	emptyState := sha256.Sum256(append([]byte("consensus.kvs.v1"), 0, 0, 0, 0))
-	for i, a := range httpAddrs {
-		st, err := getStatus(a)
-		if err != nil {
-			t.Fatalf("node %d: %v", i, err)
-		}
-		if want := hex.EncodeToString(emptyState[:]); st.StateHash != want {
-			t.Errorf("node %d: state_hash %s, want the empty-state hash %s", i, st.StateHash, want)
-		}
-	}
-	for i, p := range procs {
-		p.stop()
-		if p.err != nil {
-			t.Errorf("node %d did not stop cleanly on SIGTERM: %v\n%s", i, p.err, logTail(p.log))
-		}
-	}
 }
