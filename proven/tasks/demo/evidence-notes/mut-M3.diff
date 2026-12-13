@@ -1,0 +1,13 @@
+diff --git a/Makefile b/Makefile
+index 9c781ca..4d03e75 100644
+--- a/Makefile
++++ b/Makefile
+@@ -119,7 +119,7 @@ demo:
+ 		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i -data .demo/node$$i 2> .demo/node$$i.log & \
+ 		pids="$$pids $$!"; \
+ 	done; \
+-	$(BIN_DIR)/byznode -genesis .demo/genesis.json -key .demo/node3.key -index 3 -data .demo/node3 2> .demo/node3.log & \
++	$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node3.key -index 3 -data .demo/node3 2> .demo/node3.log & \
+ 	pids="$$pids $$!"; \
+ 	echo "4 validators run (3 honest, validator 3 is Byzantine); logs in .demo/node<i>.log; Ctrl-C stops"; \
+ 	n=0; ready=""; \

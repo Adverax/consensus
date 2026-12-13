@@ -1,0 +1,13 @@
+diff --git a/cmd/byznode/main.go b/cmd/byznode/main.go
+index bd36c7f..84bf4be 100644
+--- a/cmd/byznode/main.go
++++ b/cmd/byznode/main.go
+@@ -111,7 +111,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 	}
+ 	rt, err := runtime.New(runtime.Config{
+ 		Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval, DataDir: *dataDir,
+-		WrapNetwork: func(inner node.Network) node.Network { return byzantine.New(acfg, inner) },
++		WrapNetwork: func(inner node.Network) node.Network { _ = acfg; _ = byzantine.New; return inner },
+ 	})
+ 	if err != nil {
+ 		p2pLn.Close()

@@ -1,0 +1,31 @@
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+index be3953f..99f252e 100644
+--- a/cmd/consensusctl/main.go
++++ b/cmd/consensusctl/main.go
+@@ -182,6 +182,7 @@ func keygenVolumes(n int, dir, hostPrefix string) (kept bool, err error) {
+ 	if n < 1 || n > 1000 {
+ 		return false, fmt.Errorf("n = %d is out of range", n)
+ 	}
++	_ = strings.Join
+ 	var missing []string
+ 	for i := 0; i < n; i++ {
+ 		for _, f := range []string{"genesis.json", "node.key"} {
+@@ -198,8 +199,6 @@ func keygenVolumes(n int, dir, hostPrefix string) (kept bool, err error) {
+ 	switch {
+ 	case len(missing) == 0:
+ 		return true, nil
+-	case len(missing) < 2*n:
+-		return false, fmt.Errorf("an incomplete set of files, wrote nothing; missing: %s", strings.Join(missing, ", "))
+ 	}
+ 	g, seeds, err := newGenesis(n, hostPrefix)
+ 	if err != nil {
+@@ -224,6 +223,9 @@ func keygenVolumes(n int, dir, hostPrefix string) (kept bool, err error) {
+ // writeNew creates a file with mode 0600 and fails if it exists.
+ func writeNew(path string, data []byte) error {
+ 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	if errors.Is(err, fs.ErrExist) {
++		return nil
++	}
+ 	if err != nil {
+ 		return err
+ 	}

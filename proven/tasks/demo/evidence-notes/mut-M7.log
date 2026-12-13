@@ -1,0 +1,8 @@
+--- FAIL: TestDemoAC06_KillRestartCatchUp (35.12s)
+    restartsync_test.go:71: seed 1797147086918168000: chosen validator 1, D = 10s
+    restartsync_test.go:97: H_k = 3, H_r = 9, D = 10.003s
+    restartsync_test.go:119: (b) restart_done height 0 is below H_k 3
+    restartsync_test.go:167: H_k = 3, H_r = 9, D = 10s, (c) after 8.48s, (d) 12.231s after (c), decided in (H_k, H_r]: source=sync 6, source=decide 0
+FAIL
+FAIL	github.com/adverax/consensus/e2e	35.264s
+FAIL

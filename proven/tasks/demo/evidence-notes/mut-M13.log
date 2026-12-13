@@ -1,0 +1,37 @@
+--- FAIL: TestComposeSmoke (75.76s)
+    compose_test.go:209: docker compose up -d --build took 5s
+    compose_test.go:321: (b) honest heights: first map[127.0.0.1:27000:1 127.0.0.1:27001:1 127.0.0.1:27002:1]
+    compose_test.go:407: (g) last key service line: keygen: every genesis.json and node.key exists in /vol: wrote nothing
+    compose_test.go:443: (j) docker compose up -d succeeded with a partial set of key files:
+         Container consensus-smoke-13000-keys-1 Starting 
+         Container consensus-smoke-13000-keys-1 Started 
+         Container consensus-smoke-13000-keys-1 Waiting 
+         Container consensus-smoke-13000-keys-1 Waiting 
+         Container consensus-smoke-13000-keys-1 Waiting 
+         Container consensus-smoke-13000-keys-1 Waiting 
+         Container consensus-smoke-13000-keys-1 Exited 
+         Container consensus-smoke-13000-node0-1 Starting 
+         Container consensus-smoke-13000-keys-1 Exited 
+         Container consensus-smoke-13000-node3-1 Starting 
+         Container consensus-smoke-13000-keys-1 Exited 
+         Container consensus-smoke-13000-node1-1 Starting 
+         Container consensus-smoke-13000-keys-1 Exited 
+         Container consensus-smoke-13000-node2-1 Starting 
+         Container consensus-smoke-13000-node0-1 Started 
+         Container consensus-smoke-13000-node3-1 Started 
+         Container consensus-smoke-13000-node1-1 Started 
+         Container consensus-smoke-13000-node2-1 Started 
+    compose_test.go:447: (j) the key service log has new lines ["keygen: wrote genesis.json and node.key in each of 4 validator directories in /vol"], want one error line that names /vol/2/node.key
+    compose_test.go:449: (j) new key service lines: ["keygen: wrote genesis.json and node.key in each of 4 validator directories in /vol"]
+    compose_test.go:453: (j) the key service exit code is "0", want non-zero
+    compose_test.go:456: (j) containers run after the failed start: d65fa0c441478a0c069151e8db92ae304eba9edd0e0fa4422738156092dd12f7
+        5d8337098663691a70227c46642d29973e33154f13c5ef0e1fe3211cabcbc997
+        f7ae3f4fdbd5c708ef11ec2955df18919983afd7f4ccb218c307a1bbfb921970
+    compose_test.go:461: (j) volume 2 changed:
+        before b29432fe0d0f63ff4c6848c91fb9d8402d5fb1d48bbd5c0755aa99eb3c9c5496  /v/genesis.json
+        absent /v/node.key
+        after b29432fe0d0f63ff4c6848c91fb9d8402d5fb1d48bbd5c0755aa99eb3c9c5496  /v/genesis.json
+        0193da7a60b9704cf07c49be9423a3eeb28fb68eefbb514bfa5d1bab9543dd55  /v/node.key
+FAIL
+FAIL	github.com/adverax/consensus/e2e	75.961s
+FAIL

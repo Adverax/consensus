@@ -1,0 +1,23 @@
+--- FAIL: TestDemo_AC01_MakeDemo (61.48s)
+    demomake_test.go:126: (c) height >= 1 on each honest node 105ms after the first log line
+    demomake_test.go:165: (b) process "bin/node -genesis .demo/genesis.json -key .demo/node3.key -index 3 -data .demo/node3", want a command that starts with "bin/byznode "
+    demomake_test.go:171: (b) validator 3: byzantine_start line present = false
+    demomake_test.go:176: timeout (1m0s) waiting for (e) an equivocation_detected line for validator 3: no line yet
+    demomake_test.go:98: make output tail:
+        go build -o bin/node ./cmd/node
+        go build -o bin/byznode ./cmd/byznode
+        go build -o bin/consensusctl ./cmd/consensusctl
+        rm -rf .demo
+        bin/consensusctl keygen --n 4 --out .demo
+        wrote genesis.json and 4 key files in .demo
+        4 validators run (3 honest, validator 3 is Byzantine); logs in .demo/node<i>.log; Ctrl-C stops
+        {"tx_hash":"3096452118c6b1596c44e5b901de1be688b6d8d9211f8de3d90d684072e4e0c8"}
+        {"key":"demo-key","value":"demo-value","height":3}
+        {"key":"demo-key","value":"demo-value","height":3}
+        {"key":"demo-key","value":"demo-value","height":3}
+        load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=12.10 tps=16.53 mean_commit_ms=1699
+        demo runs; Ctrl-C stops
+        make: *** [demo] Terminated: 15
+FAIL
+FAIL	github.com/adverax/consensus/e2e	61.683s
+FAIL

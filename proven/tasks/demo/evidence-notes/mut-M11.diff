@@ -1,0 +1,12 @@
+diff --git a/Dockerfile b/Dockerfile
+index 0642961..46983e1 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -13,6 +13,7 @@ RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/no
+ FROM scratch AS honest
+ COPY --from=build /out/node /node
+ COPY --from=build /out/consensusctl /consensusctl
++COPY --from=build /out/byznode /byznode
+ ENTRYPOINT ["/node"]
+ 
+ # Byzantine image (validator 3 of the demo): /byznode only.

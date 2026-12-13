@@ -1,0 +1,13 @@
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 2523333..0f88c61 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -61,7 +61,7 @@ services:
+     depends_on:
+       keys: {condition: service_completed_successfully}
+     volumes: ["data1:/data"]
+-    ports: ["127.0.0.1:27001:27001"]
++    ports: ["0.0.0.0:27001:27001"]
+   node2:
+     <<: *common
+     build: *honest-build

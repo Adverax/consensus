@@ -1,0 +1,13 @@
+diff --git a/Makefile b/Makefile
+index 9c781ca..f8a1d3c 100644
+--- a/Makefile
++++ b/Makefile
+@@ -140,7 +140,7 @@ demo:
+ 		[ -n "$$got" ] || fail "get demo-key from node $$i: not committed within 30 s"; \
+ 		echo "$$got"; \
+ 	done; \
+-	$$ctl load || fail "load failed"; \
++	$$ctl load >/dev/null || fail "load failed"; \
+ 	echo "demo runs; Ctrl-C stops"; \
+ 	wait
+ 

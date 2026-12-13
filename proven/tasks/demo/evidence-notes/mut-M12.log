@@ -1,0 +1,32 @@
+--- FAIL: TestDemo_AC01_MakeDemo (20.49s)
+    demomake_test.go:126: (c) height >= 1 on each honest node 104ms after the first log line
+    demomake_test.go:157: (i) the command line has -block-interval: bin/node -genesis .demo/genesis.json -key .demo/node0.key -index 0 -data .demo/node0 -block-interval 100ms
+    demomake_test.go:157: (i) the command line has -block-interval: bin/node -genesis .demo/genesis.json -key .demo/node1.key -index 1 -data .demo/node1 -block-interval 100ms
+    demomake_test.go:157: (i) the command line has -block-interval: bin/node -genesis .demo/genesis.json -key .demo/node2.key -index 2 -data .demo/node2 -block-interval 100ms
+    demomake_test.go:186: (e) detection 36ms after (c)
+    demomake_test.go:224: make output load line: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=16.70 tps=11.97 mean_commit_ms=2300
+    demomake_test.go:279: RISK-33: node 0 Evidence items 3
+    demomake_test.go:279: RISK-33: node 1 Evidence items 3
+    demomake_test.go:279: RISK-33: node 2 Evidence items 3
+    demomake_test.go:284: RISK-33: log node0.log size 11191 bytes, equivocation_detected lines 3
+    demomake_test.go:284: RISK-33: log node1.log size 11198 bytes, equivocation_detected lines 3
+    demomake_test.go:284: RISK-33: log node2.log size 11195 bytes, equivocation_detected lines 3
+    demomake_test.go:284: RISK-33: log node3.log size 5723 bytes, equivocation_detected lines 0
+    demomake_test.go:98: make output tail:
+        go build -o bin/node ./cmd/node
+        go build -o bin/byznode ./cmd/byznode
+        go build -o bin/consensusctl ./cmd/consensusctl
+        rm -rf .demo
+        bin/consensusctl keygen --n 4 --out .demo
+        wrote genesis.json and 4 key files in .demo
+        4 validators run (3 honest, validator 3 is Byzantine); logs in .demo/node<i>.log; Ctrl-C stops
+        {"tx_hash":"3096452118c6b1596c44e5b901de1be688b6d8d9211f8de3d90d684072e4e0c8"}
+        {"key":"demo-key","value":"demo-value","height":7}
+        {"key":"demo-key","value":"demo-value","height":7}
+        {"key":"demo-key","value":"demo-value","height":7}
+        load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=16.70 tps=11.97 mean_commit_ms=2300
+        demo runs; Ctrl-C stops
+        make: *** [demo] Error 130
+FAIL
+FAIL	github.com/adverax/consensus/e2e	20.803s
+FAIL

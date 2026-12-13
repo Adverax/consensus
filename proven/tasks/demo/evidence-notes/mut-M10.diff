@@ -1,0 +1,24 @@
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+index be3953f..edc74db 100644
+--- a/cmd/consensusctl/main.go
++++ b/cmd/consensusctl/main.go
+@@ -196,9 +196,7 @@ func keygenVolumes(n int, dir, hostPrefix string) (kept bool, err error) {
+ 		}
+ 	}
+ 	switch {
+-	case len(missing) == 0:
+-		return true, nil
+-	case len(missing) < 2*n:
++	case len(missing) < 2*n && len(missing) != 0:
+ 		return false, fmt.Errorf("an incomplete set of files, wrote nothing; missing: %s", strings.Join(missing, ", "))
+ 	}
+ 	g, seeds, err := newGenesis(n, hostPrefix)
+@@ -223,7 +221,7 @@ func keygenVolumes(n int, dir, hostPrefix string) (kept bool, err error) {
+ 
+ // writeNew creates a file with mode 0600 and fails if it exists.
+ func writeNew(path string, data []byte) error {
+-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+ 	if err != nil {
+ 		return err
+ 	}

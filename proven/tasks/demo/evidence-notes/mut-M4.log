@@ -1,0 +1,12 @@
+--- FAIL: TestComposeSmoke (75.54s)
+    compose_test.go:209: docker compose up -d --build took 5s
+    compose_test.go:321: (b) honest heights: first map[127.0.0.1:27000:1 127.0.0.1:27001:1 127.0.0.1:27002:1]
+    compose_test.go:356: (e) volume 0: key files [/v/node2.key /v/node1.key /v/node3.key /v/node.key], want only /v/node.key
+    compose_test.go:356: (e) volume 1: key files [/v/node2.key /v/node0.key /v/node3.key /v/node.key], want only /v/node.key
+    compose_test.go:356: (e) volume 2: key files [/v/node1.key /v/node0.key /v/node3.key /v/node.key], want only /v/node.key
+    compose_test.go:356: (e) volume 3: key files [/v/node2.key /v/node1.key /v/node0.key /v/node.key], want only /v/node.key
+    compose_test.go:407: (g) last key service line: keygen: every genesis.json and node.key exists in /vol: wrote nothing
+    compose_test.go:449: (j) new key service lines: ["keygen: an incomplete set of files, wrote nothing; missing: /vol/2/node.key"]
+FAIL
+FAIL	github.com/adverax/consensus/e2e	75.853s
+FAIL

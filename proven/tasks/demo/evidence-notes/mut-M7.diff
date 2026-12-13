@@ -1,0 +1,12 @@
+diff --git a/cmd/node/main.go b/cmd/node/main.go
+index 143bd86..9f90fb3 100644
+--- a/cmd/node/main.go
++++ b/cmd/node/main.go
+@@ -92,6 +92,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 		return fail("cannot listen for HTTP", err)
+ 	}
+ 	defer httpLn.Close()
++	os.RemoveAll(*dataDir)
+ 	rt, err := runtime.New(runtime.Config{Genesis: g, Self: types.ValidatorIndex(*index), Key: key, Listener: p2pLn, Log: log, BlockInterval: *interval, DataDir: *dataDir})
+ 	if err != nil {
+ 		p2pLn.Close()

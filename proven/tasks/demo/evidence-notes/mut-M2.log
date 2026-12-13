@@ -1,0 +1,10 @@
+--- FAIL: TestDemoSmoke (67.76s)
+    demo_test.go:190: start order seed 1797146717973736000
+    demo_test.go:190: start node 0 after 149ms
+    demo_test.go:190: start node 1 after 2.045s
+    demo_test.go:190: start node 3 after 2.79s
+    demo_test.go:190: start node 2 after 1.511s
+    demo_test.go:230: timeout (1m0s) waiting for (a) an equivocation_detected line for validator 3 in an honest log: no line yet
+FAIL
+FAIL	github.com/adverax/consensus/e2e	67.960s
+FAIL

@@ -1,0 +1,13 @@
+diff --git a/Makefile b/Makefile
+index 9c781ca..8812f98 100644
+--- a/Makefile
++++ b/Makefile
+@@ -116,7 +116,7 @@ demo:
+ 	fail() { echo "make demo: $$1" >&2; exit 1; }; \
+ 	ctl=$(BIN_DIR)/consensusctl; \
+ 	for i in 0 1 2; do \
+-		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i -data .demo/node$$i 2> .demo/node$$i.log & \
++		$(BIN_DIR)/node -genesis .demo/genesis.json -key .demo/node$$i.key -index $$i -data .demo/node$$i -block-interval 100ms 2> .demo/node$$i.log & \
+ 		pids="$$pids $$!"; \
+ 	done; \
+ 	$(BIN_DIR)/byznode -genesis .demo/genesis.json -key .demo/node3.key -index 3 -data .demo/node3 2> .demo/node3.log & \
