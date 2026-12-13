@@ -59,15 +59,16 @@ AC-04 (c), full-mode run (CAND-sim-full-1, seeds 1..1000): no failed seed; `chec
 AC-05 (b): 100 `workload` seeds of 1..1000: 2 000 submitted, 1 924 eligible, 76 not eligible; each seed passes; each honest node has ≥ 1 non-empty block.
 AC-08 means per seed (full-mode run): fault-free 266 events / 0.30 s virtual; delay 10 347 / 41.1 s; loss-partition 9 573 / 41.5 s; post-loss 795 / 6.4 s; crash 1 104 / 7.75 s; workload 1 049 / 8.2 s; byzantine 1 438 / 9.9 s; named 1 176 / 4.8 s; all 2 836 / 13.5 s.
 C-04 changed tests: `TestQuickMode` runs `mix` (assertions kept; adds the ≥ 15 % `checked` assertion and logs the repeat command of each failed seed); `TestModeRunIsRepeatable` base 100 → 103 (mode run now `mix`; seeds 103..107 are short categories; same assertion).
-Not run yet: full regression run (`proven-check regress`), AC-09 (5000 seeds), AC-10 mutants.
+Long checks on 8880c37 (integrator, session 1; records at cdc0e59, code = 8880c37): `proven-check regress mass-runner` steps static 0.9 s, vuln 1.6 s, secrets 3.4 s, test-race 250.2 s, test-linux 265.5 s, sim-full 10.6 s, fuzz 554.1 s, demo-smoke 24.5 s, compose-smoke 8.0 s — all exit 0. AC-09 `CAND-ac09` (`-mode full -seeds 5000 -base 1001`): exit 0, 51.1 s, 0 failed seeds; `checked` 1000 (20.0 %), `short` 2129, `not applicable (loss)` 1871, `faulty > f` 0; `delay`, `loss-partition` 100 % `checked`; 86 `checked` seeds with R0 ≥ 1; largest gap/bound ratio 0.155 (seed 1007). Extra record `CAND-ac09-1001` (1000 seeds, exit 0). AC-10 (`evidence-notes/mutants.md`, worktree `bin/mr-mut`, never committed): M1..M8 killed (M8 not equivalent), P1 331 failed seeds `liveness`, P2 564 `liveness`, P3 68 `scenario`; P1 with `-scenario happy` passes.
+Review gate before round 1: `proven-check task mass-runner --gate review` PASS.
 
 ## Review and minimality
-Contract review: `review.md` rounds 1 (FAIL, 4 major) and 2 (PASS, 6 minor, 8 notes); remedies in r3. Code review: not started.
+Contract review: `review.md` rounds 1 (FAIL, 4 major) and 2 (PASS, 6 minor, 8 notes); remedies in r3. Code review round 1 on 8880c37: INSUFFICIENT_EVIDENCE (0 blocker, 0 major, 5 minor, 3 notes; `review.md`); dispositions MR-R1-01..MR-R1-08 in `review.md`. MR-R1-01 decision (coordinator, reading of goal r3 A-02, not a contract change): the general floor T0 + 120 s also applies to `delay` and `loss-partition`.
 
 ## Checkpoints and recovery
 Contract committed on `main` b1f0707. Delivery branch `factory/mass-runner`.
 
 ## Blockers and next action
-None. Next: integrator slice (1)–(4).
+None. Next: integrator repairs MR-R1-01..MR-R1-05, MR-R1-08 (and MR-R1-06 if local), base run of AC-11 (c); new candidate; related checks, full regression, AC-09, the mutants of the repaired areas; review round 2.
 
 Resume: `/proven:deliver mass-runner` from a new Opus session in the specified checkout.

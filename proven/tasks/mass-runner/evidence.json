@@ -346,5 +346,14 @@
   "candidate": {
     "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
     "tree": "6b9624a0e7050e322f5c25fd0039700d747a14aa"
+  },
+  "review": {
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+    "round": 1,
+    "open": {
+      "blocker": 0,
+      "major": 0
+    }
   }
 }
