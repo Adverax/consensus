@@ -89,7 +89,8 @@ fuzz:
 		$(GO) test "./$$dir" -run='^$$' -fuzz="^$$name\$$" -fuzztime=$(FUZZTIME) || exit 1; \
 	done
 
-# Full mode (NFR-04): 1000 seeds, each to height 10, without the race detector.
+# Full mode (NFR-04): 1000 seeds of the scenario mix (each seed selects a fault
+# category, A-01 of task mass-runner), without the race detector.
 sim-full:
 	$(GO) run -buildvcs=true ./cmd/sim -mode full
 

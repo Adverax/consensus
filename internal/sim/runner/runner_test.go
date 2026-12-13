@@ -99,16 +99,47 @@ func TestQuickMode(t *testing.T) {
 		first = rand.Uint64N(1 << 40)
 	}
 	t.Logf("quick mode base seed %d (repeat: go test ./internal/sim/runner -run TestQuickMode -base %d)", first, first)
-	results := Run(first, quickSeeds, sim.Config{Scenario: sim.ScenarioHappy, TargetHeight: 10})
-	events := 0
+	results := Run(first, quickSeeds, sim.Config{Scenario: sim.ScenarioMix, TargetHeight: 10})
+	events, checked := 0, 0
 	for i, r := range results {
 		if r.Seed != first+uint64(i) {
 			t.Fatalf("result %d has seed %d: not in seed order", i, r.Seed)
 		}
 		if r.Failure != "" {
-			t.Errorf("FAIL seed=%d scenario=%s invariant=%s: %s", r.Seed, r.Scenario, r.Failure, r.Detail)
+			t.Errorf("FAIL seed=%d scenario=%s invariant=%s: %s\n  repeat: go run -buildvcs=true ./cmd/sim -seed %d -scenario %s", r.Seed, r.Scenario, r.Failure, r.Detail, r.Seed, sim.ScenarioMix)
+		}
+		if r.Checks.Bound.Status == sim.BoundChecked {
+			checked++
 		}
 		events += r.Events
 	}
-	t.Logf("mean events per seed: %d", events/quickSeeds)
+	t.Logf("mean events per seed: %d; time bound status checked: %d of %d seeds", events/quickSeeds, checked, quickSeeds)
+	// AC-04 (b), R-04 (A-06): at least 15 % of the seeds have the status checked.
+	if checked*100 < 15*quickSeeds {
+		t.Errorf("%d of %d seeds have the status checked, want 15 %% or more", checked, quickSeeds)
+	}
+}
+
+// AC-02 (b): one runner call over the seeds 118..139 (the six named scenarios
+// and two seeds of each other category; the seeds of the test AC-02 (a) of package sim)
+// gives for each seed the result of the single run.
+func TestMR_AC02b_RunnerEqualsSingleRuns(t *testing.T) {
+	const first, count = 118, 22
+	results := Run(first, count, sim.Config{Scenario: sim.ScenarioMix, TargetHeight: 10})
+	cats := map[string]int{}
+	for i, r := range results {
+		seed := uint64(first + i)
+		single := sim.Run(sim.Config{Seed: seed, Scenario: sim.ScenarioMix, TargetHeight: 10})
+		if !reflect.DeepEqual(single, r) {
+			t.Errorf("seed %d: parallel and single runs differ", seed)
+		}
+		if r.Failure != "" || r.Mix == nil {
+			t.Errorf("seed %d: %q (%s), mix %+v", seed, r.Failure, r.Detail, r.Mix)
+			continue
+		}
+		cats[r.Mix.Category]++
+	}
+	if len(cats) != len(sim.Categories) {
+		t.Errorf("categories %v, want all %d", cats, len(sim.Categories))
+	}
 }

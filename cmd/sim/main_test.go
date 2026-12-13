@@ -35,9 +35,10 @@ func TestExitCodes(t *testing.T) {
 }
 
 func TestModeRunIsRepeatable(t *testing.T) {
-	code, a, _ := exec("-mode", "quick", "-seeds", "5", "-base", "100")
-	_, b, _ := exec("-mode", "quick", "-seeds", "5", "-base", "100")
-	if code != 0 || a != b || !strings.Contains(a, "base=100 seeds=5") {
+	// C-04: the mode run now runs the mix; the seeds 103..107 are of the short categories.
+	code, a, _ := exec("-mode", "quick", "-seeds", "5", "-base", "103")
+	_, b, _ := exec("-mode", "quick", "-seeds", "5", "-base", "103")
+	if code != 0 || a != b || !strings.Contains(a, "base=103 seeds=5") {
 		t.Errorf("%d\n%s\n%s", code, a, b)
 	}
 }

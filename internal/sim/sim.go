@@ -138,6 +138,10 @@ type Config struct {
 	// named scenario sets it together with NonHonest. A caller value does not
 	// combine with a named scenario.
 	byz *byzSpec
+
+	// mix is set by the scenario mix (mix.go) for the run of its configuration: the
+	// stop rules of the category, the workload check and the far-future votes.
+	mix *mixPlan
 }
 
 // ClientTx is one client transaction of a workload: the sim calls SubmitTx of
@@ -165,6 +169,9 @@ type Result struct {
 	// Counts are the counts of a named scenario or of a run with an actor (task
 	// byzantine-nodes A-05); nil for the other runs.
 	Counts *ScenarioCounts
+	// Mix is the category and the main configuration of a run of the scenario mix
+	// (task mass-runner A-04); nil for each other scenario.
+	Mix *MixInfo
 }
 
 type eventKind byte
@@ -327,6 +334,14 @@ type sim struct {
 	scn      *scenarioState
 	scnTweak func(*scnInput)
 	mutate   func(from, to int, frame []byte) []byte
+
+	// The scenario mix (mix.go, workload.go): its plan (nil for each other run), the
+	// workload submissions that happened, the input seam of the workload check, and
+	// the counts of that check.
+	mix     *mixPlan
+	subs    []submission
+	wlTweak func(*wlInput)
+	wlStats wlStats
 }
 
 // reported is the last state that a node told the sim: its committed height
@@ -457,6 +472,9 @@ func runSim(cfg Config, onRecord func(kind byte, node int, data []byte)) (*sim, 
 
 // runSimHook is runSim with an optional observer of the persisted intents (tests only).
 func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onIntent func(node int, in wal.Intent)) (*sim, Result) {
+	if cfg.Scenario == ScenarioMix {
+		return runMix(cfg, onRecord, onIntent)
+	}
 	res := Result{Seed: cfg.Seed, Scenario: cfg.Scenario}
 	var plan scenarioPlan
 	named := false
@@ -489,7 +507,7 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 	}
 	rng := rand.New(rand.NewPCG(cfg.Seed, 0x636f6e73656e7375))
 	s := &sim{net: newNetwork(cfg.Faults, nodes, rng), digest: sha256.New(), onRecord: onRecord, obs: cfg.Observer, onIntent: onIntent,
-		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults, seed: cfg.Seed}
+		work: slices.Clone(cfg.Workload), noRetransmit: cfg.noRetransmit, honest: honest, faults: cfg.Faults, seed: cfg.Seed, mix: cfg.mix}
 	if named || cfg.byz != nil {
 		if !named {
 			plan = scenarioPlan{b: -1, c: -1}
@@ -554,16 +572,25 @@ func runSimHook(cfg Config, onRecord func(kind byte, node int, data []byte), onI
 	if err := s.submitDue(); err != nil {
 		return fail("usage", err.Error())
 	}
+	if s.mix != nil && s.mix.farFuture {
+		s.scheduleFarFuture()
+	}
 	limit := cfg.Faults.TimeLimit
 	for {
 		done := s.reached(cfg.TargetHeight)
 		if s.fatal != nil {
 			return fail(InvNodeAlive, s.fatal.Error())
 		}
+		if done && s.mix != nil { // the stop rule of the mix category (mix.go)
+			done = s.mixDone()
+		}
 		if done {
 			break
 		}
 		if len(s.q) == 0 || s.events >= maxEvents || (limit > 0 && s.q[0].at >= limit) {
+			if s.workloadLate(cfg.TargetHeight) { // the verdict names the missing transaction
+				break
+			}
 			return fail(InvLiveness, fmt.Sprintf("heights %v after %d events", s.heights(), s.events))
 		}
 		e := heap.Pop(&s.q).(event)
@@ -665,6 +692,7 @@ func (s *sim) submitDue() error {
 			return fmt.Errorf("workload: SubmitTx at node %d: %w", w.Node, err)
 		}
 		s.record(recSubmit, w.Node, h[:])
+		s.subs = append(s.subs, submission{node: w.Node, at: s.now, hash: h})
 	}
 	s.work = kept
 	return nil
