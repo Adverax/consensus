@@ -71,7 +71,7 @@ one or more of them is honest.
 
 In this implementation, `types.ValidatorSet.Quorum` in `internal/types` gives
 2f+1. The core in `internal/consensus` counts a validator not more than once in
-each count: for each round, kind and value (contract C1, invariant 4 (e)).
+each count (contract C1, invariant 4 (e)).
 
 ## Signed messages
 
@@ -107,14 +107,15 @@ its own. With the majority rule, each new leader then has each committed entry.
 This vote rule does a job like the lock of BFT.
 
 BFT. A stable leader as in CFT is replaced only when the others stop hearing
-from it. A faulty proposer that keeps sending slowly, or keeps sending invalid
+from it. A faulty proposer that sends its messages slowly, or keeps sending invalid
 or conflicting proposals, would then never be replaced, and progress could stop
 forever. So the proposer changes by height and round. Each validator gets
 turns, and an honest proposer comes within n rounds. The timeout of each step
 is base + round × delta, and the default genesis sets delta above zero, so the
 timeouts increase with the round. A slow or silent proposer then costs one
 round. Rotation does not stop a proposer that sends different blocks to
-different validators: the locks and the quorums do this (threat model T-10).
+different validators. The locks and the quorums prevent the commit of two
+different blocks (threat model T-10).
 The validators keep two pairs of values. The lock is lockedValue/lockedRound.
 The valid value is validValue/validRound. One failure
 that the lock prevents: a value v is decided in round r, which means 2f+1
@@ -190,9 +191,8 @@ equivocation, and the Evidence names that honest validator. The safety argument
 counts that validator against the limit f. So the validator writes its intent to
 a write-ahead log (WAL) durably before it signs. The order is fixed: a sign
 guard checks the intent, the WAL writes it and returns only after the file and
-the directory are
-synced, then the node signs, then it sends the message. A write error stops the
-node. After a restart, the node loads the intents of the open height and signs
+the directory are synced, then the node signs, then it sends the message. A
+write error stops the node. After a restart, the node loads the intents of the open height and signs
 the same bytes again, so the new signature is identical. One failure that this
 prevents: a validator signs a precommit, loses power, restarts without that
 memory and signs a precommit for another block in the same round.
