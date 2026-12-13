@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_Links (0.00s)
+    designdoc_test.go:487: design doc line 9: the link "design.md" (docs/design.md) does not resolve to a file or a directory of the repository
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.084s
+FAIL

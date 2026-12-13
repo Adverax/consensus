@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_References (0.00s)
+    designdoc_test.go:398: design doc section "References": the reference text "In Search of an Understandable Consensus Algorithm" is missing (case-sensitive)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.083s
+FAIL

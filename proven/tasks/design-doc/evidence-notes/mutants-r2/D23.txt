@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_Links (0.00s)
+    designdoc_test.go:489: design doc line 9: the link "../.demo/genesis.json" (.demo/genesis.json) is an ignored path (.gitignore pattern "/.demo/"): Git does not track it
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.081s
+FAIL

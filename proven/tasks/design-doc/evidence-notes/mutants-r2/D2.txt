@@ -1,0 +1,15 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:315: design doc headings: the heading "Quorums" is out of order; the order is ["Fault model" "Signed messages" "Quorums" "Proposer rotation and locks" "Commit certificates and block sync" "Equivocation and Evidence" "Crash recovery" "Testing" "Costs and limits" "References"], want ["Fault model" "Quorums" "Signed messages" "Proposer rotation and locks" "Commit certificates and block sync" "Equivocation and Evidence" "Crash recovery" "Testing" "Costs and limits" "References"]
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:348: design doc section "Quorums": the required formula token "2f+1" is missing
+    designdoc_test.go:348: design doc section "Quorums": the required formula token "f+1" is missing
+    designdoc_test.go:348: design doc section "Quorums": the required string "majority" is missing
+    designdoc_test.go:348: design doc section "Signed messages": the required string "ed25519" is missing
+    designdoc_test.go:348: design doc section "Signed messages": the required string "signature" is missing
+    designdoc_test.go:348: design doc section "Signed messages": the required string "validator set" is missing
+    designdoc_test.go:348: design doc section "Signed messages": the required string "proposal" is missing
+    designdoc_test.go:348: design doc section "Signed messages": the required string "prevote" is missing
+    designdoc_test.go:348: design doc section "Signed messages": the required string "precommit" is missing
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.084s
+FAIL

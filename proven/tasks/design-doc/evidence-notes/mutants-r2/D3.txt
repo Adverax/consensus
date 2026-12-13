@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:258: design doc title: the first line is "# CFT vs BFT: what changed when nodes cannot be trusted", want "# CFT vs BFT: what changes when nodes cannot be trusted"
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.082s
+FAIL

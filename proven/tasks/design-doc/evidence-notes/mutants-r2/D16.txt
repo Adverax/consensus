@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_References (0.00s)
+    designdoc_test.go:406: design doc line 9: the external URL form "https://" (the document has no URL)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.082s
+FAIL

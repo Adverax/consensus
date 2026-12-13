@@ -1,0 +1,11 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:327: design doc section "Costs and limits": the body is empty
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:348: design doc section "Costs and limits": the required formula token "3f+1" is missing
+    designdoc_test.go:348: design doc section "Costs and limits": the required formula token "2f+1" is missing
+    designdoc_test.go:348: design doc section "Costs and limits": the required string "not a goal" is missing
+    designdoc_test.go:348: design doc section "Costs and limits": the required string "gossip" is missing
+    designdoc_test.go:348: design doc section "Costs and limits": the required string "GST" is missing
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.098s
+FAIL

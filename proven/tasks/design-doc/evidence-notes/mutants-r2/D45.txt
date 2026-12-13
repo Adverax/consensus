@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:428: design doc: the words "study project", which a public document of this project must not have
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.085s
+FAIL

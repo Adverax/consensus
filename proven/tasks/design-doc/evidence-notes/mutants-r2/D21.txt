@@ -1,0 +1,7 @@
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:444: design doc line 9: an image (the document has no image)
+--- FAIL: TestDesignDoc_Links (0.00s)
+    designdoc_test.go:487: design doc line 9: the link "x.png" (docs/x.png) does not resolve to a file or a directory of the repository
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.084s
+FAIL

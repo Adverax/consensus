@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:294: design doc headings: the level-2 heading "Quorums" is present 2 times, want one
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.082s
+FAIL

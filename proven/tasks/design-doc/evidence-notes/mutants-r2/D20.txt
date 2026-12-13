@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_PublicText (0.00s)
+    designdoc_test.go:441: design doc line 9: a line that starts with -----BEGIN (a key)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.085s
+FAIL

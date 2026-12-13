@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_CodePaths (0.00s)
+    designdoc_test.go:377: design doc section "Crash recovery": no code path (internal/<package> or cmd/<command>)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.086s
+FAIL

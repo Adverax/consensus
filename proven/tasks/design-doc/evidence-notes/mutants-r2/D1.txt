@@ -1,0 +1,7 @@
+--- FAIL: TestDesignDoc_Structure (0.00s)
+    designdoc_test.go:292: design doc headings: the level-2 heading "Quorums" is missing
+--- FAIL: TestDesignDoc_RequiredWords (0.00s)
+    designdoc_test.go:342: design doc section "Quorums": missing, so its required words cannot be found
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.190s
+FAIL

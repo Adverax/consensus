@@ -1,0 +1,5 @@
+--- FAIL: TestDesignDoc_Length (0.00s)
+    designdoc_test.go:504: design doc length: 3001 words outside fenced blocks, the limit is 3000 (TZ 9.3: a short document)
+FAIL
+FAIL	github.com/adverax/consensus/docs	0.083s
+FAIL

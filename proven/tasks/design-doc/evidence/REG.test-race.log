@@ -2,10 +2,10 @@ ok  	github.com/adverax/consensus/cmd/byznode	(cached)
 ok  	github.com/adverax/consensus/cmd/consensusctl	(cached)
 ok  	github.com/adverax/consensus/cmd/node	(cached)
 ok  	github.com/adverax/consensus/cmd/sim	(cached)
-ok  	github.com/adverax/consensus/docs	1.489s
+ok  	github.com/adverax/consensus/docs	1.391s
 ok  	github.com/adverax/consensus/internal/api	(cached)
 ok  	github.com/adverax/consensus/internal/app	(cached)
-ok  	github.com/adverax/consensus/internal/archtest	2.218s
+ok  	github.com/adverax/consensus/internal/archtest	2.422s
 ok  	github.com/adverax/consensus/internal/byzantine	(cached)
 ok  	github.com/adverax/consensus/internal/chain	(cached)
 ok  	github.com/adverax/consensus/internal/consensus	(cached)

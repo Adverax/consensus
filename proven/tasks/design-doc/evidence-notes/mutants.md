@@ -5,6 +5,14 @@ Method: a detached worktree of the candidate at `bin/dd-mut` (ignored path, neve
 the command is `go test -count=1 -run TestDesignDoc ./docs/` in the worktree; the document is restored with `cp` from the main checkout after each run.
 Result: 45 of 45 mutants detected; control C1 passes. Only the first failure lines are shown.
 
+## Round 2 (candidate 30e1c3423107b4d88d7826d19bc13558357ba695, after the repairs DD-R1-01..05, 07, 08)
+
+Document blob c446b7157f1c4e56b85fc734a23287644ac21658. Worktree `bin/dd-mut` moved to the new commit (detached). Each mutant is one edit (or a few edits of one kind) of the document in the worktree; command `go test -count=1 -run TestDesignDoc ./docs/` (C1: `go test -count=1 ./docs/`); the document is restored with `cp` from the main checkout after each run.
+Raw output of each run: `mutants-r2/<ID>.txt` (DD-R1-10). Result: 46 of 46 mutants detected (each output has a FAIL line that names the section or the defect); control C1 passes (`ok`).
+Changes from round 1: D11 removes all four `GST` occurrences in "Fault model" (3 lines); D2 swaps the two heading names "Quorums" and "Signed messages" (not the section bodies); D12 replaces each of the four code-path tokens of "Crash recovery" by plain words; D26 uses 3001 words by `wc -w`. New mutant D46: the three lines `    ```` / `## Summary` / `    ```` (four leading spaces on the fence lines) placed before "## References": TestDesignDoc_Structure fails with "the level-2 heading "Summary" is not one of the ten sections" (the fence rule `^ {0,3}` does not treat the indented line as a fence). The messages of D1..D45 are the same as in the table below, with the new line numbers of the check.
+
+Round 1 table:
+
 | Mutant | Failed test (file `docs/designdoc_test.go`) | First message |
 |---|---|---|
 | D1 remove heading "Quorums" | TestDesignDoc_Structure | the level-2 heading "Quorums" is missing |
