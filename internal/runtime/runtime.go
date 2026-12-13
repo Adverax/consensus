@@ -95,6 +95,13 @@ type Runtime struct {
 	// the loop a received frame. A test sets both before Run.
 	connView func(node.Peer) (node.ConnID, bool)
 	inject   chan transport.Inbound
+
+	// reqCh carries the client calls of the API to the loop (client.go); stopped
+	// is closed when Run returns. afterTake (test only; nil in the product) runs on
+	// the loop after it took a request and before it answers.
+	reqCh     chan clientReq
+	stopped   chan struct{}
+	afterTake func(query bool)
 }
 
 type snapshot struct{ status api.Status }
@@ -140,7 +147,8 @@ func New(cfg Config) (*Runtime, error) {
 		disk = cfg.wrapDisk(disk)
 	}
 	// The stores read nothing here: node.Start reads them, after restart step 1 (R-04, A-09).
-	r := &Runtime{cfg: cfg, gh: gh, blocks: wal.NewFileBlocks(disk, gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024)}
+	r := &Runtime{cfg: cfg, gh: gh, blocks: wal.NewFileBlocks(disk, gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024),
+		reqCh: make(chan clientReq), stopped: make(chan struct{})}
 	if r.tr, err = transport.New(transport.Config{
 		Self: cfg.Self, ChainID: g.ChainID, GenesisHash: gh, Peers: peers, Listener: cfg.Listener, Log: cfg.Log,
 	}); err != nil {
@@ -165,6 +173,7 @@ func (r *Runtime) Run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	r.done = ctx.Done()
 	r.tr.Start(ctx)
+	defer close(r.stopped)
 	defer r.tr.Wait()
 	defer cancel()
 
@@ -188,6 +197,11 @@ func (r *Runtime) Run(ctx context.Context) error {
 				err = r.deliver(m)
 			case ev := <-r.timerCh:
 				err = r.node.OnTimer(ev)
+			case q := <-r.reqCh: // a client call; also during the pause (client.go)
+				if err := r.serve(q); err != nil {
+					return err
+				}
+				continue
 			case <-resume:
 				resume, in = nil, r.tr.In()
 			case <-ctx.Done():
