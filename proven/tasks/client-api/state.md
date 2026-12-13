@@ -1,6 +1,7 @@
 # Task state: client-api
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery sessions 1–2)
 Previous status: ready (issue session, goal r5)
 Previous status: planned (plan; no contract)
 Last updated: 2026-12-13 (factory delivery session, `/proven:deliver client-api --factory`)
@@ -100,6 +101,6 @@ Delivery session 1 stopped (driver: no run outcome) during the full regression r
 Session 2 (resume): verified refs (`factory/client-api` a31d046, candidate code 36924ed; `main` 378e90a = 100c7bc + driver records only). Next: `proven:integrator` finishes the regression (`proven-check regress client-api` resume: fuzz, demo-smoke, compose-smoke) and CAND-seed42 in the foreground; then the code review round 2 (new Opus reviewer) on candidate 2.
 Session 2: full regression on 36924ed complete (REG fuzz 585 s, demo-smoke 29 s, compose-smoke 8 s exit 0; CAND-seed42 PASS digest bb372b41…8a89; commit 7987c75). Code review round 2 on 36924ed: PASS, 0 blocker, 0 major (`review.md`); threat model r13 (RAT-169) for CA-R2S-01. Next: repair round R2 (`proven:integrator`, test-only and comment: CA-R2-01, CA-R2-05) → candidate 3; then AC-14 mutants M1–M29 and the AC-15 compare on candidate 3 (CA-R2-02), full regression, and a focused Opus review of the R2 delta.
 Repair round R2 done: 1ae87e1 (AC-17 (b) valid slow body; package comment), cebecbe (AC-17 (b) sends to the end, so the no-call check can fail; M20 now fails it: `SubmitTx got 1 calls, want none`, `evidence-notes/mut-M20-r2.log`; correct code 10.0 s). Candidate 3 recorded; R1-* records dropped (logs stay). Next: `proven:integrator` on candidate 3: mutants M1–M29 (AC-14), AC-15 digest compare, `-count=1` suite, `FuzzTxRequest` 60 s, full regression `--fresh`, seed 42.
-Candidate 3 verified and reviewed (above). Next: done gate, then `proven:integrator` merges `factory/client-api` into `main` and runs the smoke set.
+Candidate 3 verified and reviewed (above). Done gate `proven-check task client-api --gate done` PASS (0 fail, 0 warn). Owner queue: OQ-73 (ratification RAT-156..RAT-169), OQ-74 (worktree removal). Next: `proven:integrator` merges `factory/client-api` into `main` and runs the smoke set.
 No blocker.
 Resume: `/proven:deliver client-api` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.

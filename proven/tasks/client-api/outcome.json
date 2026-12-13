@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "client-api",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-156", "RAT-157", "RAT-158", "RAT-159", "RAT-160", "RAT-161", "RAT-162", "RAT-163", "RAT-164", "RAT-165", "RAT-166", "RAT-167", "RAT-168"],
-  "reason": "The client-api contract (HTTP API, CLI and load generator) is issued under the mandate as revision 5 after contract review round 4 passed."
+  "status": "done",
+  "candidate": "cebecbe65c0e984f3c118511a30525d31f4b765c",
+  "owner_queue": ["OQ-73", "OQ-74"],
+  "ratification": ["RAT-156", "RAT-157", "RAT-158", "RAT-159", "RAT-160", "RAT-161", "RAT-162", "RAT-163", "RAT-164", "RAT-165", "RAT-166", "RAT-167", "RAT-168", "RAT-169"],
+  "reason": "The client HTTP API, the CLI and the load generator pass all acceptance checks, the full regression run and three independent reviews."
 }
