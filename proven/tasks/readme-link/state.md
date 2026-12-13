@@ -1,7 +1,7 @@
 # Task state: readme-link
 
-Status: in-progress
-Previous status: ready (factory issue session); planned (plan; no contract; task made by owner answer Q-143)
+Status: done
+Previous status: in-progress (delivery session); ready (factory issue session); planned (plan; no contract; task made by owner answer Q-143)
 Last updated: 2026-12-13 (factory delivery session, `/proven:deliver readme-link --factory`)
 Plugin version: 3.15.0
 Mode: factory, mandate profile r11 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089; design doc Q-138; task Q-143)
@@ -80,5 +80,5 @@ Register: readme-link/R-01..R-02, C-01..C-05, A-01..A-04 delivery status `verifi
 Contract commits on `main`: 433fa39 (r1), f52376b (r2), 1164004 (r3). Branch `factory/readme-link`: d034b0e (candidate code), f7a38d9, 6563f16, 68c25e7, c574ea7 and the close-out commits (records only). Worktrees: `bin/rl-base` (d6718e6), `.claude/worktrees/readme-link-mut` (d034b0e, clean).
 
 ## Blockers and next action
-None. Next: done gate; `proven:integrator` merges `factory/readme-link` into `main` and runs the smoke set; run outcome.
+None. Done gate: `proven-check task readme-link --gate done` PASS (0 fail, 0 warn) at commit f41186c (records commit before this Status change). Next: `proven:integrator` merges `factory/readme-link` into `main` and runs the smoke set; run outcome.
 Resume: `/proven:deliver readme-link` from a new Opus session in the specified checkout.
