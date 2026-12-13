@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "spec-map",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-179", "RAT-180", "RAT-181", "RAT-182", "RAT-183"],
+  "reason": "The contract for the specification map is ready under the mandate after two independent contract reviews (round 2 PASS)."
+}
