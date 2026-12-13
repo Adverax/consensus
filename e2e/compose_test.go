@@ -84,16 +84,17 @@ func tarNames(t *testing.T, image string) []string {
 }
 
 type volumeState struct {
-	entries []string // the entries of the volume root (`ls -A /v`), sorted
-	mode    string
-	sha     map[string]string // file name -> sha256
+	entries  []string // the entries of the volume root (`ls -A /v`), sorted
+	mode     string
+	sha      map[string]string // file name -> sha256
+	keyFiles []string          // `find /v -name '*.key'`, recursive
 }
 
 // inspectVolume reads a volume with the pinned builder image (a read-only mount).
 func inspectVolume(t *testing.T, builder, volume string) volumeState {
 	t.Helper()
 	out := docker(t, "", "run", "--rm", "-v", volume+":/v:ro", builder, "sh", "-c",
-		"ls -A /v; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key")
+		"ls -A /v; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key; echo KEYS; find /v -name '*.key'")
 	st := volumeState{sha: map[string]string{}}
 	section := 0
 	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
@@ -102,6 +103,10 @@ func inspectVolume(t *testing.T, builder, volume string) volumeState {
 			section = 1
 		case l == "SHA":
 			section = 2
+		case l == "KEYS":
+			section = 3
+		case section == 3:
+			st.keyFiles = append(st.keyFiles, l)
 		case section == 0:
 			st.entries = append(st.entries, l)
 		case section == 1:
@@ -356,6 +361,10 @@ func TestComposeSmoke(t *testing.T) {
 		slices.Sort(vols[i].entries)
 		if want := []string{"blocks", "genesis.json", "node.key", "wal"}; !slices.Equal(vols[i].entries, want) {
 			t.Errorf("(e) volume %d: entries %v, want exactly %v", i, vols[i].entries, want)
+		}
+		slices.Sort(vols[i].keyFiles)
+		if want := []string{"/v/node.key"}; !slices.Equal(vols[i].keyFiles, want) {
+			t.Errorf("(e) volume %d: key files %v, want exactly %v", i, vols[i].keyFiles, want)
 		}
 		if vols[i].mode != "600" {
 			t.Errorf("(e) volume %d: node.key mode %s, want 600", i, vols[i].mode)

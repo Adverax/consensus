@@ -141,7 +141,8 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
 		t.Fatalf("AC-06 (c): height >= H_r = %d after %v from the process start, bound 60 s", hr, tc.Round(time.Millisecond))
 	}
 	// (d)
-	waitFor(t, 120*time.Second, "(d) height >= the lowest other height - 1", func() string {
+	tcAt := startedAt.Add(tc)
+	waitFor(t, 120*time.Second-time.Since(tcAt), "(d) height >= the lowest other height - 1", func() string {
 		low, err := lowestOtherHeight(httpAddrs, v)
 		if err != nil {
 			return err.Error()
@@ -156,6 +157,9 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
 		return ""
 	})
 	td := time.Since(startedAt) - tc
+	if td > 120*time.Second {
+		t.Fatalf("AC-06 (d): height >= the lowest other height - 1 after %v from (c), bound 120 s", td.Round(time.Millisecond))
+	}
 	// (e), (g)
 	var syncN, decideN int
 	for _, e := range readEvents(procs[v].log) {

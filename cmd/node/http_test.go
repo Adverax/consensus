@@ -77,7 +77,7 @@ func TestHTTPAddressRule(t *testing.T) {
 	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", filepath.Join(dir, "data"), "-p2p-listen", "127.0.0.1:0"}
 
 	var out syncBuf
-	// A deadline: a removed guard makes the node start, and the test fails at once with this message.
+	// A deadline: a removed guard makes the node start, and the test fails within the 5 s deadline with this message.
 	refused, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	defer stop()
 	if code := run(refused, args, &out); code != 2 {

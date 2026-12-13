@@ -178,7 +178,7 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
 	}
 
 	// (e) within 60 s after (c), an honest log has an equivocation_detected line for validator 3.
-	waitFor(t, 60*time.Second, "(e) an equivocation_detected line for validator 3", func() string {
+	waitFor(t, 60*time.Second-time.Since(tc), "(e) an equivocation_detected line for validator 3", func() string {
 		for i := 0; i < nodes-1; i++ {
 			for _, v := range equivocations(logPath(i)) {
 				if v == nodes-1 {
@@ -188,7 +188,11 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
 		}
 		return "no line yet"
 	})
-	t.Logf("(e) detection %v after (c)", time.Since(tc).Round(time.Millisecond))
+	te := time.Since(tc)
+	t.Logf("(e) detection %v after (c)", te.Round(time.Millisecond))
+	if te > 60*time.Second {
+		t.Fatalf("AC-01 (e): equivocation_detected line for validator 3 after %v from (c), bound 60 s", te.Round(time.Millisecond))
+	}
 
 	// (d) the client step: put, get on each honest node, the load line; the recipe runs load without --addr.
 	waitFor(t, 180*time.Second, "(d) the load line in the make output", func() string {
