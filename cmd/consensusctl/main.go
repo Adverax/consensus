@@ -1,8 +1,10 @@
-// Command consensusctl is the operator tool (contract C7). It has two commands:
+// Command consensusctl is the operator tool (contract C7). It has these commands:
 //
 //	consensusctl keygen --n <n> --out <dir>
 //	consensusctl evidence verify --genesis <file> <evidence.json>
-//	consensusctl put|get|status|evidence list|load (client.go, load.go)
+//	consensusctl evidence list [--addr <host:port>]
+//	consensusctl put|get|status [--addr <host:port>] ... (client.go)
+//	consensusctl load [--addr <a>[,<b>...]] ... (load.go)
 //
 // evidence verify checks one Evidence file without a node (see evidence.go).
 // keygen writes genesis.json and one key file per validator (node<i>.key: the

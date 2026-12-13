@@ -546,10 +546,15 @@ func TestCA_AC17_ServerLimits(t *testing.T) {
 		defer conn.Close()
 		start := time.Now()
 		fmt.Fprintf(conn, "POST /tx HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 30\r\n\r\n")
+		// A valid request body, padded with spaces to the declared length.
+		body := []byte(`{"key":"a","value":"1"}`)
+		for len(body) < 30 {
+			body = append(body, ' ')
+		}
 		go func() {
-			for range 30 {
+			for i := range body {
 				time.Sleep(time.Second)
-				if _, err := conn.Write([]byte(" ")); err != nil {
+				if _, err := conn.Write(body[i : i+1]); err != nil {
 					return
 				}
 			}
