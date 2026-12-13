@@ -56,5 +56,5 @@ Contract review: round 1 FAIL, round 2 PASS. Code review: round 1 general PASS a
 All records committed on `factory/demo`. Worktrees left for the owner to remove (deletion denied to agents): `.claude/worktrees/demo-mut-1` (uncommitted M6 file), `demo-mut-2` (clean), `demo-mut-3` (uncommitted M14 import), `demo-mut-4` (uncommitted M4 change); all detached; no product work in them.
 
 ## Blockers and next action
-No blocker. Next: `proven:integrator` merges `factory/demo` into `main` and runs the smoke set.
+No blocker. Merged into `main` as 5b39d15 (`--no-ff`; code on `main` equals the candidate code 9728af8). Smoke set on `main` passed: build, vet, sim S-F1..S-F6 seed 42, determinism pair (seed 7, equal digests), `make demo-smoke` (`evidence-notes/smoke-main/summary.md`, commit a569313).
 Resume: `/proven:deliver demo` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
