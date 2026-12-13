@@ -92,8 +92,9 @@ cmd/node   cmd/byznode   cmd/consensusctl   cmd/sim      binaries
   in both runtimes.
 - `internal/byzantine` holds the Byzantine test behavior. Only `cmd/byznode` and
   `internal/sim` import it. The honest `cmd/node` does not.
-- Only `internal/sim/runner`, `internal/runtime`, `internal/transport`,
-  `internal/api` and the binaries start goroutines.
+- Goroutines are permitted only in `internal/sim/runner` (one goroutine for each
+  seed) and in the real-runtime packages: `internal/transport`,
+  `internal/runtime`, `internal/api` and the binaries.
 
 [docs/spec-map.md](docs/spec-map.md) maps each line of Algorithm 1 to the code
 and to the tests. The decisions and the contracts are in

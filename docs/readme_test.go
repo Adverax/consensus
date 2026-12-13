@@ -880,13 +880,16 @@ var rdFigureRe = regexp.MustCompile(`(?i)[0-9][0-9.,]*\s*(tx/s|tps|transactions 
 
 func TestReadme_NoPerformanceFigure(t *testing.T) {
 	r := loadReadme(t)
+	found := false
 	for _, l := range r.lines {
 		if m := rdFigureRe.FindString(l.text); m != "" {
+			found = true
 			t.Errorf("README line %d: a performance figure %q (performance is not a goal; the README gives no figure)", l.no, m)
 		}
 	}
+	// A number at the end of a line with its unit at the start of the next line.
 	flat := strings.Join(strings.Fields(r.text), " ")
-	if m := rdFigureRe.FindString(flat); m != "" {
+	if m := rdFigureRe.FindString(flat); m != "" && !found {
 		t.Errorf("README: a performance figure %q across a line break", m)
 	}
 }
