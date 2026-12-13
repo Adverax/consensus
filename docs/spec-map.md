@@ -76,7 +76,7 @@ This section lists each difference between the code and Algorithm 1 that an acce
 - Lines: 34-35 (with the handler of lines 61-64).
 - Code: `New` with a snapshot at step prevote returns one ScheduleTimeout for timeoutPrevote of the restored round. Algorithm 1 schedules it only after 2f+1 prevotes of any value in the round (line 34). See `internal/consensus/consensus.go:New`.
 - Safety: C1 inv. 13 states the effect: an earlier nil precommit, which is safe. C1 inv. 8: the timeout handlers are safe at any time in Algorithm 1.
-- Liveness: the restored validator does not wait for 2f+1 prevotes without a timer. It can send its nil precommit before it sees 2f+1 prevotes, so it can leave the round without the precommit that it would send later.
+- Liveness (derived from C1 inv. 13 and inv. 8; not C1 text): the restored validator does not wait for 2f+1 prevotes without a timer. It can send its nil precommit before it sees 2f+1 prevotes, so it can leave the round without the precommit that it would send later.
 - Clause: C1 inv. 13 and inv. 8.
 - Tests: `internal/consensus:TestInv7and8_AC11_RestoreSchedulesOneTimeout`.
 
@@ -85,7 +85,7 @@ This section lists each difference between the code and Algorithm 1 that an acce
 - Lines: 47-48 (with the handler of lines 65-67).
 - Code: `New` with a snapshot at step precommit returns one ScheduleTimeout for timeoutPrecommit of the restored round. Line 47 needs 2f+1 precommits of any value first. When the timeout fires, the core starts the next round. See `internal/consensus/consensus.go:New`.
 - Safety: C1 inv. 8: these handlers are safe at any time in Algorithm 1; they prevote nil, precommit nil or start round R+1.
-- Liveness: the restored validator does not wait for 2f+1 precommits without a timer. It can start the next round before it sees 2f+1 precommits of the restored round.
+- Liveness (derived from C1 inv. 8; not C1 text): the restored validator does not wait for 2f+1 precommits without a timer. It can start the next round before it sees 2f+1 precommits of the restored round.
 - Clause: C1 inv. 8.
 - Tests: `internal/consensus:TestInv7and8_AC11_RestoreSchedulesOneTimeout`.
 
@@ -94,7 +94,7 @@ This section lists each difference between the code and Algorithm 1 that an acce
 - Lines: 14-21.
 - Code: `New` with a snapshot at step propose returns one ScheduleTimeout for timeoutPropose of the restored round, also when the validator is proposer of that round. It does not call GetValue and gives no proposal for the restored round. In Algorithm 1 the proposer sends a proposal and schedules no timeoutPropose. See `internal/consensus/consensus.go:New`.
 - Safety: C1 inv. 8: the handler of timeoutPropose prevotes nil and is safe at any time in Algorithm 1.
-- Liveness: if the proposer sent its proposal before the restart, the other validators have it. If it did not, the round has no proposal from this validator and it ends by the timeouts of lines 57-67; the proposer of the next round (the proposer formula) continues.
+- Liveness (derived from C1 inv. 8 and C2 restart step 6; not C1 text): if the proposer sent its proposal before the restart, the other validators have it. On restart the node signs a loaded proposal intent again, feeds it to the core and retransmits it (C2 restart step 6, `internal/node/restart.go:Node.resign`), so the proposal can reach the other validators again. If there is no loaded intent, the round has no proposal from this validator and it ends by the timeouts of lines 57-67; the proposer of the next round (the proposer formula) continues.
 - Clause: C1 inv. 8.
 - Tests: `internal/consensus:TestSM_RestoredProposerSchedulesTimeoutPropose` (the proposer case); `internal/consensus:TestInv7and8_AC11_RestoreSchedulesOneTimeout` (a validator that is not the proposer).
 
@@ -102,7 +102,7 @@ This section lists each difference between the code and Algorithm 1 that an acce
 
 - Lines: 34, 36, 47.
 - Code: the Snapshot of C1 has the height, round, step, lock and valid value, and no "first time" flag. `New` with a snapshot clears the flags of lines 34, 36 and 47, and it restores no proposal and no vote. So in the restored round each of the three rules can fire once when its messages arrive again. A second timeoutPrevote or timeoutPrecommit of the round can be scheduled, and line 36 can set the valid value again. See `internal/consensus/consensus.go:New`, `internal/consensus/consensus.go:Machine.resetHeight`.
-- Safety (derived from C1 inv. 8 and the C1 Snapshot): C1 inv. 8 says that the timeout handlers are safe at any time in Algorithm 1. The restored state has no message log and no first-time flag, so lines 34, 36 and 47 of Algorithm 1 apply to it unchanged. The handlers of lines 57-67 check the height and the round, and the handlers of lines 57-64 also the step (lines 58, 62, 66), so a second timer has no effect after the first one.
+- Safety (derived from C1 inv. 8 and the C1 Snapshot): C1 inv. 8 says that the timeout handlers are safe at any time in Algorithm 1. The restored state has no message log and no first-time flag, so lines 34, 36 and 47 of Algorithm 1 apply to it unchanged. The handlers of lines 57-67 check the height and the round (lines 58, 62, 66; line 66 checks no step), and the handlers of lines 57-64 also the step (lines 58 and 62), so a second timer has no effect after the first one.
 - Liveness (derived from the same text): no effect other than the extra timer.
 - Clause: C1 Snapshot definition, inv. 7 and inv. 8.
 - Tests: `internal/consensus:TestSM_RestoreStartsFirstTimeConditionsAgain`.
@@ -152,7 +152,7 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
 - This project has no own TLA+ model and runs no model check. An own TLA+ model is a change scenario of the project.
 - The link and the names below were written without network access. Nothing here is verified against the file. The owner checks them at the release gate: the link opens, each name exists in the file, each variable and each action of the file has a row, and the line numbers of this map agree with arXiv:1807.04938v3.
 - The map covers the variables and the actions of the file. It does not cover the constants, the operators of the fault model and the invariants.
-- The file merges some handlers of Algorithm 1 into one action; the lines column shows the lines that each action covers.
+- The file merges some handlers of Algorithm 1 into one action; the lines column shows the lines that each action covers. The line lists of the composite actions (`MessageProcessing`, `Next`) are approximate: `MessageProcessing` also includes InsertProposal and the timeout and round actions. The owner checks the "Algorithm 1 lines" column, with the names, at the release gate.
 
 | TLA+ name | Kind | Go identifier | Algorithm 1 lines |
 |---|---|---|---|
@@ -180,5 +180,5 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
 | UponProposalInPrecommitNoDecision | action | `internal/consensus/rules.go:Machine.decideRule` | 49-54 |
 | OnRoundCatchup | action | `internal/consensus/rules.go:Machine.skipRule` | 55-56 |
 | OnTimeoutPropose | action | `internal/consensus/rules.go:Machine.onTimeoutPropose` | 57-60 |
-| MessageProcessing | action | `internal/consensus/rules.go:Machine.run` | 22-56 |
+| MessageProcessing | action | `internal/consensus/consensus.go:Machine.Handle` | 14-19, 22-67 |
 | Next | action | `internal/consensus/consensus.go:Machine.Handle` | 10-67 |

@@ -433,7 +433,11 @@ func checkTestRef(ref string) string {
 func TestSpecMap_ArxivVersion(t *testing.T) {
 	m := loadMap(t)
 	idRe := regexp.MustCompile(`1807\.04938(v\d+)?`)
-	for _, id := range idRe.FindAllStringSubmatch(m.text, -1) {
+	ids := idRe.FindAllStringSubmatch(m.text, -1)
+	if len(ids) == 0 {
+		t.Fatal("the map has no arXiv ID: write 1807.04938v<k> (AC-05 (b))")
+	}
+	for _, id := range ids {
 		if id[1] == "" {
 			t.Errorf("the arXiv ID %q has no version (write 1807.04938v<k>)", id[0])
 		}
