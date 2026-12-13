@@ -82,3 +82,9 @@ Reviewer: new `proven:reviewer` (ae11626cec2a21869), 2026-12-13. Inputs: `review
 | DM-R2-04 | note | Comment "fails at once" (it fails at the 5 s deadline). | Remedy: comment text. |
 | DM-R2-05 | note | macOS race step used the Go test cache. | Kept: the cache is keyed by content; `test-linux` ran all tests fresh. |
 | DM-R2-06 | note | BASE item ran on 7ea9d77, the base is 7e35dbb. | Checked: `git diff 7e35dbb 7ea9d77` changes only `proven/` (the delivery start records); code identical. |
+
+### Round 3 — candidate e4e0789 (code 9728af8) — PASS (final)
+Reviewer: new `proven:reviewer` (aa9bdcfb0881fa380), 2026-12-13. Inputs: `review-evidence/round3/` (remedy diff dec73fd..9728af8, full diff, identity, verification), round 3 full regression run (all 9 steps exit 0 at 279c875 = code 9728af8). DM-R2-01..04 confirmed fixed; no check weakened; 0 blocker, 0 major, 0 minor. Verdict recorded: `proven-check set demo --review PASS --blocker 0 --major 0 --round 3`.
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| DM-R3-01 | note | M4 r3 puts the extra keys in the volume root; no mutant shows that the recursive `find` alone catches a key in a subfolder (`find` searches subfolders by default). | Kept; optional extra mutant not run. |
