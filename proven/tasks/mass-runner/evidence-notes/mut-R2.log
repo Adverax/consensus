@@ -1,0 +1,7 @@
+--- FAIL: TestMR_AC05_CrashBeforeSubmissionStaysEligible (0.08s)
+    workload_test.go:82: failure "" (), want "workload"
+--- FAIL: TestMR_AC05_CrashAfterFirstCommitStaysEligible (0.05s)
+    workload_test.go:106: failure "" (), want "workload"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.367s
+FAIL

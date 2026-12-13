@@ -1,0 +1,18 @@
+--- FAIL: TestMR_AC02b_RunnerEqualsSingleRuns (4.83s)
+    runner_test.go:134: seed 121: parallel and single runs differ
+    runner_test.go:134: seed 122: parallel and single runs differ
+    runner_test.go:134: seed 123: parallel and single runs differ
+    runner_test.go:134: seed 124: parallel and single runs differ
+    runner_test.go:134: seed 125: parallel and single runs differ
+    runner_test.go:134: seed 126: parallel and single runs differ
+    runner_test.go:134: seed 127: parallel and single runs differ
+    runner_test.go:134: seed 131: parallel and single runs differ
+    runner_test.go:134: seed 132: parallel and single runs differ
+    runner_test.go:134: seed 133: parallel and single runs differ
+    runner_test.go:134: seed 134: parallel and single runs differ
+    runner_test.go:134: seed 135: parallel and single runs differ
+    runner_test.go:134: seed 136: parallel and single runs differ
+    runner_test.go:134: seed 137: parallel and single runs differ
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim/runner	5.056s
+FAIL

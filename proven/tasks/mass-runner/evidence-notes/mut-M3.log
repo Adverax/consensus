@@ -1,0 +1,5 @@
+--- FAIL: TestMR_AC05c_MissingEligibleTransaction (0.08s)
+    workload_test.go:100: failure "" (), want "workload"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.310s
+FAIL

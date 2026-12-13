@@ -1,0 +1,26 @@
+--- FAIL: TestMR_AC03a_CategoryShares (0.00s)
+    mix_test.go:31: random base 988774842822
+    mix_test.go:43: base 1: categories map[fault-free:100], want map[byzantine:20 crash:10 delay:10 fault-free:10 loss-partition:10 named:20 post-loss:10 workload:10]
+    mix_test.go:47: base 1: no seed of sf1-equivocating-proposer
+    mix_test.go:47: base 1: no seed of sf2-double-vote
+    mix_test.go:47: base 1: no seed of sf3-silent
+    mix_test.go:47: base 1: no seed of sf4-bad-signatures
+    mix_test.go:47: base 1: no seed of sf5-partition
+    mix_test.go:47: base 1: no seed of sf6-crash-restart
+    mix_test.go:43: base 1001: categories map[fault-free:100], want map[byzantine:20 crash:10 delay:10 fault-free:10 loss-partition:10 named:20 post-loss:10 workload:10]
+    mix_test.go:47: base 1001: no seed of sf1-equivocating-proposer
+    mix_test.go:47: base 1001: no seed of sf2-double-vote
+    mix_test.go:47: base 1001: no seed of sf3-silent
+    mix_test.go:47: base 1001: no seed of sf4-bad-signatures
+    mix_test.go:47: base 1001: no seed of sf5-partition
+    mix_test.go:47: base 1001: no seed of sf6-crash-restart
+    mix_test.go:43: base 988774842822: categories map[fault-free:100], want map[byzantine:20 crash:10 delay:10 fault-free:10 loss-partition:10 named:20 post-loss:10 workload:10]
+    mix_test.go:47: base 988774842822: no seed of sf1-equivocating-proposer
+    mix_test.go:47: base 988774842822: no seed of sf2-double-vote
+    mix_test.go:47: base 988774842822: no seed of sf3-silent
+    mix_test.go:47: base 988774842822: no seed of sf4-bad-signatures
+    mix_test.go:47: base 988774842822: no seed of sf5-partition
+    mix_test.go:47: base 988774842822: no seed of sf6-crash-restart
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.288s
+FAIL

@@ -1,0 +1,208 @@
+--- FAIL: TestMR_AC03b_ConfigurationsObeyC06AndA02 (0.00s)
+    mix_test.go:78: seed 1 (delay): faults {Delay:{Min:1ms Max:359ms} HasGST:true GST:3.839s Delta:218ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m28.327s}
+    mix_test.go:78: seed 2 (loss-partition): faults {Delay:{Min:1ms Max:278ms} HasGST:true GST:3.697s Delta:83ms PreLoss:0.25 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:189ms End:3.697s}] Crashes:[] TimeLimit:1m26.025s}
+    mix_test.go:78: seed 11 (delay): faults {Delay:{Min:1ms Max:1.975s} HasGST:true GST:1.582s Delta:61ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m11.558s}
+    mix_test.go:78: seed 12 (loss-partition): faults {Delay:{Min:1ms Max:112ms} HasGST:true GST:1.916s Delta:269ms PreLoss:0.26 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:205ms End:1.916s}] Crashes:[] TimeLimit:1m28.027s}
+    mix_test.go:78: seed 21 (delay): faults {Delay:{Min:1ms Max:341ms} HasGST:true GST:4.589s Delta:240ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m35.429s}
+    mix_test.go:78: seed 22 (loss-partition): faults {Delay:{Min:1ms Max:93ms} HasGST:true GST:2.307s Delta:165ms PreLoss:0.06 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:1.077s End:2.307s}] Crashes:[] TimeLimit:1m19.947s}
+    mix_test.go:78: seed 31 (delay): faults {Delay:{Min:1ms Max:887ms} HasGST:true GST:3.323s Delta:265ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m44.358s}
+    mix_test.go:78: seed 32 (loss-partition): faults {Delay:{Min:1ms Max:154ms} HasGST:true GST:3.87s Delta:176ms PreLoss:0.13 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:3.537s End:3.87s}] Crashes:[] TimeLimit:1m27.686s}
+    mix_test.go:78: seed 41 (delay): faults {Delay:{Min:1ms Max:1.434s} HasGST:true GST:2.555s Delta:240ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m21.395s}
+    mix_test.go:78: seed 42 (loss-partition): faults {Delay:{Min:1ms Max:150ms} HasGST:true GST:4.228s Delta:289ms PreLoss:0.03 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:3.787s End:4.228s}] Crashes:[] TimeLimit:1m53.219s}
+    mix_test.go:78: seed 51 (delay): faults {Delay:{Min:1ms Max:848ms} HasGST:true GST:1.069s Delta:155ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m12.549s}
+    mix_test.go:78: seed 52 (loss-partition): faults {Delay:{Min:1ms Max:212ms} HasGST:true GST:4.823s Delta:128ms PreLoss:0.11 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:286ms End:4.823s}] Crashes:[] TimeLimit:1m33.871s}
+    mix_test.go:78: seed 61 (delay): faults {Delay:{Min:1ms Max:1.336s} HasGST:true GST:4.587s Delta:78ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m32.835s}
+    mix_test.go:78: seed 62 (loss-partition): faults {Delay:{Min:1ms Max:208ms} HasGST:true GST:1.029s Delta:142ms PreLoss:0.07 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:560ms End:1.029s}] Crashes:[] TimeLimit:1m12.301s}
+    mix_test.go:78: seed 71 (delay): faults {Delay:{Min:1ms Max:1.15s} HasGST:true GST:2.92s Delta:196ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m21.056s}
+    mix_test.go:78: seed 72 (loss-partition): faults {Delay:{Min:1ms Max:45ms} HasGST:true GST:3.867s Delta:279ms PreLoss:0.06 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:2.577s End:3.867s}] Crashes:[] TimeLimit:1m45.168s}
+    mix_test.go:78: seed 81 (delay): faults {Delay:{Min:1ms Max:464ms} HasGST:true GST:4.574s Delta:118ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m33.462s}
+    mix_test.go:78: seed 82 (loss-partition): faults {Delay:{Min:1ms Max:224ms} HasGST:true GST:2.341s Delta:142ms PreLoss:0.23 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:1.497s End:2.341s}] Crashes:[] TimeLimit:1m19.613s}
+    mix_test.go:78: seed 91 (delay): faults {Delay:{Min:1ms Max:205ms} HasGST:true GST:2.682s Delta:22ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m18.034s}
+    mix_test.go:78: seed 92 (loss-partition): faults {Delay:{Min:1ms Max:22ms} HasGST:true GST:3.136s Delta:246ms PreLoss:0.38 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:1.684s End:3.136s}] Crashes:[] TimeLimit:1m28.072s}
+    mix_test.go:78: seed 101 (delay): faults {Delay:{Min:1ms Max:1.264s} HasGST:true GST:2.831s Delta:75ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m19.031s}
+    mix_test.go:78: seed 102 (loss-partition): faults {Delay:{Min:1ms Max:189ms} HasGST:true GST:4.394s Delta:167ms PreLoss:0.37 PostLoss:0 Partitions:[{Groups:[[0] [1 2 3]] Start:4.184s End:4.394s}] Crashes:[] TimeLimit:1m34.066s}
+    mix_test.go:78: seed 111 (delay): faults {Delay:{Min:1ms Max:492ms} HasGST:true GST:3.447s Delta:267ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m44.52s}
+    mix_test.go:78: seed 112 (loss-partition): faults {Delay:{Min:1ms Max:279ms} HasGST:true GST:2.14s Delta:196ms PreLoss:0.22 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:195ms End:2.14s}] Crashes:[] TimeLimit:1m20.276s}
+    mix_test.go:78: seed 121 (delay): faults {Delay:{Min:1ms Max:1.715s} HasGST:true GST:2.621s Delta:179ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m20.485s}
+    mix_test.go:78: seed 122 (loss-partition): faults {Delay:{Min:1ms Max:84ms} HasGST:true GST:4.619s Delta:215ms PreLoss:0.04 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:4.038s End:4.619s}] Crashes:[] TimeLimit:1m35.059s}
+    mix_test.go:78: seed 131 (delay): faults {Delay:{Min:1ms Max:1.578s} HasGST:true GST:2.982s Delta:207ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m21.294s}
+    mix_test.go:78: seed 132 (loss-partition): faults {Delay:{Min:1ms Max:195ms} HasGST:true GST:4.514s Delta:198ms PreLoss:0.08 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:249ms End:4.514s}] Crashes:[] TimeLimit:1m34.682s}
+    mix_test.go:78: seed 141 (delay): faults {Delay:{Min:1ms Max:781ms} HasGST:true GST:4.782s Delta:182ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m34.694s}
+    mix_test.go:78: seed 142 (loss-partition): faults {Delay:{Min:1ms Max:53ms} HasGST:true GST:3.319s Delta:193ms PreLoss:0.45 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:1.957s End:3.319s}] Crashes:[] TimeLimit:1m27.407s}
+    mix_test.go:78: seed 151 (delay): faults {Delay:{Min:1ms Max:1.721s} HasGST:true GST:4.707s Delta:62ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m32.699s}
+    mix_test.go:78: seed 152 (loss-partition): faults {Delay:{Min:1ms Max:69ms} HasGST:true GST:2.639s Delta:199ms PreLoss:0.31 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:222ms End:2.639s}] Crashes:[] TimeLimit:1m20.823s}
+    mix_test.go:78: seed 161 (delay): faults {Delay:{Min:1ms Max:1.876s} HasGST:true GST:1.221s Delta:106ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m11.917s}
+    mix_test.go:78: seed 162 (loss-partition): faults {Delay:{Min:1ms Max:41ms} HasGST:true GST:1.929s Delta:70ms PreLoss:0.49 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:901ms End:1.929s}] Crashes:[] TimeLimit:1m12.049s}
+    mix_test.go:78: seed 171 (delay): faults {Delay:{Min:1ms Max:1.436s} HasGST:true GST:1.27s Delta:71ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m11.406s}
+    mix_test.go:78: seed 172 (loss-partition): faults {Delay:{Min:1ms Max:121ms} HasGST:true GST:3.561s Delta:192ms PreLoss:0.33 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:3.29s End:3.561s}] Crashes:[] TimeLimit:1m27.633s}
+    mix_test.go:78: seed 181 (delay): faults {Delay:{Min:1ms Max:1.211s} HasGST:true GST:2.004s Delta:244ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m20.908s}
+    mix_test.go:78: seed 182 (loss-partition): faults {Delay:{Min:1ms Max:282ms} HasGST:true GST:1.802s Delta:102ms PreLoss:0.19 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:1.15s End:1.802s}] Crashes:[] TimeLimit:1m12.434s}
+    mix_test.go:78: seed 191 (delay): faults {Delay:{Min:1ms Max:1.065s} HasGST:true GST:3.949s Delta:263ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m44.946s}
+    mix_test.go:78: seed 192 (loss-partition): faults {Delay:{Min:1ms Max:280ms} HasGST:true GST:1.169s Delta:224ms PreLoss:0.42 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:402ms End:1.169s}] Crashes:[] TimeLimit:1m13.753s}
+    mix_test.go:78: seed 201 (delay): faults {Delay:{Min:1ms Max:1.931s} HasGST:true GST:3.155s Delta:222ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.707s}
+    mix_test.go:78: seed 202 (loss-partition): faults {Delay:{Min:1ms Max:225ms} HasGST:true GST:4.043s Delta:174ms PreLoss:0.28 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:607ms End:4.043s}] Crashes:[] TimeLimit:1m33.827s}
+    mix_test.go:78: seed 211 (delay): faults {Delay:{Min:1ms Max:1.795s} HasGST:true GST:4.781s Delta:122ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m33.733s}
+    mix_test.go:78: seed 212 (loss-partition): faults {Delay:{Min:1ms Max:190ms} HasGST:true GST:4.426s Delta:258ms PreLoss:0.08 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:533ms End:4.426s}] Crashes:[] TimeLimit:1m52.828s}
+    mix_test.go:78: seed 221 (delay): faults {Delay:{Min:1ms Max:671ms} HasGST:true GST:3.212s Delta:276ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m44.456s}
+    mix_test.go:78: seed 222 (loss-partition): faults {Delay:{Min:1ms Max:126ms} HasGST:true GST:4.701s Delta:188ms PreLoss:0.43 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:3.165s End:4.701s}] Crashes:[] TimeLimit:1m34.709s}
+    mix_test.go:78: seed 231 (delay): faults {Delay:{Min:1ms Max:1.679s} HasGST:true GST:4.054s Delta:244ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m34.958s}
+    mix_test.go:78: seed 232 (loss-partition): faults {Delay:{Min:1ms Max:213ms} HasGST:true GST:1.446s Delta:156ms PreLoss:0.31 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:1.206s End:1.446s}] Crashes:[] TimeLimit:1m12.942s}
+    mix_test.go:78: seed 241 (delay): faults {Delay:{Min:1ms Max:797ms} HasGST:true GST:3.736s Delta:41ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m25.392s}
+    mix_test.go:78: seed 242 (loss-partition): faults {Delay:{Min:1ms Max:27ms} HasGST:true GST:3.042s Delta:232ms PreLoss:0.43 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:227ms End:3.042s}] Crashes:[] TimeLimit:1m27.754s}
+    mix_test.go:78: seed 251 (delay): faults {Delay:{Min:1ms Max:1.746s} HasGST:true GST:1.12s Delta:183ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m13.048s}
+    mix_test.go:78: seed 252 (loss-partition): faults {Delay:{Min:1ms Max:157ms} HasGST:true GST:1.041s Delta:212ms PreLoss:0.19 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:626ms End:1.041s}] Crashes:[] TimeLimit:1m13.433s}
+    mix_test.go:78: seed 261 (delay): faults {Delay:{Min:1ms Max:336ms} HasGST:true GST:1.649s Delta:186ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m13.625s}
+    mix_test.go:78: seed 262 (loss-partition): faults {Delay:{Min:1ms Max:201ms} HasGST:true GST:1.829s Delta:33ms PreLoss:0.16 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:1.149s End:1.829s}] Crashes:[] TimeLimit:1m11.357s}
+    mix_test.go:78: seed 271 (delay): faults {Delay:{Min:1ms Max:282ms} HasGST:true GST:4.207s Delta:68ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m32.295s}
+    mix_test.go:78: seed 272 (loss-partition): faults {Delay:{Min:1ms Max:65ms} HasGST:true GST:4.125s Delta:245ms PreLoss:0.02 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:1.284s End:4.125s}] Crashes:[] TimeLimit:1m35.045s}
+    mix_test.go:78: seed 281 (delay): faults {Delay:{Min:1ms Max:893ms} HasGST:true GST:3.878s Delta:120ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.798s}
+    mix_test.go:78: seed 282 (loss-partition): faults {Delay:{Min:1ms Max:21ms} HasGST:true GST:1.064s Delta:42ms PreLoss:0.32 PostLoss:0 Partitions:[{Groups:[[0] [1 2 3]] Start:315ms End:1.064s}] Crashes:[] TimeLimit:1m10.736s}
+    mix_test.go:78: seed 291 (delay): faults {Delay:{Min:1ms Max:638ms} HasGST:true GST:3.917s Delta:225ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m28.517s}
+    mix_test.go:78: seed 292 (loss-partition): faults {Delay:{Min:1ms Max:99ms} HasGST:true GST:2.447s Delta:63ms PreLoss:0.26 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:1.976s End:2.447s}] Crashes:[] TimeLimit:1m18.455s}
+    mix_test.go:78: seed 301 (delay): faults {Delay:{Min:1ms Max:1.009s} HasGST:true GST:1.257s Delta:133ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m12.385s}
+    mix_test.go:78: seed 302 (loss-partition): faults {Delay:{Min:1ms Max:264ms} HasGST:true GST:1.452s Delta:77ms PreLoss:0.5 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:527ms End:1.452s}] Crashes:[] TimeLimit:1m11.684s}
+    mix_test.go:78: seed 311 (delay): faults {Delay:{Min:1ms Max:1.733s} HasGST:true GST:4.794s Delta:227ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m35.426s}
+    mix_test.go:78: seed 312 (loss-partition): faults {Delay:{Min:1ms Max:87ms} HasGST:true GST:4.122s Delta:230ms PreLoss:0.33 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:1.248s End:4.122s}] Crashes:[] TimeLimit:1m34.802s}
+    mix_test.go:78: seed 321 (delay): faults {Delay:{Min:1ms Max:1.877s} HasGST:true GST:2.249s Delta:227ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m20.881s}
+    mix_test.go:78: seed 322 (loss-partition): faults {Delay:{Min:1ms Max:277ms} HasGST:true GST:3.911s Delta:135ms PreLoss:0.17 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:1.452s End:3.911s}] Crashes:[] TimeLimit:1m27.071s}
+    mix_test.go:78: seed 331 (delay): faults {Delay:{Min:1ms Max:259ms} HasGST:true GST:1.335s Delta:251ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.104s}
+    mix_test.go:78: seed 332 (loss-partition): faults {Delay:{Min:1ms Max:95ms} HasGST:true GST:4.73s Delta:93ms PreLoss:0.06 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:2.064s End:4.73s}] Crashes:[] TimeLimit:1m33.218s}
+    mix_test.go:78: seed 341 (delay): faults {Delay:{Min:1ms Max:1.43s} HasGST:true GST:3.136s Delta:85ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m25.496s}
+    mix_test.go:78: seed 342 (loss-partition): faults {Delay:{Min:1ms Max:223ms} HasGST:true GST:4.649s Delta:254ms PreLoss:0.5 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:974ms End:4.649s}] Crashes:[] TimeLimit:1m52.975s}
+    mix_test.go:78: seed 351 (delay): faults {Delay:{Min:1ms Max:574ms} HasGST:true GST:3.417s Delta:166ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.073s}
+    mix_test.go:78: seed 352 (loss-partition): faults {Delay:{Min:1ms Max:233ms} HasGST:true GST:1.088s Delta:171ms PreLoss:0.43 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:146ms End:1.088s}] Crashes:[] TimeLimit:1m12.824s}
+    mix_test.go:78: seed 361 (delay): faults {Delay:{Min:1ms Max:1.616s} HasGST:true GST:3.246s Delta:120ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.166s}
+    mix_test.go:78: seed 362 (loss-partition): faults {Delay:{Min:1ms Max:38ms} HasGST:true GST:1.052s Delta:235ms PreLoss:0.05 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:929ms End:1.052s}] Crashes:[] TimeLimit:1m13.812s}
+    mix_test.go:78: seed 371 (delay): faults {Delay:{Min:1ms Max:1.032s} HasGST:true GST:3.261s Delta:188ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.269s}
+    mix_test.go:78: seed 372 (loss-partition): faults {Delay:{Min:1ms Max:64ms} HasGST:true GST:4.991s Delta:156ms PreLoss:0.03 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:1.059s End:4.991s}] Crashes:[] TimeLimit:1m34.487s}
+    mix_test.go:78: seed 381 (delay): faults {Delay:{Min:1ms Max:1.675s} HasGST:true GST:1.111s Delta:85ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m11.471s}
+    mix_test.go:78: seed 382 (loss-partition): faults {Delay:{Min:1ms Max:258ms} HasGST:true GST:2.428s Delta:30ms PreLoss:0.18 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:269ms End:2.428s}] Crashes:[] TimeLimit:1m17.908s}
+    mix_test.go:78: seed 391 (delay): faults {Delay:{Min:1ms Max:1.666s} HasGST:true GST:3.104s Delta:203ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.352s}
+    mix_test.go:78: seed 392 (loss-partition): faults {Delay:{Min:1ms Max:47ms} HasGST:true GST:4.267s Delta:288ms PreLoss:0.34 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:79ms End:4.267s}] Crashes:[] TimeLimit:1m53.239s}
+    mix_test.go:78: seed 401 (delay): faults {Delay:{Min:1ms Max:548ms} HasGST:true GST:2.711s Delta:276ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m36.455s}
+    mix_test.go:78: seed 402 (loss-partition): faults {Delay:{Min:1ms Max:104ms} HasGST:true GST:2.081s Delta:135ms PreLoss:0.33 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:1.144s End:2.081s}] Crashes:[] TimeLimit:1m19.241s}
+    mix_test.go:78: seed 411 (delay): faults {Delay:{Min:1ms Max:199ms} HasGST:true GST:4.561s Delta:259ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m52.982s}
+    mix_test.go:78: seed 412 (loss-partition): faults {Delay:{Min:1ms Max:230ms} HasGST:true GST:4.433s Delta:53ms PreLoss:0.31 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:329ms End:4.433s}] Crashes:[] TimeLimit:1m32.281s}
+    mix_test.go:78: seed 421 (delay): faults {Delay:{Min:1ms Max:1.646s} HasGST:true GST:1.772s Delta:243ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m14.66s}
+    mix_test.go:78: seed 422 (loss-partition): faults {Delay:{Min:1ms Max:189ms} HasGST:true GST:2.724s Delta:117ms PreLoss:0.27 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:267ms End:2.724s}] Crashes:[] TimeLimit:1m19.596s}
+    mix_test.go:78: seed 431 (delay): faults {Delay:{Min:1ms Max:385ms} HasGST:true GST:3.639s Delta:31ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m25.135s}
+    mix_test.go:78: seed 432 (loss-partition): faults {Delay:{Min:1ms Max:127ms} HasGST:true GST:2.638s Delta:289ms PreLoss:0.49 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:1.235s End:2.638s}] Crashes:[] TimeLimit:1m36.629s}
+    mix_test.go:78: seed 441 (delay): faults {Delay:{Min:1ms Max:990ms} HasGST:true GST:1.026s Delta:282ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.384s}
+    mix_test.go:78: seed 442 (loss-partition): faults {Delay:{Min:1ms Max:29ms} HasGST:true GST:4.457s Delta:281ms PreLoss:0.16 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:3.691s End:4.457s}] Crashes:[] TimeLimit:1m53.296s}
+    mix_test.go:78: seed 451 (delay): faults {Delay:{Min:1ms Max:1.969s} HasGST:true GST:1.349s Delta:240ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m14.189s}
+    mix_test.go:78: seed 452 (loss-partition): faults {Delay:{Min:1ms Max:271ms} HasGST:true GST:1.325s Delta:245ms PreLoss:0.29 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:1.196s End:1.325s}] Crashes:[] TimeLimit:1m14.245s}
+    mix_test.go:78: seed 461 (delay): faults {Delay:{Min:1ms Max:1.062s} HasGST:true GST:2.594s Delta:270ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m36.224s}
+    mix_test.go:78: seed 462 (loss-partition): faults {Delay:{Min:1ms Max:29ms} HasGST:true GST:4.063s Delta:37ms PreLoss:0.11 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:258ms End:4.063s}] Crashes:[] TimeLimit:1m31.655s}
+    mix_test.go:78: seed 471 (delay): faults {Delay:{Min:1ms Max:1.391s} HasGST:true GST:3.966s Delta:99ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.55s}
+    mix_test.go:78: seed 472 (loss-partition): faults {Delay:{Min:1ms Max:65ms} HasGST:true GST:1.088s Delta:132ms PreLoss:0.04 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:286ms End:1.088s}] Crashes:[] TimeLimit:1m12.2s}
+    mix_test.go:78: seed 481 (delay): faults {Delay:{Min:1ms Max:1.018s} HasGST:true GST:1.531s Delta:162ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m13.123s}
+    mix_test.go:78: seed 482 (loss-partition): faults {Delay:{Min:1ms Max:101ms} HasGST:true GST:4.321s Delta:256ms PreLoss:0.24 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:3.179s End:4.321s}] Crashes:[] TimeLimit:1m52.685s}
+    mix_test.go:78: seed 491 (delay): faults {Delay:{Min:1ms Max:1.748s} HasGST:true GST:4.425s Delta:157ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m33.937s}
+    mix_test.go:78: seed 492 (loss-partition): faults {Delay:{Min:1ms Max:196ms} HasGST:true GST:2.424s Delta:198ms PreLoss:0.15 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:472ms End:2.424s}] Crashes:[] TimeLimit:1m20.592s}
+    mix_test.go:78: seed 501 (delay): faults {Delay:{Min:1ms Max:573ms} HasGST:true GST:3.999s Delta:71ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.135s}
+    mix_test.go:78: seed 502 (loss-partition): faults {Delay:{Min:1ms Max:178ms} HasGST:true GST:3.117s Delta:24ms PreLoss:0.32 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:2.12s End:3.117s}] Crashes:[] TimeLimit:1m24.501s}
+    mix_test.go:78: seed 511 (delay): faults {Delay:{Min:1ms Max:1.309s} HasGST:true GST:1.142s Delta:252ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.93s}
+    mix_test.go:78: seed 512 (loss-partition): faults {Delay:{Min:1ms Max:118ms} HasGST:true GST:4.96s Delta:91ms PreLoss:0.49 PostLoss:0 Partitions:[{Groups:[[0] [1 2 3]] Start:2.35s End:4.96s}] Crashes:[] TimeLimit:1m33.416s}
+    mix_test.go:78: seed 521 (delay): faults {Delay:{Min:1ms Max:274ms} HasGST:true GST:1.04s Delta:224ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m13.624s}
+    mix_test.go:78: seed 522 (loss-partition): faults {Delay:{Min:1ms Max:217ms} HasGST:true GST:2.977s Delta:119ms PreLoss:0.4 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:607ms End:2.977s}] Crashes:[] TimeLimit:1m19.881s}
+    mix_test.go:78: seed 531 (delay): faults {Delay:{Min:1ms Max:263ms} HasGST:true GST:1.207s Delta:99ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m11.791s}
+    mix_test.go:78: seed 532 (loss-partition): faults {Delay:{Min:1ms Max:193ms} HasGST:true GST:4.725s Delta:259ms PreLoss:0.26 PostLoss:0 Partitions:[{Groups:[[0] [1 2 3]] Start:125ms End:4.725s}] Crashes:[] TimeLimit:1m53.146s}
+    mix_test.go:78: seed 541 (delay): faults {Delay:{Min:1ms Max:1.101s} HasGST:true GST:3.527s Delta:92ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m25.999s}
+    mix_test.go:78: seed 542 (loss-partition): faults {Delay:{Min:1ms Max:264ms} HasGST:true GST:2.21s Delta:263ms PreLoss:0.27 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:1.291s End:2.21s}] Crashes:[] TimeLimit:1m35.707s}
+    mix_test.go:78: seed 551 (delay): faults {Delay:{Min:1ms Max:959ms} HasGST:true GST:3.743s Delta:54ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m25.607s}
+    mix_test.go:78: seed 552 (loss-partition): faults {Delay:{Min:1ms Max:132ms} HasGST:true GST:4.435s Delta:80ms PreLoss:0.46 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:354ms End:4.435s}] Crashes:[] TimeLimit:1m32.715s}
+    mix_test.go:78: seed 561 (delay): faults {Delay:{Min:1ms Max:156ms} HasGST:true GST:4.985s Delta:243ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m35.873s}
+    mix_test.go:78: seed 562 (loss-partition): faults {Delay:{Min:1ms Max:64ms} HasGST:true GST:4.002s Delta:79ms PreLoss:0.19 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:787ms End:4.002s}] Crashes:[] TimeLimit:1m32.266s}
+    mix_test.go:78: seed 571 (delay): faults {Delay:{Min:1ms Max:424ms} HasGST:true GST:3.96s Delta:98ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.528s}
+    mix_test.go:78: seed 572 (loss-partition): faults {Delay:{Min:1ms Max:151ms} HasGST:true GST:4.2s Delta:192ms PreLoss:0.27 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:380ms End:4.2s}] Crashes:[] TimeLimit:1m34.272s}
+    mix_test.go:78: seed 581 (delay): faults {Delay:{Min:1ms Max:818ms} HasGST:true GST:4.799s Delta:179ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m34.663s}
+    mix_test.go:78: seed 582 (loss-partition): faults {Delay:{Min:1ms Max:175ms} HasGST:true GST:3.905s Delta:194ms PreLoss:0.27 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:13ms End:3.905s}] Crashes:[] TimeLimit:1m28.009s}
+    mix_test.go:78: seed 591 (delay): faults {Delay:{Min:1ms Max:1.323s} HasGST:true GST:4.613s Delta:63ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m32.621s}
+    mix_test.go:78: seed 592 (loss-partition): faults {Delay:{Min:1ms Max:212ms} HasGST:true GST:2.064s Delta:178ms PreLoss:0.26 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:1.712s End:2.064s}] Crashes:[] TimeLimit:1m19.912s}
+    mix_test.go:78: seed 601 (delay): faults {Delay:{Min:1ms Max:1.995s} HasGST:true GST:1.685s Delta:189ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m13.709s}
+    mix_test.go:78: seed 602 (loss-partition): faults {Delay:{Min:1ms Max:246ms} HasGST:true GST:4.407s Delta:225ms PreLoss:0.06 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:200ms End:4.407s}] Crashes:[] TimeLimit:1m35.007s}
+    mix_test.go:78: seed 611 (delay): faults {Delay:{Min:1ms Max:1.187s} HasGST:true GST:2.028s Delta:53ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m17.876s}
+    mix_test.go:78: seed 612 (loss-partition): faults {Delay:{Min:1ms Max:59ms} HasGST:true GST:2.366s Delta:175ms PreLoss:0.45 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:1.283s End:2.366s}] Crashes:[] TimeLimit:1m20.166s}
+    mix_test.go:78: seed 621 (delay): faults {Delay:{Min:1ms Max:1.621s} HasGST:true GST:2.38s Delta:299ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m36.561s}
+    mix_test.go:78: seed 622 (loss-partition): faults {Delay:{Min:1ms Max:148ms} HasGST:true GST:4.817s Delta:215ms PreLoss:0.14 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:393ms End:4.817s}] Crashes:[] TimeLimit:1m35.257s}
+    mix_test.go:78: seed 631 (delay): faults {Delay:{Min:1ms Max:1.362s} HasGST:true GST:4.109s Delta:265ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m52.644s}
+    mix_test.go:78: seed 632 (loss-partition): faults {Delay:{Min:1ms Max:275ms} HasGST:true GST:3.268s Delta:246ms PreLoss:0.19 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:2.788s End:3.268s}] Crashes:[] TimeLimit:1m28.204s}
+    mix_test.go:78: seed 641 (delay): faults {Delay:{Min:1ms Max:866ms} HasGST:true GST:2.014s Delta:45ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m17.734s}
+    mix_test.go:78: seed 642 (loss-partition): faults {Delay:{Min:1ms Max:135ms} HasGST:true GST:1.543s Delta:241ms PreLoss:0.38 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:1.371s End:1.543s}] Crashes:[] TimeLimit:1m14.399s}
+    mix_test.go:78: seed 651 (delay): faults {Delay:{Min:1ms Max:1.379s} HasGST:true GST:1.28s Delta:132ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m12.392s}
+    mix_test.go:78: seed 652 (loss-partition): faults {Delay:{Min:1ms Max:179ms} HasGST:true GST:3.226s Delta:86ms PreLoss:0.17 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:782ms End:3.226s}] Crashes:[] TimeLimit:1m25.602s}
+    mix_test.go:78: seed 661 (delay): faults {Delay:{Min:1ms Max:636ms} HasGST:true GST:3.672s Delta:123ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.64s}
+    mix_test.go:78: seed 662 (loss-partition): faults {Delay:{Min:1ms Max:145ms} HasGST:true GST:4.384s Delta:48ms PreLoss:0.44 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:2.707s End:4.384s}] Crashes:[] TimeLimit:1m32.152s}
+    mix_test.go:78: seed 671 (delay): faults {Delay:{Min:1ms Max:842ms} HasGST:true GST:2.44s Delta:272ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m36.108s}
+    mix_test.go:78: seed 672 (loss-partition): faults {Delay:{Min:1ms Max:174ms} HasGST:true GST:4.639s Delta:61ms PreLoss:0.42 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:1.039s End:4.639s}] Crashes:[] TimeLimit:1m32.615s}
+    mix_test.go:78: seed 681 (delay): faults {Delay:{Min:1ms Max:468ms} HasGST:true GST:1.464s Delta:216ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m13.92s}
+    mix_test.go:78: seed 682 (loss-partition): faults {Delay:{Min:1ms Max:274ms} HasGST:true GST:3.156s Delta:88ms PreLoss:0.41 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:2.375s End:3.156s}] Crashes:[] TimeLimit:1m25.564s}
+    mix_test.go:78: seed 691 (delay): faults {Delay:{Min:1ms Max:1.286s} HasGST:true GST:2.615s Delta:129ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m19.679s}
+    mix_test.go:78: seed 692 (loss-partition): faults {Delay:{Min:1ms Max:46ms} HasGST:true GST:3.991s Delta:34ms PreLoss:0.34 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:2.949s End:3.991s}] Crashes:[] TimeLimit:1m25.535s}
+    mix_test.go:78: seed 701 (delay): faults {Delay:{Min:1ms Max:919ms} HasGST:true GST:2.885s Delta:130ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m19.965s}
+    mix_test.go:78: seed 702 (loss-partition): faults {Delay:{Min:1ms Max:183ms} HasGST:true GST:2.307s Delta:281ms PreLoss:0.47 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:1.381s End:2.307s}] Crashes:[] TimeLimit:1m36.146s}
+    mix_test.go:78: seed 711 (delay): faults {Delay:{Min:1ms Max:921ms} HasGST:true GST:3.566s Delta:193ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.654s}
+    mix_test.go:78: seed 712 (loss-partition): faults {Delay:{Min:1ms Max:201ms} HasGST:true GST:4.277s Delta:90ms PreLoss:0.31 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:355ms End:4.277s}] Crashes:[] TimeLimit:1m32.717s}
+    mix_test.go:78: seed 721 (delay): faults {Delay:{Min:1ms Max:1.334s} HasGST:true GST:2.649s Delta:299ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m36.83s}
+    mix_test.go:78: seed 722 (loss-partition): faults {Delay:{Min:1ms Max:75ms} HasGST:true GST:3.611s Delta:211ms PreLoss:0.4 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:3.031s End:3.611s}] Crashes:[] TimeLimit:1m27.987s}
+    mix_test.go:78: seed 731 (delay): faults {Delay:{Min:1ms Max:1.937s} HasGST:true GST:2.195s Delta:84ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m18.539s}
+    mix_test.go:78: seed 732 (loss-partition): faults {Delay:{Min:1ms Max:149ms} HasGST:true GST:4.034s Delta:187ms PreLoss:0.08 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:3.825s End:4.034s}] Crashes:[] TimeLimit:1m34.026s}
+    mix_test.go:78: seed 741 (delay): faults {Delay:{Min:1ms Max:1.674s} HasGST:true GST:4.879s Delta:25ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m32.279s}
+    mix_test.go:78: seed 742 (loss-partition): faults {Delay:{Min:1ms Max:159ms} HasGST:true GST:4.749s Delta:232ms PreLoss:0.03 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:1.02s End:4.749s}] Crashes:[] TimeLimit:1m35.461s}
+    mix_test.go:78: seed 751 (delay): faults {Delay:{Min:1ms Max:837ms} HasGST:true GST:4.923s Delta:152ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m34.355s}
+    mix_test.go:78: seed 752 (loss-partition): faults {Delay:{Min:1ms Max:77ms} HasGST:true GST:1.615s Delta:210ms PreLoss:0.19 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:249ms End:1.615s}] Crashes:[] TimeLimit:1m13.975s}
+    mix_test.go:78: seed 761 (delay): faults {Delay:{Min:1ms Max:594ms} HasGST:true GST:4.484s Delta:128ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m33.532s}
+    mix_test.go:78: seed 762 (loss-partition): faults {Delay:{Min:1ms Max:66ms} HasGST:true GST:1.379s Delta:239ms PreLoss:0.35 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:938ms End:1.379s}] Crashes:[] TimeLimit:1m14.203s}
+    mix_test.go:78: seed 771 (delay): faults {Delay:{Min:1ms Max:1.466s} HasGST:true GST:1.755s Delta:53ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m11.603s}
+    mix_test.go:78: seed 772 (loss-partition): faults {Delay:{Min:1ms Max:37ms} HasGST:true GST:4.043s Delta:261ms PreLoss:0.37 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:1.017s End:4.043s}] Crashes:[] TimeLimit:1m52.502s}
+    mix_test.go:78: seed 781 (delay): faults {Delay:{Min:1ms Max:640ms} HasGST:true GST:3.784s Delta:251ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m44.553s}
+    mix_test.go:78: seed 782 (loss-partition): faults {Delay:{Min:1ms Max:71ms} HasGST:true GST:4.074s Delta:203ms PreLoss:0.37 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:1.419s End:4.074s}] Crashes:[] TimeLimit:1m34.322s}
+    mix_test.go:78: seed 791 (delay): faults {Delay:{Min:1ms Max:1.67s} HasGST:true GST:3.415s Delta:115ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.255s}
+    mix_test.go:78: seed 792 (loss-partition): faults {Delay:{Min:1ms Max:268ms} HasGST:true GST:3.181s Delta:49ms PreLoss:0.25 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:1.497s End:3.181s}] Crashes:[] TimeLimit:1m24.965s}
+    mix_test.go:78: seed 801 (delay): faults {Delay:{Min:1ms Max:624ms} HasGST:true GST:3.475s Delta:274ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m44.681s}
+    mix_test.go:78: seed 802 (loss-partition): faults {Delay:{Min:1ms Max:238ms} HasGST:true GST:2.042s Delta:116ms PreLoss:0.26 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:1.81s End:2.042s}] Crashes:[] TimeLimit:1m18.898s}
+    mix_test.go:78: seed 811 (delay): faults {Delay:{Min:1ms Max:237ms} HasGST:true GST:1.902s Delta:49ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m11.686s}
+    mix_test.go:78: seed 812 (loss-partition): faults {Delay:{Min:1ms Max:23ms} HasGST:true GST:1.572s Delta:255ms PreLoss:0.29 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:1.087s End:1.572s}] Crashes:[] TimeLimit:1m27.417s}
+    mix_test.go:78: seed 821 (delay): faults {Delay:{Min:1ms Max:1.498s} HasGST:true GST:2.296s Delta:272ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m35.964s}
+    mix_test.go:78: seed 822 (loss-partition): faults {Delay:{Min:1ms Max:286ms} HasGST:true GST:3.738s Delta:62ms PreLoss:0.41 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:103ms End:3.738s}] Crashes:[] TimeLimit:1m25.73s}
+    mix_test.go:78: seed 831 (delay): faults {Delay:{Min:1ms Max:115ms} HasGST:true GST:3.049s Delta:45ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m24.769s}
+    mix_test.go:78: seed 832 (loss-partition): faults {Delay:{Min:1ms Max:159ms} HasGST:true GST:1.302s Delta:273ms PreLoss:0.22 PostLoss:0 Partitions:[{Groups:[[0 2] [1 3]] Start:838ms End:1.302s}] Crashes:[] TimeLimit:1m27.489s}
+    mix_test.go:78: seed 841 (delay): faults {Delay:{Min:1ms Max:663ms} HasGST:true GST:3.963s Delta:111ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.739s}
+    mix_test.go:78: seed 842 (loss-partition): faults {Delay:{Min:1ms Max:93ms} HasGST:true GST:3.895s Delta:158ms PreLoss:0.39 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:3.143s End:3.895s}] Crashes:[] TimeLimit:1m27.423s}
+    mix_test.go:78: seed 851 (delay): faults {Delay:{Min:1ms Max:520ms} HasGST:true GST:2.974s Delta:100ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m19.574s}
+    mix_test.go:78: seed 852 (loss-partition): faults {Delay:{Min:1ms Max:40ms} HasGST:true GST:2.365s Delta:289ms PreLoss:0.34 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:1.508s End:2.365s}] Crashes:[] TimeLimit:1m36.356s}
+    mix_test.go:78: seed 861 (delay): faults {Delay:{Min:1ms Max:283ms} HasGST:true GST:3.505s Delta:232ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m28.217s}
+    mix_test.go:78: seed 862 (loss-partition): faults {Delay:{Min:1ms Max:206ms} HasGST:true GST:4.964s Delta:207ms PreLoss:0.42 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:3.7s End:4.964s}] Crashes:[] TimeLimit:1m35.276s}
+    mix_test.go:78: seed 871 (delay): faults {Delay:{Min:1ms Max:1.408s} HasGST:true GST:4.793s Delta:157ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m34.305s}
+    mix_test.go:78: seed 872 (loss-partition): faults {Delay:{Min:1ms Max:121ms} HasGST:true GST:1.634s Delta:116ms PreLoss:0.27 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:571ms End:1.634s}] Crashes:[] TimeLimit:1m12.49s}
+    mix_test.go:78: seed 881 (delay): faults {Delay:{Min:1ms Max:284ms} HasGST:true GST:3.932s Delta:69ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m26.036s}
+    mix_test.go:78: seed 882 (loss-partition): faults {Delay:{Min:1ms Max:31ms} HasGST:true GST:3.128s Delta:156ms PreLoss:0.24 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:670ms End:3.128s}] Crashes:[] TimeLimit:1m26.624s}
+    mix_test.go:78: seed 891 (delay): faults {Delay:{Min:1ms Max:1.94s} HasGST:true GST:4.92s Delta:206ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m35.216s}
+    mix_test.go:78: seed 892 (loss-partition): faults {Delay:{Min:1ms Max:173ms} HasGST:true GST:1.839s Delta:206ms PreLoss:0.08 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:520ms End:1.839s}] Crashes:[] TimeLimit:1m14.135s}
+    mix_test.go:78: seed 901 (delay): faults {Delay:{Min:1ms Max:1.756s} HasGST:true GST:4.966s Delta:65ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m33.006s}
+    mix_test.go:78: seed 902 (loss-partition): faults {Delay:{Min:1ms Max:110ms} HasGST:true GST:2.455s Delta:77ms PreLoss:0.07 PostLoss:0 Partitions:[{Groups:[[0 1] [2 3]] Start:1.842s End:2.455s}] Crashes:[] TimeLimit:1m18.687s}
+    mix_test.go:78: seed 911 (delay): faults {Delay:{Min:1ms Max:540ms} HasGST:true GST:1.72s Delta:265ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m27.755s}
+    mix_test.go:78: seed 912 (loss-partition): faults {Delay:{Min:1ms Max:108ms} HasGST:true GST:2.507s Delta:76ms PreLoss:0.38 PostLoss:0 Partitions:[{Groups:[[3] [0 1 2]] Start:168ms End:2.507s}] Crashes:[] TimeLimit:1m18.723s}
+    mix_test.go:78: seed 921 (delay): faults {Delay:{Min:1ms Max:477ms} HasGST:true GST:2.164s Delta:117ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m19.036s}
+    mix_test.go:78: seed 922 (loss-partition): faults {Delay:{Min:1ms Max:179ms} HasGST:true GST:2.104s Delta:29ms PreLoss:0.08 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:884ms End:2.104s}] Crashes:[] TimeLimit:1m17.568s}
+    mix_test.go:78: seed 931 (delay): faults {Delay:{Min:1ms Max:1.006s} HasGST:true GST:2.715s Delta:26ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m18.131s}
+    mix_test.go:78: seed 932 (loss-partition): faults {Delay:{Min:1ms Max:261ms} HasGST:true GST:3.557s Delta:266ms PreLoss:0.03 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:824ms End:3.557s}] Crashes:[] TimeLimit:1m44.611s}
+    mix_test.go:78: seed 941 (delay): faults {Delay:{Min:1ms Max:1.421s} HasGST:true GST:3.712s Delta:42ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m25.384s}
+    mix_test.go:78: seed 942 (loss-partition): faults {Delay:{Min:1ms Max:167ms} HasGST:true GST:1.61s Delta:176ms PreLoss:0.18 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:1.579s End:1.61s}] Crashes:[] TimeLimit:1m13.426s}
+    mix_test.go:78: seed 951 (delay): faults {Delay:{Min:1ms Max:160ms} HasGST:true GST:2.962s Delta:79ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m19.226s}
+    mix_test.go:78: seed 952 (loss-partition): faults {Delay:{Min:1ms Max:37ms} HasGST:true GST:2.574s Delta:281ms PreLoss:0.22 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:2.479s End:2.574s}] Crashes:[] TimeLimit:1m36.413s}
+    mix_test.go:78: seed 961 (delay): faults {Delay:{Min:1ms Max:1.456s} HasGST:true GST:2.144s Delta:299ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m36.325s}
+    mix_test.go:78: seed 962 (loss-partition): faults {Delay:{Min:1ms Max:299ms} HasGST:true GST:2.135s Delta:178ms PreLoss:0.46 PostLoss:0 Partitions:[{Groups:[[0] [1 2 3]] Start:1.108s End:2.135s}] Crashes:[] TimeLimit:1m19.983s}
+    mix_test.go:78: seed 971 (delay): faults {Delay:{Min:1ms Max:1.805s} HasGST:true GST:4.304s Delta:176ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m34.12s}
+    mix_test.go:78: seed 972 (loss-partition): faults {Delay:{Min:1ms Max:292ms} HasGST:true GST:1.164s Delta:79ms PreLoss:0.41 PostLoss:0 Partitions:[{Groups:[[0 3] [1 2]] Start:328ms End:1.164s}] Crashes:[] TimeLimit:1m11.428s}
+    mix_test.go:78: seed 981 (delay): faults {Delay:{Min:1ms Max:1.627s} HasGST:true GST:2.344s Delta:84ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m18.688s}
+    mix_test.go:78: seed 982 (loss-partition): faults {Delay:{Min:1ms Max:207ms} HasGST:true GST:4.501s Delta:144ms PreLoss:0.41 PostLoss:0 Partitions:[{Groups:[[2] [0 1 3]] Start:94ms End:4.501s}] Crashes:[] TimeLimit:1m33.805s}
+    mix_test.go:78: seed 991 (delay): faults {Delay:{Min:1ms Max:1.961s} HasGST:true GST:3.299s Delta:90ms PreLoss:0 PostLoss:0 Partitions:[] Crashes:[] TimeLimit:1m25.739s}
+    mix_test.go:78: seed 992 (loss-partition): faults {Delay:{Min:1ms Max:89ms} HasGST:true GST:2.031s Delta:284ms PreLoss:0.33 PostLoss:0 Partitions:[{Groups:[[1] [0 2 3]] Start:1.694s End:2.031s}] Crashes:[] TimeLimit:1m35.927s}
+--- FAIL: TestMR_R01_BoundLimitLiterals (0.00s)
+    mix_test.go:204: floor, delta 20 ms, GST 1 s: boundLimit 1m10.32s, want 2m1s
+    mix_test.go:204: floor, delta 300 ms, GST 5 s: boundLimit 2m1.7s, want 2m5s
+    mix_test.go:211: seed 1: limit 1m28.327s, want 1m28.327s (and not below GST + 120 s)
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.237s
+FAIL

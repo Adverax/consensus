@@ -660,5 +660,15 @@ func (s *sim) verdict(res Result) Result {
 	if s.scn != nil { // the expected result of a named scenario comes after the F-13 names (A-02)
 		res = s.scenarioVerdict(res)
 	}
+	if s.mix != nil && s.mix.stop == stopWorkload { // after the scenario check (A-03 (4))
+		in := s.wlInput()
+		if s.wlTweak != nil {
+			s.wlTweak(&in)
+		}
+		var d string
+		if s.wlStats, d = in.check(); res.Failure == "" && d != "" {
+			res.Failure, res.Detail = InvWorkload, d
+		}
+	}
 	return res
 }

@@ -1,7 +1,10 @@
 // Command sim runs the deterministic simulation (contract C8).
 //
 //	go run -buildvcs=true ./cmd/sim -seed <n> [-scenario <name>]
-//	go run -buildvcs=true ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>]
+//	go run -buildvcs=true ./cmd/sim -mode quick|full [-seeds <k>] [-base <n>] [-scenario <name>]
+//
+// A mode run without -scenario runs the scenario mix: each seed selects a fault
+// category. A mode run prints a summary before its last line.
 //
 // Exit codes: 0 pass, 1 invariant failure, 2 usage or internal error.
 package main
@@ -29,7 +32,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("sim", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	seed := fs.Uint64("seed", 0, "run one seed")
-	scenario := fs.String("scenario", sim.ScenarioHappy, "scenario name")
+	scenario := fs.String("scenario", sim.ScenarioHappy, "scenario name (default: happy for -seed, mix for -mode)")
 	mode := fs.String("mode", "", "quick (100 seeds, random base seed) or full (1000 seeds from base 1)")
 	seeds := fs.Int("seeds", 0, "number of seeds in a mode run (default: 100 quick, 1000 full)")
 	base := fs.Uint64("base", 0, "first seed of a mode run (default: random in quick, 1 in full)")
@@ -47,6 +50,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return report(stdout, stderr, []sim.Result{sim.Run(sim.Config{Seed: *seed, Scenario: *scenario, TargetHeight: targetHeight})}, *scenario)
 	}
 
+	if !set["scenario"] { // a mode run without -scenario runs the mix (task mass-runner A-01)
+		*scenario = sim.ScenarioMix
+	}
 	count := 100
 	first := rand.Uint64N(1 << 40)
 	switch *mode {
@@ -86,11 +92,16 @@ func report(stdout, stderr io.Writer, results []sim.Result, scenario string) int
 			return 2
 		default:
 			code = 1
+			detail := r.Detail
+			if r.Mix != nil { // the detail starts with the category and the main values of its configuration (R-07)
+				detail = fmt.Sprintf("category=%s %s: %s", r.Mix.Category, r.Mix.Config, r.Detail)
+			}
 			fmt.Fprintf(stdout, "FAIL seed=%d scenario=%s invariant=%s\n  %s\n  repeat: go run -buildvcs=true ./cmd/sim -seed %d -scenario %s (%s, commit %s)\n",
-				r.Seed, r.Scenario, r.Failure, r.Detail, r.Seed, scenario, runtime.Version(), commit())
+				r.Seed, r.Scenario, r.Failure, detail, r.Seed, scenario, runtime.Version(), commit())
 		}
 	}
 	if len(results) > 1 {
+		summary(stdout, results)
 		fmt.Fprintf(stdout, "%d seeds, %d events (mean %d per seed), exit %d\n", len(results), events, events/len(results), code)
 	}
 	return code

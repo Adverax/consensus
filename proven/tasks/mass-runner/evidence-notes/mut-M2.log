@@ -1,0 +1,12 @@
+--- FAIL: TestMR_AC01d_FailLineForEachName (0.00s)
+    mix_test.go:63: agreement: exit 1, out "FAIL seed=15 scenario=mix invariant=agreement\n  category=workload gst=1s: the detail of agreement\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+    mix_test.go:63: integrity: exit 1, out "FAIL seed=15 scenario=mix invariant=integrity\n  category=workload gst=1s: the detail of integrity\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+    mix_test.go:63: validity: exit 1, out "FAIL seed=15 scenario=mix invariant=validity\n  category=workload gst=1s: the detail of validity\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+    mix_test.go:63: equivocation: exit 1, out "FAIL seed=15 scenario=mix invariant=equivocation\n  category=workload gst=1s: the detail of equivocation\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+    mix_test.go:63: node-alive: exit 1, out "FAIL seed=15 scenario=mix invariant=node-alive\n  category=workload gst=1s: the detail of node-alive\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+    mix_test.go:63: liveness: exit 1, out "FAIL seed=15 scenario=mix invariant=liveness\n  category=workload gst=1s: the detail of liveness\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+    mix_test.go:63: scenario: exit 1, out "FAIL seed=15 scenario=mix invariant=scenario\n  category=workload gst=1s: the detail of scenario\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+    mix_test.go:63: workload: exit 1, out "FAIL seed=15 scenario=mix invariant=workload\n  category=workload gst=1s: the detail of workload\n  repeat: go run -buildvcs=true ./cmd/sim -seed 15 -scenario happy (go1.27.5, commit unknown)\n", err ""
+FAIL
+FAIL	github.com/adverax/consensus/cmd/sim	0.279s
+FAIL

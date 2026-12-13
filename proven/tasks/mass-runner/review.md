@@ -44,3 +44,33 @@ Verdict: PASS (0 blocker, 0 major; 6 minor, 8 notes). Round 1 dispositions verif
 | MR-C2-14 | note | A-02 Δ | "Fewer events" is likely, not certain. | Fixed in r3: "probably"; the first slice measures it. |
 
 Result: r3 = r2 plus the round 2 minor remedies and notes only. Contract `ready` under the mandate (input contract §5.4, item 6).
+
+## Code review (delivery policy section 7)
+
+### Round 1 — candidate 8880c37
+Reviewer: new `proven:reviewer` (Opus; agent a0103c2ddcc479d5e; model `pending (driver)`), 2026-12-13. Candidate 8880c373e67aa6ba044c2f9684b4b64d8e1a9851 (tree 6b9624a0e7050e322f5c25fd0039700d747a14aa); base b1f070717eab0ac99e166cee7aa9b2391f80aa4f. Inputs: goal.md r3, contracts.md C8, ADR-0002 r4, ADR-0003 r2, invariants/byzantine-nodes/mempool goals, evidence package `review-evidence/round1/`, `evidence.json` and logs (all long checks present: regression steps, AC-09, AC-10 mutants), the source and tests. No author rationale given.
+Verdict: INSUFFICIENT_EVIDENCE (0 blocker, 0 major; 5 minor, 3 notes). Reason: AC-11 (c) has no base-side evidence (MR-R1-02).
+Disproved by the reviewer: the `checked` stop rule hides no liveness failure (same oracle, same end; P1 and P2 fail with `liveness`); `workload` only at the time limit with the target reached, event limit and empty queue stay `liveness`; workload after `scenario`; no submission to a node that is down; no overflow or empty range in the selection; s' keeps every R-03 variant (M8 not equivalent); refusal of caller fields before the first event; no shared state between runs; C-04 holds (two changed tests, listed); C-05, ADR-0002, ADR-0003 hold; no trust boundary change; minimality good.
+
+| ID | Severity | Location | Finding (short) | Disposition |
+|---|---|---|---|---|
+| MR-R1-01 | minor | A-02 time limits; `internal/sim/mix.go:163-166,179,185`; `mix_test.go:113` | `delay` and `loss-partition` limit = GST + B0(R0 bound) + 30 s only, 69..117 s past T0, below the general floor T0 + 120 s; the AC-03 (b) test compares with the code's own `boundLimit`. | Accepted (coordinator): the literal reading applies — A-02 gives "≥ T0 + 120 s" for each category other than `fault-free` and `named`, and a floor cannot change. Remedy: limit = max(T0 + 120 s, T0 + B0(R0 bound) + 30 s), and a test with literal numbers. |
+| MR-R1-02 | minor | AC-11 (c); `internal/sim/mixbase_test.go:14-29` | Hardcoded base digests with no base run on record. | Accepted: run the test at the base in a detached worktree, record the log. |
+| MR-R1-03 | minor | A-03 (1); `internal/sim/workload.go:86-100` | No test of the eligibility boundaries (crash before submission, crash after the first commit stay eligible); two mutants survive. | Accepted: two input-seam cases; show both mutants killed. |
+| MR-R1-04 | minor | R-03, R-06; `mix.go:80,340-345`; `sim.go:575-577` | No check that the far-future behavior has an effect; deletion of `scheduleFarFuture()` survives. | Accepted: run one `far-future` seed, assert far-future prevotes at honest nodes; show the deletion killed. |
+| MR-R1-05 | minor | AC-07 (a), (b); `cmd/sim/mix_test.go` `TestMR_AC07_Summary` | Status counts matched anywhere, not on the `all:` line; per-category counts, three sums and seed order not asserted. | Accepted: exact lines built by the test; all six sums; seed order. |
+| MR-R1-06 | note | `mix.go:324-335`, `workload.go:122-126` | `newHeights` repeats the oracle count; per-node loop cannot fire before Agreement; `t0` ≈ `lastRestart`. | Reuse the oracle count if the change is local; else recorded. The per-node loop stays: it is the A-03 (2) clause itself. |
+| MR-R1-07 | note | `cmd/sim/main.go:76` | First-line repeat hint has no `-scenario`. | Recorded only: a change is a C8 form change (C-01); the gap was there at the base for named scenarios. |
+| MR-R1-08 | note | `cmd/sim/mix_test.go`, AC-01 (c), AC-03 (b), AC-05 (g) | Comment "seeds 120..126" (runs 123..126); small assertion gaps. | Fix the comment; add the `post-loss`/`byzantine` partition share and the workload partition end to AC-03 (b) if cheap. |
+
+Repairs: candidate fdae441 (`mix.go` limit; tests in `mix_test.go`, `workload_test.go`, `cmd/sim/mix_test.go`); MR-R1-06 declined (the oracle count is inline in the `liveness` closure; reuse is not local). Mutants R1..R4 killed; all records again on fdae441 (`state.md`).
+
+### Round 2 — candidate fdae441
+Reviewer: new `proven:reviewer` (Opus; agent a7179d226dc6f2b8c; model `pending (driver)`), 2026-12-13. Candidate fdae441cb5892bb53aa0c0e4d9f7bc08c617f71f (tree e4867c13787c8b4ffd92bbc9805119fb90bc9e3c). Inputs: goal.md r3, round 1 table, `review-evidence/round2-diff-repairs.patch` (8880c37 → fdae441), `round2-diff-full.patch` (base → fdae441), `evidence.json` and logs on fdae441, `evidence-notes/` (mutants, base AC-11 (c)), the source and tests. Review gate before the round: PASS.
+Verdict: PASS (0 blocker, 0 major, 0 minor; 3 notes). Round 1 findings: MR-R1-01..MR-R1-05, MR-R1-08 closed (repairs verified, literals recomputed from `oracle.go`, the two not-run limit mutants killed by the literal case at GST 10 s by computation); MR-R1-06 closed (declined, recorded); MR-R1-07 closed (recorded only, C8). Full diff examined again for A-03 and R-07: no new finding.
+
+| ID | Severity | Location | Finding (short) | Disposition |
+|---|---|---|---|---|
+| MR-R2-01 | note | `state.md` §Evidence, §Blockers | Recorded-runs table and next action still name 8880c37 and the repairs. | Fixed (coordinator): table marked as round 1 history; next action updated. |
+| MR-R2-02 | note | `evidence-notes/base-ac11c.log` | The log does not show the commit of the base worktree. | Closed (coordinator check): `git -C bin/mr-base-c rev-parse HEAD` = b1f070717eab0ac99e166cee7aa9b2391f80aa4f; `status --short` shows only `?? internal/sim/mixbase_test.go`; `git hash-object` of that file and of the candidate file both 4c0b2f1c4a3ecd32e225cfaecefd901c0dfbcb60. |
+| MR-R2-03 | note | `cmd/sim/mix_test.go:109-126,179-183` | `groupLine` copies `summary.go` `line()` for the means; an extra loop adds no check; the sync-commit sum of seeds 125..144 is not shown > 0, so a mutant that drops that sum can survive if it is 0. | Recorded, not repaired (note; residual test weakness of AC-07 (b) for one sum). The full-mode run shows sync commits 1 676, and the window has crash, workload and S-F6 seeds; a later task that edits `summary.go` can add the check. |

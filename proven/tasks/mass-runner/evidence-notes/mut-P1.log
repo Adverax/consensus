@@ -1,0 +1,1009 @@
+mode=full base=1 seeds=1000 (repeat: -mode full -base 1 -seeds 1000)
+FAIL seed=2 scenario=mix invariant=liveness
+  category=loss-partition gst=3.697s delta=83ms delay=1ms..278ms preloss=0.25 postloss=0 partitions=1 crashes=0 limit=1m26.025s: heights [0 0 0 0] after 699 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 2 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=5 scenario=mix invariant=liveness
+  category=workload gst=4.887s delta=188ms delay=1ms..263ms preloss=0.08 postloss=0.08 partitions=1 crashes=1 limit=2m6.251s txs=20: heights [2 2 2 2] after 1598 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 5 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=12 scenario=mix invariant=liveness
+  category=loss-partition gst=1.916s delta=269ms delay=1ms..112ms preloss=0.26 postloss=0 partitions=1 crashes=0 limit=1m28.027s: heights [0 0 0 0] after 721 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 12 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=14 scenario=mix invariant=liveness
+  category=crash gst=4.539s delta=225ms delay=1ms..180ms preloss=0.07 postloss=0 partitions=0 crashes=1 limit=2m6.128s: heights [5 5 5 4] after 1210 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 14 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=16 scenario=mix invariant=liveness
+  category=byzantine gst=1.075s delta=185ms delay=1ms..161ms preloss=0.3 postloss=0.09 partitions=1 crashes=0 limit=2m1.075s byzantine=2 behavior=equivocating-proposer: heights [0 0 0 0] after 980 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 16 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=23 scenario=mix invariant=liveness
+  category=post-loss gst=4.949s delta=171ms delay=1ms..108ms preloss=0.19 postloss=0.01 partitions=1 crashes=0 limit=2m4.949s: heights [1 1 1 1] after 1041 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 23 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=26 scenario=mix invariant=liveness
+  category=byzantine gst=3.995s delta=65ms delay=1ms..166ms preloss=0.29 postloss=0.09 partitions=1 crashes=0 limit=2m3.995s byzantine=0 behavior=double-vote: heights [0 0 0 0] after 1008 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 26 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=28 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=7818923301108: heights [6 6 6 6] after 677 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 28 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=35 scenario=mix invariant=liveness
+  category=workload gst=3.196s delta=33ms delay=1ms..70ms preloss=0.22 postloss=0.08 partitions=1 crashes=1 limit=2m3.196s txs=20: heights [2 2 2 2] after 1552 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 35 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=36 scenario=mix invariant=liveness
+  category=byzantine gst=2.735s delta=76ms delay=1ms..130ms preloss=0.09 postloss=0.01 partitions=1 crashes=0 limit=2m2.735s byzantine=2 behavior=double-vote: heights [0 0 0 0] after 994 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 36 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=37 scenario=mix invariant=liveness
+  category=byzantine gst=4.856s delta=101ms delay=1ms..102ms preloss=0.12 postloss=0.06 partitions=1 crashes=0 limit=2m4.856s byzantine=3 behavior=double-vote: heights [1 1 1 1] after 1091 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 37 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=52 scenario=mix invariant=liveness
+  category=loss-partition gst=4.823s delta=128ms delay=1ms..212ms preloss=0.11 postloss=0 partitions=1 crashes=0 limit=1m33.871s: heights [2 0 2 2] after 816 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 52 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=53 scenario=mix invariant=liveness
+  category=post-loss gst=1.345s delta=51ms delay=1ms..29ms preloss=0.33 postloss=0.02 partitions=0 crashes=0 limit=2m1.345s: heights [0 0 0 0] after 985 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 53 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=55 scenario=mix invariant=liveness
+  category=workload gst=3.817s delta=78ms delay=1ms..200ms preloss=0.21 postloss=0 partitions=1 crashes=1 limit=2m5.301s txs=20: heights [1 1 1 1] after 1537 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 55 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=57 scenario=mix invariant=liveness
+  category=byzantine gst=4.626s delta=67ms delay=1ms..43ms preloss=0.3 postloss=0.09 partitions=1 crashes=0 limit=2m4.626s byzantine=3 behavior=double-vote-split: heights [7 7 7 7] after 1904 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 57 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=58 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=5908953049369: heights [6 6 6 6] after 674 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 58 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=63 scenario=mix invariant=liveness
+  category=post-loss gst=1.112s delta=55ms delay=1ms..33ms preloss=0.15 postloss=0.06 partitions=1 crashes=0 limit=2m1.112s: heights [0 0 0 0] after 985 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 63 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=65 scenario=mix invariant=liveness
+  category=workload gst=2.702s delta=192ms delay=1ms..123ms preloss=0.14 postloss=0.08 partitions=1 crashes=1 limit=2m4.005s txs=20: heights [0 0 0 0] after 1007 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 65 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=66 scenario=mix invariant=liveness
+  category=byzantine gst=2.635s delta=192ms delay=1ms..115ms preloss=0.02 postloss=0.06 partitions=1 crashes=0 limit=2m2.635s byzantine=0 behavior=silent: heights [0 0 0 0] after 1017 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 66 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=67 scenario=mix invariant=liveness
+  category=byzantine gst=4.281s delta=295ms delay=1ms..128ms preloss=0.12 postloss=0.06 partitions=0 crashes=0 limit=2m4.281s byzantine=1 behavior=silent: heights [0 1 0 0] after 1010 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 67 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=73 scenario=mix invariant=liveness
+  category=post-loss gst=1.229s delta=50ms delay=1ms..205ms preloss=0.4 postloss=0.05 partitions=0 crashes=0 limit=2m1.229s: heights [0 0 0 0] after 986 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 73 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=75 scenario=mix invariant=liveness
+  category=workload gst=4.863s delta=40ms delay=1ms..193ms preloss=0.28 postloss=0.09 partitions=1 crashes=1 limit=2m4.863s txs=20: heights [0 0 0 0] after 1037 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 75 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=76 scenario=mix invariant=liveness
+  category=byzantine gst=2.609s delta=124ms delay=1ms..245ms preloss=0.06 postloss=0.1 partitions=1 crashes=0 limit=2m2.609s byzantine=2 behavior=silent: heights [2 2 2 1] after 1035 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 76 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=77 scenario=mix invariant=liveness
+  category=byzantine gst=2.815s delta=73ms delay=1ms..299ms preloss=0.19 postloss=0.02 partitions=0 crashes=0 limit=2m2.815s byzantine=3 behavior=silent: heights [1 1 1 1] after 1014 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 77 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=83 scenario=mix invariant=liveness
+  category=post-loss gst=4.001s delta=49ms delay=1ms..201ms preloss=0.33 postloss=0.01 partitions=1 crashes=0 limit=2m4.001s: heights [0 0 0 0] after 1008 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 83 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=85 scenario=mix invariant=liveness
+  category=workload gst=1.961s delta=243ms delay=1ms..119ms preloss=0.07 postloss=0.09 partitions=1 crashes=1 limit=2m2.444s txs=20: heights [4 4 4 4] after 1565 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 85 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=86 scenario=mix invariant=liveness
+  category=byzantine gst=2.198s delta=59ms delay=1ms..193ms preloss=0.14 postloss=0.06 partitions=0 crashes=0 limit=2m2.198s byzantine=0 behavior=bad-signature: heights [0 0 0 0] after 1008 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 86 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=87 scenario=mix invariant=liveness
+  category=byzantine gst=4.88s delta=28ms delay=1ms..126ms preloss=0.2 postloss=0.04 partitions=1 crashes=0 limit=2m4.88s byzantine=1 behavior=bad-signature: heights [0 0 0 0] after 1029 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 87 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=88 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=5062510921310: heights [7 7 7 7] after 704 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 88 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=92 scenario=mix invariant=liveness
+  category=loss-partition gst=3.136s delta=246ms delay=1ms..22ms preloss=0.38 postloss=0 partitions=1 crashes=0 limit=1m28.072s: heights [1 1 1 1] after 763 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 92 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=93 scenario=mix invariant=liveness
+  category=post-loss gst=1.737s delta=81ms delay=1ms..149ms preloss=0.26 postloss=0.05 partitions=1 crashes=0 limit=2m1.737s: heights [0 0 0 0] after 990 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 93 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=96 scenario=mix invariant=liveness
+  category=byzantine gst=2.706s delta=84ms delay=1ms..85ms preloss=0.29 postloss=0.01 partitions=0 crashes=0 limit=2m2.706s byzantine=2 behavior=bad-signature: heights [0 0 0 0] after 1005 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 96 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=97 scenario=mix invariant=liveness
+  category=byzantine gst=3.838s delta=149ms delay=1ms..259ms preloss=0.01 postloss=0.06 partitions=0 crashes=0 limit=2m3.838s byzantine=3 behavior=bad-signature: heights [3 3 3 3] after 1163 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 97 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=102 scenario=mix invariant=liveness
+  category=loss-partition gst=4.394s delta=167ms delay=1ms..189ms preloss=0.37 postloss=0 partitions=1 crashes=0 limit=1m34.066s: heights [0 0 0 0] after 777 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 102 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=105 scenario=mix invariant=liveness
+  category=workload gst=2.936s delta=287ms delay=1ms..58ms preloss=0.22 postloss=0.06 partitions=1 crashes=1 limit=2m3.435s txs=20: heights [1 1 1 1] after 1440 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 105 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=107 scenario=mix invariant=liveness
+  category=byzantine gst=3.329s delta=202ms delay=1ms..57ms preloss=0.24 postloss=0.09 partitions=1 crashes=0 limit=2m3.329s byzantine=1 behavior=invalid-proposal: heights [0 0 0 0] after 1009 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 107 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=112 scenario=mix invariant=liveness
+  category=loss-partition gst=2.14s delta=196ms delay=1ms..279ms preloss=0.22 postloss=0 partitions=1 crashes=0 limit=1m20.276s: heights [0 0 0 0] after 651 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 112 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=115 scenario=mix invariant=liveness
+  category=workload gst=4.515s delta=43ms delay=1ms..135ms preloss=0.16 postloss=0.03 partitions=1 crashes=1 limit=2m4.537s txs=20: heights [5 5 6 5] after 1322 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 115 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=118 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=11438384875947: heights [6 6 6 6] after 669 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 118 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=122 scenario=mix invariant=liveness
+  category=loss-partition gst=4.619s delta=215ms delay=1ms..84ms preloss=0.04 postloss=0 partitions=1 crashes=0 limit=1m35.059s: heights [10 10 10 10] after 1144 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 122 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=123 scenario=mix invariant=liveness
+  category=post-loss gst=3.128s delta=187ms delay=1ms..69ms preloss=0.43 postloss=0.05 partitions=1 crashes=0 limit=2m3.128s: heights [0 0 0 0] after 991 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 123 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=125 scenario=mix invariant=liveness
+  category=workload gst=1.998s delta=44ms delay=1ms..34ms preloss=0.06 postloss=0.08 partitions=1 crashes=1 limit=2m5.747s txs=20: heights [1 1 1 1] after 1053 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 125 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=127 scenario=mix invariant=liveness
+  category=byzantine gst=4.461s delta=297ms delay=1ms..51ms preloss=0.22 postloss=0.03 partitions=1 crashes=0 limit=2m4.461s byzantine=1 behavior=far-future: heights [1 1 1 1] after 1059 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 127 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=132 scenario=mix invariant=liveness
+  category=loss-partition gst=4.514s delta=198ms delay=1ms..195ms preloss=0.08 postloss=0 partitions=1 crashes=0 limit=1m34.682s: heights [0 0 0 0] after 774 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 132 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=137 scenario=mix invariant=liveness
+  category=byzantine gst=1.476s delta=122ms delay=1ms..64ms preloss=0.03 postloss=0.06 partitions=1 crashes=0 limit=2m1.476s byzantine=3 behavior=far-future: heights [7 7 7 7] after 1263 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 137 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=142 scenario=mix invariant=liveness
+  category=loss-partition gst=3.319s delta=193ms delay=1ms..53ms preloss=0.45 postloss=0 partitions=1 crashes=0 limit=1m27.407s: heights [0 0 0 0] after 712 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 142 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=148 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=3246177858280: heights [7 7 7 7] after 698 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 148 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=152 scenario=mix invariant=liveness
+  category=loss-partition gst=2.639s delta=199ms delay=1ms..69ms preloss=0.31 postloss=0 partitions=1 crashes=0 limit=1m20.823s: heights [0 0 0 0] after 662 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 152 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=153 scenario=mix invariant=liveness
+  category=post-loss gst=2.648s delta=286ms delay=1ms..41ms preloss=0.35 postloss=0.07 partitions=1 crashes=0 limit=2m2.648s: heights [1 1 1 1] after 1053 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 153 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=156 scenario=mix invariant=liveness
+  category=byzantine gst=2.105s delta=191ms delay=1ms..280ms preloss=0.23 postloss=0.01 partitions=1 crashes=0 limit=2m2.105s byzantine=2 behavior=equivocating-proposer: heights [0 0 0 0] after 992 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 156 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=157 scenario=mix invariant=liveness
+  category=byzantine gst=4.267s delta=67ms delay=1ms..145ms preloss=0.17 postloss=0 partitions=1 crashes=0 limit=2m4.267s byzantine=3 behavior=equivocating-proposer: heights [1 1 1 1] after 1026 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 157 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=165 scenario=mix invariant=liveness
+  category=workload gst=1.788s delta=117ms delay=1ms..247ms preloss=0.09 postloss=0.1 partitions=1 crashes=1 limit=2m2.724s txs=20: heights [3 3 3 3] after 1254 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 165 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=175 scenario=mix invariant=liveness
+  category=workload gst=4.638s delta=28ms delay=1ms..226ms preloss=0.11 postloss=0.01 partitions=1 crashes=1 limit=2m4.638s txs=20: heights [2 2 2 2] after 1116 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 175 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=176 scenario=mix invariant=liveness
+  category=byzantine gst=4.086s delta=95ms delay=1ms..52ms preloss=0.11 postloss=0.07 partitions=1 crashes=0 limit=2m4.086s byzantine=2 behavior=double-vote: heights [5 5 5 5] after 1265 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 176 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=177 scenario=mix invariant=liveness
+  category=byzantine gst=3.887s delta=102ms delay=1ms..98ms preloss=0.16 postloss=0.09 partitions=1 crashes=0 limit=2m3.887s byzantine=3 behavior=double-vote: heights [3 3 3 0] after 1069 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 177 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=178 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=9156375978485: heights [6 6 6 6] after 665 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 178 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=182 scenario=mix invariant=liveness
+  category=loss-partition gst=1.802s delta=102ms delay=1ms..282ms preloss=0.19 postloss=0 partitions=1 crashes=0 limit=1m12.434s: heights [1 1 1 1] after 627 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 182 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=185 scenario=mix invariant=liveness
+  category=workload gst=1.798s delta=231ms delay=1ms..36ms preloss=0.01 postloss=0.05 partitions=1 crashes=1 limit=2m4.247s txs=20: heights [8 8 8 8] after 1292 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 185 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=186 scenario=mix invariant=liveness
+  category=byzantine gst=3.13s delta=250ms delay=1ms..284ms preloss=0.17 postloss=0.06 partitions=0 crashes=0 limit=2m3.13s byzantine=0 behavior=double-vote-split: heights [1 1 1 1] after 1509 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 186 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=187 scenario=mix invariant=liveness
+  category=byzantine gst=3.34s delta=236ms delay=1ms..232ms preloss=0.12 postloss=0.01 partitions=1 crashes=0 limit=2m3.34s byzantine=1 behavior=double-vote-split: heights [1 1 1 1] after 1039 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 187 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=192 scenario=mix invariant=liveness
+  category=loss-partition gst=1.169s delta=224ms delay=1ms..280ms preloss=0.42 postloss=0 partitions=1 crashes=0 limit=1m13.753s: heights [0 0 0 0] after 602 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 192 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=193 scenario=mix invariant=liveness
+  category=post-loss gst=3.002s delta=48ms delay=1ms..150ms preloss=0.5 postloss=0.01 partitions=1 crashes=0 limit=2m3.002s: heights [0 0 0 0] after 995 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 193 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=194 scenario=mix invariant=liveness
+  category=crash gst=1.342s delta=32ms delay=1ms..192ms preloss=0.06 postloss=0 partitions=0 crashes=2 limit=2m5.548s: heights [3 3 3 3] after 1140 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 194 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=196 scenario=mix invariant=liveness
+  category=byzantine gst=3.343s delta=161ms delay=1ms..97ms preloss=0.27 postloss=0.08 partitions=0 crashes=0 limit=2m3.343s byzantine=2 behavior=double-vote-split: heights [0 0 0 0] after 1002 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 196 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=202 scenario=mix invariant=liveness
+  category=loss-partition gst=4.043s delta=174ms delay=1ms..225ms preloss=0.28 postloss=0 partitions=1 crashes=0 limit=1m33.827s: heights [0 0 0 0] after 772 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 202 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=206 scenario=mix invariant=liveness
+  category=byzantine gst=4.785s delta=104ms delay=1ms..145ms preloss=0.11 postloss=0.05 partitions=1 crashes=0 limit=2m4.785s byzantine=0 behavior=silent: heights [0 0 0 0] after 1012 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 206 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=207 scenario=mix invariant=liveness
+  category=byzantine gst=3.776s delta=98ms delay=1ms..125ms preloss=0.11 postloss=0.06 partitions=1 crashes=0 limit=2m3.776s byzantine=1 behavior=silent: heights [4 5 4 4] after 1268 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 207 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=208 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=10742754955362: heights [6 6 6 6] after 681 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 208 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=212 scenario=mix invariant=liveness
+  category=loss-partition gst=4.426s delta=258ms delay=1ms..190ms preloss=0.08 postloss=0 partitions=1 crashes=0 limit=1m52.828s: heights [2 2 2 1] after 966 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 212 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=213 scenario=mix invariant=liveness
+  category=post-loss gst=2.64s delta=141ms delay=1ms..83ms preloss=0.17 postloss=0.02 partitions=1 crashes=0 limit=2m2.64s: heights [0 1 1 1] after 1033 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 213 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=215 scenario=mix invariant=liveness
+  category=workload gst=2.227s delta=143ms delay=1ms..117ms preloss=0.07 postloss=0.02 partitions=1 crashes=1 limit=2m5.811s txs=20: heights [4 4 4 4] after 1215 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 215 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=216 scenario=mix invariant=liveness
+  category=byzantine gst=1.76s delta=35ms delay=1ms..185ms preloss=0.28 postloss=0.09 partitions=1 crashes=0 limit=2m1.76s byzantine=2 behavior=silent: heights [0 0 0 0] after 994 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 216 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=217 scenario=mix invariant=liveness
+  category=byzantine gst=1.582s delta=64ms delay=1ms..83ms preloss=0 postloss=0.09 partitions=0 crashes=0 limit=2m1.582s byzantine=3 behavior=silent: heights [3 3 3 4] after 1090 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 217 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=222 scenario=mix invariant=liveness
+  category=loss-partition gst=4.701s delta=188ms delay=1ms..126ms preloss=0.43 postloss=0 partitions=1 crashes=0 limit=1m34.709s: heights [0 0 0 0] after 774 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 222 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=223 scenario=mix invariant=liveness
+  category=post-loss gst=1.414s delta=224ms delay=1ms..164ms preloss=0.49 postloss=0.09 partitions=1 crashes=0 limit=2m1.414s: heights [0 0 0 0] after 980 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 223 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=225 scenario=mix invariant=liveness
+  category=workload gst=1.931s delta=231ms delay=1ms..225ms preloss=0.27 postloss=0.09 partitions=1 crashes=1 limit=2m6.881s txs=20: heights [0 0 0 0] after 1038 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 225 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=226 scenario=mix invariant=liveness
+  category=byzantine gst=3.777s delta=268ms delay=1ms..170ms preloss=0.21 postloss=0.08 partitions=1 crashes=0 limit=2m3.777s byzantine=0 behavior=bad-signature: heights [0 0 0 0] after 1007 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 226 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=227 scenario=mix invariant=liveness
+  category=byzantine gst=3.413s delta=156ms delay=1ms..118ms preloss=0.05 postloss=0 partitions=0 crashes=0 limit=2m3.413s byzantine=1 behavior=bad-signature: heights [3 3 3 3] after 1200 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 227 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=232 scenario=mix invariant=liveness
+  category=loss-partition gst=1.446s delta=156ms delay=1ms..213ms preloss=0.31 postloss=0 partitions=1 crashes=0 limit=1m12.942s: heights [0 0 0 0] after 596 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 232 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=234 scenario=mix invariant=liveness
+  category=crash gst=2.556s delta=60ms delay=1ms..82ms preloss=0 postloss=0 partitions=0 crashes=2 limit=2m4.021s: heights [11 11 11 11] after 1370 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 234 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=236 scenario=mix invariant=liveness
+  category=byzantine gst=2.662s delta=118ms delay=1ms..92ms preloss=0.09 postloss=0.1 partitions=1 crashes=0 limit=2m2.662s byzantine=2 behavior=bad-signature: heights [0 0 0 0] after 1013 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 236 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=237 scenario=mix invariant=liveness
+  category=byzantine gst=1.474s delta=115ms delay=1ms..158ms preloss=0.06 postloss=0.08 partitions=1 crashes=0 limit=2m1.474s byzantine=3 behavior=bad-signature: heights [0 0 0 1] after 1004 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 237 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=238 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=5586175156195: heights [6 6 6 6] after 674 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 238 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=242 scenario=mix invariant=liveness
+  category=loss-partition gst=3.042s delta=232ms delay=1ms..27ms preloss=0.43 postloss=0 partitions=1 crashes=0 limit=1m27.754s: heights [0 0 0 0] after 719 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 242 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=243 scenario=mix invariant=liveness
+  category=post-loss gst=1.265s delta=269ms delay=1ms..69ms preloss=0.25 postloss=0.09 partitions=1 crashes=0 limit=2m1.265s: heights [0 0 0 0] after 985 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 243 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=244 scenario=mix invariant=liveness
+  category=crash gst=3.219s delta=296ms delay=1ms..293ms preloss=0.16 postloss=0 partitions=0 crashes=2 limit=2m6.45s: heights [2 2 2 2] after 1522 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 244 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=246 scenario=mix invariant=liveness
+  category=byzantine gst=2.775s delta=281ms delay=1ms..263ms preloss=0.27 postloss=0 partitions=1 crashes=0 limit=2m2.775s byzantine=0 behavior=invalid-proposal: heights [0 0 0 0] after 1000 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 246 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=252 scenario=mix invariant=liveness
+  category=loss-partition gst=1.041s delta=212ms delay=1ms..157ms preloss=0.19 postloss=0 partitions=1 crashes=0 limit=1m13.433s: heights [0 0 0 0] after 602 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 252 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=255 scenario=mix invariant=liveness
+  category=workload gst=3.324s delta=266ms delay=1ms..239ms preloss=0.08 postloss=0.08 partitions=1 crashes=1 limit=2m3.324s txs=20: heights [1 1 1 1] after 1052 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 255 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=257 scenario=mix invariant=liveness
+  category=byzantine gst=4.932s delta=105ms delay=1ms..109ms preloss=0.18 postloss=0.08 partitions=0 crashes=0 limit=2m4.932s byzantine=3 behavior=invalid-proposal: heights [0 0 0 0] after 1010 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 257 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=263 scenario=mix invariant=liveness
+  category=post-loss gst=3.149s delta=170ms delay=1ms..208ms preloss=0.42 postloss=0.09 partitions=0 crashes=0 limit=2m3.149s: heights [0 0 0 0] after 1000 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 263 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=265 scenario=mix invariant=liveness
+  category=workload gst=3.249s delta=185ms delay=1ms..295ms preloss=0.03 postloss=0.07 partitions=1 crashes=1 limit=2m3.249s txs=20: heights [1 1 1 1] after 1071 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 265 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=268 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=12124197967136: heights [7 7 7 7] after 698 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 268 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=273 scenario=mix invariant=liveness
+  category=post-loss gst=4.148s delta=102ms delay=1ms..259ms preloss=0.36 postloss=0.07 partitions=1 crashes=0 limit=2m4.148s: heights [0 0 0 0] after 1016 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 273 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=275 scenario=mix invariant=liveness
+  category=workload gst=2.328s delta=184ms delay=1ms..211ms preloss=0.15 postloss=0.06 partitions=1 crashes=1 limit=2m4.896s txs=20: heights [1 1 1 1] after 1067 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 275 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=277 scenario=mix invariant=liveness
+  category=byzantine gst=4.415s delta=241ms delay=1ms..90ms preloss=0.13 postloss=0.07 partitions=1 crashes=0 limit=2m4.415s byzantine=3 behavior=far-future: heights [4 4 4 4] after 1173 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 277 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=285 scenario=mix invariant=liveness
+  category=workload gst=3.075s delta=81ms delay=1ms..111ms preloss=0.11 postloss=0.05 partitions=1 crashes=1 limit=2m4.85s txs=20: heights [1 1 1 0] after 1057 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 285 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=287 scenario=mix invariant=liveness
+  category=byzantine gst=4.365s delta=297ms delay=1ms..267ms preloss=0.28 postloss=0.1 partitions=0 crashes=0 limit=2m4.365s byzantine=1 behavior=equivocating-proposer: heights [0 0 0 0] after 1009 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 287 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=293 scenario=mix invariant=liveness
+  category=post-loss gst=4.217s delta=222ms delay=1ms..111ms preloss=0.41 postloss=0.01 partitions=0 crashes=0 limit=2m4.217s: heights [0 0 0 0] after 1008 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 293 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=295 scenario=mix invariant=liveness
+  category=workload gst=4.782s delta=213ms delay=1ms..155ms preloss=0.11 postloss=0.02 partitions=1 crashes=1 limit=2m4.782s txs=20: heights [1 1 1 1] after 1061 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 295 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=297 scenario=mix invariant=liveness
+  category=byzantine gst=1.154s delta=59ms delay=1ms..159ms preloss=0.06 postloss=0.02 partitions=0 crashes=0 limit=2m1.154s byzantine=3 behavior=equivocating-proposer: heights [3 3 3 3] after 1525 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 297 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=298 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=11988142818789: heights [6 6 6 6] after 680 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 298 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=302 scenario=mix invariant=liveness
+  category=loss-partition gst=1.452s delta=77ms delay=1ms..264ms preloss=0.5 postloss=0 partitions=1 crashes=0 limit=1m11.684s: heights [0 0 0 0] after 579 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 302 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=305 scenario=mix invariant=liveness
+  category=workload gst=1.9s delta=56ms delay=1ms..224ms preloss=0.21 postloss=0.08 partitions=1 crashes=1 limit=2m5.762s txs=20: heights [1 1 1 1] after 1195 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 305 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=312 scenario=mix invariant=liveness
+  category=loss-partition gst=4.122s delta=230ms delay=1ms..87ms preloss=0.33 postloss=0 partitions=1 crashes=0 limit=1m34.802s: heights [0 0 0 0] after 771 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 312 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=313 scenario=mix invariant=liveness
+  category=post-loss gst=2.128s delta=149ms delay=1ms..81ms preloss=0.3 postloss=0.03 partitions=1 crashes=0 limit=2m2.128s: heights [0 0 0 0] after 985 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 313 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=315 scenario=mix invariant=liveness
+  category=workload gst=1.976s delta=202ms delay=1ms..114ms preloss=0.02 postloss=0.03 partitions=1 crashes=1 limit=2m1.987s txs=20: heights [1 2 2 2] after 1069 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 315 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=322 scenario=mix invariant=liveness
+  category=loss-partition gst=3.911s delta=135ms delay=1ms..277ms preloss=0.17 postloss=0 partitions=1 crashes=0 limit=1m27.071s: heights [1 1 1 1] after 746 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 322 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=323 scenario=mix invariant=liveness
+  category=post-loss gst=1.776s delta=155ms delay=1ms..37ms preloss=0.45 postloss=0.01 partitions=1 crashes=0 limit=2m1.776s: heights [0 0 0 0] after 989 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 323 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=324 scenario=mix invariant=liveness
+  category=crash gst=6.534s delta=161ms delay=1ms..283ms preloss=0.15 postloss=0 partitions=0 crashes=2 limit=2m6.534s: heights [1 1 1 1] after 1502 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 324 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=325 scenario=mix invariant=liveness
+  category=workload gst=2.008s delta=98ms delay=1ms..80ms preloss=0.17 postloss=0.1 partitions=1 crashes=1 limit=2m4.611s txs=20: heights [1 1 1 1] after 1040 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 325 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=326 scenario=mix invariant=liveness
+  category=byzantine gst=1.557s delta=104ms delay=1ms..63ms preloss=0.18 postloss=0.1 partitions=0 crashes=0 limit=2m1.557s byzantine=0 behavior=double-vote-split: heights [1 1 1 1] after 1436 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 326 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=328 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=8565470821258: heights [6 6 6 6] after 673 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 328 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=333 scenario=mix invariant=liveness
+  category=post-loss gst=4.619s delta=271ms delay=1ms..207ms preloss=0.38 postloss=0.01 partitions=1 crashes=0 limit=2m4.619s: heights [1 1 1 1] after 1051 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 333 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=336 scenario=mix invariant=liveness
+  category=byzantine gst=1.79s delta=285ms delay=1ms..233ms preloss=0.26 postloss=0.09 partitions=0 crashes=0 limit=2m1.79s byzantine=2 behavior=double-vote-split: heights [5 5 5 5] after 1711 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 336 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=342 scenario=mix invariant=liveness
+  category=loss-partition gst=4.649s delta=254ms delay=1ms..223ms preloss=0.5 postloss=0 partitions=1 crashes=0 limit=1m52.975s: heights [0 0 0 0] after 911 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 342 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=345 scenario=mix invariant=liveness
+  category=workload gst=3.596s delta=260ms delay=1ms..61ms preloss=0.16 postloss=0.03 partitions=1 crashes=1 limit=2m4.552s txs=20: heights [1 1 1 1] after 1502 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 345 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=346 scenario=mix invariant=liveness
+  category=byzantine gst=2.863s delta=212ms delay=1ms..28ms preloss=0.03 postloss=0.02 partitions=0 crashes=0 limit=2m2.863s byzantine=0 behavior=silent: heights [4 4 4 4] after 1131 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 346 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=347 scenario=mix invariant=liveness
+  category=byzantine gst=3.583s delta=36ms delay=1ms..103ms preloss=0.03 postloss=0.08 partitions=0 crashes=0 limit=2m3.583s byzantine=1 behavior=silent: heights [8 9 8 8] after 1259 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 347 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=355 scenario=mix invariant=liveness
+  category=workload gst=1.205s delta=37ms delay=1ms..115ms preloss=0.27 postloss=0.07 partitions=1 crashes=1 limit=2m1.205s txs=20: heights [2 2 2 2] after 1238 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 355 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=356 scenario=mix invariant=liveness
+  category=byzantine gst=4.514s delta=244ms delay=1ms..197ms preloss=0.09 postloss=0.01 partitions=0 crashes=0 limit=2m4.514s byzantine=2 behavior=silent: heights [0 0 1 0] after 1015 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 356 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=357 scenario=mix invariant=liveness
+  category=byzantine gst=4.396s delta=75ms delay=1ms..178ms preloss=0.15 postloss=0.09 partitions=1 crashes=0 limit=2m4.396s byzantine=3 behavior=silent: heights [1 1 1 1] after 1031 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 357 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=358 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=6580738771547: heights [6 6 6 6] after 662 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 358 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=363 scenario=mix invariant=liveness
+  category=post-loss gst=4.787s delta=149ms delay=1ms..277ms preloss=0.3 postloss=0.05 partitions=1 crashes=0 limit=2m4.787s: heights [1 1 1 1] after 1055 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 363 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=364 scenario=mix invariant=liveness
+  category=crash gst=2.195s delta=56ms delay=1ms..78ms preloss=0 postloss=0 partitions=0 crashes=2 limit=2m2.453s: heights [2 2 2 2] after 1071 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 364 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=366 scenario=mix invariant=liveness
+  category=byzantine gst=1.8s delta=250ms delay=1ms..97ms preloss=0.09 postloss=0.09 partitions=0 crashes=0 limit=2m1.8s byzantine=0 behavior=bad-signature: heights [1 1 1 1] after 1086 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 366 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=367 scenario=mix invariant=liveness
+  category=byzantine gst=4.781s delta=176ms delay=1ms..100ms preloss=0.24 postloss=0 partitions=1 crashes=0 limit=2m4.781s byzantine=1 behavior=bad-signature: heights [0 0 0 0] after 1023 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 367 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=372 scenario=mix invariant=liveness
+  category=loss-partition gst=4.991s delta=156ms delay=1ms..64ms preloss=0.03 postloss=0 partitions=1 crashes=0 limit=1m34.487s: heights [1 1 1 1] after 801 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 372 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=373 scenario=mix invariant=liveness
+  category=post-loss gst=1.251s delta=254ms delay=1ms..295ms preloss=0.43 postloss=0.1 partitions=0 crashes=0 limit=2m1.251s: heights [0 0 0 0] after 986 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 373 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=374 scenario=mix invariant=liveness
+  category=crash gst=6.046s delta=222ms delay=1ms..111ms preloss=0.14 postloss=0 partitions=0 crashes=2 limit=2m6.046s: heights [2 2 2 2] after 1523 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 374 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=376 scenario=mix invariant=liveness
+  category=byzantine gst=3.928s delta=171ms delay=1ms..267ms preloss=0.05 postloss=0.06 partitions=0 crashes=0 limit=2m3.928s byzantine=2 behavior=bad-signature: heights [2 2 2 2] after 1230 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 376 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=377 scenario=mix invariant=liveness
+  category=byzantine gst=3.41s delta=153ms delay=1ms..46ms preloss=0.05 postloss=0.02 partitions=1 crashes=0 limit=2m3.41s byzantine=3 behavior=bad-signature: heights [0 0 0 0] after 1033 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 377 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=382 scenario=mix invariant=liveness
+  category=loss-partition gst=2.428s delta=30ms delay=1ms..258ms preloss=0.18 postloss=0 partitions=1 crashes=0 limit=1m17.908s: heights [0 0 0 0] after 637 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 382 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=384 scenario=mix invariant=liveness
+  category=crash gst=5.387s delta=38ms delay=1ms..234ms preloss=0.18 postloss=0 partitions=0 crashes=1 limit=2m5.387s: heights [0 0 0 0] after 1025 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 384 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=386 scenario=mix invariant=liveness
+  category=byzantine gst=2.398s delta=205ms delay=1ms..149ms preloss=0.1 postloss=0.05 partitions=1 crashes=0 limit=2m2.398s byzantine=0 behavior=invalid-proposal: heights [0 0 0 0] after 1031 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 386 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=388 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=6642869715516: heights [7 7 7 7] after 697 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 388 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=396 scenario=mix invariant=liveness
+  category=byzantine gst=1.868s delta=216ms delay=1ms..152ms preloss=0.1 postloss=0.02 partitions=1 crashes=0 limit=2m1.868s byzantine=2 behavior=invalid-proposal: heights [0 0 0 0] after 988 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 396 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=397 scenario=mix invariant=liveness
+  category=byzantine gst=2.054s delta=126ms delay=1ms..44ms preloss=0.07 postloss=0.04 partitions=1 crashes=0 limit=2m2.054s byzantine=3 behavior=invalid-proposal: heights [3 3 3 3] after 1087 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 397 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=402 scenario=mix invariant=liveness
+  category=loss-partition gst=2.081s delta=135ms delay=1ms..104ms preloss=0.33 postloss=0 partitions=1 crashes=0 limit=1m19.241s: heights [1 0 1 0] after 651 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 402 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=403 scenario=mix invariant=liveness
+  category=post-loss gst=2.915s delta=225ms delay=1ms..165ms preloss=0.38 postloss=0.08 partitions=1 crashes=0 limit=2m2.915s: heights [0 0 0 0] after 998 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 403 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=405 scenario=mix invariant=liveness
+  category=workload gst=4.098s delta=134ms delay=1ms..208ms preloss=0.3 postloss=0.08 partitions=1 crashes=1 limit=2m7.724s txs=20: heights [0 0 0 0] after 1064 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 405 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=412 scenario=mix invariant=liveness
+  category=loss-partition gst=4.433s delta=53ms delay=1ms..230ms preloss=0.31 postloss=0 partitions=1 crashes=0 limit=1m32.281s: heights [0 0 0 0] after 762 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 412 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=415 scenario=mix invariant=liveness
+  category=workload gst=2.951s delta=52ms delay=1ms..164ms preloss=0.2 postloss=0.04 partitions=1 crashes=1 limit=2m5.115s txs=20: heights [2 2 2 2] after 1129 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 415 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=416 scenario=mix invariant=liveness
+  category=byzantine gst=1.346s delta=266ms delay=1ms..34ms preloss=0.26 postloss=0.04 partitions=0 crashes=0 limit=2m1.346s byzantine=2 behavior=far-future: heights [0 0 0 0] after 1019 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 416 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=418 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=6050657987641: heights [7 7 8 8] after 728 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 418 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=422 scenario=mix invariant=liveness
+  category=loss-partition gst=2.724s delta=117ms delay=1ms..189ms preloss=0.27 postloss=0 partitions=1 crashes=0 limit=1m19.596s: heights [0 0 0 0] after 659 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 422 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=423 scenario=mix invariant=liveness
+  category=post-loss gst=3.879s delta=139ms delay=1ms..238ms preloss=0.44 postloss=0.09 partitions=1 crashes=0 limit=2m3.879s: heights [0 0 0 0] after 1012 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 423 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=425 scenario=mix invariant=liveness
+  category=workload gst=3.17s delta=291ms delay=1ms..155ms preloss=0.16 postloss=0.03 partitions=1 crashes=1 limit=2m3.17s txs=20: heights [0 0 0 0] after 1010 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 425 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=426 scenario=mix invariant=liveness
+  category=byzantine gst=3.057s delta=202ms delay=1ms..278ms preloss=0.2 postloss=0.09 partitions=0 crashes=0 limit=2m3.057s byzantine=0 behavior=equivocating-proposer: heights [0 0 0 0] after 1011 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 426 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=427 scenario=mix invariant=liveness
+  category=byzantine gst=1.163s delta=94ms delay=1ms..190ms preloss=0.19 postloss=0.09 partitions=0 crashes=0 limit=2m1.163s byzantine=1 behavior=equivocating-proposer: heights [8 8 8 8] after 1388 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 427 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=432 scenario=mix invariant=liveness
+  category=loss-partition gst=2.638s delta=289ms delay=1ms..127ms preloss=0.49 postloss=0 partitions=1 crashes=0 limit=1m36.629s: heights [0 0 0 0] after 786 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 432 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=434 scenario=mix invariant=liveness
+  category=crash gst=3.122s delta=122ms delay=1ms..295ms preloss=0.1 postloss=0 partitions=0 crashes=2 limit=2m6.221s: heights [5 5 5 5] after 1621 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 434 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=435 scenario=mix invariant=liveness
+  category=workload gst=4.341s delta=243ms delay=1ms..34ms preloss=0.28 postloss=0.01 partitions=1 crashes=1 limit=2m4.341s txs=20: heights [0 0 0 0] after 1030 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 435 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=436 scenario=mix invariant=liveness
+  category=byzantine gst=4.724s delta=239ms delay=1ms..111ms preloss=0.14 postloss=0.03 partitions=1 crashes=0 limit=2m4.724s byzantine=2 behavior=equivocating-proposer: heights [0 0 0 0] after 1015 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 436 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=445 scenario=mix invariant=liveness
+  category=workload gst=3.701s delta=219ms delay=1ms..210ms preloss=0.28 postloss=0.06 partitions=1 crashes=1 limit=2m6.505s txs=20: heights [0 0 0 0] after 1038 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 445 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=446 scenario=mix invariant=liveness
+  category=byzantine gst=3.663s delta=242ms delay=1ms..126ms preloss=0.02 postloss=0.1 partitions=0 crashes=0 limit=2m3.663s byzantine=0 behavior=double-vote: heights [8 8 8 8] after 1850 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 446 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=448 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=8695211461058: heights [7 7 7 7] after 703 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 448 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=453 scenario=mix invariant=liveness
+  category=post-loss gst=4.52s delta=225ms delay=1ms..253ms preloss=0.27 postloss=0.08 partitions=0 crashes=0 limit=2m4.52s: heights [0 0 0 0] after 1015 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 453 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=456 scenario=mix invariant=liveness
+  category=byzantine gst=3.549s delta=125ms delay=1ms..284ms preloss=0.26 postloss=0.04 partitions=1 crashes=0 limit=2m3.549s byzantine=2 behavior=double-vote: heights [0 0 0 0] after 1019 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 456 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=462 scenario=mix invariant=liveness
+  category=loss-partition gst=4.063s delta=37ms delay=1ms..29ms preloss=0.11 postloss=0 partitions=1 crashes=0 limit=1m31.655s: heights [2 2 2 2] after 809 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 462 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=466 scenario=mix invariant=liveness
+  category=byzantine gst=1.963s delta=200ms delay=1ms..267ms preloss=0.11 postloss=0.06 partitions=0 crashes=0 limit=2m1.963s byzantine=0 behavior=double-vote-split: heights [2 2 2 2] after 1511 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 466 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=467 scenario=mix invariant=liveness
+  category=byzantine gst=4.569s delta=194ms delay=1ms..263ms preloss=0.09 postloss=0.04 partitions=0 crashes=0 limit=2m4.569s byzantine=1 behavior=double-vote-split: heights [3 3 3 3] after 1141 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 467 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=472 scenario=mix invariant=liveness
+  category=loss-partition gst=1.088s delta=132ms delay=1ms..65ms preloss=0.04 postloss=0 partitions=1 crashes=0 limit=1m12.2s: heights [2 2 2 2] after 654 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 472 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=476 scenario=mix invariant=liveness
+  category=byzantine gst=4.332s delta=261ms delay=1ms..153ms preloss=0.23 postloss=0.02 partitions=0 crashes=0 limit=2m4.332s byzantine=2 behavior=double-vote-split: heights [0 0 0 0] after 1009 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 476 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=478 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=5962741321071: heights [6 6 6 6] after 672 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 478 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=483 scenario=mix invariant=liveness
+  category=post-loss gst=2.319s delta=112ms delay=1ms..239ms preloss=0.03 postloss=0.1 partitions=1 crashes=0 limit=2m2.319s: heights [2 3 3 3] after 1073 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 483 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=485 scenario=mix invariant=liveness
+  category=workload gst=4.796s delta=290ms delay=1ms..196ms preloss=0.25 postloss=0.03 partitions=1 crashes=1 limit=2m4.796s txs=20: heights [0 0 0 0] after 1015 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 485 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=486 scenario=mix invariant=liveness
+  category=byzantine gst=2.578s delta=68ms delay=1ms..271ms preloss=0.28 postloss=0.07 partitions=1 crashes=0 limit=2m2.578s byzantine=0 behavior=silent: heights [0 0 0 0] after 1005 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 486 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=487 scenario=mix invariant=liveness
+  category=byzantine gst=4.91s delta=39ms delay=1ms..256ms preloss=0.04 postloss=0.02 partitions=0 crashes=0 limit=2m4.91s byzantine=1 behavior=silent: heights [1 1 1 1] after 1062 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 487 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=492 scenario=mix invariant=liveness
+  category=loss-partition gst=2.424s delta=198ms delay=1ms..196ms preloss=0.15 postloss=0 partitions=1 crashes=0 limit=1m20.592s: heights [0 0 0 0] after 664 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 492 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=495 scenario=mix invariant=liveness
+  category=workload gst=3.944s delta=162ms delay=1ms..85ms preloss=0.04 postloss=0.06 partitions=1 crashes=1 limit=2m4.401s txs=20: heights [0 0 0 0] after 1008 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 495 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=496 scenario=mix invariant=liveness
+  category=byzantine gst=4.725s delta=143ms delay=1ms..110ms preloss=0.12 postloss=0.07 partitions=0 crashes=0 limit=2m4.725s byzantine=2 behavior=silent: heights [0 0 0 0] after 1012 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 496 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=497 scenario=mix invariant=liveness
+  category=byzantine gst=1.074s delta=55ms delay=1ms..293ms preloss=0.03 postloss=0.04 partitions=0 crashes=0 limit=2m1.074s byzantine=3 behavior=silent: heights [2 2 2 3] after 1035 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 497 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=502 scenario=mix invariant=liveness
+  category=loss-partition gst=3.117s delta=24ms delay=1ms..178ms preloss=0.32 postloss=0 partitions=1 crashes=0 limit=1m24.501s: heights [0 0 0 0] after 694 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 502 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=503 scenario=mix invariant=liveness
+  category=post-loss gst=3.132s delta=133ms delay=1ms..281ms preloss=0.24 postloss=0.07 partitions=1 crashes=0 limit=2m3.132s: heights [0 0 0 0] after 993 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 503 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=505 scenario=mix invariant=liveness
+  category=workload gst=4.982s delta=195ms delay=1ms..149ms preloss=0.11 postloss=0.05 partitions=1 crashes=1 limit=2m4.982s txs=20: heights [3 3 3 3] after 1133 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 505 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=506 scenario=mix invariant=liveness
+  category=byzantine gst=1.549s delta=224ms delay=1ms..259ms preloss=0.05 postloss=0.08 partitions=0 crashes=0 limit=2m1.549s byzantine=0 behavior=bad-signature: heights [0 0 0 0] after 1049 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 506 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=507 scenario=mix invariant=liveness
+  category=byzantine gst=2.223s delta=23ms delay=1ms..300ms preloss=0.18 postloss=0.02 partitions=0 crashes=0 limit=2m2.223s byzantine=1 behavior=bad-signature: heights [1 1 1 1] after 1070 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 507 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=508 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=2714479951612: heights [6 6 6 6] after 670 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 508 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=512 scenario=mix invariant=liveness
+  category=loss-partition gst=4.96s delta=91ms delay=1ms..118ms preloss=0.49 postloss=0 partitions=1 crashes=0 limit=1m33.416s: heights [0 0 0 0] after 767 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 512 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=513 scenario=mix invariant=liveness
+  category=post-loss gst=3.453s delta=288ms delay=1ms..271ms preloss=0.33 postloss=0.05 partitions=1 crashes=0 limit=2m3.453s: heights [0 0 0 0] after 1002 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 513 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=514 scenario=mix invariant=liveness
+  category=crash gst=7.073s delta=193ms delay=1ms..97ms preloss=0.11 postloss=0 partitions=0 crashes=1 limit=2m7.073s: heights [1 1 1 0] after 1060 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 514 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=516 scenario=mix invariant=liveness
+  category=byzantine gst=4.16s delta=251ms delay=1ms..189ms preloss=0.26 postloss=0.09 partitions=0 crashes=0 limit=2m4.16s byzantine=2 behavior=bad-signature: heights [0 0 0 0] after 1016 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 516 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=522 scenario=mix invariant=liveness
+  category=loss-partition gst=2.977s delta=119ms delay=1ms..217ms preloss=0.4 postloss=0 partitions=1 crashes=0 limit=1m19.881s: heights [0 0 0 0] after 646 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 522 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=523 scenario=mix invariant=liveness
+  category=post-loss gst=1.184s delta=300ms delay=1ms..120ms preloss=0.48 postloss=0.1 partitions=0 crashes=0 limit=2m1.184s: heights [0 0 0 0] after 979 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 523 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=538 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=4487473111085: heights [6 6 6 6] after 675 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 538 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=545 scenario=mix invariant=liveness
+  category=workload gst=3.294s delta=145ms delay=1ms..226ms preloss=0.08 postloss=0.07 partitions=1 crashes=1 limit=2m3.294s txs=20: heights [1 1 1 1] after 1043 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 545 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=552 scenario=mix invariant=liveness
+  category=loss-partition gst=4.435s delta=80ms delay=1ms..132ms preloss=0.46 postloss=0 partitions=1 crashes=0 limit=1m32.715s: heights [0 0 0 0] after 754 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 552 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=555 scenario=mix invariant=liveness
+  category=workload gst=4.162s delta=184ms delay=1ms..240ms preloss=0.26 postloss=0.08 partitions=1 crashes=1 limit=2m4.162s txs=20: heights [0 0 0 0] after 1012 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 555 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=563 scenario=mix invariant=liveness
+  category=post-loss gst=4.195s delta=33ms delay=1ms..205ms preloss=0.4 postloss=0.1 partitions=1 crashes=0 limit=2m4.195s: heights [0 0 0 0] after 1004 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 563 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=566 scenario=mix invariant=liveness
+  category=byzantine gst=1.008s delta=193ms delay=1ms..134ms preloss=0.21 postloss=0.09 partitions=0 crashes=0 limit=2m1.008s byzantine=0 behavior=equivocating-proposer: heights [5 5 5 5] after 1514 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 566 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=568 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=2750753002266: heights [6 6 6 6] after 674 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 568 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=572 scenario=mix invariant=liveness
+  category=loss-partition gst=4.2s delta=192ms delay=1ms..151ms preloss=0.27 postloss=0 partitions=1 crashes=0 limit=1m34.272s: heights [0 0 0 0] after 768 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 572 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=575 scenario=mix invariant=liveness
+  category=workload gst=2.51s delta=202ms delay=1ms..130ms preloss=0.3 postloss=0.08 partitions=1 crashes=1 limit=2m5.01s txs=20: heights [0 0 0 0] after 1026 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 575 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=583 scenario=mix invariant=liveness
+  category=post-loss gst=1.561s delta=97ms delay=1ms..221ms preloss=0.45 postloss=0.06 partitions=1 crashes=0 limit=2m1.561s: heights [1 0 0 0] after 993 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 583 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=586 scenario=mix invariant=liveness
+  category=byzantine gst=3.78s delta=81ms delay=1ms..153ms preloss=0.03 postloss=0.06 partitions=1 crashes=0 limit=2m3.78s byzantine=0 behavior=double-vote: heights [2 3 2 2] after 1097 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 586 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=587 scenario=mix invariant=liveness
+  category=byzantine gst=3.291s delta=235ms delay=1ms..55ms preloss=0.3 postloss=0 partitions=0 crashes=0 limit=2m3.291s byzantine=1 behavior=double-vote: heights [0 0 0 0] after 1005 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 587 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=593 scenario=mix invariant=liveness
+  category=post-loss gst=2.023s delta=259ms delay=1ms..280ms preloss=0.47 postloss=0.1 partitions=0 crashes=0 limit=2m2.023s: heights [0 0 0 0] after 995 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 593 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=595 scenario=mix invariant=liveness
+  category=workload gst=3.283s delta=277ms delay=1ms..67ms preloss=0.18 postloss=0.1 partitions=1 crashes=1 limit=2m4.838s txs=20: heights [0 0 0 0] after 1021 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 595 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=597 scenario=mix invariant=liveness
+  category=byzantine gst=3.187s delta=197ms delay=1ms..187ms preloss=0.07 postloss=0.07 partitions=1 crashes=0 limit=2m3.187s byzantine=3 behavior=double-vote: heights [1 0 0 1] after 1013 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 597 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=598 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=9529957534087: heights [7 7 7 7] after 702 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 598 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=602 scenario=mix invariant=liveness
+  category=loss-partition gst=4.407s delta=225ms delay=1ms..246ms preloss=0.06 postloss=0 partitions=1 crashes=0 limit=1m35.007s: heights [0 0 0 0] after 773 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 602 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=603 scenario=mix invariant=liveness
+  category=post-loss gst=4.033s delta=157ms delay=1ms..20ms preloss=0.34 postloss=0.01 partitions=1 crashes=0 limit=2m4.033s: heights [0 0 0 0] after 1011 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 603 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=605 scenario=mix invariant=liveness
+  category=workload gst=1.676s delta=117ms delay=1ms..262ms preloss=0.29 postloss=0.02 partitions=1 crashes=1 limit=2m6.279s txs=20: heights [0 0 0 0] after 1019 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 605 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=607 scenario=mix invariant=liveness
+  category=byzantine gst=4.406s delta=44ms delay=1ms..225ms preloss=0.26 postloss=0.02 partitions=1 crashes=0 limit=2m4.406s byzantine=1 behavior=double-vote-split: heights [0 0 0 0] after 1021 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 607 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=612 scenario=mix invariant=liveness
+  category=loss-partition gst=2.366s delta=175ms delay=1ms..59ms preloss=0.45 postloss=0 partitions=1 crashes=0 limit=1m20.166s: heights [0 0 0 0] after 656 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 612 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=613 scenario=mix invariant=liveness
+  category=post-loss gst=2.961s delta=205ms delay=1ms..210ms preloss=0.45 postloss=0.1 partitions=0 crashes=0 limit=2m2.961s: heights [0 0 0 0] after 996 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 613 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=615 scenario=mix invariant=liveness
+  category=workload gst=3.889s delta=221ms delay=1ms..126ms preloss=0.1 postloss=0.09 partitions=1 crashes=1 limit=2m3.889s txs=20: heights [2 1 2 2] after 1073 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 615 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=622 scenario=mix invariant=liveness
+  category=loss-partition gst=4.817s delta=215ms delay=1ms..148ms preloss=0.14 postloss=0 partitions=1 crashes=0 limit=1m35.257s: heights [1 1 1 1] after 814 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 622 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=623 scenario=mix invariant=liveness
+  category=post-loss gst=1.394s delta=153ms delay=1ms..60ms preloss=0.46 postloss=0.07 partitions=0 crashes=0 limit=2m1.394s: heights [0 0 0 0] after 985 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 623 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=626 scenario=mix invariant=liveness
+  category=byzantine gst=4.459s delta=184ms delay=1ms..86ms preloss=0.04 postloss=0.01 partitions=1 crashes=0 limit=2m4.459s byzantine=0 behavior=silent: heights [0 0 0 0] after 1000 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 626 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=627 scenario=mix invariant=liveness
+  category=byzantine gst=1.765s delta=130ms delay=1ms..238ms preloss=0.18 postloss=0.01 partitions=1 crashes=0 limit=2m1.765s byzantine=1 behavior=silent: heights [0 0 0 0] after 978 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 627 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=628 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=4392012960728: heights [7 7 7 7] after 706 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 628 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=632 scenario=mix invariant=liveness
+  category=loss-partition gst=3.268s delta=246ms delay=1ms..275ms preloss=0.19 postloss=0 partitions=1 crashes=0 limit=1m28.204s: heights [0 0 0 0] after 724 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 632 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=635 scenario=mix invariant=liveness
+  category=workload gst=2.157s delta=189ms delay=1ms..134ms preloss=0.06 postloss=0.09 partitions=1 crashes=1 limit=2m7.548s txs=20: heights [9 9 9 9] after 1385 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 635 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=636 scenario=mix invariant=liveness
+  category=byzantine gst=4.851s delta=176ms delay=1ms..133ms preloss=0.25 postloss=0.05 partitions=0 crashes=0 limit=2m4.851s byzantine=2 behavior=silent: heights [0 0 0 0] after 1012 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 636 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=637 scenario=mix invariant=liveness
+  category=byzantine gst=2.63s delta=59ms delay=1ms..195ms preloss=0.15 postloss=0 partitions=1 crashes=0 limit=2m2.63s byzantine=3 behavior=silent: heights [0 0 0 1] after 999 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 637 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=645 scenario=mix invariant=liveness
+  category=workload gst=1.864s delta=225ms delay=1ms..220ms preloss=0.19 postloss=0.09 partitions=1 crashes=1 limit=2m5.331s txs=20: heights [0 0 0 0] after 1013 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 645 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=646 scenario=mix invariant=liveness
+  category=byzantine gst=2.834s delta=122ms delay=1ms..150ms preloss=0.26 postloss=0.08 partitions=0 crashes=0 limit=2m2.834s byzantine=0 behavior=bad-signature: heights [0 0 0 0] after 1011 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 646 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=647 scenario=mix invariant=liveness
+  category=byzantine gst=4.492s delta=174ms delay=1ms..38ms preloss=0.18 postloss=0.08 partitions=0 crashes=0 limit=2m4.492s byzantine=1 behavior=bad-signature: heights [0 0 0 0] after 1019 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 647 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=655 scenario=mix invariant=liveness
+  category=workload gst=2.64s delta=142ms delay=1ms..134ms preloss=0.17 postloss=0.07 partitions=1 crashes=1 limit=2m2.64s txs=20: heights [1 1 1 1] after 1043 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 655 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=657 scenario=mix invariant=liveness
+  category=byzantine gst=2.115s delta=73ms delay=1ms..213ms preloss=0.2 postloss=0.03 partitions=0 crashes=0 limit=2m2.115s byzantine=3 behavior=bad-signature: heights [0 0 0 0] after 1009 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 657 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=658 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=10838305506921: heights [7 7 6 6] after 685 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 658 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=662 scenario=mix invariant=liveness
+  category=loss-partition gst=4.384s delta=48ms delay=1ms..145ms preloss=0.44 postloss=0 partitions=1 crashes=0 limit=1m32.152s: heights [0 0 0 0] after 761 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 662 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=663 scenario=mix invariant=liveness
+  category=post-loss gst=2.691s delta=123ms delay=1ms..276ms preloss=0.16 postloss=0.1 partitions=1 crashes=0 limit=2m2.691s: heights [0 0 0 0] after 1031 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 663 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=666 scenario=mix invariant=liveness
+  category=byzantine gst=3.643s delta=294ms delay=1ms..290ms preloss=0.05 postloss=0.01 partitions=1 crashes=0 limit=2m3.643s byzantine=0 behavior=invalid-proposal: heights [0 0 0 0] after 1034 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 666 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=667 scenario=mix invariant=liveness
+  category=byzantine gst=3.808s delta=157ms delay=1ms..56ms preloss=0.21 postloss=0 partitions=1 crashes=0 limit=2m3.808s byzantine=1 behavior=invalid-proposal: heights [1 1 1 1] after 1052 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 667 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=672 scenario=mix invariant=liveness
+  category=loss-partition gst=4.639s delta=61ms delay=1ms..174ms preloss=0.42 postloss=0 partitions=1 crashes=0 limit=1m32.615s: heights [0 0 0 0] after 755 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 672 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=673 scenario=mix invariant=liveness
+  category=post-loss gst=4.49s delta=207ms delay=1ms..62ms preloss=0.26 postloss=0.03 partitions=0 crashes=0 limit=2m4.49s: heights [0 0 0 0] after 1018 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 673 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=684 scenario=mix invariant=liveness
+  category=crash gst=3.162s delta=38ms delay=1ms..244ms preloss=0.08 postloss=0 partitions=0 crashes=2 limit=2m3.902s: heights [1 0 1 1] after 1044 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 684 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=686 scenario=mix invariant=liveness
+  category=byzantine gst=2.781s delta=83ms delay=1ms..190ms preloss=0.2 postloss=0 partitions=1 crashes=0 limit=2m2.781s byzantine=0 behavior=far-future: heights [1 1 1 1] after 1057 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 686 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=688 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=1743471426238: heights [6 6 6 6] after 679 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 688 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=692 scenario=mix invariant=liveness
+  category=loss-partition gst=3.991s delta=34ms delay=1ms..46ms preloss=0.34 postloss=0 partitions=1 crashes=0 limit=1m25.535s: heights [0 0 0 0] after 697 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 692 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=695 scenario=mix invariant=liveness
+  category=workload gst=3.893s delta=174ms delay=1ms..174ms preloss=0.1 postloss=0.09 partitions=1 crashes=1 limit=2m7.992s txs=20: heights [1 1 1 1] after 1093 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 695 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=702 scenario=mix invariant=liveness
+  category=loss-partition gst=2.307s delta=281ms delay=1ms..183ms preloss=0.47 postloss=0 partitions=1 crashes=0 limit=1m36.146s: heights [0 0 0 0] after 777 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 702 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=703 scenario=mix invariant=liveness
+  category=post-loss gst=4.816s delta=104ms delay=1ms..174ms preloss=0.43 postloss=0.01 partitions=0 crashes=0 limit=2m4.816s: heights [0 0 0 0] after 1022 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 703 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=704 scenario=mix invariant=liveness
+  category=crash gst=7.077s delta=138ms delay=1ms..271ms preloss=0.15 postloss=0 partitions=0 crashes=2 limit=2m7.765s: heights [2 2 2 2] after 1151 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 704 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=705 scenario=mix invariant=liveness
+  category=workload gst=3.43s delta=223ms delay=1ms..213ms preloss=0.21 postloss=0 partitions=1 crashes=1 limit=2m3.627s txs=20: heights [1 1 1 1] after 1070 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 705 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=712 scenario=mix invariant=liveness
+  category=loss-partition gst=4.277s delta=90ms delay=1ms..201ms preloss=0.31 postloss=0 partitions=1 crashes=0 limit=1m32.717s: heights [0 0 0 0] after 752 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 712 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=713 scenario=mix invariant=liveness
+  category=post-loss gst=1.106s delta=102ms delay=1ms..168ms preloss=0.32 postloss=0.06 partitions=0 crashes=0 limit=2m1.106s: heights [0 0 0 0] after 986 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 713 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=718 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=4254854330219: heights [7 7 7 7] after 702 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 718 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=723 scenario=mix invariant=liveness
+  category=post-loss gst=4.288s delta=36ms delay=1ms..295ms preloss=0.16 postloss=0.1 partitions=1 crashes=0 limit=2m4.288s: heights [1 1 1 1] after 1040 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 723 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=727 scenario=mix invariant=liveness
+  category=byzantine gst=2.195s delta=180ms delay=1ms..83ms preloss=0.04 postloss=0.09 partitions=1 crashes=0 limit=2m2.195s byzantine=1 behavior=double-vote: heights [0 0 0 0] after 998 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 727 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=733 scenario=mix invariant=liveness
+  category=post-loss gst=2.814s delta=49ms delay=1ms..237ms preloss=0.01 postloss=0.08 partitions=0 crashes=0 limit=2m2.814s: heights [7 7 7 7] after 1630 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 733 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=734 scenario=mix invariant=liveness
+  category=crash gst=7.259s delta=216ms delay=1ms..67ms preloss=0.09 postloss=0 partitions=0 crashes=2 limit=2m7.259s: heights [4 4 4 4] after 1194 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 734 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=735 scenario=mix invariant=liveness
+  category=workload gst=1.072s delta=206ms delay=1ms..167ms preloss=0.13 postloss=0.01 partitions=1 crashes=1 limit=2m1.937s txs=20: heights [1 1 1 1] after 1033 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 735 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=737 scenario=mix invariant=liveness
+  category=byzantine gst=2.565s delta=282ms delay=1ms..289ms preloss=0.27 postloss=0.05 partitions=1 crashes=0 limit=2m2.565s byzantine=3 behavior=double-vote: heights [1 0 0 0] after 1005 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 737 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=742 scenario=mix invariant=liveness
+  category=loss-partition gst=4.749s delta=232ms delay=1ms..159ms preloss=0.03 postloss=0 partitions=1 crashes=0 limit=1m35.461s: heights [4 4 4 4] after 894 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 742 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=745 scenario=mix invariant=liveness
+  category=workload gst=4.842s delta=190ms delay=1ms..292ms preloss=0.09 postloss=0.07 partitions=1 crashes=1 limit=2m7.831s txs=20: heights [1 1 1 1] after 1457 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 745 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=746 scenario=mix invariant=liveness
+  category=byzantine gst=2.203s delta=154ms delay=1ms..284ms preloss=0.11 postloss=0.04 partitions=0 crashes=0 limit=2m2.203s byzantine=0 behavior=double-vote-split: heights [4 4 4 4] after 1649 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 746 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=747 scenario=mix invariant=liveness
+  category=byzantine gst=4.457s delta=148ms delay=1ms..225ms preloss=0.23 postloss=0.04 partitions=0 crashes=0 limit=2m4.457s byzantine=1 behavior=double-vote-split: heights [0 0 0 0] after 1015 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 747 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=748 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=7874241145716: heights [7 7 7 7] after 703 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 748 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=752 scenario=mix invariant=liveness
+  category=loss-partition gst=1.615s delta=210ms delay=1ms..77ms preloss=0.19 postloss=0 partitions=1 crashes=0 limit=1m13.975s: heights [0 0 0 0] after 605 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 752 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=753 scenario=mix invariant=liveness
+  category=post-loss gst=2.214s delta=270ms delay=1ms..218ms preloss=0.47 postloss=0.02 partitions=1 crashes=0 limit=2m2.214s: heights [0 0 0 0] after 989 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 753 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=755 scenario=mix invariant=liveness
+  category=workload gst=3.766s delta=32ms delay=1ms..84ms preloss=0.28 postloss=0.06 partitions=1 crashes=1 limit=2m3.766s txs=20: heights [0 0 0 0] after 1404 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 755 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=765 scenario=mix invariant=liveness
+  category=workload gst=3.281s delta=75ms delay=1ms..111ms preloss=0.19 postloss=0.08 partitions=1 crashes=1 limit=2m3.281s txs=20: heights [0 0 0 0] after 1013 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 765 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=766 scenario=mix invariant=liveness
+  category=byzantine gst=4.075s delta=248ms delay=1ms..206ms preloss=0.26 postloss=0.04 partitions=0 crashes=0 limit=2m4.075s byzantine=0 behavior=silent: heights [0 0 0 0] after 1006 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 766 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=767 scenario=mix invariant=liveness
+  category=byzantine gst=3.08s delta=87ms delay=1ms..85ms preloss=0.24 postloss=0 partitions=1 crashes=0 limit=2m3.08s byzantine=1 behavior=silent: heights [1 0 1 1] after 1209 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 767 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=772 scenario=mix invariant=liveness
+  category=loss-partition gst=4.043s delta=261ms delay=1ms..37ms preloss=0.37 postloss=0 partitions=1 crashes=0 limit=1m52.502s: heights [0 0 0 0] after 913 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 772 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=773 scenario=mix invariant=liveness
+  category=post-loss gst=3.907s delta=259ms delay=1ms..226ms preloss=0.39 postloss=0.1 partitions=1 crashes=0 limit=2m3.907s: heights [0 0 0 0] after 1012 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 773 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=775 scenario=mix invariant=liveness
+  category=workload gst=3.158s delta=103ms delay=1ms..170ms preloss=0.19 postloss=0.06 partitions=1 crashes=1 limit=2m6.403s txs=20: heights [0 0 0 0] after 1033 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 775 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=776 scenario=mix invariant=liveness
+  category=byzantine gst=3.742s delta=124ms delay=1ms..59ms preloss=0.18 postloss=0.05 partitions=1 crashes=0 limit=2m3.742s byzantine=2 behavior=silent: heights [2 2 3 2] after 1154 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 776 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=777 scenario=mix invariant=liveness
+  category=byzantine gst=2.409s delta=293ms delay=1ms..92ms preloss=0 postloss=0.03 partitions=0 crashes=0 limit=2m2.409s byzantine=3 behavior=silent: heights [3 3 3 4] after 1096 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 777 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=778 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=12469545215941: heights [6 6 6 6] after 672 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 778 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=782 scenario=mix invariant=liveness
+  category=loss-partition gst=4.074s delta=203ms delay=1ms..71ms preloss=0.37 postloss=0 partitions=1 crashes=0 limit=1m34.322s: heights [0 0 0 0] after 765 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 782 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=783 scenario=mix invariant=liveness
+  category=post-loss gst=1.882s delta=21ms delay=1ms..140ms preloss=0.49 postloss=0.03 partitions=0 crashes=0 limit=2m1.882s: heights [0 0 0 0] after 990 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 783 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=785 scenario=mix invariant=liveness
+  category=workload gst=4.79s delta=249ms delay=1ms..59ms preloss=0.11 postloss=0 partitions=1 crashes=1 limit=2m4.79s txs=20: heights [2 2 1 2] after 1082 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 785 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=786 scenario=mix invariant=liveness
+  category=byzantine gst=2.254s delta=148ms delay=1ms..98ms preloss=0.25 postloss=0.09 partitions=0 crashes=0 limit=2m2.254s byzantine=0 behavior=bad-signature: heights [0 0 0 0] after 995 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 786 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=787 scenario=mix invariant=liveness
+  category=byzantine gst=2.585s delta=79ms delay=1ms..61ms preloss=0.05 postloss=0.07 partitions=0 crashes=0 limit=2m2.585s byzantine=1 behavior=bad-signature: heights [1 1 1 1] after 1070 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 787 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=792 scenario=mix invariant=liveness
+  category=loss-partition gst=3.181s delta=49ms delay=1ms..268ms preloss=0.25 postloss=0 partitions=1 crashes=0 limit=1m24.965s: heights [0 0 0 0] after 691 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 792 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=793 scenario=mix invariant=liveness
+  category=post-loss gst=4.99s delta=94ms delay=1ms..167ms preloss=0.47 postloss=0.1 partitions=0 crashes=0 limit=2m4.99s: heights [0 0 0 0] after 1004 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 793 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=796 scenario=mix invariant=liveness
+  category=byzantine gst=3.906s delta=269ms delay=1ms..216ms preloss=0.09 postloss=0.1 partitions=1 crashes=0 limit=2m3.906s byzantine=2 behavior=bad-signature: heights [0 0 1 0] after 1028 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 796 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=797 scenario=mix invariant=liveness
+  category=byzantine gst=4.065s delta=271ms delay=1ms..87ms preloss=0.26 postloss=0.02 partitions=0 crashes=0 limit=2m4.065s byzantine=3 behavior=bad-signature: heights [0 0 0 0] after 1021 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 797 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=802 scenario=mix invariant=liveness
+  category=loss-partition gst=2.042s delta=116ms delay=1ms..238ms preloss=0.26 postloss=0 partitions=1 crashes=0 limit=1m18.898s: heights [0 0 0 0] after 643 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 802 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=806 scenario=mix invariant=liveness
+  category=byzantine gst=1.494s delta=123ms delay=1ms..114ms preloss=0.24 postloss=0.09 partitions=1 crashes=0 limit=2m1.494s byzantine=0 behavior=invalid-proposal: heights [3 3 3 3] after 1547 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 806 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=808 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=3364484822894: heights [6 6 7 7] after 692 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 808 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=812 scenario=mix invariant=liveness
+  category=loss-partition gst=1.572s delta=255ms delay=1ms..23ms preloss=0.29 postloss=0 partitions=1 crashes=0 limit=1m27.417s: heights [0 0 0 0] after 713 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 812 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=813 scenario=mix invariant=liveness
+  category=post-loss gst=3.769s delta=142ms delay=1ms..56ms preloss=0.26 postloss=0.07 partitions=1 crashes=0 limit=2m3.769s: heights [2 2 2 2] after 1080 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 813 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=815 scenario=mix invariant=liveness
+  category=workload gst=3.018s delta=290ms delay=1ms..198ms preloss=0.03 postloss=0.1 partitions=1 crashes=1 limit=2m6.134s txs=20: heights [3 3 3 3] after 1149 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 815 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=822 scenario=mix invariant=liveness
+  category=loss-partition gst=3.738s delta=62ms delay=1ms..286ms preloss=0.41 postloss=0 partitions=1 crashes=0 limit=1m25.73s: heights [0 0 0 0] after 691 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 822 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=825 scenario=mix invariant=liveness
+  category=workload gst=4.923s delta=215ms delay=1ms..98ms preloss=0.26 postloss=0.01 partitions=1 crashes=1 limit=2m5.327s txs=20: heights [0 0 0 0] after 1051 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 825 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=826 scenario=mix invariant=liveness
+  category=byzantine gst=3.588s delta=39ms delay=1ms..64ms preloss=0.21 postloss=0.06 partitions=1 crashes=0 limit=2m3.588s byzantine=0 behavior=far-future: heights [2 2 2 2] after 1127 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 826 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=827 scenario=mix invariant=liveness
+  category=byzantine gst=1.409s delta=73ms delay=1ms..152ms preloss=0.07 postloss=0.1 partitions=1 crashes=0 limit=2m1.409s byzantine=1 behavior=far-future: heights [1 1 1 1] after 1061 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 827 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=835 scenario=mix invariant=liveness
+  category=workload gst=3.314s delta=22ms delay=1ms..161ms preloss=0.27 postloss=0.1 partitions=1 crashes=1 limit=2m5.977s txs=20: heights [2 2 1 2] after 1074 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 835 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=838 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=8131742378355: heights [7 7 7 7] after 703 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 838 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=842 scenario=mix invariant=liveness
+  category=loss-partition gst=3.895s delta=158ms delay=1ms..93ms preloss=0.39 postloss=0 partitions=1 crashes=0 limit=1m27.423s: heights [0 0 0 0] after 709 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 842 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=843 scenario=mix invariant=liveness
+  category=post-loss gst=1.399s delta=207ms delay=1ms..211ms preloss=0.21 postloss=0.05 partitions=1 crashes=0 limit=2m1.399s: heights [0 0 0 0] after 984 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 843 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=844 scenario=mix invariant=liveness
+  category=crash gst=3.227s delta=297ms delay=1ms..35ms preloss=0.2 postloss=0 partitions=0 crashes=1 limit=2m6.563s: heights [0 0 0 0] after 1036 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 844 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=845 scenario=mix invariant=liveness
+  category=workload gst=4.334s delta=151ms delay=1ms..30ms preloss=0.2 postloss=0.02 partitions=1 crashes=1 limit=2m4.334s txs=20: heights [1 1 1 1] after 1464 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 845 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=846 scenario=mix invariant=liveness
+  category=byzantine gst=3.8s delta=102ms delay=1ms..194ms preloss=0.03 postloss=0.09 partitions=1 crashes=0 limit=2m3.8s byzantine=0 behavior=equivocating-proposer: heights [8 8 8 8] after 1400 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 846 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=852 scenario=mix invariant=liveness
+  category=loss-partition gst=2.365s delta=289ms delay=1ms..40ms preloss=0.34 postloss=0 partitions=1 crashes=0 limit=1m36.356s: heights [0 0 0 0] after 787 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 852 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=862 scenario=mix invariant=liveness
+  category=loss-partition gst=4.964s delta=207ms delay=1ms..206ms preloss=0.42 postloss=0 partitions=1 crashes=0 limit=1m35.276s: heights [0 0 0 0] after 776 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 862 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=863 scenario=mix invariant=liveness
+  category=post-loss gst=4.262s delta=179ms delay=1ms..247ms preloss=0.11 postloss=0.01 partitions=1 crashes=0 limit=2m4.262s: heights [2 2 2 2] after 1067 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 863 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=868 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=7188514027492: heights [7 7 6 6] after 698 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 868 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=873 scenario=mix invariant=liveness
+  category=post-loss gst=3.86s delta=220ms delay=1ms..72ms preloss=0.47 postloss=0.08 partitions=0 crashes=0 limit=2m3.86s: heights [0 0 0 0] after 1002 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 873 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=874 scenario=mix invariant=liveness
+  category=crash gst=7.431s delta=293ms delay=1ms..177ms preloss=0.02 postloss=0 partitions=0 crashes=1 limit=2m7.431s: heights [1 1 1 1] after 1481 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 874 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=882 scenario=mix invariant=liveness
+  category=loss-partition gst=3.128s delta=156ms delay=1ms..31ms preloss=0.24 postloss=0 partitions=1 crashes=0 limit=1m26.624s: heights [0 0 0 0] after 715 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 882 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=883 scenario=mix invariant=liveness
+  category=post-loss gst=3.416s delta=287ms delay=1ms..140ms preloss=0.38 postloss=0.03 partitions=0 crashes=0 limit=2m3.416s: heights [0 0 0 0] after 1002 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 883 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=885 scenario=mix invariant=liveness
+  category=workload gst=1.116s delta=65ms delay=1ms..42ms preloss=0.11 postloss=0.09 partitions=1 crashes=1 limit=2m6.258s txs=20: heights [0 0 0 0] after 1399 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 885 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=886 scenario=mix invariant=liveness
+  category=byzantine gst=3.7s delta=244ms delay=1ms..43ms preloss=0.09 postloss=0.1 partitions=1 crashes=0 limit=2m3.7s byzantine=0 behavior=double-vote-split: heights [0 0 0 0] after 1031 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 886 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=896 scenario=mix invariant=liveness
+  category=byzantine gst=4.025s delta=263ms delay=1ms..145ms preloss=0.21 postloss=0.1 partitions=0 crashes=0 limit=2m4.025s byzantine=2 behavior=double-vote-split: heights [0 0 0 0] after 1045 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 896 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=897 scenario=mix invariant=liveness
+  category=byzantine gst=3.119s delta=222ms delay=1ms..267ms preloss=0.16 postloss=0.1 partitions=0 crashes=0 limit=2m3.119s byzantine=3 behavior=double-vote-split: heights [0 0 0 0] after 1385 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 897 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=898 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=9518977512761: heights [6 6 6 6] after 660 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 898 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=903 scenario=mix invariant=liveness
+  category=post-loss gst=4.886s delta=209ms delay=1ms..212ms preloss=0.47 postloss=0.07 partitions=0 crashes=0 limit=2m4.886s: heights [0 0 0 0] after 1009 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 903 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=906 scenario=mix invariant=liveness
+  category=byzantine gst=1.105s delta=168ms delay=1ms..27ms preloss=0.26 postloss=0.06 partitions=1 crashes=0 limit=2m1.105s byzantine=0 behavior=silent: heights [0 0 0 0] after 974 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 906 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=907 scenario=mix invariant=liveness
+  category=byzantine gst=3.193s delta=146ms delay=1ms..149ms preloss=0.06 postloss=0.03 partitions=1 crashes=0 limit=2m3.193s byzantine=1 behavior=silent: heights [1 1 1 1] after 1014 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 907 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=912 scenario=mix invariant=liveness
+  category=loss-partition gst=2.507s delta=76ms delay=1ms..108ms preloss=0.38 postloss=0 partitions=1 crashes=0 limit=1m18.723s: heights [0 0 0 0] after 643 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 912 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=913 scenario=mix invariant=liveness
+  category=post-loss gst=2.27s delta=218ms delay=1ms..82ms preloss=0.49 postloss=0.03 partitions=0 crashes=0 limit=2m2.27s: heights [0 0 0 0] after 987 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 913 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=916 scenario=mix invariant=liveness
+  category=byzantine gst=2.615s delta=103ms delay=1ms..114ms preloss=0.14 postloss=0.09 partitions=0 crashes=0 limit=2m2.615s byzantine=2 behavior=silent: heights [2 2 0 2] after 1377 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 916 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=917 scenario=mix invariant=liveness
+  category=byzantine gst=4.686s delta=148ms delay=1ms..244ms preloss=0.06 postloss=0.01 partitions=1 crashes=0 limit=2m4.686s byzantine=3 behavior=silent: heights [0 0 0 0] after 1006 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 917 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=925 scenario=mix invariant=liveness
+  category=workload gst=2.763s delta=227ms delay=1ms..74ms preloss=0.02 postloss=0.04 partitions=1 crashes=1 limit=2m4.969s txs=20: heights [0 0 0 0] after 1017 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 925 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=926 scenario=mix invariant=liveness
+  category=byzantine gst=2.489s delta=68ms delay=1ms..62ms preloss=0.14 postloss=0.02 partitions=0 crashes=0 limit=2m2.489s byzantine=0 behavior=bad-signature: heights [0 0 0 0] after 1012 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 926 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=927 scenario=mix invariant=liveness
+  category=byzantine gst=2.067s delta=76ms delay=1ms..68ms preloss=0.26 postloss=0 partitions=1 crashes=0 limit=2m2.067s byzantine=1 behavior=bad-signature: heights [0 0 0 0] after 999 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 927 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=928 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=9179705007414: heights [6 6 6 6] after 666 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 928 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=932 scenario=mix invariant=liveness
+  category=loss-partition gst=3.557s delta=266ms delay=1ms..261ms preloss=0.03 postloss=0 partitions=1 crashes=0 limit=1m44.611s: heights [1 1 1 1] after 877 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 932 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=936 scenario=mix invariant=liveness
+  category=byzantine gst=2.783s delta=123ms delay=1ms..112ms preloss=0.21 postloss=0.1 partitions=0 crashes=0 limit=2m2.783s byzantine=2 behavior=bad-signature: heights [0 0 0 0] after 1014 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 936 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=937 scenario=mix invariant=liveness
+  category=byzantine gst=4.758s delta=246ms delay=1ms..245ms preloss=0.03 postloss=0.05 partitions=0 crashes=0 limit=2m4.758s byzantine=3 behavior=bad-signature: heights [5 5 5 6] after 1296 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 937 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=943 scenario=mix invariant=liveness
+  category=post-loss gst=2.406s delta=62ms delay=1ms..192ms preloss=0.12 postloss=0.08 partitions=1 crashes=0 limit=2m2.406s: heights [1 1 1 1] after 1022 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 943 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=944 scenario=mix invariant=liveness
+  category=crash gst=2.801s delta=250ms delay=1ms..30ms preloss=0.2 postloss=0 partitions=0 crashes=2 limit=2m6.634s: heights [1 1 1 1] after 1083 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 944 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=945 scenario=mix invariant=liveness
+  category=workload gst=4.688s delta=199ms delay=1ms..97ms preloss=0.19 postloss=0.07 partitions=1 crashes=1 limit=2m5.289s txs=20: heights [1 1 1 1] after 1478 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 945 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=947 scenario=mix invariant=liveness
+  category=byzantine gst=4.473s delta=231ms delay=1ms..197ms preloss=0.15 postloss=0.1 partitions=0 crashes=0 limit=2m4.473s byzantine=1 behavior=invalid-proposal: heights [4 4 4 4] after 1203 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 947 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=958 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=9388857211483: heights [7 7 7 7] after 707 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 958 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=962 scenario=mix invariant=liveness
+  category=loss-partition gst=2.135s delta=178ms delay=1ms..299ms preloss=0.46 postloss=0 partitions=1 crashes=0 limit=1m19.983s: heights [0 0 0 0] after 662 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 962 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=967 scenario=mix invariant=liveness
+  category=byzantine gst=2.837s delta=23ms delay=1ms..64ms preloss=0.26 postloss=0.01 partitions=1 crashes=0 limit=2m2.837s byzantine=1 behavior=far-future: heights [1 1 1 1] after 1072 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 967 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=972 scenario=mix invariant=liveness
+  category=loss-partition gst=1.164s delta=79ms delay=1ms..292ms preloss=0.41 postloss=0 partitions=1 crashes=0 limit=1m11.428s: heights [0 0 0 0] after 582 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 972 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=975 scenario=mix invariant=liveness
+  category=workload gst=1.003s delta=58ms delay=1ms..24ms preloss=0.03 postloss=0.08 partitions=1 crashes=1 limit=2m5.038s txs=20: heights [1 1 1 1] after 1087 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 975 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=982 scenario=mix invariant=liveness
+  category=loss-partition gst=4.501s delta=144ms delay=1ms..207ms preloss=0.41 postloss=0 partitions=1 crashes=0 limit=1m33.805s: heights [0 0 0 0] after 756 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 982 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=983 scenario=mix invariant=liveness
+  category=post-loss gst=2.448s delta=297ms delay=1ms..73ms preloss=0.43 postloss=0.08 partitions=0 crashes=0 limit=2m2.448s: heights [0 0 0 0] after 1001 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 983 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=988 scenario=mix invariant=liveness
+  category=named scenario=sf5-partition scenario-seed=162343889948: heights [6 6 6 6] after 670 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 988 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=995 scenario=mix invariant=liveness
+  category=workload gst=1.834s delta=28ms delay=1ms..107ms preloss=0.27 postloss=0.06 partitions=1 crashes=1 limit=2m6.36s txs=20: heights [0 0 0 0] after 1434 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 995 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=996 scenario=mix invariant=liveness
+  category=byzantine gst=1.659s delta=210ms delay=1ms..267ms preloss=0.29 postloss=0 partitions=1 crashes=0 limit=2m1.659s byzantine=2 behavior=equivocating-proposer: heights [0 0 0 0] after 985 events
+  repeat: go run -buildvcs=true ./cmd/sim -seed 996 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+summary: 1000 seeds
+  fault-free: 100 seeds, checked 0 (0.0%), short 100 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 301ms virtual time
+  delay: 100 seeds, checked 100 (100.0%), short 0 (0.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 7512 events, 41.262s virtual time
+  loss-partition: 100 seeds, checked 38 (38.0%), short 62 (62.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 2802 events, 1m10.904s virtual time
+  post-loss: 100 seeds, checked 0 (0.0%), short 0 (0.0%), not applicable (loss) 100 (100.0%), not applicable (faulty > f) 0 (0.0%); mean 781 events, 1m11.313s virtual time
+  crash: 100 seeds, checked 0 (0.0%), short 100 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 665 events, 29.391s virtual time
+  workload: 100 seeds, checked 0 (0.0%), short 8 (8.0%), not applicable (loss) 92 (92.0%), not applicable (faulty > f) 0 (0.0%); mean 932 events, 1m18.963s virtual time
+  byzantine: 200 seeds, checked 0 (0.0%), short 23 (11.5%), not applicable (loss) 177 (88.5%), not applicable (faulty > f) 0 (0.0%); mean 901 events, 1m16.186s virtual time
+  named: 200 seeds, checked 0 (0.0%), short 200 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 883 events, 13.617s virtual time
+  all: 1000 seeds, checked 138 (13.8%), short 493 (49.3%), not applicable (loss) 369 (36.9%), not applicable (faulty > f) 0 (0.0%); mean 1653 events, 47.174s virtual time
+  checked seeds with R0 >= 1: 16
+  check counts: commits 154489, sync commits 1265, integrity checks 308978, executed blocks 154489, non-empty blocks 1369, signed messages 361926
+  largest gap/bound ratio: 3.564 (seed 384)
+1000 seeds, 1653112 events (mean 1653 per seed), exit 1
+exit status 1

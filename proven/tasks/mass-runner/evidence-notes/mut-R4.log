@@ -1,0 +1,7 @@
+--- FAIL: TestMR_R03_FarFutureVotesReachHonestNodes (0.05s)
+    mix_test.go:433: honest node 1 got 0 far-future prevotes, want 1 or more
+    mix_test.go:433: honest node 2 got 0 far-future prevotes, want 1 or more
+    mix_test.go:433: honest node 3 got 0 far-future prevotes, want 1 or more
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.284s
+FAIL

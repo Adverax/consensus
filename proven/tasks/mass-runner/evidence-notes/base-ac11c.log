@@ -1,0 +1,4 @@
+=== RUN   TestMR_AC11c_NonMixRunsEqualBase
+--- PASS: TestMR_AC11c_NonMixRunsEqualBase (0.64s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim	0.937s
