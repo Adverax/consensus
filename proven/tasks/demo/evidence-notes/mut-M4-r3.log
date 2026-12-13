@@ -1,0 +1,16 @@
+--- FAIL: TestComposeSmoke (81.33s)
+    compose_test.go:214: docker compose up -d --build took 9s
+    compose_test.go:326: (b) honest heights: first map[127.0.0.1:27000:2 127.0.0.1:27001:2 127.0.0.1:27002:2]
+    compose_test.go:363: (e) volume 0: entries [blocks genesis.json node.key node1.key node2.key node3.key wal], want exactly [blocks genesis.json node.key wal]
+    compose_test.go:367: (e) volume 0: key files [/v/node.key /v/node1.key /v/node2.key /v/node3.key], want exactly [/v/node.key]
+    compose_test.go:363: (e) volume 1: entries [blocks genesis.json node.key node0.key node2.key node3.key wal], want exactly [blocks genesis.json node.key wal]
+    compose_test.go:367: (e) volume 1: key files [/v/node.key /v/node0.key /v/node2.key /v/node3.key], want exactly [/v/node.key]
+    compose_test.go:363: (e) volume 2: entries [blocks genesis.json node.key node0.key node1.key node3.key wal], want exactly [blocks genesis.json node.key wal]
+    compose_test.go:367: (e) volume 2: key files [/v/node.key /v/node0.key /v/node1.key /v/node3.key], want exactly [/v/node.key]
+    compose_test.go:363: (e) volume 3: entries [blocks genesis.json node.key node0.key node1.key node2.key wal], want exactly [blocks genesis.json node.key wal]
+    compose_test.go:367: (e) volume 3: key files [/v/node.key /v/node0.key /v/node1.key /v/node2.key], want exactly [/v/node.key]
+    compose_test.go:427: (g) last key service line: keygen: every genesis.json and node.key exists in /vol: wrote nothing
+    compose_test.go:482: (j) new key service lines: ["keygen: an incomplete set of files, wrote nothing; missing: /vol/2/node.key"]
+FAIL
+FAIL	github.com/adverax/consensus/e2e	81.546s
+FAIL

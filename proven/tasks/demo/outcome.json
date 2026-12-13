@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "demo",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-170", "RAT-171", "RAT-172", "RAT-173", "RAT-174", "RAT-175", "RAT-176", "RAT-177"],
-  "reason": "The demo contract is issued under the mandate after an independent contract review passed."
+  "status": "done",
+  "candidate": "e4e0789",
+  "owner_queue": ["OQ-75", "OQ-76"],
+  "ratification": ["RAT-170", "RAT-171", "RAT-172", "RAT-173", "RAT-174", "RAT-175", "RAT-176", "RAT-177", "RAT-178"],
+  "reason": "The demo runs 3 honest validators and one attacking validator with one command and in docker-compose; all checks and three independent reviews passed."
 }

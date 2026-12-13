@@ -233,7 +233,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 15 | byzantine-nodes | Byzantine test nodes | done |
 | 16 | mass-runner | Mass simulation runner | done |
 | 17 | client-api | HTTP API, CLI, load generator | done |
-| 18 | demo | Demo: make demo and docker-compose | ready |
+| 18 | demo | Demo: make demo and docker-compose | done |
 | 19 | spec-map | Specification map to Algorithm 1 and TLA+ | planned |
 | 20 | readme | README | planned |
 | 21 | design-doc | Design doc CFT vs BFT (owner writes) | planned |

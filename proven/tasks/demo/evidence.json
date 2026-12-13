@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "task": "demo",
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "7ea9d7732a3b5ee606f4153cead056f514e9a5ce",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/BASE.log",
+      "at": "2026-12-13T06:52:34.058Z",
+      "duration_ms": 2492,
+      "recorder": "proven-check",
+      "log_sha256": "bad09e47d13fd7bb8e584e209639292ae951097046ac69b478f5630a142cbf99"
+    },
+    {
+      "id": "REG.static",
+      "kind": "full-regression",
+      "step": "static",
+      "command": "make check",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.static.log",
+      "at": "2026-12-13T08:46:36.857Z",
+      "duration_ms": 1539,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "REG.vuln",
+      "kind": "full-regression",
+      "step": "vuln",
+      "command": "make vuln",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.vuln.log",
+      "at": "2026-12-13T08:46:36.857Z",
+      "duration_ms": 1875,
+      "recorder": "proven-check",
+      "log_sha256": "8ab522a426c2484da7a6e5d139353b2b5e1d0945647a8ce0615f77d17d3d1614"
+    },
+    {
+      "id": "REG.secrets",
+      "kind": "full-regression",
+      "step": "secrets",
+      "command": "make secrets",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.secrets.log",
+      "at": "2026-12-13T08:46:36.857Z",
+      "duration_ms": 7955,
+      "recorder": "proven-check",
+      "log_sha256": "c88146c90dd27687411ad56cfbeb00147178535db6b3c4bdc75a22ed7049e002"
+    },
+    {
+      "id": "REG.test-race",
+      "kind": "full-regression",
+      "step": "test-race",
+      "command": "go test -race ./...",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.test-race.log",
+      "at": "2026-12-13T08:46:44.903Z",
+      "duration_ms": 2868,
+      "recorder": "proven-check",
+      "log_sha256": "98d5a6f6e94354216e9f81b5f30ee7333e53e036ffb8fefe31e19eb67b06fed8"
+    },
+    {
+      "id": "REG.test-linux",
+      "kind": "full-regression",
+      "step": "test-linux",
+      "command": "make test-linux",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.test-linux.log",
+      "at": "2026-12-13T08:46:47.850Z",
+      "duration_ms": 288590,
+      "recorder": "proven-check",
+      "log_sha256": "d840c894bca1c2bee1fdfaf2daa2cdbbe4af926eafa7fd9baee4d0c8ba67fd9a"
+    },
+    {
+      "id": "REG.sim-full",
+      "kind": "full-regression",
+      "step": "sim-full",
+      "command": "make sim-full",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.sim-full.log",
+      "at": "2026-12-13T08:51:36.526Z",
+      "duration_ms": 11882,
+      "recorder": "proven-check",
+      "log_sha256": "a9dad9b47bae20c900abdea73099308fdb62768256756e94c39cfe1b8559b3fd"
+    },
+    {
+      "id": "REG.fuzz",
+      "kind": "full-regression",
+      "step": "fuzz",
+      "command": "make fuzz FUZZTIME=30s",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.fuzz.log",
+      "at": "2026-12-13T08:51:48.475Z",
+      "duration_ms": 587394,
+      "recorder": "proven-check",
+      "log_sha256": "0bf0c00db3a31d693d3479693ec117054fc46bd4f712454eb84ce792c11f0be0"
+    },
+    {
+      "id": "REG.demo-smoke",
+      "kind": "full-regression",
+      "step": "demo-smoke",
+      "command": "make demo-smoke",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.demo-smoke.log",
+      "at": "2026-12-13T09:01:35.947Z",
+      "duration_ms": 155581,
+      "recorder": "proven-check",
+      "log_sha256": "daa46f02237dda88d41397f5f0908d0e19e751b94b5144d11262fb410baea607"
+    },
+    {
+      "id": "REG.compose-smoke",
+      "kind": "full-regression",
+      "step": "compose-smoke",
+      "command": "make compose-smoke",
+      "commit": "279c875b02af737d54ff6e14b0394876d673a81f",
+      "exit": 0,
+      "log": "proven/tasks/demo/evidence/REG.compose-smoke.log",
+      "at": "2026-12-13T09:04:11.590Z",
+      "duration_ms": 74456,
+      "recorder": "proven-check",
+      "log_sha256": "2d3d954bb348d0ff50ad4c7d0fa87fb375cfb2a3d56ed2ba94049e2639b45043"
+    }
+  ],
+  "base": {
+    "commit": "7e35dbb20464dd26badc0f3c6c0ecf8cb3218636"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "mandate r10"
+  },
+  "candidate": {
+    "commit": "e4e078961b0d0b12b9f56325e2dc94300db7c0a3",
+    "tree": "290b09af4d22b81769a3b12b02fa3e1917bfc3b4"
+  },
+  "review": {
+    "verdict": "PASS",
+    "commit": "e4e078961b0d0b12b9f56325e2dc94300db7c0a3",
+    "round": 3,
+    "open": {
+      "blocker": 0,
+      "major": 0
+    }
+  }
+}

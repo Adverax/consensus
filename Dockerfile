@@ -4,10 +4,18 @@ WORKDIR /src
 COPY go.mod ./
 COPY cmd ./cmd
 COPY internal ./internal
-# A static binary: no cgo, no VCS stamp, no debug data.
-RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/node ./cmd/node
+# Static binaries: no cgo, no VCS stamp, no debug data. Each binary is built from its cmd/ folder.
+RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/node ./cmd/node \
+ && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/consensusctl ./cmd/consensusctl \
+ && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/byznode ./cmd/byznode
 
-# Runtime: nothing but the binary.
-FROM scratch
+# Honest image (the validators and the key service): /node and /consensusctl. No attack code (T-27).
+FROM scratch AS honest
 COPY --from=build /out/node /node
+COPY --from=build /out/consensusctl /consensusctl
 ENTRYPOINT ["/node"]
+
+# Byzantine image (validator 3 of the demo): /byznode only.
+FROM scratch AS byzantine
+COPY --from=build /out/byznode /byznode
+ENTRYPOINT ["/byznode"]

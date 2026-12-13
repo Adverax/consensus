@@ -1,0 +1,11 @@
+--- FAIL: TestArchitecture (0.02s)
+    arch_test.go:303: /Users/romanmiakotin/factory/consensus/.claude/worktrees/demo-mut-1/internal/runtime/mut6.go:3:8: import of internal/byzantine: internal/byzantine is imported only by internal/sim and cmd/byznode (ADR-0003, T-27)
+    arch_test.go:305: scanned 54 non-test files
+--- FAIL: TestNodeBinaryHasNoByzantine (0.15s)
+    arch_test.go:322: cmd/node depends on github.com/adverax/consensus/internal/byzantine
+--- FAIL: TestByznodeAndRuntimeDeps (0.26s)
+    arch_test.go:365: ./internal/runtime depends on internal/byzantine (T-27)
+    arch_test.go:365: ./cmd/node depends on internal/byzantine (T-27)
+FAIL
+FAIL	github.com/adverax/consensus/internal/archtest	0.681s
+FAIL

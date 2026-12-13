@@ -1,0 +1,9 @@
+--- FAIL: TestComposeSmoke (72.19s)
+    compose_test.go:209: docker compose up -d --build took 2s
+    compose_test.go:289: (d) image consensus-node:local has the file byznode
+    compose_test.go:321: (b) honest heights: first map[127.0.0.1:27000:1 127.0.0.1:27001:1 127.0.0.1:27002:1]
+    compose_test.go:407: (g) last key service line: keygen: every genesis.json and node.key exists in /vol: wrote nothing
+    compose_test.go:449: (j) new key service lines: ["keygen: an incomplete set of files, wrote nothing; missing: /vol/2/node.key"]
+FAIL
+FAIL	github.com/adverax/consensus/e2e	72.383s
+FAIL

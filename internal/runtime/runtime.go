@@ -60,10 +60,13 @@ type Config struct {
 	// wrapDisk is a test hook: it wraps the disk port, so a test can log the port
 	// calls. It is nil in the product.
 	wrapDisk func(wal.Disk) wal.Disk
-	// signHook (test only) sees each signature of the node; wrapNet (test only)
-	// wraps the network port, so a test can see each frame that the node sends.
+	// signHook (test only) sees each signature of the node.
 	signHook func(signBytes []byte, sig types.Signature)
-	wrapNet  func(node.Network) node.Network
+	// WrapNetwork, if set, wraps the network port of the node (the TCP transport):
+	// New calls it once and gives the node the result. cmd/byznode puts an attack
+	// actor there; tests use it to see or to change the frames that the node sends.
+	// Unset (nil) means no change: the node uses the transport (C-06 of task demo).
+	WrapNetwork func(node.Network) node.Network
 	// BlockInterval is the pause after each commit: the loop reads no frames
 	// for this time (they wait in the transport). The skeleton has no
 	// transactions, so without a pause a node commits thousands of empty
@@ -156,8 +159,8 @@ func New(cfg Config) (*Runtime, error) {
 	}
 	r.connView = r.tr.CurrentConn
 	var nw node.Network = r.tr
-	if cfg.wrapNet != nil {
-		nw = cfg.wrapNet(nw)
+	if cfg.WrapNetwork != nil {
+		nw = cfg.WrapNetwork(nw)
 	}
 	r.node = node.New(
 		node.Config{ChainID: g.ChainID, Self: cfg.Self, Validators: vs, Consensus: g.Consensus(), BufferRounds: node.BufferRounds},

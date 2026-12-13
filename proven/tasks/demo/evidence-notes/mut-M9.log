@@ -1,0 +1,7 @@
+--- FAIL: TestResolveHTTP (0.00s)
+    main_test.go:145: resolveHTTP("0.0.0.0:27000", "") = "0.0.0.0:27000", <nil>
+    main_test.go:145: resolveHTTP("192.168.1.5:27000", "") = "192.168.1.5:27000", <nil>
+    main_test.go:145: resolveHTTP("node0:27000", "") = "node0:27000", <nil>
+FAIL
+FAIL	github.com/adverax/consensus/cmd/byznode	0.172s
+FAIL

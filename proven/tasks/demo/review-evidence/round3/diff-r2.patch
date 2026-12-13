@@ -1,0 +1,124 @@
+diff --git a/cmd/byznode/main_test.go b/cmd/byznode/main_test.go
+index 987e1cf..24cc043 100644
+--- a/cmd/byznode/main_test.go
++++ b/cmd/byznode/main_test.go
+@@ -86,7 +86,7 @@ func TestHTTPAddressRule(t *testing.T) {
+ 	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", data, "-p2p-listen", "127.0.0.1:0"}
+ 
+ 	var out syncBuf
+-	// A deadline: a removed guard makes the node start, and the test fails at once with this message.
++	// A deadline: a removed guard makes the node start, and the test fails within the 5 s deadline with this message.
+ 	refused, stop := context.WithTimeout(context.Background(), 5*time.Second)
+ 	defer stop()
+ 	if code := run(refused, args, &out); code != 2 {
+diff --git a/cmd/node/http_test.go b/cmd/node/http_test.go
+index af3e39f..07ab457 100644
+--- a/cmd/node/http_test.go
++++ b/cmd/node/http_test.go
+@@ -77,7 +77,7 @@ func TestHTTPAddressRule(t *testing.T) {
+ 	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", filepath.Join(dir, "data"), "-p2p-listen", "127.0.0.1:0"}
+ 
+ 	var out syncBuf
+-	// A deadline: a removed guard makes the node start, and the test fails at once with this message.
++	// A deadline: a removed guard makes the node start, and the test fails within the 5 s deadline with this message.
+ 	refused, stop := context.WithTimeout(context.Background(), 5*time.Second)
+ 	defer stop()
+ 	if code := run(refused, args, &out); code != 2 {
+diff --git a/e2e/compose_test.go b/e2e/compose_test.go
+index 4a59853..b45846b 100644
+--- a/e2e/compose_test.go
++++ b/e2e/compose_test.go
+@@ -84,16 +84,17 @@ func tarNames(t *testing.T, image string) []string {
+ }
+ 
+ type volumeState struct {
+-	entries []string // the entries of the volume root (`ls -A /v`), sorted
+-	mode    string
+-	sha     map[string]string // file name -> sha256
++	entries  []string // the entries of the volume root (`ls -A /v`), sorted
++	mode     string
++	sha      map[string]string // file name -> sha256
++	keyFiles []string          // `find /v -name '*.key'`, recursive
+ }
+ 
+ // inspectVolume reads a volume with the pinned builder image (a read-only mount).
+ func inspectVolume(t *testing.T, builder, volume string) volumeState {
+ 	t.Helper()
+ 	out := docker(t, "", "run", "--rm", "-v", volume+":/v:ro", builder, "sh", "-c",
+-		"ls -A /v; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key")
++		"ls -A /v; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key; echo KEYS; find /v -name '*.key'")
+ 	st := volumeState{sha: map[string]string{}}
+ 	section := 0
+ 	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+@@ -102,6 +103,10 @@ func inspectVolume(t *testing.T, builder, volume string) volumeState {
+ 			section = 1
+ 		case l == "SHA":
+ 			section = 2
++		case l == "KEYS":
++			section = 3
++		case section == 3:
++			st.keyFiles = append(st.keyFiles, l)
+ 		case section == 0:
+ 			st.entries = append(st.entries, l)
+ 		case section == 1:
+@@ -357,6 +362,10 @@ func TestComposeSmoke(t *testing.T) {
+ 		if want := []string{"blocks", "genesis.json", "node.key", "wal"}; !slices.Equal(vols[i].entries, want) {
+ 			t.Errorf("(e) volume %d: entries %v, want exactly %v", i, vols[i].entries, want)
+ 		}
++		slices.Sort(vols[i].keyFiles)
++		if want := []string{"/v/node.key"}; !slices.Equal(vols[i].keyFiles, want) {
++			t.Errorf("(e) volume %d: key files %v, want exactly %v", i, vols[i].keyFiles, want)
++		}
+ 		if vols[i].mode != "600" {
+ 			t.Errorf("(e) volume %d: node.key mode %s, want 600", i, vols[i].mode)
+ 		}
+diff --git a/e2e/demomake_test.go b/e2e/demomake_test.go
+index 47ea036..fbdacef 100644
+--- a/e2e/demomake_test.go
++++ b/e2e/demomake_test.go
+@@ -178,7 +178,7 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
+ 	}
+ 
+ 	// (e) within 60 s after (c), an honest log has an equivocation_detected line for validator 3.
+-	waitFor(t, 60*time.Second, "(e) an equivocation_detected line for validator 3", func() string {
++	waitFor(t, 60*time.Second-time.Since(tc), "(e) an equivocation_detected line for validator 3", func() string {
+ 		for i := 0; i < nodes-1; i++ {
+ 			for _, v := range equivocations(logPath(i)) {
+ 				if v == nodes-1 {
+@@ -188,7 +188,11 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
+ 		}
+ 		return "no line yet"
+ 	})
+-	t.Logf("(e) detection %v after (c)", time.Since(tc).Round(time.Millisecond))
++	te := time.Since(tc)
++	t.Logf("(e) detection %v after (c)", te.Round(time.Millisecond))
++	if te > 60*time.Second {
++		t.Fatalf("AC-01 (e): equivocation_detected line for validator 3 after %v from (c), bound 60 s", te.Round(time.Millisecond))
++	}
+ 
+ 	// (d) the client step: put, get on each honest node, the load line; the recipe runs load without --addr.
+ 	waitFor(t, 180*time.Second, "(d) the load line in the make output", func() string {
+diff --git a/e2e/restartsync_test.go b/e2e/restartsync_test.go
+index b1a5f82..a715a60 100644
+--- a/e2e/restartsync_test.go
++++ b/e2e/restartsync_test.go
+@@ -141,7 +141,8 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
+ 		t.Fatalf("AC-06 (c): height >= H_r = %d after %v from the process start, bound 60 s", hr, tc.Round(time.Millisecond))
+ 	}
+ 	// (d)
+-	waitFor(t, 120*time.Second, "(d) height >= the lowest other height - 1", func() string {
++	tcAt := startedAt.Add(tc)
++	waitFor(t, 120*time.Second-time.Since(tcAt), "(d) height >= the lowest other height - 1", func() string {
+ 		low, err := lowestOtherHeight(httpAddrs, v)
+ 		if err != nil {
+ 			return err.Error()
+@@ -156,6 +157,9 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
+ 		return ""
+ 	})
+ 	td := time.Since(startedAt) - tc
++	if td > 120*time.Second {
++		t.Fatalf("AC-06 (d): height >= the lowest other height - 1 after %v from (c), bound 120 s", td.Round(time.Millisecond))
++	}
+ 	// (e), (g)
+ 	var syncN, decideN int
+ 	for _, e := range readEvents(procs[v].log) {

@@ -1,0 +1,242 @@
+diff --git a/cmd/byznode/main_test.go b/cmd/byznode/main_test.go
+index b250cd2..987e1cf 100644
+--- a/cmd/byznode/main_test.go
++++ b/cmd/byznode/main_test.go
+@@ -86,8 +86,11 @@ func TestHTTPAddressRule(t *testing.T) {
+ 	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", data, "-p2p-listen", "127.0.0.1:0"}
+ 
+ 	var out syncBuf
+-	if code := run(context.Background(), args, &out); code != 2 {
+-		t.Fatalf("exit %d, want 2: %s", code, out.String())
++	// A deadline: a removed guard makes the node start, and the test fails at once with this message.
++	refused, stop := context.WithTimeout(context.Background(), 5*time.Second)
++	defer stop()
++	if code := run(refused, args, &out); code != 2 {
++		t.Fatalf("exit %d, want 2 (a guard that refuses the non-loopback HTTP address is missing): %s", code, out.String())
+ 	}
+ 	if !strings.Contains(out.String(), "not a loopback address") {
+ 		t.Errorf("no error line about the address: %q", out.String())
+diff --git a/cmd/node/http_test.go b/cmd/node/http_test.go
+index 5bf42dc..af3e39f 100644
+--- a/cmd/node/http_test.go
++++ b/cmd/node/http_test.go
+@@ -77,8 +77,11 @@ func TestHTTPAddressRule(t *testing.T) {
+ 	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", filepath.Join(dir, "data"), "-p2p-listen", "127.0.0.1:0"}
+ 
+ 	var out syncBuf
+-	if code := run(context.Background(), args, &out); code != 2 {
+-		t.Fatalf("exit %d, want 2: %s", code, out.String())
++	// A deadline: a removed guard makes the node start, and the test fails at once with this message.
++	refused, stop := context.WithTimeout(context.Background(), 5*time.Second)
++	defer stop()
++	if code := run(refused, args, &out); code != 2 {
++		t.Fatalf("exit %d, want 2 (a guard that refuses the non-loopback HTTP address is missing): %s", code, out.String())
+ 	}
+ 	if !strings.Contains(out.String(), "not a loopback address") {
+ 		t.Errorf("no error line about the address: %q", out.String())
+diff --git a/e2e/compose_test.go b/e2e/compose_test.go
+index 587dc1f..4a59853 100644
+--- a/e2e/compose_test.go
++++ b/e2e/compose_test.go
+@@ -84,16 +84,16 @@ func tarNames(t *testing.T, image string) []string {
+ }
+ 
+ type volumeState struct {
+-	keyFiles []string // paths of the *.key files
+-	mode     string
+-	sha      map[string]string // file name -> sha256
++	entries []string // the entries of the volume root (`ls -A /v`), sorted
++	mode    string
++	sha     map[string]string // file name -> sha256
+ }
+ 
+ // inspectVolume reads a volume with the pinned builder image (a read-only mount).
+ func inspectVolume(t *testing.T, builder, volume string) volumeState {
+ 	t.Helper()
+ 	out := docker(t, "", "run", "--rm", "-v", volume+":/v:ro", builder, "sh", "-c",
+-		"find /v -name '*.key'; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key")
++		"ls -A /v; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key")
+ 	st := volumeState{sha: map[string]string{}}
+ 	section := 0
+ 	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+@@ -103,7 +103,7 @@ func inspectVolume(t *testing.T, builder, volume string) volumeState {
+ 		case l == "SHA":
+ 			section = 2
+ 		case section == 0:
+-			st.keyFiles = append(st.keyFiles, l)
++			st.entries = append(st.entries, l)
+ 		case section == 1:
+ 			st.mode = l
+ 		default:
+@@ -352,8 +352,10 @@ func TestComposeSmoke(t *testing.T) {
+ 	keySeen := map[string]int{}
+ 	for i := range vols {
+ 		vols[i] = inspectVolume(t, builder, fmt.Sprintf("%s_data%d", project, i))
+-		if len(vols[i].keyFiles) != 1 || vols[i].keyFiles[0] != "/v/node.key" {
+-			t.Errorf("(e) volume %d: key files %v, want only /v/node.key", i, vols[i].keyFiles)
++		// The exact entry set: the genesis, the key, and the data entries that the node makes.
++		slices.Sort(vols[i].entries)
++		if want := []string{"blocks", "genesis.json", "node.key", "wal"}; !slices.Equal(vols[i].entries, want) {
++			t.Errorf("(e) volume %d: entries %v, want exactly %v", i, vols[i].entries, want)
+ 		}
+ 		if vols[i].mode != "600" {
+ 			t.Errorf("(e) volume %d: node.key mode %s, want 600", i, vols[i].mode)
+@@ -380,6 +382,15 @@ func TestComposeSmoke(t *testing.T) {
+ 	if err := os.WriteFile(filepath.Join(logDir, "logs.txt"), []byte(all), 0o600); err != nil {
+ 		t.Fatal(err)
+ 	}
++	// Docker Desktop (macOS) can need a moment before a new file is visible to a bind mount
++	// ("bind source path does not exist"): wait for the file, with the same kind of mount.
++	waitFor(t, 60*time.Second, "Docker to see the saved compose logs", func() string {
++		out, err := exec.Command("docker", "run", "--rm", "-v", logDir+":/l:ro", builder, "test", "-f", "/l/logs.txt").CombinedOutput()
++		if err != nil {
++			return strings.TrimSpace(string(out))
++		}
++		return ""
++	})
+ 	for i := 0; i < nodes; i++ {
+ 		out := strings.TrimSpace(docker(t, "", "run", "--rm", "-v", fmt.Sprintf("%s_data%d:/v:ro", project, i), "-v", logDir+":/l:ro", builder,
+ 			"sh", "-c", "grep -c -F -f /v/node.key /l/logs.txt || true"))
+@@ -438,6 +449,19 @@ func TestComposeSmoke(t *testing.T) {
+ 		return m
+ 	}
+ 	beforeJ := snap()
++	// StartedAt of each validator container before the partial-set start: it must not change.
++	startedAt := func() map[string]string {
++		m := map[string]string{}
++		for _, n := range validators {
++			id := strings.TrimSpace(compose("ps", "-a", "-q", n))
++			if id == "" {
++				t.Fatalf("(j) no container of the service %s", n)
++			}
++			m[n] = strings.TrimSpace(docker(t, "", "inspect", "--format", "{{.State.StartedAt}}", id))
++		}
++		return m
++	}
++	startedBefore := startedAt()
+ 	linesBefore := len(composeLogLines(compose("logs", "--no-color", "keys"))["keys"])
+ 	if out, err := composeTry("up", "-d"); err == nil {
+ 		t.Errorf("(j) docker compose up -d succeeded with a partial set of key files:\n%s", out)
+@@ -455,6 +479,11 @@ func TestComposeSmoke(t *testing.T) {
+ 	if running := strings.TrimSpace(compose("ps", "--status", "running", "-q")); running != "" {
+ 		t.Errorf("(j) containers run after the failed start: %s", running)
+ 	}
++	for n, s := range startedAt() {
++		if s != startedBefore[n] {
++			t.Errorf("(j) validator %s started in the partial-set run: StartedAt %s, was %s", n, s, startedBefore[n])
++		}
++	}
+ 	afterJ := snap()
+ 	for k, v := range beforeJ {
+ 		if afterJ[k] != v {
+diff --git a/e2e/demo_test.go b/e2e/demo_test.go
+index b173ab0..aa5140c 100644
+--- a/e2e/demo_test.go
++++ b/e2e/demo_test.go
+@@ -227,7 +227,8 @@ func TestDemoSmoke(t *testing.T) {
+ 	}
+ 
+ 	// AC-02 (a): detection of validator 3.
+-	waitFor(t, 60*time.Second, "(a) an equivocation_detected line for validator 3 in an honest log", func() string {
++	// The window of 60 s starts at t0 (all honest heights >= 1), not here.
++	waitFor(t, 60*time.Second-time.Since(t0), "(a) an equivocation_detected line for validator 3 in an honest log", func() string {
+ 		if s := c.crashed(); s != "" {
+ 			t.Fatal(s)
+ 		}
+@@ -240,7 +241,11 @@ func TestDemoSmoke(t *testing.T) {
+ 		}
+ 		return "no line yet"
+ 	})
+-	t.Logf("AC-02 (a): first detection %v after the honest height >= 1", time.Since(t0).Round(time.Millisecond))
++	td := time.Since(t0)
++	t.Logf("AC-02 (a): first detection %v after the honest height >= 1", td.Round(time.Millisecond))
++	if td > 60*time.Second {
++		t.Fatalf("AC-02 (a): detection of validator 3 after %v from the honest height >= 1, bound 60 s", td.Round(time.Millisecond))
++	}
+ 
+ 	t.Run("AC-02_evidence", func(t *testing.T) {
+ 		// (b) no line names an honest validator.
+diff --git a/e2e/demomake_test.go b/e2e/demomake_test.go
+index 4a049f0..47ea036 100644
+--- a/e2e/demomake_test.go
++++ b/e2e/demomake_test.go
+@@ -113,17 +113,22 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
+ 			t.Fatalf("make demo exited early: %v\n%s", err, makeOut())
+ 		default:
+ 		}
++		empty := ""
+ 		for i := 0; i < nodes; i++ {
+ 			if fi, err := os.Stat(logPath(i)); err != nil || fi.Size() == 0 {
+-				return fmt.Sprintf("log %d is empty", i)
++				empty = fmt.Sprintf("log %d is empty", i)
++			} else if firstLine.IsZero() {
++				firstLine = time.Now() // the first non-empty log
+ 			}
+ 		}
+-		return ""
++		return empty
+ 	})
+-	firstLine = time.Now()
+-	waitFor(t, 60*time.Second, "(c) height >= 1 on each honest node", allHeightAtLeast(honest, 1))
++	waitFor(t, 60*time.Second-time.Since(firstLine), "(c) height >= 1 on each honest node", allHeightAtLeast(honest, 1))
+ 	tc := time.Now()
+ 	t.Logf("(c) height >= 1 on each honest node %v after the first log line", tc.Sub(firstLine).Round(time.Millisecond))
++	if d := tc.Sub(firstLine); d > 60*time.Second {
++		t.Fatalf("AC-01 (c): height >= 1 on each honest node after %v from the first log line, bound 60 s", d.Round(time.Millisecond))
++	}
+ 	atC := map[string]uint64{}
+ 	for _, a := range honest {
+ 		st, err := getStatus(a)
+@@ -319,7 +324,6 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
+ 	for i := 0; i < nodes; i++ {
+ 		b, _ := os.ReadFile(logPath(i))
+ 		all += "\n" + string(b)
+-		_ = i
+ 	}
+ 	for i, s := range seeds {
+ 		if s == "" || len(s) < 32 {
+diff --git a/e2e/restartsync_test.go b/e2e/restartsync_test.go
+index 24073a2..b1a5f82 100644
+--- a/e2e/restartsync_test.go
++++ b/e2e/restartsync_test.go
+@@ -64,7 +64,7 @@ func lowestOtherHeight(addrs []string, skip int) (uint64, error) {
+ // validator is killed with SIGKILL, stays down for D, starts again with the same data folder
+ // and catches up by block sync.
+ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
+-	const down = 10 * time.Second // D (A-05)
++	const down = 15 * time.Second // D (A-05 permits up to 30 s; 15 s keeps a margin for H_r >= H_k + 5)
+ 	seed := uint64(time.Now().UnixNano())
+ 	rng := rand.New(rand.NewPCG(seed, 6))
+ 	v := rng.IntN(nodes)
+@@ -122,7 +122,8 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
+ 		t.Errorf("(b) node_stopped line in the log\n%s", logTail(procs[v].log))
+ 	}
+ 	// (c)
+-	waitFor(t, 60*time.Second, "(c) height >= H_r", func() string {
++	// The window of 60 s starts at the process start, not at restart_done.
++	waitFor(t, 60*time.Second-time.Since(startedAt), "(c) height >= H_r", func() string {
+ 		if procs[v].exited() {
+ 			t.Fatalf("restarted node exited: %v\n%s", procs[v].err, logTail(procs[v].log))
+ 		}
+@@ -136,6 +137,9 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
+ 		return ""
+ 	})
+ 	tc := time.Since(startedAt)
++	if tc > 60*time.Second {
++		t.Fatalf("AC-06 (c): height >= H_r = %d after %v from the process start, bound 60 s", hr, tc.Round(time.Millisecond))
++	}
+ 	// (d)
+ 	waitFor(t, 120*time.Second, "(d) height >= the lowest other height - 1", func() string {
+ 		low, err := lowestOtherHeight(httpAddrs, v)
+diff --git a/internal/archtest/arch_test.go b/internal/archtest/arch_test.go
+index 8f206d3..1cb67dd 100644
+--- a/internal/archtest/arch_test.go
++++ b/internal/archtest/arch_test.go
+@@ -352,6 +352,7 @@ func TestByznodeAndRuntimeDeps(t *testing.T) {
+ 		{pkg: "./cmd/byznode", wantByz: true, forbidSim: true},
+ 		{pkg: "./internal/runtime", forbidByz: true},
+ 		{pkg: "./cmd/node", forbidByz: true, forbidSim: true},
++		{pkg: "./cmd/consensusctl", forbidByz: true, forbidSim: true}, // the honest image holds consensusctl (T-27)
+ 	} {
+ 		hasByz, hasSim := false, false
+ 		for _, d := range goListDeps(t, c.pkg) {

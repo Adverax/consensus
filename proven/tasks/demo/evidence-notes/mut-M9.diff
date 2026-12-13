@@ -1,0 +1,13 @@
+diff --git a/cmd/byznode/main.go b/cmd/byznode/main.go
+index bd36c7f..996b4aa 100644
+--- a/cmd/byznode/main.go
++++ b/cmd/byznode/main.go
+@@ -151,7 +151,7 @@ func resolveHTTP(genesisAddr, flagValue string) (string, error) {
+ 	if err != nil {
+ 		return "", err
+ 	}
+-	if ip, err := netip.ParseAddr(host); err != nil || !ip.IsLoopback() {
++	if ip, err := netip.ParseAddr(host); false && (err != nil || !ip.IsLoopback()) {
+ 		return "", fmt.Errorf("http_addr %q of the genesis is not a loopback address: pass -http-listen to choose another", genesisAddr)
+ 	}
+ 	return genesisAddr, nil
