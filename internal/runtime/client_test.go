@@ -21,14 +21,18 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/adverax/consensus/internal/api"
 	"github.com/adverax/consensus/internal/node"
 	"github.com/adverax/consensus/internal/types"
 )
@@ -299,13 +303,37 @@ func TestCA_AC07b_FullPoolGives503(t *testing.T) {
 	}
 }
 
-// AC-09 (R-01, R-02, R-03, R-12; S-05): transactions sent by HTTP to nodes 2 and 1
-// commit on all four nodes in order, and the state hashes agree.
-//
-// TODO(coordinator, after the merge of the CLI worker): the `put` of k3=v3 at node 1
-// and the final `get --addr <node 0> k1` of this row are done by the `run` function
-// of consensusctl; here the same requests go by HTTP.
+// buildCtl builds the consensusctl binary (package main; a runtime test cannot
+// import it) and gives a function that runs it: stdout, stderr and exit code.
+func buildCtl(t *testing.T) func(args ...string) (string, string, int) {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "consensusctl")
+	if out, err := exec.Command("go", "build", "-o", bin, "github.com/adverax/consensus/cmd/consensusctl").CombinedOutput(); err != nil {
+		t.Fatalf("go build consensusctl: %v\n%s", err, out)
+	}
+	return func(args ...string) (string, string, int) {
+		var so, se bytes.Buffer
+		cmd := exec.Command(bin, args...)
+		cmd.Stdout, cmd.Stderr = &so, &se
+		err := cmd.Run()
+		code := 0
+		if ee, ok := err.(*exec.ExitError); ok {
+			code = ee.ExitCode()
+		} else if err != nil {
+			t.Fatalf("consensusctl %v: %v", args, err)
+		}
+		return so.String(), se.String(), code
+	}
+}
+
+// hostPort is the host:port of the URL of a test HTTP server.
+func hostPort(url string) string { return strings.TrimPrefix(url, "http://") }
+
+// AC-09 (R-01, R-02, R-03, R-09, R-12; S-05): transactions sent by HTTP to node 2
+// and by `consensusctl put` to node 1 commit on all four nodes in order, and the
+// state hashes agree; `consensusctl get` reads k1 at node 0.
 func TestCA_AC09_TransactionCommitsOnAllNodes(t *testing.T) {
+	ctl := buildCtl(t)
 	c := startCluster(t, time.Second)
 	url := func(i int) string { return c.nodes[i].http.URL }
 
@@ -313,16 +341,26 @@ func TestCA_AC09_TransactionCommitsOnAllNodes(t *testing.T) {
 	for _, s := range []struct {
 		node int
 		k, v string
-	}{{2, "k1", "v1"}, {2, "k2", "v2"}, {2, "k1", "v4"}, {1, "k3", "v3"}} { // the last is the `put` row (TODO above)
-		a := postTx(t, url(s.node), s.k, s.v)
-		if a.code != 202 {
-			t.Fatalf("POST %s=%s to node %d: %d %s", s.k, s.v, s.node, a.code, a.body)
+	}{{2, "k1", "v1"}, {2, "k2", "v2"}, {2, "k1", "v4"}, {1, "k3", "v3"}} { // the last goes by the CLI
+		var body []byte
+		if s.k == "k3" {
+			out, errOut, code := ctl("put", "--addr", hostPort(url(s.node)), s.k, s.v)
+			if code != 0 {
+				t.Fatalf("put %s=%s at node %d: exit %d, stderr %q", s.k, s.v, s.node, code, errOut)
+			}
+			body = []byte(out)
+		} else {
+			a := postTx(t, url(s.node), s.k, s.v)
+			if a.code != 202 {
+				t.Fatalf("POST %s=%s to node %d: %d %s", s.k, s.v, s.node, a.code, a.body)
+			}
+			body = a.body
 		}
 		var r struct {
 			TxHash string `json:"tx_hash"`
 		}
-		wantMembers(t, "tx", a.body, "tx_hash")
-		json.Unmarshal(a.body, &r)
+		wantMembers(t, "tx", body, "tx_hash")
+		json.Unmarshal(body, &r)
 		if want := sha256Hex(kvTx(s.k, s.v)); r.TxHash != want {
 			t.Fatalf("tx_hash %s, want %s", r.TxHash, want)
 		}
@@ -387,10 +425,164 @@ func TestCA_AC09_TransactionCommitsOnAllNodes(t *testing.T) {
 	if p.TxHash != hashes["k2=v2"] {
 		t.Errorf("409 tx_hash %s, want %s", p.TxHash, hashes["k2=v2"])
 	}
-	a = do(t, "GET", url(0)+"/kv/k1", "", "", nil)
+	out, errOut, code := ctl("get", "--addr", hostPort(url(0)), "k1")
 	var r kvAnswer
-	if a.code != 200 || json.Unmarshal(a.body, &r) != nil || r.Key != "k1" || r.Value != "v4" || r.Height < 1 {
-		t.Errorf("GET /kv/k1 of node 0: %d %s", a.code, a.body)
+	if code != 0 || json.Unmarshal([]byte(out), &r) != nil || r.Key != "k1" || r.Value != "v4" || r.Height < 1 {
+		t.Errorf("get k1 at node 0: exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	wantMembers(t, "get", []byte(out), "key", "value", "height")
+}
+
+// waitStateHashesEqual waits up to 60 s until the four nodes have the same
+// state hash at the same height.
+func waitStateHashesEqual(t *testing.T, c *cluster) {
+	t.Helper()
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		st := make([]api.Status, nodes)
+		same := true
+		for i := range nodes {
+			st[i] = c.status(i)
+			same = same && st[i].Height == st[0].Height && st[i].StateHash == st[0].StateHash
+		}
+		if same {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the four nodes have no equal state hash within 60 s: %+v", st)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// AC-11 (e) (R-10, A-09, NFR-10): `consensusctl load` on the four nodes of a real
+// cluster commits what it accepts, and the nodes agree after the run.
+func TestCA_AC11e_LoadOnFourNodes(t *testing.T) {
+	ctl := buildCtl(t)
+	c := startCluster(t, time.Second)
+	var addrs []string
+	for i := range nodes {
+		addrs = append(addrs, hostPort(c.nodes[i].http.URL))
+	}
+	out, errOut, code := ctl("load", "--addr", strings.Join(addrs, ","), "--rate", "20", "--duration", "5s", "--wait", "60s")
+	if code != 0 {
+		t.Fatalf("load: exit %d\nstdout %s\nstderr %s%s", code, out, errOut, c.diag())
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	last := lines[len(lines)-1]
+	f := map[string]string{}
+	for _, kv := range strings.Fields(strings.TrimPrefix(last, "load: ")) {
+		k, v, _ := strings.Cut(kv, "=")
+		f[k] = v
+	}
+	num := func(k string) float64 {
+		v, err := strconv.ParseFloat(f[k], 64)
+		if err != nil {
+			t.Fatalf("last line %q: member %s: %v", last, k, err)
+		}
+		return v
+	}
+	if num("accepted") <= 0 || num("committed") != num("accepted") || num("tps") <= 0 || num("mean_commit_ms") <= 0 {
+		t.Errorf("last line %q: want committed = accepted > 0, tps > 0, mean_commit_ms > 0", last)
+	}
+	waitStateHashesEqual(t, c)
+}
+
+// AC-12 (b) (R-11, A-07, RISK-28, NFR-02): node 3 is down while 6000 transactions
+// go to node 0; consensus frames are not dropped at node 0, and node 3 catches up.
+func TestCA_AC12b_BurstWithOneNodeDown(t *testing.T) {
+	begin := time.Now()
+	var lns [nodes]net.Listener
+	var addrs [nodes]string
+	for i := range lns {
+		lns[i] = listen(t, "127.0.0.1:0")
+		addrs[i] = lns[i].Addr().String()
+	}
+	c := newCluster(t, addrs)
+	c.interval = time.Second
+	for i := range nodes - 1 {
+		c.start(i, lns[i], nil)
+	}
+	lns[nodes-1].Close()
+	base := c.nodes[0].http.URL
+
+	const total = 6000
+	var next, ok202 atomic.Int64
+	var mu sync.Mutex
+	var accepted []string
+	var bad atomic.Value
+	var wg sync.WaitGroup
+	sendEnd := time.Now().Add(30 * time.Second)
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				i := int(next.Add(1)) - 1
+				if i >= total || time.Now().After(sendEnd) {
+					return
+				}
+				key := fmt.Sprintf("q%05d", i)
+				a := postTx(t, base, key, "v")
+				switch a.code {
+				case 202:
+					ok202.Add(1)
+					mu.Lock()
+					accepted = append(accepted, key)
+					mu.Unlock()
+				case 503:
+				default:
+					bad.CompareAndSwap(nil, fmt.Sprintf("POST %s: %d %s", key, a.code, a.body))
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if v := bad.Load(); v != nil {
+		t.Fatalf("an answer is neither 202 nor 503: %v", v)
+	}
+	if next.Load() < total {
+		t.Fatalf("the run is not valid: %d of %d transactions sent within 30 s", next.Load(), total)
+	}
+	if n := ok202.Load(); n < 4500 {
+		t.Fatalf("the run is not valid: %d answers are 202, want 4500 or more", n)
+	}
+	if d := time.Since(begin); d > 60*time.Second {
+		t.Fatalf("the run is not valid: node 3 would start %v after the start of the cluster, limit 60 s", d)
+	}
+
+	tr := c.nodes[0].rt.tr
+	if n := tr.Dropped() - tr.TxDropped(); n != 0 {
+		t.Errorf("node 0 dropped %d frames that are not Tx frames", n)
+	}
+	h0 := c.nodes[0].rt.Diag().Height
+	c.start(nodes-1, listen(t, addrs[nodes-1]), nil)
+
+	deadline := time.Now().Add(120 * time.Second)
+	for i := range nodes {
+		for c.nodes[i].rt.Diag().Height < h0+2 {
+			if time.Now().After(deadline) {
+				t.Fatalf("node %d is below height %d within 120 s%s", i, h0+2, c.diag())
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	missing := accepted
+	url3 := c.nodes[nodes-1].http.URL
+	for len(missing) > 0 {
+		var still []string
+		for _, k := range missing {
+			if a := do(t, "GET", url3+"/kv/"+k, "", "", nil); a.code != 200 || !bytes.Contains(a.body, []byte(`"value":"v"`)) {
+				still = append(still, k)
+			}
+		}
+		missing = still
+		if len(missing) > 0 {
+			if time.Now().After(deadline) {
+				t.Fatalf("node 3 lacks %d of %d accepted keys within 120 s (for example %s)%s", len(missing), len(accepted), missing[0], c.diag())
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
 	}
 }
 
