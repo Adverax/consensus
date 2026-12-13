@@ -1,11 +1,12 @@
 # Task state: design-doc
 
-Status: ready
+Status: in-progress
+Previous status: ready (owner approval Q-142; elicit session 2026-12-13)
 Previous status: parked (OQ-85; answered: the owner approved `docs/cft-vs-bft.md` at commit c2dec26, blob e98089c550236e3c3a24421f3934e0176fd923fb, Q-142; A-08: the next delivery session checks the blob, merges into `main` and sets `done`)
 Previous status: in-progress (delivery session, 2026-12-13)
 Previous status: ready (issue session, goal r5)
 Previous status: planned (plan; no contract)
-Last updated: 2026-12-13 (factory delivery session, `/proven:deliver design-doc --factory`)
+Last updated: 2026-12-13 (factory delivery session 2, merge after the approval, `/proven:deliver design-doc --factory`)
 Plugin version: 3.15.0
 Mode: factory, mandate profile r11 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089; design doc Q-138)
 Contract: `goal.md` revision 5; approval: mandate r11, issue rule, contract review round 4 (PASS on r4, commit c24f709; r5 = r4 plus the round 4 minor remedies and notes only; `review.md`); answers log Q-140 (coordinator). The owner approved the mandate, not this contract. The owner approves the document itself (R-05, AC-10).
@@ -20,14 +21,18 @@ Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc` (fast-forward to `main` 38f179c at session start)
 Protected pre-existing changes: none (clean tree at session start)
 Linked risks: RISK-43 (new; reduce and monitor), RISK-44 (new; reduce), RISK-05 (residual accepted, Q-088, Q-138), RISK-16 (accepted), RISK-31 (open), RISK-32 (open)
-Owner items: OQ-85 (approval of the document, open; parks the task); OQ-86 (README link, A-07, open); OQ-87 (ratification RAT-193..RAT-201, open; answers wait for the release, Q-088); OQ-88 (worktrees `bin/dd-base`, `bin/dd-mut`, open); OQ-84 withdrawn (line repair, commit 38f179c; RAT-201, Q-141).
+Owner items: OQ-85 answered Q-142 (approval of blob e98089c5); OQ-86 answered Q-143 (task `readme-link`); OQ-87, OQ-89 answered Q-145 (RAT-28..RAT-201 ratified); OQ-88 answered Q-144 (remove the worktrees after `done`; the factory cannot delete worktrees, so the removal stays with a person); OQ-84 withdrawn (line repair, commit 38f179c; RAT-201, Q-141).
+Approved blob check (session 2 start): `git rev-parse factory/design-doc:docs/cft-vs-bft.md` = e98089c550236e3c3a24421f3934e0176fd923fb = approved blob. `main` moved after c2dec26 (62a410d; `git diff --name-only factory/design-doc main` outside `proven/` = only the two task files, so no code changed on `main`): A-08 needs the merge of `main` into `factory/design-doc`, then AC-08 and the regression run on that merge result; AC-03 and AC-09 are not repeated (no file outside `proven/` changed on `main`).
 
 ## Model confirmation
 | Role | Expected | Actual/confirmed | Verification source |
 |---|---|---|---|
 | Coordinator (issue session 4eea7f14) | Opus | claude-opus-5-5 | driver record `proven/factory/sessions/4eea7f14-623f-4bc6-a632-2f5cdfcb2953.json` (modelsOk true) |
 | `proven:reviewer` contract review rounds 1–4 (a3ba4603562e7f491, a64e732e8d9365b62, aaa27510ad816e319, ae789fe11755d55b4) | Opus | claude-opus-5-5 each | same driver record |
-| Coordinator (this delivery session) | Opus | pending (driver) | driver record |
+| Coordinator (delivery session 1, 47dda2e0) | Opus | claude-opus-5-5 | driver record `proven/factory/sessions/47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc.json` (modelsOk true) |
+| `proven:reviewer` code review rounds 1–3 (a67663e7abd7cb7f9, a353a2a9bcebfb85c, a807b73380f62f9e6) | Opus | claude-opus-5-5 each | same driver record |
+| `proven:integrator`, `proven:clerk` (delivery session 1) | Sonnet | claude-sonnet-5-5 each | same driver record |
+| Coordinator (delivery session 2, this session) | Opus | pending (driver) | driver record |
 
 ## Current design and decisions
 No architect session: the contract fixes the sections, the check rules and the scope; the task adds one public document and one test-only check, with no boundary, data or security decision. No ADR. Interface contract: the document structure of goal r5 §Interface contracts (accepted with the contract). Mandate decisions A-01..A-08 (RAT-193..RAT-200), pending ratification.
@@ -89,3 +94,9 @@ Not necessary code removed in review: the double white-space join and the duplic
 1. The owner answers OQ-85 in a `/proven:elicit factory` session; that session records the answer, and the task becomes `ready`.
 2. The next `/proven:deliver design-doc --factory`: check that the blob of `docs/cft-vs-bft.md` on `factory/design-doc` equals the approved blob. If `main` moved after c2dec26, merge `main` into `factory/design-doc` and repeat AC-08 and the regression run on the merge result (and AC-03, AC-09 for packages changed on `main`). Then the integrator merges into `main`, checks AC-10 (b) on `main`, runs the smoke set, and the task becomes `done`.
 3. If the owner asks for changes: a new candidate repeats AC-01..AC-09 and a new approval row names the new blob (AC-10 (c)).
+
+## Session 2 work plan (after Q-142)
+One writer: `proven:integrator` (Sonnet) in `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc` (tip ac487ee before the session records).
+1. Merge `main` (62a410d) into `factory/design-doc` (records only; conflicts only in `proven/`).
+2. On the merge result: AC-08 again (`DOCS2`: `go test -race -count=1 ./docs/...`; `TESTALL2`: `go test -count=1 ./...`), AC-10 (b) (`BLOB`: `git rev-parse HEAD:docs/cft-vs-bft.md`), and the full regression run `proven-check regress design-doc --fresh` (all nine steps again, A-08).
+3. After the done gate: merge `factory/design-doc` into `main`, AC-10 (b) on `main` (`BLOBMAIN`), and the smoke set of the profile on `main`.
