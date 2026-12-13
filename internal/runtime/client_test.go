@@ -547,13 +547,24 @@ func TestCA_AC12b_BurstWithOneNodeDown(t *testing.T) {
 	if n := ok202.Load(); n < 4500 {
 		t.Fatalf("the run is not valid: %d answers are 202, want 4500 or more", n)
 	}
-	if d := time.Since(begin); d > 60*time.Second {
-		t.Fatalf("the run is not valid: node 3 would start %v after the start of the cluster, limit 60 s", d)
-	}
 
+	// Node 3 stays down until node 0 has committed 2 more heights after the burst:
+	// the consensus frames for node 3 of these heights meet the queue that the
+	// burst has filled, so a shared queue would drop them (CA-CODE-02).
 	tr := c.nodes[0].rt.tr
+	hBurst := c.nodes[0].rt.Diag().Height
+	growEnd := time.Now().Add(30 * time.Second)
+	for c.nodes[0].rt.Diag().Height < hBurst+2 {
+		if time.Now().After(growEnd) {
+			t.Fatalf("node 0 stays below height %d within 30 s after the burst%s", hBurst+2, c.diag())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	if n := tr.Dropped() - tr.TxDropped(); n != 0 {
 		t.Errorf("node 0 dropped %d frames that are not Tx frames", n)
+	}
+	if d := time.Since(begin); d > 60*time.Second {
+		t.Fatalf("the run is not valid: node 3 would start %v after the start of the cluster, limit 60 s", d)
 	}
 	h0 := c.nodes[0].rt.Diag().Height
 	c.start(nodes-1, listen(t, addrs[nodes-1]), nil)
