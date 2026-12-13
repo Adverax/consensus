@@ -667,8 +667,10 @@ func TestSpecMap_PublicText(t *testing.T) {
 	m := loadMap(t)
 	// The word rule runs on the text with each run of white space (also a line
 	// break) joined to one space, so that a phrase cannot hide across two lines.
-	if w := wordRe.FindString(strings.Join(strings.Fields(m.text), " ")); w != "" {
-		t.Errorf("the map has the word %q, which a public document of this project must not have", w)
+	joined := strings.Join(strings.Fields(m.text), " ")
+	if loc := wordRe.FindStringIndex(joined); loc != nil {
+		from, to := max(loc[0]-30, 0), min(loc[1]+30, len(joined))
+		t.Errorf("the map has the word %q, which a public document of this project must not have (near: %q)", joined[loc[0]:loc[1]], joined[from:to])
 	}
 	for _, l := range m.all {
 		if h := hexRe.FindString(l.text); h != "" {
