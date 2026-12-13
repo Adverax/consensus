@@ -1,0 +1,1 @@
+PASS seed=42 scenario=sf2-double-vote heights=[10 10 10 10] events=322 digest=c006a6085f2c3e3da68039186c83e3ba1a4aa20910d2e50b469621a66176eee7

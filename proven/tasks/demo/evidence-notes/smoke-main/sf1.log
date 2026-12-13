@@ -1,0 +1,1 @@
+PASS seed=42 scenario=sf1-equivocating-proposer heights=[10 10 9 10] events=949 digest=8bd04fda5f2e1dc084685a8763d496639b7d9fc06529f4d31a60aafa517cc3e2
