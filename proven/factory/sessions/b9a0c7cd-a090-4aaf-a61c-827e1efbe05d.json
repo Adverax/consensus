@@ -1,0 +1,79 @@
+{
+  "prompt": "/proven:release M7 --factory --checkpoint",
+  "startedAt": 1797179011795,
+  "endedAt": 1797179356971,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a135ab16669e62aa0",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 1.5202374000000005,
+  "denials": [
+    {
+      "at": "2026-12-13T16:23:36.134Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md; ls proven proven/factory proven/releases 2>&1; git log --oneline -3; git status --short | head\",\"descriptio",
+      "reason": "variable or ~ in the arguments of wc"
+    },
+    {
+      "at": "2026-12-13T16:23:44.926Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -o \\\"^| RAT-[0-9]* |.*| pending | - |$\\\" /Users/romanmiakotin/factory/consensus/proven/ratification.md | grep -o \\\"^| RAT-[0-9]*\\\" | tr -d '| ' | tr '\\\\n' ' '; echo; grep -c \\\"| pending |\\\" /Users/romanmiakotin/factory/consensus/proven/ratification.md\",\"description\":\"List pending ra",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T16:24:18.555Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"mkdir -p /tmp/m7 && cat > /tmp/m7/run.sh <<'EOF'\\n#!/bin/zsh\\ncd /Users/romanmiakotin/factory/consensus\\nL=proven/factory/checkpoint-M7-smoke.log\\necho \\\"M7 smoke, HEAD $(git rev-parse HEAD)\\\" > $L\\nstep() { # name cmd...\\n  local n=$1; shift\\n  echo \\\"\\\" >> $L; echo \\\"=== [$n] $* ; star",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /tmp/m7"
+    },
+    {
+      "at": "2026-12-13T16:24:22.134Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus\\nL=proven/factory/checkpoint-M7-smoke.log\\necho \\\"M7 smoke, HEAD $(git rev-parse HEAD)\\\" > $L\\nstep() { local n=$1; shift\\n  echo \\\"\\\" >> $L; echo \\\"=== [$n] $* ; start $(date -u +%FT%TZ)\\\" >> $L\\n  local s=$SECONDS\\n  \\\"$@\\\" >> $L 2>&1; local rc",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-13T16:24:25.221Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; L=proven/factory/checkpoint-M7-smoke.log; { echo \\\"M7 smoke, HEAD b8b96f700f9a012c8b9551a5f12abcd0da3121e6\\\"; echo \\\"=== [build] go build ./... ; start\\\"; date -u; } > $L; go build ./... >> $L 2>&1; echo \\\"--- exit $?\\\" >> $L; { echo; echo \\\"===",
+      "reason": "command not readable (variable in a redirect target)"
+    },
+    {
+      "at": "2026-12-13T16:24:27.753Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; { echo \\\"M7 smoke, HEAD b8b96f700f9a012c8b9551a5f12abcd0da3121e6\\\"; echo \\\"=== [1 build] go build ./... ; start\\\"; date -u; go build ./... 2>&1; echo \\\"--- exit $?\\\"; date -u; echo; echo \\\"=== [2 vet] go vet ./... ; start\\\"; date -u; go vet ./..",
+      "reason": "command not in the mandate: { echo M7 smoke, HEAD b8b96f700f9a012c8b9551a5f12abcd0da3121e6"
+    },
+    {
+      "at": "2026-12-13T16:28:52.361Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"seq -f '\\\"RAT-%g\\\"' 28 201 | paste -sd, - | sed 's/,/, /g'\",\"description\":\"Generate list of RAT IDs 28 to 201\"}",
+      "reason": "command not in the mandate: seq -f \"RAT-%g\""
+    },
+    {
+      "at": "2026-12-13T16:29:04.396Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"python3 -I -c \\\"import json;d=json.load(open('proven/factory/checkpoint-M7.outcome.json'));print(len(d['ratification']),d['status'],d['owner_queue'])\\\"; grep -c -E \\\"^\\\\| OQ-[0-9]+ .*\\\\| open \\\\|\\\" proven/owner-queue.md; grep -n \\\"OQ-89 |\\\" proven/owner-queue.md | cut -c1-30\",\"descriptio",
+      "reason": "command not in the mandate: python3 -I -c"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "b9a0c7cd-a090-4aaf-a61c-827e1efbe05d"
+}

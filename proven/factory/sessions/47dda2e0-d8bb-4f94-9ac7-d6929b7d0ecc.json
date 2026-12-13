@@ -1,0 +1,186 @@
+{
+  "prompt": "/proven:deliver design-doc --factory",
+  "startedAt": 1797172118842,
+  "endedAt": 1797179011699,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a216bf7182d19f7a3",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a3cb91ac404802b33",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a67663e7abd7cb7f9",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a298229ae04992765",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aefb81ad2561b88b2",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a353a2a9bcebfb85c",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a6cdc151abdba71cd",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad991ddb1d61d1a79",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a807b73380f62f9e6",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 16.942657000000004,
+  "denials": [
+    {
+      "at": "2026-12-13T14:28:42.667Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Count lines in plugin reference files\"}",
+      "reason": "variable or ~ in the arguments of wc"
+    },
+    {
+      "at": "2026-12-13T14:35:54.719Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls internal internal/* cmd docs proven/architecture proven/architecture/adr | head -150; wc -l proven/project.md proven/architecture/*.md proven/tasks/{consensus-core,lock-properties,wal-signguard,evidence}/explanation.md README.md docs/*.go\"}",
+      "reason": "variable or ~ in the arguments of wc"
+    },
+    {
+      "at": "2026-12-13T14:39:32.457Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"python3 --version 2>&1 | head -1\"}",
+      "reason": "command not in the mandate: python3 --version"
+    },
+    {
+      "at": "2026-12-13T15:18:02.672Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r2/D1.txt 2>&1; echo exit $?; git checkout -- docs/cft-vs-bft.md; head -c 400 /Users/romanmiakotin/f",
+      "reason": "git checkout: only switch or create a branch"
+    },
+    {
+      "at": "2026-12-13T15:18:46.913Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && grep -c GST docs/cft-vs-bft.md; awk 2>/dev/null; sed -n 22,50p docs/cft-vs-bft.md | grep -c GST\"}",
+      "reason": "command not in the mandate: awk (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-13T15:19:34.889Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r2/D23.txt 2>&1; echo exit $?; cp /Users/romanmiakotin/factory/consensus/docs/cft-vs-bft.md docs/cft",
+      "reason": "command not in the mandate: rmdir .demo"
+    },
+    {
+      "at": "2026-12-13T15:21:21.172Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run design-doc --id DOCS --kind check -- go test -race -count=1 ./docs/... 2>&1 | tail -8; echo \\\"exit ${PIPESTATUS[0]}\\\"\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-13T15:49:58.016Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && N=/Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r3 && go test -count=1 -run TestDesignDoc ./docs/ > $N/D9.txt 2>&1; cat $N/D9.txt; cp ../../docs/cft-vs-bft.md docs/cft-vs-bft.md\"}",
+      "reason": "command not readable (variable in a redirect target)"
+    },
+    {
+      "at": "2026-12-13T15:50:08.989Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r3/D7.txt 2>&1; cat /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mu",
+      "reason": "command not in the mandate: yes word"
+    },
+    {
+      "at": "2026-12-13T16:07:45.236Z",
+      "agent": "proven:integrator",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc/tasks/b41l09k3i.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc/tasks/b41l09k3i.output"
+    },
+    {
+      "at": "2026-12-13T16:07:48.350Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls -la proven/tasks/design-doc/evidence/ | grep -i demo; tail -5 proven/tasks/design-doc/evidence/REG.demo-smoke.log; ps aux | grep -c \\\"proven-check regress\\\"\"}",
+      "reason": "command not in the mandate: ps aux"
+    },
+    {
+      "at": "2026-12-13T16:08:00.110Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/bin/sleep 120; tail -3 /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence/REG.demo-smoke.log\",\"timeout\":200000}",
+      "reason": "command not in the mandate: /bin/sleep 120"
+    },
+    {
+      "at": "2026-12-13T16:19:20.051Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cat >> proven/owner-queue.md <<'EOF'\\n| OQ-85 | approval | Read the new public design doc \\\"CFT vs BFT: what changes when nodes cannot be trusted\\\" (`docs/cft-vs-bft.md`, about 2600 words, English) and approve it or ask for changes. It explains, topic by topic, what a crash-tolerant prot",
+      "reason": "sed of the project root"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc"
+}
