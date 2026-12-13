@@ -95,6 +95,7 @@ Contracts: the candidate agrees with goal r5 §Interface contracts and contracts
 
 ## Checkpoints and recovery
 Issue session records committed on `main` (100c7bc). Delivery branch `factory/client-api`.
+Merged into `main` by `proven:integrator`: merge commit a7b2437 (main was at 378e90a); `git diff --stat cebecbe a7b2437 -- . ':!proven'` empty. Smoke set on `main`, all exit 0 (logs `evidence-notes/smoke-main/`, commit 9280a26): build, vet, S-F1..S-F6 with seed 42, the determinism pair (`-seed 42` two times, same `git hash-object` a4f3fdaa…), demo-smoke. Not pushed.
 
 ## Blockers and next action
 Delivery session 1 stopped (driver: no run outcome) during the full regression run on candidate 2: REG static, vuln, secrets, test-race, test-linux, sim-full done on 36924ed (records commit 8f03b3f); REG.fuzz interrupted (log changed after record), REG.demo-smoke, REG.compose-smoke and CAND-seed42 stale (candidate 1). Review package round 2 prepared (`review-evidence/round2/`).
