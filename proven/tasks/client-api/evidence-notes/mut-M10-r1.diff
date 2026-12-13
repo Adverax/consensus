@@ -1,0 +1,13 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index 8b3a182..9402e48 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -114,7 +114,7 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+ 			allow = "GET, HEAD"
+ 		}
+ 		w.Header().Set("Allow", allow)
+-		problem(w, http.StatusMethodNotAllowed, "the method is not allowed for this path")
++		http.Error(w, "the method is not allowed for this path", http.StatusMethodNotAllowed)
+ 		return
+ 	}
+ 	serve(w, r)

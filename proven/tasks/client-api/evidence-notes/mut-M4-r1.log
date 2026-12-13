@@ -1,0 +1,17 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.10s)
+    --- FAIL: TestCA_AC03_RejectedRequests/b_size (0.04s)
+        client_test.go:326: 8193 bytes: status 202, want 413 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:327: 1 MiB: status 202, want 413 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+    --- FAIL: TestCA_AC03_RejectedRequests/e_chunked_body (0.02s)
+        client_test.go:366: chunked 1 MiB: status 400, want 413 (body {"detail":"the body must be one JSON object","status":400,"title":"Bad Request","type":"about:blank"}
+            )
+    --- FAIL: TestCA_AC03_RejectedRequests/f_expect_continue (0.02s)
+        client_test.go:370: Expect 100-continue, 1 MiB: status 400, want 413 (body {"detail":"the body must be one JSON object","status":400,"title":"Bad Request","type":"about:blank"}
+            )
+    client_test.go:378: SubmitTx got 3 calls, want exactly one (the 8192-byte body)
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.451s
+FAIL
+exit status: 1

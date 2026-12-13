@@ -1,0 +1,20 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 349a351..b5bd695 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -113,13 +113,9 @@ func surrogatesPaired(b []byte) bool {
+ 		case r >= 0xDC00 && r <= 0xDFFF:
+ 			return false
+ 		case r >= 0xD800 && r <= 0xDBFF:
+-			lo, ok := hex4(i + 6)
+-			if !ok || lo < 0xDC00 || lo > 0xDFFF {
+-				return false
+-			}
+-			i += 11
++			return false
+ 		default:
+-			i += 5
++			return false
+ 		}
+ 	}
+ 	return true

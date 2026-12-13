@@ -1,0 +1,50 @@
+--- FAIL: TestCA_AC04_Host (0.04s)
+    client_test.go:424: GET /status Host 127.0.0.1.evil.example: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:424: GET /status Host localhost.evil.example: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:424: GET /status Host 127.1: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:424: GET /status Host 127.000.000.001: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:424: GET /evidence Host 127.0.0.1.evil.example: status 200, want 421 (body []
+        )
+    client_test.go:424: GET /evidence Host localhost.evil.example: status 200, want 421 (body []
+        )
+    client_test.go:424: GET /evidence Host 127.1: status 200, want 421 (body []
+        )
+    client_test.go:424: GET /evidence Host 127.000.000.001: status 200, want 421 (body []
+        )
+    client_test.go:424: GET /kv/a Host 127.0.0.1.evil.example: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:424: GET /kv/a Host localhost.evil.example: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:424: GET /kv/a Host 127.1: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:424: GET /kv/a Host 127.000.000.001: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:424: POST /tx Host 127.0.0.1.evil.example: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:424: POST /tx Host localhost.evil.example: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:424: POST /tx Host 127.1: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:424: POST /tx Host 127.000.000.001: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:424: GET /nothing Host 127.0.0.1.evil.example: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:424: GET /nothing Host localhost.evil.example: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:424: GET /nothing Host 127.1: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:424: GET /nothing Host 127.000.000.001: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:444: 10 SubmitTx calls, want 6
+    client_test.go:447: 10 Query calls, want 6
+--- FAIL: TestCA_LoopbackHostLocalhostASCII (0.00s)
+    client_test.go:637: loopbackHost("localhost.:27000") = true, want false
+    client_test.go:637: loopbackHost("localhost.") = true, want false
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.971s
+FAIL
+exit status: 1

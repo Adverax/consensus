@@ -1,0 +1,26 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.54s)
+    --- FAIL: TestCA_AC03_RejectedRequests/a_media_type (0.00s)
+        client_test.go:321: Content-Type : status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:321: Content-Type text/plain: status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:321: Content-Type application/x-www-form-urlencoded: status 400, want 415 (body {"detail":"the body must be one JSON object","status":400,"title":"Bad Request","type":"about:blank"}
+            )
+        client_test.go:321: Content-Type multipart/form-data; boundary=x: status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:321: Content-Type application/json; charset=latin1: status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:321: Content-Type application/jsonx: status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:321: Content-Type application/json;;: status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:321: Content-Type application/json; charset=utf-16: status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+    --- FAIL: TestCA_AC03_RejectedRequests/g_escaped_duplicate_and_charset (0.00s)
+        client_test.go:375: duplicate charset: status 202, want 415 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+    client_test.go:378: SubmitTx got 9 calls, want exactly one (the 8192-byte body)
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.891s
+FAIL
+exit status: 1

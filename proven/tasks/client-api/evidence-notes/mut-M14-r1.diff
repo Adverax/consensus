@@ -1,0 +1,15 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index babd007..ff355eb 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -253,8 +253,8 @@ func (t *Transport) Send(to types.ValidatorIndex, frame []byte) {
+ 		select {
+ 		case t.txOut[to] <- frame:
+ 		default:
+-			t.dropped.Add(1)
+-			if n := t.txDrop.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... Tx drop
++			go func() { t.txOut[to] <- frame }() // no bound: waits for room in a new goroutine
++			if n := uint64(0); false && n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... Tx drop
+ 				t.cfg.Log.Warn("tx queue full: frame dropped", "event", "send_dropped", "node", t.cfg.Self, "to", to, "tx_dropped", n)
+ 			}
+ 		}

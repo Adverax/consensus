@@ -1,0 +1,13 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index 8b3a182..ba49205 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -149,7 +149,7 @@ func (h handler) tx(w http.ResponseWriter, r *http.Request) {
+ 		problem(w, http.StatusUnsupportedMediaType, "the content type must be application/json (charset utf-8)")
+ 		return
+ 	}
+-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
++	body, err := io.ReadAll(r.Body)
+ 	if err != nil {
+ 		var tooBig *http.MaxBytesError
+ 		if errors.As(err, &tooBig) {

@@ -10,7 +10,7 @@ Contract: `goal.md` revision 5; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r21 (written in this session from goal r5 A-11; r20 before); ADR-0001, ADR-0002 r4, ADR-0003 r2; threat model (T-18..T-22, T-31; no change); mempool goal r4; kv-app goal r4 (A-01); evidence goal r3 (A-04, A-07)
 Base commit: 100c7bc0aaaa5b8b8c1cb202dedf2176be4fab96 (`main`; the code outside `proven/` is the same as cd9e16d and as merge 47a7e11 of mass-runner candidate fdae441: `git diff --stat cd9e16d 100c7bc -- . ':!proven'` is empty)
-Candidate: 8f29322ef4 (`factory/client-api`; candidate 1)
+Candidate: 36924ed3ee (`factory/client-api`; candidate 2 = candidate 1 8f29322 plus repair round R1)
 Machine record: `evidence.json` (base 100c7bc, contract 5, approval "mandate r10")
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/client-api` from `main` 100c7bc
@@ -56,6 +56,16 @@ Shared resources: test ports are `127.0.0.1:0` (ephemeral); AC-10 (f) uses port 
 | CAND-ac15-digests | `git diff --no-index --exit-code` of `evidence-notes/digests-base.txt` and `digests-cand.txt` | 0 | AC-15: 1001 lines each (seed 42 + full-mode seeds 1..1000), equal; SHA-256 84e96e82…5d86a each (`evidence-notes/ac15.md`); coordinator ran the compare because the driver denied `cmp` |
 AC-14 (`evidence-notes/mutants.md`, worktree `.claude/worktrees/client-api-mut` at 8f29322, never committed): M1..M26 applied one at a time; 26 of 26 killed (each test run exit 1; control runs of the same test sets on the unmutated tree pass). M24 killed by the 300 s timeout of `TestCA_AC18c`; M10 run on the 405 answer only; M13 does not fail AC-12 (b) (information; AC-12 (a), (c) kill it). Diffs and logs: `evidence-notes/mut-M*.diff`, `mut-M*.log`.
 Review gate: `proven-check task client-api --gate review` PASS (0 fail, 0 warn). Review package: `review-evidence/` (identity, diffs by concern; 21 paths).
+
+### Candidate 2 (36924ed) — repair round R1
+Commits a98824a (api: escapes tests, HEAD as GET, ASCII localhost, chunked/Expect/escaped-duplicate/duplicate-charset tests), c5eb126 (transport: non-`Tx` drop log count, writer priority only between the two queues), d7e0643 (CLI AC-10 (a) against `api.Handler`), 36924ed (AC-12 (b) waits for node 0 height + 2 before the counters). Tests that failed before their fix: `TestTxQueue_OtherDropLogStepsIgnoreTxDrops`, `TestCA_HeadIsGetWithoutBody`, `TestCA_LoopbackHostLocalhostASCII`; AC-12 (b) now fails under M13. The CA-SEC-03 tests passed on the old code (coverage, not defects).
+| ID | Command | Exit | Result |
+|---|---|---|---|
+| R1-test-race | `go test -race -count=1 ./...` | 0 | 256 s, uncached |
+| R1-ac10-verbose | `go test -race -count=1 -v -run TestAC10 ./cmd/consensusctl/` | 0 | AC-10 (f) ran (no skip) |
+| R1-fuzz-txrequest (security) | `go test -run NONE -fuzz FuzzTxRequest -fuzztime 60s -fuzzminimizetime 0 ./internal/api/` | 0 | 15.2 M execs, counter rises the whole minute (CA-SEC-02 / CA-CODE-07) |
+`make check` exit 0 (`evidence-notes/R1-make-check.log`, not a recorder item). Mutants on 36924ed (`evidence-notes/mutants.md` "Round 1 repairs"): M1, M2, M3, M4, M10, M13 (unit and AC-12 (b)), M14, M16, M27 (new, valid escapes rejected), M28 (new, `strings.EqualFold`), M29 (new, HEAD disabled): 12 of 12 killed. The other mutants of A-10 touch code that R1 did not change (node, runtime, CLI code, decoder member rules); their candidate 1 results stand.
+AC-15 carries over: R1 changed only `internal/api`, `internal/transport` and test files of `cmd/consensusctl` and `internal/runtime`; `go list -deps ./cmd/sim ./internal/sim/...` contains none of `internal/api`, `internal/transport`, `internal/runtime` (project) or `cmd/consensusctl`, so the sim code and its digests are the same as at 8f29322 (equal to the base, `evidence-notes/ac15.md`). The record CAND-ac15-digests of candidate 1 was dropped (it ran on the earlier candidate); its log stays. `sim-full` and CAND-seed42 run again on candidate 2.
 
 Without CI: the last full regression run (vuln, e2e: demo-smoke, compose-smoke) is mass-runner candidate fdae441, 2026-12-13 (`proven/tasks/mass-runner/evidence.json`), less than one day ago; no extra start run.
 Baseline run: W3 runs `go test -race ./...` on the base before code changes (kind baseline).

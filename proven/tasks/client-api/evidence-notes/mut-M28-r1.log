@@ -1,0 +1,7 @@
+--- FAIL: TestCA_LoopbackHostLocalhostASCII (0.00s)
+    client_test.go:637: loopbackHost("localhoſt") = true, want false
+    client_test.go:637: loopbackHost("LOCALHOſT") = true, want false
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.888s
+FAIL
+exit status: 1

@@ -15,18 +15,6 @@
       "log_sha256": "497ba9150ad421e4b3f6dba59a88b784b2e1ac8795742803c2b7f1b50af31fce"
     },
     {
-      "id": "I1-test-race",
-      "kind": "check",
-      "command": "go test -race ./...",
-      "commit": "8f29322ef4a4b2c5e6c037530023b1ba78669fcc",
-      "exit": 0,
-      "log": "proven/tasks/client-api/evidence/I1-test-race.log",
-      "at": "2026-12-13T03:50:56.806Z",
-      "duration_ms": 251272,
-      "recorder": "proven-check",
-      "log_sha256": "6b90fcc9d66138c82a31599e38050d348c1825394c1ccb0e52f0e7d630360f2e"
-    },
-    {
       "id": "REG.static",
       "kind": "full-regression",
       "step": "static",
@@ -156,16 +144,40 @@
       "log_sha256": "0c07e160326677926fdcd34dfdcbfdca3bfa8d7d63ee4fb3b01f62e432d0cb3b"
     },
     {
-      "id": "CAND-ac15-digests",
+      "id": "R1-test-race",
       "kind": "check",
-      "command": "git diff --no-index --exit-code proven/tasks/client-api/evidence-notes/digests-base.txt proven/tasks/client-api/evidence-notes/digests-cand.txt",
-      "commit": "bdf3d8f29f2f394eff15853c7976c5fe5d724f05",
+      "command": "go test -race -count=1 ./...",
+      "commit": "36924ed3ee0f21993a7a3bf9affb95802d7efa23",
       "exit": 0,
-      "log": "proven/tasks/client-api/evidence/CAND-ac15-digests.log",
-      "at": "2026-12-13T04:30:12.859Z",
-      "duration_ms": 7,
+      "log": "proven/tasks/client-api/evidence/R1-test-race.log",
+      "at": "2026-12-13T04:43:33.242Z",
+      "duration_ms": 256008,
       "recorder": "proven-check",
-      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "log_sha256": "bead3ca694c73c20a07e9383cd633dfebaa9f7ca856a6a221863c60d0cfe4c13"
+    },
+    {
+      "id": "R1-ac10-verbose",
+      "kind": "check",
+      "command": "go test -race -count=1 -v -run TestAC10 ./cmd/consensusctl/",
+      "commit": "36924ed3ee0f21993a7a3bf9affb95802d7efa23",
+      "exit": 0,
+      "log": "proven/tasks/client-api/evidence/R1-ac10-verbose.log",
+      "at": "2026-12-13T04:47:52.010Z",
+      "duration_ms": 1722,
+      "recorder": "proven-check",
+      "log_sha256": "67c978bc4409d78af391d22ebc4f70115c198e081bd3cf0232cd9de0a4a3d2cf"
+    },
+    {
+      "id": "R1-fuzz-txrequest",
+      "kind": "security",
+      "command": "go test -run NONE -fuzz FuzzTxRequest -fuzztime 60s -fuzzminimizetime 0 ./internal/api/",
+      "commit": "36924ed3ee0f21993a7a3bf9affb95802d7efa23",
+      "exit": 0,
+      "log": "proven/tasks/client-api/evidence/R1-fuzz-txrequest.log",
+      "at": "2026-12-13T04:47:59.722Z",
+      "duration_ms": 61103,
+      "recorder": "proven-check",
+      "log_sha256": "1bc50eb887d97a431db8de3a166b861903388cfb505635c57539266fa0d6ac8e"
     }
   ],
   "base": {
@@ -176,8 +188,8 @@
     "approval": "mandate r10"
   },
   "candidate": {
-    "commit": "8f29322ef4a4b2c5e6c037530023b1ba78669fcc",
-    "tree": "73612ebfb74a2fb11cb9172e036d5141f475405f"
+    "commit": "36924ed3ee0f21993a7a3bf9affb95802d7efa23",
+    "tree": "8097ba626db14459d226da4e0035823194536543"
   },
   "review": {
     "verdict": "CHANGES_REQUIRED",

@@ -1,0 +1,16 @@
+=== RUN   TestAC10_Success
+--- PASS: TestAC10_Success (0.01s)
+=== RUN   TestAC10_GetEscapesKey
+--- PASS: TestAC10_GetEscapesKey (0.00s)
+=== RUN   TestAC10_ErrorAnswers
+--- PASS: TestAC10_ErrorAnswers (0.00s)
+=== RUN   TestAC10_ConnectionError
+--- PASS: TestAC10_ConnectionError (0.00s)
+=== RUN   TestAC10_Usage
+--- PASS: TestAC10_Usage (0.00s)
+=== RUN   TestAC10_EvidenceListVerifies
+--- PASS: TestAC10_EvidenceListVerifies (0.01s)
+=== RUN   TestAC10_DefaultAddress
+--- PASS: TestAC10_DefaultAddress (0.00s)
+PASS
+ok  	github.com/adverax/consensus/cmd/consensusctl	1.391s

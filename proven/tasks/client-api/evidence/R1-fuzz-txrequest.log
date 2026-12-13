@@ -1,0 +1,25 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/270 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 270/270 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 792007 (263995/sec), new interesting: 141 (total: 411)
+fuzz: elapsed: 6s, execs: 1600252 (269406/sec), new interesting: 225 (total: 495)
+fuzz: elapsed: 9s, execs: 2398804 (266032/sec), new interesting: 260 (total: 530)
+fuzz: elapsed: 12s, execs: 3180896 (260857/sec), new interesting: 286 (total: 556)
+fuzz: elapsed: 15s, execs: 3953863 (257657/sec), new interesting: 306 (total: 576)
+fuzz: elapsed: 18s, execs: 4711814 (252630/sec), new interesting: 319 (total: 589)
+fuzz: elapsed: 21s, execs: 5466726 (251640/sec), new interesting: 327 (total: 597)
+fuzz: elapsed: 24s, execs: 6214639 (249245/sec), new interesting: 338 (total: 608)
+fuzz: elapsed: 27s, execs: 6955894 (247087/sec), new interesting: 339 (total: 609)
+fuzz: elapsed: 30s, execs: 7710650 (251664/sec), new interesting: 344 (total: 614)
+fuzz: elapsed: 33s, execs: 8464469 (251187/sec), new interesting: 352 (total: 622)
+fuzz: elapsed: 36s, execs: 9217706 (251120/sec), new interesting: 359 (total: 629)
+fuzz: elapsed: 39s, execs: 9966278 (249569/sec), new interesting: 367 (total: 637)
+fuzz: elapsed: 42s, execs: 10716992 (250192/sec), new interesting: 373 (total: 643)
+fuzz: elapsed: 45s, execs: 11473781 (252215/sec), new interesting: 375 (total: 645)
+fuzz: elapsed: 48s, execs: 12235076 (253854/sec), new interesting: 379 (total: 649)
+fuzz: elapsed: 51s, execs: 12980346 (248423/sec), new interesting: 383 (total: 653)
+fuzz: elapsed: 54s, execs: 13728179 (249169/sec), new interesting: 383 (total: 653)
+fuzz: elapsed: 57s, execs: 14478978 (250213/sec), new interesting: 385 (total: 655)
+fuzz: elapsed: 1m0s, execs: 15226282 (249176/sec), new interesting: 386 (total: 656)
+fuzz: elapsed: 1m0s, execs: 15226282 (0/sec), new interesting: 386 (total: 656)
+PASS
+ok  	github.com/adverax/consensus/internal/api	60.479s

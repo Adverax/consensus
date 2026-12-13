@@ -45,3 +45,27 @@ Notes:
 - Two first drafts did not compile (M14 with `txQueue = 1 << 22`: the test uses the constant and overflows; M16 with `Fprintln(stdout, string(data))`: unused import `strings`). They are not counted: the mutants above replace them, and `mut-M14.diff` and `mut-M16.diff` hold the final form. The M17 diff also has the line `var _ = utf8.Valid`, which keeps the import in use (the mutant would not compile without it).
 - M24 is killed by the 300 s test time limit, which is a hang of TestCA_AC18c, not by an assertion.
 - Count: 26 of 26 killed, 0 survivors.
+
+## Round 1 repairs
+
+Code after repair: 36924ed (HEAD of `factory/client-api`; commits a98824a api, c5eb126 transport, d7e0643 CLI tests, 36924ed runtime tests). The mutants ran in the worktree `.claude/worktrees/client-api-mut`, which was moved to 36924ed with `git checkout --detach`. Each mutant was applied alone, its diff saved as `mut-<ID>-r1.diff` (M27: `mut-M27.diff`), the tests ran once with `-race -count=1 -timeout 300s` (log `mut-<ID>-r1.log`, last line `exit status`), and the change was reverted. After the last revert `git status --short` and `git diff` of the worktree are empty. No mutant is committed. Commands A, T, C, R are the commands of the table above.
+
+| ID | Change | Cmd | Exit | Failing tests | Killed |
+|---|---|---|---|---|---|
+| M1 | `api.go`: `if false && !loopbackHost(r.Host)` | A | 1 | TestCA_AC04_Host, TestCA_HeadIsGetWithoutBody | yes |
+| M2 | `decode.go` `loopbackHost`: true for any name that starts with `localhost` or `127.` | A | 1 | TestCA_AC04_Host, TestCA_LoopbackHostLocalhostASCII | yes |
+| M3 | `api.go` `tx`: `if false && !jsonMediaType(...)` | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M4 | `api.go` `tx`: `io.ReadAll(r.Body)` (no `MaxBytesReader`) | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M10 | `api.go`: the 405 answer uses `http.Error` | A | 1 | TestCA_AC03_RejectedRequests, TestCA_AC04_Host, TestCA_AC06_Problems | yes |
+| M13 | `transport.go` `Send`: Tx frames go to the shared queue `q` | T | 1 | TestTxQueue_AC12a_OtherFramesKeepFullQueue, TestTxQueue_AC12c_StalledPeer, TestTxQueue_ClassificationOfBadHeader, TestTxQueue_OtherDropLogStepsIgnoreTxDrops | yes |
+| M13 AC-12 (b) | same mutant, `go test -race -count=1 -timeout 500s -run TestCA_AC12b ./internal/runtime/` (`mut-M13-ac12b-r1.log`) | R | 1 | TestCA_AC12b_BurstWithOneNodeDown: `node 0 dropped 4 frames that are not Tx frames` (the round 0 run passed; CA-CODE-02 is closed) | yes |
+| M14 | `transport.go` `Send`, Tx branch: no bound (goroutine waits for room), no drop count | T | 1 | TestTxQueue_AC12a_OtherFramesKeepFullQueue, TestTxQueue_AC12c_StalledPeer, TestTxQueue_OtherDropLogStepsIgnoreTxDrops | yes |
+| M16 | `cmd/consensusctl/client.go`: output keeps the final newline | C | 1 | TestAC10_Success, TestAC10_DefaultAddress | yes |
+| M27 | `decode.go` `surrogatesPaired`: return false for a high-surrogate escape and for the default `\u` case (rejects each valid escape) | `-run TestCA_AC01 ./internal/api/` | 1 | TestCA_AC01_ValidBodies/c, /e1_pair, /e2_escape_fffd | yes |
+| M28 (new) | `decode.go`: `strings.EqualFold(host, "localhost")` in place of the ASCII compare | A | 1 | TestCA_LoopbackHostLocalhostASCII | yes |
+| M29 (new) | `api.go`: `head := false && ...` (HEAD gives 405 again) | A | 1 | TestCA_HeadIsGetWithoutBody | yes |
+
+Notes:
+- M27 was run first on the working tree before the commit (`TestCA_AC01_ValidBodies/c, e1, e2` failed, the same result); the saved log and diff come from the run on the committed tree in the worktree.
+- M28 and M29 are new mutants for the tests of CA-SEC-04 and CA-CODE-06. M13, M14 and M16 change files that the repair touched (`transport.go`) or tests that it changed (`client_test.go` of the CLI).
+- Count: 12 of 12 killed, 0 survivors.
