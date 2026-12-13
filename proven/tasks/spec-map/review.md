@@ -37,3 +37,46 @@ Reviewer: new `proven:reviewer` (agent aaef18fddf4e7fab7), 2026-12-13. Read-only
 | SM-C2-12 | note | "a test in `internal/archtest`" can conflict with AC-05 (a). | Delegated choices: a new test file only. |
 
 Result: goal r3 = r2 plus these minor remedies and notes only; no new requirement, scope or assumption; `ready` under the issue rule (input contract §5.4 item 6).
+
+## Code review (delivery, AC-07)
+
+### Round 1 — candidate 7f4bd34 (tree 3dd1780) — CHANGES_REQUIRED
+Reviewer: new `proven:reviewer` (agent a83da9cd12a4507b1), 2026-12-13. Read-only; no network; Algorithm 1 and the TLA+ file from the reviewer's knowledge. Inputs: goal r3, `evidence-notes/review-package.md`, `review-diff.patch`, C1 r22, design note §5–§6, consensus-core goal r4, lock-properties goal r7, code and cited tests, evidence logs. AC-07 row table: all line rows OK except 61-64 (SM-R1-02); external-function table correct. AC-01, AC-02, AC-03 (a), (b), (d), AC-04, AC-05 (b), C-01..C-04 met; security N/A (no new trust boundary; secret scan passed).
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| SM-R1-01 | major | AC-03 (e): the node H+1 buffer (C2 ingress rule 5, M = 4 by consensus-core A-02) and the discard of height ≥ h+2 with a sync start (C2 ingress rule 6) are differences from Algorithm 1 (future messages stay in the message log) that accepted decisions give; the map does not record them. | Accepted. Add an implementation-choice row with C2 ingress 5–6, consensus-core A-02, design-note §6, the retransmission premise, and the node tests or "no direct test". |
+| SM-R1-02 | minor | Row 61-64 cites `TestL57to67_AC14_SilentValidator`, which never fires the timeoutPrevote handler. | Accepted. Remove the citation. |
+| SM-R1-03 | minor | D-5: line 66 checks only height and round (text says step too); the D-5 reasoning is not C1 text but the map says it makes no other claim; restart of the 34/47 flags is a code choice. | Accepted as minor. Coordinator ruling: the restart is given by accepted decisions — C1 Snapshot defines the whole restored state (no flags, no messages) and C1 inv. 8 defines the one restore timeout; from that state the code applies lines 34, 36, 47 of Algorithm 1 unchanged, and C1 inv. 8 states the timeout handlers are safe at any time. No park. Remedy: correct the line-66 text; mark the D-5 safety and liveness text as derived from C1 inv. 8 and the Snapshot. |
+| SM-R1-04 | minor | D-7: lines 22 and 28 for a second proposal have no test and no "no direct test"; the liveness sentence has no source. | Accepted. "No direct test" with reason for 22 and 28; liveness sentence marked derived or removed. |
+| SM-R1-05 | minor | Rule order: `TestL36_LockAndPrecommit` checks the 4-before-6 pair; the map says no direct test. | Accepted. Cite it. |
+| SM-R1-06 | minor | A-04 check: key "valid" vacuous; file-name build constraints (`_GOOS`/`_GOARCH` suffix) not refused; word rule per line only. | Accepted. Remove the choice-key, title and fixed-phrase checks that A-04 does not ask for (also minimality); refuse GOOS/GOARCH file suffixes; run the word rule on joined text. |
+| SM-R1-07 | minor | TLA+ name map: `evidence` reason wrong (it is the messages used by correct processes); line lists of `msgsPrevote`/`msgsPrecommit` inconsistent; `MessageProcessing` and `Next` have no rows. | Accepted. Correct; OQ-77 owner check stays. |
+| SM-R1-08 | minor | `TestSM_ValidIsCalledOnceForEachProposal` is not permitted by C-02 (Valid caching is recorded as not a difference). | Accepted. Remove the test; the code fact stays recorded from the code reading (`consensus.go:426-431`). |
+| SM-R1-09 | note | D-6 omits line 19; D-1 omits two premises of design-note §5; rows 10 and 49-54 name no node StartHeight identifier; row 49-54 omits the "no decision yet" condition. | Accepted; apply. |
+| SM-R1-10 | note | `specmap_facts_test.go:26` reads `out[0]` before the length check. | Accepted; fix in the kept test. |
+
+Minimality: map short; A-04 check mostly necessary, parts beyond A-04 removed under SM-R1-06; one test removed under SM-R1-08.
+
+### Round 2 — candidate f8be730 (tree 45eff3a) — PASS
+Reviewer: new `proven:reviewer` (agent a48806a34fbf59635), 2026-12-13. Read-only; no network. Inputs: goal r3, round 1 table and rulings, `evidence-notes/review-package-r2.md`, `review-diff-r2.patch`, `review-repair-r1.patch`, evidence, C1, C2 ingress 3–6, design note §4–§6, consensus-core A-02, A-04, code and cited tests. SM-R1-01..SM-R1-10: all resolved. The reviewer agrees with the SM-R1-03 ruling and the K23 ruling. AC-07: each line row agrees with Algorithm 1 v3; AC-03 (a)–(f), AC-04 (a)–(c), AC-05 (b) met; §Stop: no difference without an accepted decision. Security N/A. Minimality: 3 remaining tests permitted by C-02 (D-4, D-5, D-7) and non-vacuous.
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| SM-R2-01 | minor | The repair removed the `len(ids)==0` check: a map without any `1807.04938v<k>` passes `TestSpecMap_ArxivVersion` (AC-05 (b) automation). | Accepted. Restore the check; mutant K18b. |
+| SM-R2-02 | minor | (a) liveness sentences of D-2, D-3, D-4 not in C1 and not marked "derived"; (b) D-5 "(lines 58, 62, 66)" attached to the step check; (c) D-4 ignores the C2 restart step 6 (a loaded proposal intent is signed again and retransmitted, `restart.go:139-145`). | Accepted. Mark derived; move "66"; mention the re-signed intent. |
+| SM-R2-03 | minor | TLA+ `MessageProcessing` / `Next` line lists probably incomplete (from memory); the OQ-77 owner check does not cover the "Algorithm 1 lines" column. | Accepted. The map says the line lists of composite actions are approximate; OQ-77 also asks the owner to check the "Algorithm 1 lines" column. |
+| SM-R2-04 | note | Three small checks beyond A-04 remain (lines 1, 2–9 kinds; "no behavior" text; reason length); `Test\w*` accepts `TestMain`, files with `_`/`.` prefix not ignored (AC-02 (d) catches these). | Recorded; no change (they agree with R-01; AC-02 (d) pass events cover the false-pass cases). |
+| SM-R2-05 | note | `specmap_facts_test.go:85` line-36 sub-test discriminates only through the internal flag `lockRuleRun`. | Recorded; no change (non-vacuous). |
+| SM-R2-06 | note | `state.md` Evidence section stale (d54b4ea, K1..K20); mutant and AC-02 (d) runs not tied to the candidate by a recorded diff. | Accepted; coordinator corrects `state.md`; the repair records the diff. |
+
+### Round 3 — candidate 56599c9 (tree 8097fc7) — PASS
+Reviewer: new `proven:reviewer` (agent a23ccef4fe5f88a5b), 2026-12-13. Read-only; no network. Inputs: goal r3, rounds 1–2, the exact repair diff `evidence-notes/review-repair-r2.patch` (`git diff f8be730 56599c9`, written by `git diff --output`, sha256 66296e63…; the first clerk copy did not agree and was replaced), `review-package-r3.md`, `docs/spec-map.md`, `docs/specmap_test.go`, `internal/node/restart.go`, C1 inv. 8, 13, C2 restart step 6, the regression logs, `mutants.md`. SM-R2-01, SM-R2-02 (a)–(c), SM-R2-03: resolved. No new error. Evidence sufficient: full regression run on a31f459 (same code); `docs` test ran fresh; AC-02 (d) set of named tests unchanged by the repair; mutant evidence holds (see SM-R3-03). Minimality: 12 map lines and one 4-line presence check, each for one finding. Security N/A.
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| SM-R3-01 | note | D-4 Clause line names only C1 inv. 8; the derived liveness sentence also uses C2 restart step 6. | Recorded; no change (the derived sentence names its source). |
+| SM-R3-02 | note | D-2 wording "leave the round" for a nil precommit is not exact (it goes to step precommit). | Recorded; no change (wording; no wrong safety claim). |
+| SM-R3-03 | note | Mutants on f872b16 ran in groups; the one-at-a-time run is on 25b04cb; the check changed only by one added failure path. | Recorded; evidence accepted (reviewer and coordinator agree). |
+
+Result: no open blocker or major finding at candidate 56599c9. Notes SM-R2-04, SM-R2-05, SM-R3-01..03 stay recorded as lower-risk items.

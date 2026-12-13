@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "spec-map",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-179", "RAT-180", "RAT-181", "RAT-182", "RAT-183"],
-  "reason": "The contract for the specification map is ready under the mandate after two independent contract reviews (round 2 PASS)."
+  "status": "done",
+  "candidate": "56599c9dd348e430b75bff56ad7c6cafee3f5fb3",
+  "owner_queue": ["OQ-77", "OQ-78", "OQ-79"],
+  "ratification": ["RAT-179", "RAT-180", "RAT-181", "RAT-182", "RAT-183", "RAT-184"],
+  "reason": "The specification map and its automatic check are done; three review rounds ended with PASS and the full regression run passed; the TLA+ link waits for the owner check at the release gate."
 }

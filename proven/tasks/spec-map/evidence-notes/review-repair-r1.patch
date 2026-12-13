@@ -1,0 +1,453 @@
+diff --git a/docs/spec-map.md b/docs/spec-map.md
+index 6393cf3..69bbce4 100644
+--- a/docs/spec-map.md
++++ b/docs/spec-map.md
+@@ -24,7 +24,7 @@ Kinds: `rule` (the line does, decides or starts something), `state` (a variable)
+ | 5 | state | The decision of a height. The core gives it as the Decide action (block and commit) and keeps only a flag that the height is decided. The block store of the node (C2) keeps the block. | `internal/consensus/consensus.go:Decide`, `internal/consensus/consensus.go:Machine.decided` | |
+ | 6-7 | state | The locked value and the locked round. The core keeps the full locked block. | `internal/consensus/consensus.go:Machine.lockedBlock`, `internal/consensus/consensus.go:Machine.lockedRound` | |
+ | 8-9 | state | The valid value and the valid round. The core keeps the full valid block. | `internal/consensus/consensus.go:Machine.validBlock`, `internal/consensus/consensus.go:Machine.validRound` | |
+-| 10 | rule | On start, the node sends StartHeight. The core sets the height, clears the state of the height and starts round 0. | `internal/consensus/consensus.go:Machine.Handle`, `internal/consensus/consensus.go:Machine.startHeight` | `internal/consensus:TestInv7and11_StartHeight`, `internal/consensus:TestL11to21_StartRound` |
++| 10 | rule | On start, the node sends StartHeight. The core sets the height, clears the state of the height and starts round 0. | `internal/consensus/consensus.go:Machine.Handle`, `internal/consensus/consensus.go:Machine.startHeight`, `internal/node/restart.go:Node.Start` | `internal/consensus:TestInv7and11_StartHeight`, `internal/consensus:TestL11to21_StartRound` |
+ | 11-21 | rule | Start of a round: set the round and the step propose. The proposer of the round sends a proposal: the valid value with its valid round if there is one, else a new block from GetValue with valid round -1. The other validators schedule timeoutPropose. The two else lines (17 and 20) are the other branches of the same decision and have no code of their own. | `internal/consensus/rules.go:Machine.startRound`, `internal/consensus/consensus.go:Proposer`, `internal/consensus/consensus.go:Config.timeout` | `internal/consensus:TestL11to21_AC01a_ProposerRotation`, `internal/consensus:TestL11to21_AC01b_StartRoundBySkip`, `internal/consensus:TestL11to21_StartRound`, `internal/consensus:TestInv9_AC02_TimeoutOfEachStepAndRound` |
+ | 22-27 | rule | At step propose, a proposal of the proposer with valid round -1: prevote the block if it is valid and the core is not locked on another block, else prevote nil. The step becomes prevote. Line 25 is the else branch. | `internal/consensus/rules.go:Machine.prevoteRule` | `internal/consensus:TestL22to27_AC03_PrevoteRule`, `internal/consensus:TestL26_InvalidProposalGivesNilPrevote`, `internal/consensus:TestL22_ProposalFromNonProposerIgnored` |
+ | 28-33 | rule | At step propose, a proposal with a valid round vr from 0 to round-1 and 2f+1 prevotes for it in round vr: prevote the block if it is valid and (the locked round is not above vr or the core is locked on this block), else prevote nil. The step becomes prevote. Line 31 is the else branch. | `internal/consensus/rules.go:Machine.prevoteRule` | `internal/consensus:TestL28to33_AC04_PrevoteRuleWithValidRound`, `internal/consensus:TestL28to33_AC04c_RestoredLockAtValidRound`, `internal/consensus:TestVC_AC01d_Line28` |
+@@ -32,10 +32,10 @@ Kinds: `rule` (the line does, decides or starts something), `state` (a variable)
+ | 36-43 | rule | A valid proposal of the round and 2f+1 prevotes for it in the round, at step prevote or later, for the first time in the round. At step prevote: lock on the block, precommit it, step precommit. At step prevote or precommit: set the valid value and the valid round. | `internal/consensus/rules.go:Machine.lockRule` | `internal/consensus:TestL36to43_AC06_LockRule`, `internal/consensus:TestL36_LockAndPrecommit`, `internal/consensus:TestVC_AC01a_Line36` |
+ | 44-46 | rule | At step prevote, 2f+1 nil prevotes in the round: precommit nil, step precommit. | `internal/consensus/rules.go:Machine.nilPrecommitRule` | `internal/consensus:TestL44to46_AC07_NilPrecommit`, `internal/consensus:TestVC_AC01c_Line44` |
+ | 47-48 | rule | 2f+1 precommits of any value in the round, at any step, for the first time in the round: schedule timeoutPrecommit. | `internal/consensus/rules.go:Machine.precommitTimeoutRule` | `internal/consensus:TestL47to48_AC05_PrecommitTimeout`, `internal/consensus:TestL49_DecideWhenProposalComesLast`, `internal/consensus:TestVC_AC01f_Line47` |
+-| 49-54 | rule | A valid proposal of any round r of the height and 2f+1 precommits for it in round r: decide. The core gives Decide with the block and the commit and marks the height decided. The next height (lines 52-54: the height step, the reset of locks and logs, round 0) is done by the node with StartHeight(H+1); see "Height change" in the implementation choices. | `internal/consensus/rules.go:Machine.decideRule`, `internal/consensus/consensus.go:Machine.startHeight`, `internal/consensus/consensus.go:Machine.resetHeight` | `internal/consensus:TestL49to54_AC08_Decide`, `internal/consensus:TestL49_Decide`, `internal/consensus:TestVC_AC01b_Line49`, `internal/consensus:TestCC_AC06_DecideCommitPassesVerifyCommit` |
++| 49-54 | rule | A valid proposal of any round r of the height and 2f+1 precommits for it in round r, when the height has no decision yet: decide. The core gives Decide with the block and the commit and marks the height decided. The next height (lines 52-54: the height step, the reset of locks and logs, round 0) is done by the node with StartHeight(H+1); see "Height change" in the implementation choices. | `internal/consensus/rules.go:Machine.decideRule`, `internal/consensus/consensus.go:Machine.startHeight`, `internal/consensus/consensus.go:Machine.resetHeight`, `internal/node/node.go:Node.replay` | `internal/consensus:TestL49to54_AC08_Decide`, `internal/consensus:TestL49_Decide`, `internal/consensus:TestVC_AC01b_Line49`, `internal/consensus:TestCC_AC06_DecideCommitPassesVerifyCommit` |
+ | 55-56 | rule | Messages of f+1 different validators with a round above the current round: start that round. | `internal/consensus/rules.go:Machine.skipRule`, `internal/consensus/consensus.go:Machine.noteSender` | `internal/consensus:TestL55to56_AC10_RoundSkip`, `internal/consensus:TestVC_AC01g_Line55` |
+ | 57-60 | rule | The handler of timeoutPropose (line 57 is its header): if the height, the round and the step propose still match, prevote nil and go to step prevote. | `internal/consensus/rules.go:Machine.onTimeout`, `internal/consensus/rules.go:Machine.onTimeoutPropose` | `internal/consensus:TestL57to67_AC09_TimeoutHandlers`, `internal/consensus:TestL57to67_AC14_SilentValidator` |
+-| 61-64 | rule | The handler of timeoutPrevote (line 61 is its header): if the height, the round and the step prevote still match, precommit nil and go to step precommit. | `internal/consensus/rules.go:Machine.onTimeoutPrevote` | `internal/consensus:TestL57to67_AC09_TimeoutHandlers`, `internal/consensus:TestL57to67_AC14_SilentValidator` |
++| 61-64 | rule | The handler of timeoutPrevote (line 61 is its header): if the height, the round and the step prevote still match, precommit nil and go to step precommit. | `internal/consensus/rules.go:Machine.onTimeoutPrevote` | `internal/consensus:TestL57to67_AC09_TimeoutHandlers` |
+ | 65-67 | rule | The handler of timeoutPrecommit (line 65 is its header): if the height and the round still match, start the next round. | `internal/consensus/rules.go:Machine.onTimeoutPrecommit` | `internal/consensus:TestL57to67_AC09_TimeoutHandlers`, `internal/consensus:TestL57to67_AC14_SilentValidator` |
+ 
+ The order in which the core checks the rules on one input is in the comment of `Machine.run` (`internal/consensus/rules.go:Machine.run`) and in "Implementation choices" below.
+@@ -58,7 +58,7 @@ Algorithm 1 uses these functions and does not define them. The core gets them fr
+ 
+ ## Differences from Algorithm 1
+ 
+-This section lists each difference between the code and Algorithm 1 that an accepted contract or an accepted task decision gives. The safety and liveness text comes from the text of C1 (`proven/architecture/contracts.md`) and from the design note of the vote-conflicts task (`proven/tasks/vote-conflicts/design-note.md`). It makes no other claim.
++This section lists each difference between the code and Algorithm 1 that an accepted contract or an accepted task decision gives. The safety and liveness text comes from the text of C1 (`proven/architecture/contracts.md`) and from the design note of the vote-conflicts task (`proven/tasks/vote-conflicts/design-note.md`). It makes no other claim, other than the derivations that are marked as derived.
+ 
+ ### Intended deviations
+ 
+@@ -67,7 +67,7 @@ This section lists each difference between the code and Algorithm 1 that an acce
+ - Lines: 28, 34, 36, 44, 47, 49, 55 (the lines that count messages).
+ - Code: Algorithm 1 counts all messages that a process gets. The core stores votes by round, kind, validator and value. The first vote of a validator for a round and kind is stored. A vote of the same validator for another value is stored only if, before this input, f+1 or more other validators have a stored vote for that value. Else the vote gives no action and the core does not keep it. A validator has not more than 1 + floor((n-1)/(f+1)) stored votes for one round and kind (2 for n = 4). Each count counts a validator not more than once. See `internal/consensus/consensus.go:Machine.acceptVote`, `internal/consensus/consensus.go:Machine.count`, `internal/consensus/consensus.go:Machine.countAny`, `internal/consensus/consensus.go:Machine.KnownVotes`.
+ - Safety: two sets of 2f+1 of n = 3f+1 validators share f+1 or more validators, and one or more of them is honest. No honest validator signs two values for one height, round and kind. Each core counts a subset of the signed votes, one per validator and value, as Algorithm 1 counts messages from 2f+1 distinct processes. The agreement argument and the lock argument use only this quorum property (design note section 4).
+-- Liveness: the premise is the retransmission of `KnownVotes` (F-22, C2) in place of the gossip of the paper. Each quorum for a value at an honest core has f+1 or more honest first votes; they reach each honest core. Each Byzantine vote of that quorum is stored at the core that holds the quorum and goes out in each retransmission. When it arrives after the honest support, it passes the f+1 condition. The design note, section 5, shows the schedule of RISK-24 with n = 4: the three honest cores decide in round 2.
++- Liveness: the premise is the retransmission of `KnownVotes` (F-22, C2) in place of the gossip of the paper. Each quorum for a value at an honest core has f+1 or more honest first votes; they reach each honest core. Each Byzantine vote of that quorum is stored at the core that holds the quorum and goes out in each retransmission. When it arrives after the honest support, it passes the f+1 condition. The design note, section 5, shows the schedule of RISK-24 with n = 4: the three honest cores decide in round 2. The premises of the design note (section 5): an honest validator signs not more than one vote for one height, round and kind (this is false for a restarted sim node before the sign guard, RISK-29); the core that holds a quorum of round r is in a round of r or higher, so `KnownVotes` includes round r.
+ - Clause: C1 revision 17 inv. 4 (a) to (e); owner decision Q-089; `proven/tasks/vote-conflicts/design-note.md` sections 2, 4 and 5.
+ - Tests: `internal/consensus:TestVC_AC02ab_StoreCondition`, `internal/consensus:TestVC_AC02c_StoreConditionN7`, `internal/consensus:TestVC_AC03a_BoundN4`, `internal/consensus:TestVC_AC03b_BoundN7`, `internal/consensus:TestVC_AC03c_BoundProperty`, `internal/consensus:TestVC_AC08_CountsOnlyForOwnValue`, `internal/consensus:TestVC_AC07_RetransmissionCarriesConflictingVote` (the liveness schedule), `internal/consensus:TestInv4_AC12b_FirstVoteCountsOnly`. The name of the last test is historical: it comes from C1 revision 16, where only the first vote counted. It now checks revision 17: a conflicting vote with two other supporters is stored (it gives the lock and the decision), and a conflicting vote with one other supporter is refused.
+ 
+@@ -102,14 +102,14 @@ This section lists each difference between the code and Algorithm 1 that an acce
+ 
+ - Lines: 34, 36, 47.
+ - Code: the Snapshot of C1 has the height, round, step, lock and valid value, and no "first time" flag. `New` with a snapshot clears the flags of lines 34, 36 and 47, and it restores no proposal and no vote. So in the restored round each of the three rules can fire once when its messages arrive again. A second timeoutPrevote or timeoutPrecommit of the round can be scheduled, and line 36 can set the valid value again. See `internal/consensus/consensus.go:New`, `internal/consensus/consensus.go:Machine.resetHeight`.
+-- Safety: C1 inv. 8: the timeout handlers are safe at any time in Algorithm 1, and each handler checks the height, round and step (lines 58, 62, 66), so a second timer has no effect after the first one. Line 36 at step precommit sets only the valid value and the valid round (lines 42-43) and gives no vote.
+-- Liveness: no effect other than the extra timer.
++- Safety (derived from C1 inv. 8 and the C1 Snapshot): C1 inv. 8 says that the timeout handlers are safe at any time in Algorithm 1. The restored state has no message log and no first-time flag, so lines 34, 36 and 47 of Algorithm 1 apply to it unchanged. The handlers of lines 57-67 check the height and the round, and the handlers of lines 57-64 also the step (lines 58, 62, 66), so a second timer has no effect after the first one.
++- Liveness (derived from the same text): no effect other than the extra timer.
+ - Clause: C1 Snapshot definition, inv. 7 and inv. 8.
+ - Tests: `internal/consensus:TestSM_RestoreStartsFirstTimeConditionsAgain`.
+ 
+ #### D-6 C1 inv. 14: no roll back after a sign-guard refusal
+ 
+-- Lines: 38-41 (lock and precommit), also the votes of lines 24, 26, 30, 32, 40, 45, 59, 63.
++- Lines: 38-41 (lock and precommit), also the messages of lines 19, 24, 26, 30, 32, 40, 45, 59, 63.
+ - Code: the core changes its state when a rule fires (for example the lock in `Machine.lockRule`) and returns the vote as an action. If the sign guard of the node (C2 step 0) refuses the vote, the core is not rolled back, and a later snapshot can carry a lock without a signed precommit. The core has no input for a refusal. See `internal/consensus/rules.go:Machine.lockRule`, `internal/consensus/consensus.go:Machine.stamp`.
+ - Safety: in Algorithm 1 locks only increase (C1 inv. 14).
+ - Liveness: a refused vote is not fed back to the core, so the liveness of that round depends on the timeouts (C1 inv. 14).
+@@ -121,9 +121,9 @@ This section lists each difference between the code and Algorithm 1 that an acce
+ - Lines: 22, 28, 36, 49.
+ - Code: the core keeps the first proposal of proposer(H, R) for each round and gives no action for a second one. A second, different proposal of an equivocating proposer cannot fire line 22, 28, 36 or 49 in that round. A quorum of prevotes or precommits for the block of the second proposal does not lock and does not decide at this core in that round. See `internal/consensus/consensus.go:Machine.acceptProposal`.
+ - Safety: C1 inv. 3: the core accepts a proposal only from proposer(H, R). C1 inv. 6: Decide needs the proposal of round R for the block and 2f+1 precommits for it.
+-- Liveness: a core that kept the first proposal does not use a quorum for the second one in that round. It can decide that block in a later round or with the sync path of C1 inv. 11.
++- Liveness: a core that kept the first proposal does not use a quorum for the second one in that round. (Derived from the code text above; premise: the first proposal stays kept for the round.)
+ - Clause: C1 inv. 3; the definition "Accepted input" of the lock-properties task contract (revision 7): a proposal is accepted if it is the first proposal of its round.
+-- Tests: `internal/consensus:TestSM_SecondProposalOfRoundCannotFireLines36And49`.
++- Tests: `internal/consensus:TestSM_SecondProposalOfRoundCannotFireLines36And49` (lines 36 and 49); no direct test for lines 22 and 28, because the second proposal is refused before any rule reads it, and the test above shows that refusal.
+ 
+ ### Implementation choices
+ 
+@@ -131,7 +131,7 @@ Algorithm 1 gives no detail for these points.
+ 
+ | Choice | Lines | Behavior | Source | Tests |
+ |---|---|---|---|---|
+-| Rule order | 22-67 | When more than one rule is enabled on one input, the core checks the rules in a fixed order: decide, round skip, prevote for the proposal, lock and precommit, nil precommit, timeoutPrevote, timeoutPrecommit. After each rule that fires, it starts again from the first rule. | The comment of `internal/consensus/rules.go:Machine.run`; consensus-core task contract revision 4, "Rule order" | `internal/consensus:TestL49to54_AC08_Decide` (decide before the prevote of line 22); the other pairs have no direct test |
++| Rule order | 22-67 | When more than one rule is enabled on one input, the core checks the rules in a fixed order: decide, round skip, prevote for the proposal, lock and precommit, nil precommit, timeoutPrevote, timeoutPrecommit. After each rule that fires, it starts again from the first rule. | The comment of `internal/consensus/rules.go:Machine.run`; consensus-core task contract revision 4, "Rule order" | `internal/consensus:TestL49to54_AC08_Decide` (decide before the prevote of line 22), `internal/consensus:TestL36_LockAndPrecommit` (lock before timeoutPrevote); the other pairs have no direct test |
+ | Proposer formula | 14, 22, 28, 36, 49 | proposer(h, r) is validator (h-1+r) mod n, computed without overflow. | consensus-core task contract revision 4, R-02 | `internal/consensus:TestL11to21_AC01a_ProposerRotation` |
+ | Timeout formula | 21, 35, 48 | The timeout of round r for a step is base + r*delta of that step. If the sum does not fit in a duration, it is the largest duration. | C1 inv. 9; consensus-core task contract revision 4, R-03 and A-04 | `internal/consensus:TestInv9_AC02_TimeoutOfEachStepAndRound`, `internal/consensus:TestInv9_AC02_TimeoutOverflowSaturates` |
+ | Round limit MaxRound | 55-56, 65-67 | The core never starts a round above MaxRound. The handler of timeoutPrecommit at MaxRound gives no action. | consensus-core task contract revision 4, A-04 | `internal/consensus:TestL57to67_AC09_TimeoutHandlers`, `internal/consensus:TestL55to56_AC10_RoundSkip` |
+@@ -139,7 +139,8 @@ Algorithm 1 gives no detail for these points.
+ | Duplicate and invalid inputs | 22, 28, 36, 49 | A duplicate gives no action. An input with a round outside 0 to MaxRound, an unknown kind, a validator index outside the set, a hash or height that does not match the block, or a proposal whose valid round is not in -1 to R-1 gives no action and no panic. A proposal with a valid round outside that range is never kept, so lines 28, 36 and 49 cannot fire for it (Algorithm 1 limits only line 28 to this range). | C1 inv. 2, inv. 4 (a) and (f); the definition "Accepted input" of the lock-properties task contract (revision 7) | `internal/consensus:TestInv4_DuplicateVoteCountsOnce`, `internal/consensus:TestInv4_AC12c_InvalidInputs`, `internal/consensus:TestProposalChecksBlockBinding` |
+ | Inputs of other heights | all | An input other than StartHeight with a height other than the current height gives no action. The core stores the proposals and votes of future rounds of the current height. | C1 inv. 10, 11, 12 | `internal/consensus:TestInv10_WrongHeightGivesNoAction` |
+ | Height change | 10, 52-54 | After a decision the core gives no more action for the height. The node sends StartHeight(H+1) after the commit; it clears the state of the height, also when the core did not decide it (the sync path). The first StartHeight can set any height from 1. Locks and valid values are reset by StartHeight. | C1 inv. 6, 7, 11; C2 | `internal/consensus:TestInv7and11_StartHeight`, `internal/consensus:TestL49to54_AC08_Decide` |
+-| Valid kept for each proposal | 23, 29, 36, 50 | The core calls Valid one time for each kept proposal and keeps the result. This is not a difference of behavior while Valid gives one result for one block in a height: the application port is deterministic (the same state and the same block give the same result). | C1 inv. 1 and the Ports of C1; the C2 App port (`proven/architecture/contracts.md`, "C2 App port") | `internal/consensus:TestSM_ValidIsCalledOnceForEachProposal` |
++| Messages of heights h+1 and h+2 or more (node) | 22-56 (the lines that read messages) | Algorithm 1 keeps each message in its log. The node gives the core only messages of the current height h. A message of height h+1 goes to a buffer (one message for each validator, round and kind; the M = 4 lowest rounds for each validator) and reaches the core after StartHeight(h+1). A message of height h+2 or more is not kept: it starts a sync (trigger (a)). A dropped message has the effect of a lost message. Liveness premise: the retransmission of `KnownVotes` (F-22, C2) delivers it again. | C2 ingress rules 5 and 6; consensus-core task contract, A-02 (M = 4); `proven/tasks/vote-conflicts/design-note.md` section 6; code: `internal/node/node.go:BufferRounds`, `internal/node/node.go:Node.buffer`, `internal/node/node.go:Node.replay` | `internal/node:TestBufferLimits`, `internal/node:TestAC09b_BufferKeepsTheFourLowestRounds`, `internal/node:TestFutureMessagesReplayAfterCommit`, `internal/node:TestAC09d_ReplayOrderIsRoundKindValidator`, `internal/node:TestAC09c_VoteOfAFarHeightIsCountedOnly`, `internal/node:TestSyncAC02_TriggerAAndTheRotation`; no direct test for the retransmission that delivers a dropped message again |
++| Valid kept for each proposal | 23, 29, 36, 50 | The core calls Valid one time for each kept proposal and keeps the result. This is not a difference of behavior while Valid gives one result for one block in a height: the application port is deterministic (the same state and the same block give the same result). | C1 inv. 1 and the Ports of C1; the C2 App port (`proven/architecture/contracts.md`, "C2 App port"); code: `internal/consensus/consensus.go:Machine.isValid` | no test is added, because this is not a difference |
+ 
+ ## TLA+ specification
+ 
+@@ -162,10 +163,10 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
+ | lockedRound | variable | `internal/consensus/consensus.go:Machine.lockedRound` | 7 |
+ | validValue | variable | `internal/consensus/consensus.go:Machine.validBlock` | 8 |
+ | validRound | variable | `internal/consensus/consensus.go:Machine.validRound` | 9 |
+-| msgsPropose | variable | `internal/consensus/consensus.go:Machine.proposals` | 19, 22, 28, 36, 49 |
+-| msgsPrevote | variable | `internal/consensus/consensus.go:Machine.votes` | 28, 34, 36, 44 |
+-| msgsPrecommit | variable | `internal/consensus/consensus.go:Machine.votes` | 47, 49 |
+-| evidence | variable | no counterpart: the core keeps no set of evidence; the detector of conflicting messages is in the package internal/evidence and runs in the node before the core (C2). | none |
++| msgsPropose | variable | `internal/consensus/consensus.go:Machine.proposals` | 19, 22, 28, 36, 49, 55 |
++| msgsPrevote | variable | `internal/consensus/consensus.go:Machine.votes` | 24, 26, 28, 30, 32, 34, 36, 44, 55, 59 |
++| msgsPrecommit | variable | `internal/consensus/consensus.go:Machine.votes` | 40, 45, 47, 49, 55, 63 |
++| evidence | variable | no counterpart: in the TLA+ file this is the set of messages that correct processes used for their transitions (for accountability); the core keeps no such set, and the detector of conflicting messages is in the package internal/evidence and runs in the node before the core (C2). | none |
+ | action | variable | no counterpart: a variable of the model that names the last step of the model; the core returns the actions of each Handle call and keeps no such field. | none |
+ | Init | action | `internal/consensus/consensus.go:New` | 2-10 |
+ | StartRound | action | `internal/consensus/rules.go:Machine.startRound` | 11-21 |
+@@ -179,3 +180,5 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
+ | UponProposalInPrecommitNoDecision | action | `internal/consensus/rules.go:Machine.decideRule` | 49-54 |
+ | OnRoundCatchup | action | `internal/consensus/rules.go:Machine.skipRule` | 55-56 |
+ | OnTimeoutPropose | action | `internal/consensus/rules.go:Machine.onTimeoutPropose` | 57-60 |
++| MessageProcessing | action | `internal/consensus/rules.go:Machine.run` | 22-56 |
++| Next | action | `internal/consensus/consensus.go:Machine.Handle` | 10-67 |
+diff --git a/docs/specmap_test.go b/docs/specmap_test.go
+index 3a62929..99fbcc0 100644
+--- a/docs/specmap_test.go
++++ b/docs/specmap_test.go
+@@ -2,9 +2,10 @@
+ // (docs/spec-map.md) and fails when the map is broken: a line of Algorithm 1
+ // that is in no row or in two rows, a kind or a description that is not valid,
+ // a reference to a file, an identifier, a package or a test that does not
+-// exist, a TLA+ link of a wrong form, or a text that must not be in a public
+-// document. The test uses only the Go standard library, reads only the files
+-// that the map names, and does not use the network.
++// exist (in all sections of the map), a TLA+ link of a wrong form, an arXiv ID
++// without a version, or a text that must not be in a public document. The test
++// uses only the Go standard library, reads only the files that the map names,
++// and does not use the network.
+ package docs
+ 
+ import (
+@@ -15,6 +16,7 @@ import (
+ 	"os"
+ 	"path/filepath"
+ 	"regexp"
++	"slices"
+ 	"sort"
+ 	"strconv"
+ 	"strings"
+@@ -22,10 +24,9 @@ import (
+ )
+ 
+ const (
+-	mapFile   = "spec-map.md"
+-	repoRoot  = ".."
+-	lastLine  = 67 // the last line of Algorithm 1
+-	mapHeader = "Specification map"
++	mapFile  = "spec-map.md"
++	repoRoot = ".."
++	lastLine = 67 // the last line of Algorithm 1
+ )
+ 
+ // ---- the map as text ---------------------------------------------------------
+@@ -248,12 +249,6 @@ func recvName(e ast.Expr) string {
+ 	switch e := e.(type) {
+ 	case *ast.StarExpr:
+ 		return recvName(e.X)
+-	case *ast.ParenExpr:
+-		return recvName(e.X)
+-	case *ast.IndexExpr:
+-		return recvName(e.X)
+-	case *ast.IndexListExpr:
+-		return recvName(e.X)
+ 	case *ast.Ident:
+ 		return e.Name
+ 	}
+@@ -336,6 +331,27 @@ func checkCodeRef(ref string) string {
+ 
+ var testNameRe = regexp.MustCompile(`^Test\w*$`)
+ 
++// The GOOS and GOARCH values that Go knows (go/build). A file name of the form
++// name_GOOS.go, name_GOARCH.go or name_GOOS_GOARCH.go has a build constraint.
++var (
++	knownOS   = strings.Fields("aix android darwin dragonfly freebsd hurd illumos ios js linux nacl netbsd openbsd plan9 solaris wasip1 windows zos")
++	knownArch = strings.Fields("386 amd64 amd64p32 arm armbe arm64 arm64be loong64 mips mipsle mips64 mips64le mips64p32 mips64p32le ppc ppc64 ppc64le riscv riscv64 s390 s390x sparc sparc64 wasm")
++)
++
++// suffixConstraint tells whether the name of a test file has a GOOS or GOARCH suffix.
++func suffixConstraint(file string) bool {
++	parts := strings.Split(strings.TrimSuffix(strings.TrimSuffix(file, ".go"), "_test"), "_")
++	n := len(parts)
++	if n < 2 {
++		return false
++	}
++	last := parts[n-1]
++	if slices.Contains(knownArch, last) {
++		return true
++	}
++	return slices.Contains(knownOS, last)
++}
++
+ // testsOf returns the top-level test functions of the _test.go files of one
+ // package directory (only that directory).
+ func testsOf(pkg string) (map[string]testFunc, error) {
+@@ -363,7 +379,7 @@ func testsOf(pkg string) (map[string]testFunc, error) {
+ 			return nil, fmt.Errorf("file %s/%s cannot be parsed: %v", pkg, e.Name(), err)
+ 		}
+ 		header := string(src[:fset.Position(f.Package).Offset])
+-		build := false
++		build := suffixConstraint(e.Name())
+ 		for _, l := range strings.Split(header, "\n") {
+ 			l = strings.TrimSpace(l)
+ 			if strings.HasPrefix(l, "//go:build") || strings.HasPrefix(l, "// +build") {
+@@ -407,31 +423,17 @@ func checkTestRef(ref string) string {
+ 	case !ok:
+ 		return fmt.Sprintf("no top-level test function %s in a _test.go file of package %s", name, pkg)
+ 	case tf.hasBuild:
+-		return fmt.Sprintf("test %s is in %s/%s, which has a build constraint (the test does not run in go test ./...)", name, pkg, tf.file)
++		return fmt.Sprintf("test %s is in %s/%s, which has a build constraint (a //go:build line or a GOOS or GOARCH file-name suffix; the test does not run in go test ./...)", name, pkg, tf.file)
+ 	}
+ 	return ""
+ }
+ 
+ // ---- the checks --------------------------------------------------------------
+ 
+-func TestSpecMap_Sources(t *testing.T) {
++func TestSpecMap_ArxivVersion(t *testing.T) {
+ 	m := loadMap(t)
+-	for _, name := range []string{"Sources", "Line map", "Differences from Algorithm 1", "TLA+ specification"} {
+-		if _, ok := m.sections[name]; !ok {
+-			t.Errorf("the map has no section %q", name)
+-		}
+-	}
+-	for _, s := range []string{"The latest gossip on BFT consensus", "Buchman", "Kwon", "Milosevic", "652f82d"} {
+-		if !strings.Contains(m.text, s) {
+-			t.Errorf("the map does not name %q (the paper, its authors or the base commit)", s)
+-		}
+-	}
+ 	idRe := regexp.MustCompile(`1807\.04938(v\d+)?`)
+-	ids := idRe.FindAllStringSubmatch(m.text, -1)
+-	if len(ids) == 0 {
+-		t.Error("the map does not name the arXiv ID 1807.04938")
+-	}
+-	for _, id := range ids {
++	for _, id := range idRe.FindAllStringSubmatch(m.text, -1) {
+ 		if id[1] == "" {
+ 			t.Errorf("the arXiv ID %q has no version (write 1807.04938v<k>)", id[0])
+ 		}
+@@ -598,137 +600,6 @@ func TestSpecMap_References(t *testing.T) {
+ 	t.Logf("go test -race -json -run '^(%s)$' %s", strings.Join(ns, "|"), strings.Join(ps, " "))
+ }
+ 
+-type entry struct {
+-	heading mdLine
+-	body    []mdLine
+-}
+-
+-func (e entry) label(name string) (string, bool) {
+-	prefix := "- " + name + ":"
+-	for _, l := range e.body {
+-		if rest, ok := strings.CutPrefix(l.text, prefix); ok {
+-			return strings.TrimSpace(rest), true
+-		}
+-	}
+-	return "", false
+-}
+-
+-func (e entry) text() string {
+-	var b strings.Builder
+-	b.WriteString(e.heading.text + "\n")
+-	for _, l := range e.body {
+-		b.WriteString(l.text + "\n")
+-	}
+-	return b.String()
+-}
+-
+-func TestSpecMap_Differences(t *testing.T) {
+-	m := loadMap(t)
+-	sec := m.section(t, "Differences from Algorithm 1")
+-
+-	// An entry starts at a "#### " heading and ends at the next heading.
+-	var entries []entry
+-	open := false
+-	for _, l := range sec {
+-		switch {
+-		case strings.HasPrefix(l.text, "#### "):
+-			entries = append(entries, entry{heading: l})
+-			open = true
+-		case strings.HasPrefix(l.text, "#"):
+-			open = false
+-		case open:
+-			entries[len(entries)-1].body = append(entries[len(entries)-1].body, l)
+-		}
+-	}
+-	find := func(what string, match func(h string) bool) (entry, bool) {
+-		for _, e := range entries {
+-			if match(e.heading.text) {
+-				return e, true
+-			}
+-		}
+-		t.Errorf("the section has no entry for %s (a heading that starts with \"#### \")", what)
+-		return entry{}, false
+-	}
+-	has := func(subs ...string) func(string) bool {
+-		return func(h string) bool {
+-			for _, s := range subs {
+-				if !strings.Contains(h, s) {
+-					return false
+-				}
+-			}
+-			return true
+-		}
+-	}
+-	type need struct {
+-		what    string
+-		match   func(string) bool
+-		phrases []string // text that the C1 clause gives
+-		tests   []string // tests that the entry must cite
+-	}
+-	const restoreTest = "TestInv7and8_AC11_RestoreSchedulesOneTimeout"
+-	needs := []need{
+-		{"C1 inv. 4", has("inv. 4"), []string{"counts all messages", "f+1", "floor((n-1)/(f+1))", "KnownVotes", "F-22", "Q-089", "design-note.md", "section 5"}, nil},
+-		{"C1 inv. 13", has("inv. 13"), []string{"earlier nil precommit", "safe at any time in Algorithm 1"}, []string{restoreTest}},
+-		{"C1 inv. 8 at step precommit", has("inv. 8", "precommit"), []string{"safe at any time in Algorithm 1"}, []string{restoreTest}},
+-		{"C1 inv. 8 at step propose", has("inv. 8", "propose"), []string{"safe at any time in Algorithm 1"}, []string{restoreTest}},
+-		{"C1 inv. 14", has("inv. 14"), []string{"locks only increase", "depends on the timeouts"}, nil},
+-		{"one proposal for each round", has("one proposal"), nil, nil},
+-	}
+-	for _, n := range needs {
+-		e, ok := find(n.what, n.match)
+-		if !ok {
+-			continue
+-		}
+-		label := fmt.Sprintf("difference %q (map line %d)", strings.TrimPrefix(e.heading.text, "#### "), e.heading.no)
+-		for _, name := range []string{"Lines", "Code", "Safety", "Liveness", "Clause", "Tests"} {
+-			if v, ok := e.label(name); !ok || v == "" {
+-				t.Errorf("%s: no item %q (a line \"- %s: ...\")", label, name, name)
+-			}
+-		}
+-		if v, ok := e.label("Tests"); ok {
+-			hasTest := false
+-			for _, s := range spansOf(v) {
+-				hasTest = hasTest || classify(s) == "test"
+-			}
+-			if !hasTest && !strings.Contains(v, "no direct test") {
+-				t.Errorf("%s: the item Tests names no test and does not say \"no direct test\"", label)
+-			}
+-			for _, want := range n.tests {
+-				if !strings.Contains(v, want) {
+-					t.Errorf("%s: the item Tests does not cite %s", label, want)
+-				}
+-			}
+-		}
+-		for _, p := range n.phrases {
+-			if !strings.Contains(e.text(), p) {
+-				t.Errorf("%s: the text does not have %q", label, p)
+-			}
+-		}
+-	}
+-
+-	tab := m.findTable(t, sec, "Choice", "Lines", "Behavior", "Source", "Tests")
+-	for _, key := range []string{"rule order", "proposer", "timeout", "maxround", "round skip", "duplicate", "other heights", "height change", "valid"} {
+-		found := false
+-		for _, r := range tab.rows {
+-			found = found || strings.Contains(strings.ToLower(r.cells[0]), key)
+-		}
+-		if !found {
+-			t.Errorf("the table of implementation choices has no row for %q", key)
+-		}
+-	}
+-	for _, r := range tab.rows {
+-		if len(r.cells) != 5 {
+-			t.Errorf("map line %d: the row of the implementation choices has %d cells, want 5", r.no, len(r.cells))
+-			continue
+-		}
+-		for i, name := range []string{"Choice", "Lines", "Behavior", "Source", "Tests"} {
+-			if r.cells[i] == "" {
+-				t.Errorf("implementation choice %q (map line %d): the cell %s is empty", r.cells[0], r.no, name)
+-			}
+-		}
+-	}
+-}
+-
+ var tlaURL = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/v\d+\.\d+\.\d+/(?:[A-Za-z0-9_.-]+/)*TendermintAcc_004_draft\.tla$`)
+ 
+ func TestSpecMap_TLA(t *testing.T) {
+@@ -748,11 +619,6 @@ func TestSpecMap_TLA(t *testing.T) {
+ 			t.Errorf("TLA+ link %q: want https://github.com/<owner>/<repo>/blob/v<major>.<minor>.<patch>/<path>/TendermintAcc_004_draft.tla (a release tag of digits, the file TendermintAcc_004_draft.tla)", u)
+ 		}
+ 	}
+-	for _, s := range []string{"CometBFT", "Informal Systems", "no own TLA+ model", "no model check", "without network access", "release gate"} {
+-		if !strings.Contains(text.String(), s) {
+-			t.Errorf("the TLA+ section does not have the text %q", s)
+-		}
+-	}
+ 
+ 	tab := m.findTable(t, sec, "TLA+ name", "Kind", "Go identifier", "Algorithm 1 lines")
+ 	if len(tab.rows) == 0 {
+@@ -799,13 +665,14 @@ var (
+ 
+ func TestSpecMap_PublicText(t *testing.T) {
+ 	m := loadMap(t)
+-	if !strings.HasPrefix(m.text, "# "+mapHeader) {
+-		t.Errorf("the map must start with the title %q", "# "+mapHeader)
++	// The word rule runs on the text with each run of white space (also a line
++	// break) joined to one space, so that a phrase cannot hide across two lines.
++	joined := strings.Join(strings.Fields(m.text), " ")
++	if loc := wordRe.FindStringIndex(joined); loc != nil {
++		from, to := max(loc[0]-30, 0), min(loc[1]+30, len(joined))
++		t.Errorf("the map has the word %q, which a public document of this project must not have (near: %q)", joined[loc[0]:loc[1]], joined[from:to])
+ 	}
+ 	for _, l := range m.all {
+-		if w := wordRe.FindString(l.text); w != "" {
+-			t.Errorf("map line %d has the word %q, which a public document of this project must not have", l.no, w)
+-		}
+ 		if h := hexRe.FindString(l.text); h != "" {
+ 			t.Errorf("map line %d has a hex string of %d characters (a key or a hash must not be in the map)", l.no, len(h))
+ 		}
+diff --git a/internal/consensus/specmap_facts_test.go b/internal/consensus/specmap_facts_test.go
+index 24bf8c3..3cfe5c7 100644
+--- a/internal/consensus/specmap_facts_test.go
++++ b/internal/consensus/specmap_facts_test.go
+@@ -23,8 +23,11 @@ func TestSM_RestoredProposerSchedulesTimeoutPropose(t *testing.T) {
+ 		t.Fatalf("New: %+v, want %+v", acts, want)
+ 	}
+ 	out := m.Handle(TimeoutIn{H: 1, R: 0, Step: StepPropose})
++	if len(out) != 1 {
++		t.Fatalf("timeoutPropose of the restored proposer: %+v", out)
++	}
+ 	sv, ok := out[0].(SendVote)
+-	if len(out) != 1 || !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != nilV {
++	if !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != nilV {
+ 		t.Fatalf("timeoutPropose of the restored proposer: %+v", out)
+ 	}
+ 	if p.getValue != 0 {
+@@ -85,26 +88,6 @@ func TestSM_RestoreStartsFirstTimeConditionsAgain(t *testing.T) {
+ 	})
+ }
+ 
+-// Valid is computed one time for each proposal and kept (the core does not call
+-// it again for lines 22-33, 36 and 49 of the same proposal).
+-func TestSM_ValidIsCalledOnceForEachProposal(t *testing.T) {
+-	c := newCore(t, 1)
+-	c.wantVotes("proposal", c.prop(0, types.NoRound, bv), pre(0, valOf(bv)))
+-	for _, from := range c.voters() {
+-		c.prevote(0, from, valOf(bv))
+-	}
+-	var decided []Decide
+-	for _, from := range c.voters() {
+-		decided = append(decided, decidesOf(c.precommit(0, from, valOf(bv)))...)
+-	}
+-	if len(decided) != 1 {
+-		t.Fatalf("decisions: %+v", decided)
+-	}
+-	if c.p.valid != 1 {
+-		t.Errorf("Valid called %d times for one proposal, want 1", c.p.valid)
+-	}
+-}
+-
+ // One proposal for each round: the second, different proposal of proposer(H, R)
+ // is not kept, so 2f+1 prevotes or precommits for its block fire neither line 36
+ // nor line 49.

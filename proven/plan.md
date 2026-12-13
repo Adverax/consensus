@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-13, spec-map issue session (ready)
+Last updated: 2026-12-13, spec-map delivery session (done)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -29,7 +29,7 @@ Parked by: `OQ-` IDs, or `-`.
 | mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | done | - |
 | client-api | M6 | F-21; S-05 | mempool, evidence | done | - |
 | demo | M6 | F-15; S-02 | tcp-transport, byzantine-nodes, client-api | done | - |
-| spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | ready | - |
+| spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | done | - |
 | readme | M7 | F-16; S-01 | demo, spec-map | planned | - |
 
 `design-doc` (F-17) is outside the mandate scope: the owner writes it (Q-019); it stays in the profile task sequence, not in this plan.
@@ -54,7 +54,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Examine a refusal with a log line, in place of the `New` panic, when a segment Snap breaks the consensus-core/A-01 snapshot rules at restart; if that needs a change of the C2 text (C2 restart step 4), park it (frozen contract) | consensus-core (goal r4, A-01) | wal-signguard | consensus-core/A-01; RAT-35; C2 restart step 4; C5 `Load` (taken: wal-signguard goal r5 R-04, A-03, AC-07 (d); no C2 text change, contract review round 1) |
 | Node-level check that the RISK-24 split (one Byzantine validator sends different prevotes of one round to different honest nodes) decides with the real retransmission; the node relays `KnownVotes` with the stored conflicting votes (C1 r17) | vote-conflicts (goal r3, non-goals; design-note §6) | retransmission | RISK-24; C1 r17; RAT-80 (taken: retransmission goal r5 R-08, AC-07) |
 | S-F2 double-vote node with split delivery: honest nodes make progress after GST and Agreement holds; runs that combine a restart and a Byzantine node only after wal-signguard | vote-conflicts (goal r3, non-goals; design-note §8) | byzantine-nodes | S-F2; RISK-29; RAT-80 (taken: byzantine-nodes goal r6 R-04 (a), AC-04 (b)) |
-| Record the C1 r17 deviation: a conflicting vote without f+1 other supporters is refused (Algorithm 1 counts all messages); liveness argument in vote-conflicts design-note §5 | vote-conflicts (design-note §6) | spec-map | F-19; C1 r17; RAT-80 (taken: spec-map goal r3 R-03, AC-03 (a), (b)) |
+| Record the C1 r17 deviation: a conflicting vote without f+1 other supporters is refused (Algorithm 1 counts all messages); liveness argument in vote-conflicts design-note §5 | vote-conflicts (design-note §6) | spec-map | F-19; C1 r17; RAT-80 (taken: spec-map goal r3 R-03, AC-03 (a), (b); done: `docs/spec-map.md` D-1, candidate 56599c9) |
 | `consensusctl evidence list` reads `GET /evidence`; the C6 common rules (421 for a non-loopback Host, RFC 9457 errors) also cover `GET /evidence` | evidence (goal r3, A-04, A-07 (1)) | client-api | C6, C7; RAT-102, RAT-105 (taken: client-api goal r5 R-04, R-09, AC-04, AC-06, AC-10 (a), (e)) |
 | S-F2 double-vote: one or more honest nodes have Evidence for the Byzantine validator; a double-proposal case where one honest node receives both proposals gives proposal Evidence on that node; `consensusctl evidence verify` accepts each; no Evidence names an honest validator; the ADR-0007 R2-06 simulation "equivocation through the h+1 buffer — Evidence made" with a Byzantine node | evidence (goal r3, A-07 (2)) | byzantine-nodes | F-05, S-F2, S-F1; ADR-0007; RISK-32; RAT-105 (taken: byzantine-nodes goal r6 R-03, R-04, AC-03, AC-04) |
 | The demo logs show the `equivocation_detected` line (attributes `node`, `evidence`) of the Byzantine validator | evidence (goal r3, R-04, A-07 (3)) | demo | NFR-07, F-15; RAT-105 |
@@ -74,6 +74,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | `make demo` and `make demo-smoke` use `consensusctl put` and `get` for the S-05 transaction; the demo runs `consensusctl load` against the four validator processes, so that the NFR-10 output (tx/s, mean time to commit) exists on real processes; the demo genesis keeps `127.0.0.1` HTTP addresses (client-api/A-05 Host rule) | client-api (goal r5, non-goals; AC-11 (e) uses the in-process cluster) | demo | F-15, F-21, NFR-10, S-02, S-05; RAT-168 |
 
 ## Change history
+- 2026-12-13 — spec-map `done` (candidate 56599c9; code review rounds 1–3, round 3 PASS; full regression run pass; carried check vote-conflicts → spec-map RAT-80 (3) done: map deviation D-1); RAT-184; OQ-77 (TLA+ owner check at the release gate), OQ-78 (ratification), OQ-79 (worktree); no sequence or dependency change.
 - 2026-12-13 — spec-map `ready` (goal r3, issued under the mandate; contract review round 2 PASS after round 1 FAIL; RAT-179..RAT-183; RISK-41 new); it takes the carried check vote-conflicts → spec-map (RAT-80 (3)) as R-03 / AC-03 (a), (b); no new carried check; no sequence or dependency change.
 - 2026-12-13 — demo `ready` (goal r3, issued under the mandate; contract review round 2 PASS after round 1 FAIL; RAT-170..RAT-177; RISK-40 new); it takes the carried checks evidence → demo (RAT-105 (3)) as R-03 / AC-01 (e), AC-02; block-sync → demo (RAT-126, RISK-35) as R-08 / AC-06; byzantine-nodes → demo (RAT-147) as R-02, R-10 / AC-08; client-api → demo (RAT-168) as R-05 / AC-01, AC-04; no new carried check; no sequence or dependency change.
 - 2026-12-13 — client-api `done` (candidate cebecbe; code review rounds 1–3, round 3 PASS; full regression pass; carried checks mempool → client-api RAT-68, RAT-69 and evidence → client-api RAT-105 done; RISK-28 closed); the carried check client-api → demo (RAT-168) stays with demo; no sequence or dependency change.
