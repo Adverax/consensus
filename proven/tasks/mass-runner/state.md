@@ -79,6 +79,9 @@ Contract committed on `main` b1f0707. Delivery branch `factory/mass-runner`.
 ## Blockers and next action
 None. Done gate: `proven-check task mass-runner --gate done` PASS (0 fail, 0 warn) at ff1a122 (candidate fdae441).
 Completion: AC-01..AC-11 pass on fdae441 (Go tests `CAND-ac-tests`, `CAND-quick-*`, `CAND-test-race-*`; command runs `CAND-sim-full-*`, `CAND-ac09`, `CAND-seed42`, `CAND-golden-diff`; AC-10 mutants on 8880c37 and the repaired areas on fdae441; AC-11 (c) base side `evidence-notes/base-ac11c.*`). Review round 2 PASS. No ADR (see §Current design). Security: no trust boundary change (goal §Security; confirmed by both code reviews); tooling baseline steps static, vuln, secrets, fuzz exit 0. Residual: MR-R2-03 (note; AC-07 (b) sync-commit sum oracle), MR-R1-07 (note; C8 first-line hint). Risks: RISK-13 closed; RISK-37, RISK-38 open (monitor). Ratification: RAT-149..RAT-155 pending (OQ-71). Worktrees `bin/mr-base`, `bin/mr-base-c`, `bin/mr-mut`, `bin/mr-mut2` for the owner (OQ-72).
-Next: `proven:integrator` merges `factory/mass-runner` into `main` and runs the smoke set on the result.
+Next: none for this task (the factory driver selects the next task).
+
+## Merge
+- Merged into `main` by `proven:integrator` (agent a63c2c42bdded8ba5): merge commit 47a7e11 (main was at b1f0707); `git diff --stat fdae441 47a7e11 -- . ':!proven'` empty. Smoke set on main, all exit 0 (logs `evidence-notes/smoke-main/`, commit 0c2464b): build, vet, the six named scenarios with seed 42 (PASS lines), the determinism pair (`-seed 42` two times, same `git hash-object` of the two logs), `-seed 7 -scenario mix` (PASS), demo-smoke (PASS).
 
 Resume: `/proven:deliver mass-runner` from a new Opus session in the specified checkout.
