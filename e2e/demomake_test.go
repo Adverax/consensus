@@ -113,17 +113,22 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
 			t.Fatalf("make demo exited early: %v\n%s", err, makeOut())
 		default:
 		}
+		empty := ""
 		for i := 0; i < nodes; i++ {
 			if fi, err := os.Stat(logPath(i)); err != nil || fi.Size() == 0 {
-				return fmt.Sprintf("log %d is empty", i)
+				empty = fmt.Sprintf("log %d is empty", i)
+			} else if firstLine.IsZero() {
+				firstLine = time.Now() // the first non-empty log
 			}
 		}
-		return ""
+		return empty
 	})
-	firstLine = time.Now()
-	waitFor(t, 60*time.Second, "(c) height >= 1 on each honest node", allHeightAtLeast(honest, 1))
+	waitFor(t, 60*time.Second-time.Since(firstLine), "(c) height >= 1 on each honest node", allHeightAtLeast(honest, 1))
 	tc := time.Now()
 	t.Logf("(c) height >= 1 on each honest node %v after the first log line", tc.Sub(firstLine).Round(time.Millisecond))
+	if d := tc.Sub(firstLine); d > 60*time.Second {
+		t.Fatalf("AC-01 (c): height >= 1 on each honest node after %v from the first log line, bound 60 s", d.Round(time.Millisecond))
+	}
 	atC := map[string]uint64{}
 	for _, a := range honest {
 		st, err := getStatus(a)
@@ -319,7 +324,6 @@ func TestDemo_AC01_MakeDemo(t *testing.T) {
 	for i := 0; i < nodes; i++ {
 		b, _ := os.ReadFile(logPath(i))
 		all += "\n" + string(b)
-		_ = i
 	}
 	for i, s := range seeds {
 		if s == "" || len(s) < 32 {

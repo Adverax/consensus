@@ -227,7 +227,8 @@ func TestDemoSmoke(t *testing.T) {
 	}
 
 	// AC-02 (a): detection of validator 3.
-	waitFor(t, 60*time.Second, "(a) an equivocation_detected line for validator 3 in an honest log", func() string {
+	// The window of 60 s starts at t0 (all honest heights >= 1), not here.
+	waitFor(t, 60*time.Second-time.Since(t0), "(a) an equivocation_detected line for validator 3 in an honest log", func() string {
 		if s := c.crashed(); s != "" {
 			t.Fatal(s)
 		}
@@ -240,7 +241,11 @@ func TestDemoSmoke(t *testing.T) {
 		}
 		return "no line yet"
 	})
-	t.Logf("AC-02 (a): first detection %v after the honest height >= 1", time.Since(t0).Round(time.Millisecond))
+	td := time.Since(t0)
+	t.Logf("AC-02 (a): first detection %v after the honest height >= 1", td.Round(time.Millisecond))
+	if td > 60*time.Second {
+		t.Fatalf("AC-02 (a): detection of validator 3 after %v from the honest height >= 1, bound 60 s", td.Round(time.Millisecond))
+	}
 
 	t.Run("AC-02_evidence", func(t *testing.T) {
 		// (b) no line names an honest validator.

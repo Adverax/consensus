@@ -86,8 +86,11 @@ func TestHTTPAddressRule(t *testing.T) {
 	args := []string{"-genesis", genesis, "-key", key, "-index", "3", "-data", data, "-p2p-listen", "127.0.0.1:0"}
 
 	var out syncBuf
-	if code := run(context.Background(), args, &out); code != 2 {
-		t.Fatalf("exit %d, want 2: %s", code, out.String())
+	// A deadline: a removed guard makes the node start, and the test fails at once with this message.
+	refused, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	if code := run(refused, args, &out); code != 2 {
+		t.Fatalf("exit %d, want 2 (a guard that refuses the non-loopback HTTP address is missing): %s", code, out.String())
 	}
 	if !strings.Contains(out.String(), "not a loopback address") {
 		t.Errorf("no error line about the address: %q", out.String())

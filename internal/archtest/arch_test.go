@@ -352,6 +352,7 @@ func TestByznodeAndRuntimeDeps(t *testing.T) {
 		{pkg: "./cmd/byznode", wantByz: true, forbidSim: true},
 		{pkg: "./internal/runtime", forbidByz: true},
 		{pkg: "./cmd/node", forbidByz: true, forbidSim: true},
+		{pkg: "./cmd/consensusctl", forbidByz: true, forbidSim: true}, // the honest image holds consensusctl (T-27)
 	} {
 		hasByz, hasSim := false, false
 		for _, d := range goListDeps(t, c.pkg) {

@@ -64,7 +64,7 @@ func lowestOtherHeight(addrs []string, skip int) (uint64, error) {
 // validator is killed with SIGKILL, stays down for D, starts again with the same data folder
 // and catches up by block sync.
 func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
-	const down = 10 * time.Second // D (A-05)
+	const down = 15 * time.Second // D (A-05 permits up to 30 s; 15 s keeps a margin for H_r >= H_k + 5)
 	seed := uint64(time.Now().UnixNano())
 	rng := rand.New(rand.NewPCG(seed, 6))
 	v := rng.IntN(nodes)
@@ -122,7 +122,8 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
 		t.Errorf("(b) node_stopped line in the log\n%s", logTail(procs[v].log))
 	}
 	// (c)
-	waitFor(t, 60*time.Second, "(c) height >= H_r", func() string {
+	// The window of 60 s starts at the process start, not at restart_done.
+	waitFor(t, 60*time.Second-time.Since(startedAt), "(c) height >= H_r", func() string {
 		if procs[v].exited() {
 			t.Fatalf("restarted node exited: %v\n%s", procs[v].err, logTail(procs[v].log))
 		}
@@ -136,6 +137,9 @@ func TestDemoAC06_KillRestartCatchUp(t *testing.T) {
 		return ""
 	})
 	tc := time.Since(startedAt)
+	if tc > 60*time.Second {
+		t.Fatalf("AC-06 (c): height >= H_r = %d after %v from the process start, bound 60 s", hr, tc.Round(time.Millisecond))
+	}
 	// (d)
 	waitFor(t, 120*time.Second, "(d) height >= the lowest other height - 1", func() string {
 		low, err := lowestOtherHeight(httpAddrs, v)

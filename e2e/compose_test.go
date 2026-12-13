@@ -84,16 +84,16 @@ func tarNames(t *testing.T, image string) []string {
 }
 
 type volumeState struct {
-	keyFiles []string // paths of the *.key files
-	mode     string
-	sha      map[string]string // file name -> sha256
+	entries []string // the entries of the volume root (`ls -A /v`), sorted
+	mode    string
+	sha     map[string]string // file name -> sha256
 }
 
 // inspectVolume reads a volume with the pinned builder image (a read-only mount).
 func inspectVolume(t *testing.T, builder, volume string) volumeState {
 	t.Helper()
 	out := docker(t, "", "run", "--rm", "-v", volume+":/v:ro", builder, "sh", "-c",
-		"find /v -name '*.key'; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key")
+		"ls -A /v; echo MODE; stat -c %a /v/node.key; echo SHA; sha256sum /v/genesis.json /v/node.key")
 	st := volumeState{sha: map[string]string{}}
 	section := 0
 	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
@@ -103,7 +103,7 @@ func inspectVolume(t *testing.T, builder, volume string) volumeState {
 		case l == "SHA":
 			section = 2
 		case section == 0:
-			st.keyFiles = append(st.keyFiles, l)
+			st.entries = append(st.entries, l)
 		case section == 1:
 			st.mode = l
 		default:
@@ -352,8 +352,10 @@ func TestComposeSmoke(t *testing.T) {
 	keySeen := map[string]int{}
 	for i := range vols {
 		vols[i] = inspectVolume(t, builder, fmt.Sprintf("%s_data%d", project, i))
-		if len(vols[i].keyFiles) != 1 || vols[i].keyFiles[0] != "/v/node.key" {
-			t.Errorf("(e) volume %d: key files %v, want only /v/node.key", i, vols[i].keyFiles)
+		// The exact entry set: the genesis, the key, and the data entries that the node makes.
+		slices.Sort(vols[i].entries)
+		if want := []string{"blocks", "genesis.json", "node.key", "wal"}; !slices.Equal(vols[i].entries, want) {
+			t.Errorf("(e) volume %d: entries %v, want exactly %v", i, vols[i].entries, want)
 		}
 		if vols[i].mode != "600" {
 			t.Errorf("(e) volume %d: node.key mode %s, want 600", i, vols[i].mode)
@@ -380,6 +382,15 @@ func TestComposeSmoke(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(logDir, "logs.txt"), []byte(all), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// Docker Desktop (macOS) can need a moment before a new file is visible to a bind mount
+	// ("bind source path does not exist"): wait for the file, with the same kind of mount.
+	waitFor(t, 60*time.Second, "Docker to see the saved compose logs", func() string {
+		out, err := exec.Command("docker", "run", "--rm", "-v", logDir+":/l:ro", builder, "test", "-f", "/l/logs.txt").CombinedOutput()
+		if err != nil {
+			return strings.TrimSpace(string(out))
+		}
+		return ""
+	})
 	for i := 0; i < nodes; i++ {
 		out := strings.TrimSpace(docker(t, "", "run", "--rm", "-v", fmt.Sprintf("%s_data%d:/v:ro", project, i), "-v", logDir+":/l:ro", builder,
 			"sh", "-c", "grep -c -F -f /v/node.key /l/logs.txt || true"))
@@ -438,6 +449,19 @@ func TestComposeSmoke(t *testing.T) {
 		return m
 	}
 	beforeJ := snap()
+	// StartedAt of each validator container before the partial-set start: it must not change.
+	startedAt := func() map[string]string {
+		m := map[string]string{}
+		for _, n := range validators {
+			id := strings.TrimSpace(compose("ps", "-a", "-q", n))
+			if id == "" {
+				t.Fatalf("(j) no container of the service %s", n)
+			}
+			m[n] = strings.TrimSpace(docker(t, "", "inspect", "--format", "{{.State.StartedAt}}", id))
+		}
+		return m
+	}
+	startedBefore := startedAt()
 	linesBefore := len(composeLogLines(compose("logs", "--no-color", "keys"))["keys"])
 	if out, err := composeTry("up", "-d"); err == nil {
 		t.Errorf("(j) docker compose up -d succeeded with a partial set of key files:\n%s", out)
@@ -454,6 +478,11 @@ func TestComposeSmoke(t *testing.T) {
 	}
 	if running := strings.TrimSpace(compose("ps", "--status", "running", "-q")); running != "" {
 		t.Errorf("(j) containers run after the failed start: %s", running)
+	}
+	for n, s := range startedAt() {
+		if s != startedBefore[n] {
+			t.Errorf("(j) validator %s started in the partial-set run: StartedAt %s, was %s", n, s, startedBefore[n])
+		}
 	}
 	afterJ := snap()
 	for k, v := range beforeJ {
