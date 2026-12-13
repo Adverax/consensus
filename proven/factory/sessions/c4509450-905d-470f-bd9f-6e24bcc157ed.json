@@ -1,0 +1,39 @@
+{
+  "prompt": "/proven:elicit readme-link --factory",
+  "startedAt": 1797184115932,
+  "endedAt": 1797184864607,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "aac6bbd80e8fde419",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ac55f99e7d8532e1c",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 5.061385200000002,
+  "denials": [
+    {
+      "at": "2026-12-13T18:00:10.605Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project 2>&1 | grep -v \\\"WARN worktree\\\" | head -30; echo \\\"exit=${PIPESTATUS[0]}\\\"\",\"description\":\"Show non-worktree check results\"}",
+      "reason": "variable or ~ in the arguments of echo"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "c4509450-905d-470f-bd9f-6e24bcc157ed"
+}

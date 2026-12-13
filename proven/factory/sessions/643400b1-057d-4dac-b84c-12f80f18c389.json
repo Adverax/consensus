@@ -1,0 +1,139 @@
+{
+  "prompt": "/proven:release v1.0.0 --factory",
+  "startedAt": 1797189791684,
+  "endedAt": 1797192263091,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a93de535b359a58cc",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad42f9b95aa5fadb0",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a3b671667fa6ef120",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 7.330632299999996,
+  "denials": [
+    {
+      "at": "2026-12-13T19:23:38.882Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven; grep -n '^| RISK' risks.md | awk -F'|' '{print $2\\\"|\\\"$(NF-2)\\\"|\\\"$(NF-3)}' | cut -c1-200\",\"description\":\"List risk IDs with status columns\"}",
+      "reason": "command not in the mandate: awk -F| {print $2\"|\"$(NF-2)\"|\"$(NF-3)} (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-13T19:23:51.378Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P --help 2>&1 | head -40; ls /Users/romanmiakotin/factory/consensus; grep -n 'image\\\\|build' /Users/romanmiakotin/factory/consensus/docker-compose.yml | head; grep -n '^[a-z-]*:' /Users/romanmiakotin/factor",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-13T19:23:53.533Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Show proven-check usage\"}",
+      "reason": "proven-check: unknown command --help"
+    },
+    {
+      "at": "2026-12-13T19:23:59.643Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -rln 'const USAGE' /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/src/ | head -1 | xargs sed -n 29,70p\",\"description\":\"Print proven-check usage text\"}",
+      "reason": "command not in the mandate: xargs sed -n"
+    },
+    {
+      "at": "2026-12-13T19:24:13.977Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project > /tmp/pc-project.txt 2>&1; echo \\\"exit=$?\\\"; grep -c . /tmp/pc-project.txt; grep -iv '^ok\\\\|pass' /tmp/pc-project.txt | head -40\",\"description\":\"Run proven-ch",
+      "reason": "redirect outside the project: /tmp/pc-project.txt"
+    },
+    {
+      "at": "2026-12-13T19:25:19.634Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"E=proven/releases/v1.0.0/evidence && date > $E/b.t; go build -buildvcs=true -trimpath -o $E/artifact/ ./cmd/... > $E/build-binaries.log 2>&1; echo \\\"exit $?\\\"; ls $E/artifact; cat $E/build-binaries.log | head\",\"timeout\":600000}",
+      "reason": "command not readable (variable in a redirect target)"
+    },
+    {
+      "at": "2026-12-13T19:25:24.662Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/artifact && shasum -a 256 byznode consensusctl node sim > ../sha256.txt 2>&1; echo \\\"exit $?\\\"; cat ../sha256.txt; for b in byznode consensusctl node sim; do go version -m $b > ../sbom-$b.txt 2>&1; echo \\\"$b $?\\\"; ",
+      "reason": "command not readable (variable in a redirect target)"
+    },
+    {
+      "at": "2026-12-13T19:25:39.202Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"for c in 533e4d1 943ee54 4fdff55 ddc37bd 6ca5207 a4fd09b d5f34fb f7f91f3 7300076 da81dd6 f577141 9983be4 f28541a 051b84a 1af7cf3 dc82786 fdae441 03e9a47 e4e0789 56599c9 3363afa c2dec26 d034b0e; do git merge-base --is-ancestor $c HEAD && echo \\\"$c yes\\\" || echo \\\"$c no\\\"; done\"}",
+      "reason": "command not in the mandate: for c in"
+    },
+    {
+      "at": "2026-12-13T19:25:40.931Z",
+      "agent": "coordinator",
+      "tool": "ScheduleWakeup",
+      "input": "{\"delaySeconds\":1800,\"reason\":\"fallback while the integrator and clerk agents run; their completion notifications are the primary signal\",\"prompt\":\"/proven:release v1.0.0 --factory\",\"noop\":true}",
+      "reason": "tool not in the mandate: ScheduleWakeup"
+    },
+    {
+      "at": "2026-12-13T19:27:23.810Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven && grep -n -o -E \\\"^\\\\| *RAT-[0-9]+ *\\\\|.*\\\\| *pending *\\\\| *[^|]* *\\\\|$\\\" ratification.md | grep -o -E \\\"^[0-9]+:\\\\| *RAT-[0-9]+\\\"; grep -c -E \\\"\\\\| *pending *\\\\|\\\" ratification.md; grep -c -E \\\"^\\\\| *RAT-\\\" ratification.md; grep -n -E \\\"",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T19:27:26.139Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven && grep -n -E \\\"\\\\| pending \\\\| - \\\\|$\\\" ratification.md\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T19:29:18.977Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven; sed -n '33p;44p;45p' requirements.md | cut -c300-1500; grep -n '^| invariants/A-09\\\\|^| byzantine-nodes/A-07' requirements.md | cut -c1-700\",\"description\":\"Read full partial rows\"}",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-13T19:44:58.344Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"docker image inspect --format '{{.Id}}' consensus-node:local consensus-byznode:local; grep -nE \\\"down|rm |volume\\\" e2e/compose_test.go | head -20; docker volume ls; docker compose ps -a; docker ps -a --format '{{.Names}}'; git rev-parse HEAD:Dockerfile HEAD:docker-compose.yml; git log --",
+      "reason": "command not in the mandate: docker image inspect"
+    },
+    {
+      "at": "2026-12-13T19:45:01.034Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"docker build -q --target honest -t consensus-node:local --iidfile proven/releases/v1.0.0/evidence/artifact/recheck-node.iid . > proven/releases/v1.0.0/evidence/recheck-image-node.log 2>&1; echo $?; docker build -q --target byzantine -t consensus-byznode:local --iidfile proven/releases/v1",
+      "reason": "command not in the mandate: for f in"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "643400b1-057d-4dac-b84c-12f80f18c389"
+}
