@@ -12,6 +12,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -45,7 +46,20 @@ type readme struct {
 	headings []string    // the text of each heading of any level outside fenced blocks
 }
 
-var rdHeadingRe = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*#*\s*$`)
+var (
+	rdHeadingRe = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*#*\s*$`)
+	rdFenceRe   = regexp.MustCompile("^ *(`{3,}|~{3,})(.*)$")
+)
+
+// rdFenceOf returns the fence run of a line (for example "```" or "~~~~") and
+// the text after it. A fence of backticks has no backtick in the text after it.
+func rdFenceOf(s string) (run, rest string, ok bool) {
+	m := rdFenceRe.FindStringSubmatch(s)
+	if m == nil || (m[1][0] == '`' && strings.Contains(m[2], "`")) {
+		return "", "", false
+	}
+	return m[1], m[2], true
+}
 
 func loadReadme(t *testing.T) *readme {
 	t.Helper()
@@ -54,19 +68,22 @@ func loadReadme(t *testing.T) *readme {
 		t.Fatalf("README.md cannot be read: %v", err)
 	}
 	r := &readme{text: string(data)}
-	mark := ""
+	open := "" // the opening fence run, while inside a fenced block
 	cur := -1
 	for i, s := range strings.Split(r.text, "\n") {
 		l := rdLine{no: i + 1, text: strings.TrimRight(s, "\r")}
-		trim := strings.TrimLeft(l.text, " ")
-		if mark == "" {
-			if strings.HasPrefix(trim, "```") || strings.HasPrefix(trim, "~~~") {
-				mark, l.fence = trim[:3], true
+		run, rest, isFence := rdFenceOf(l.text)
+		switch {
+		case open == "" && isFence:
+			open, l.fence = run, true
+		case open != "":
+			// A fence closes only with the same character, at least as long as
+			// the opening run, and with no text after it.
+			if isFence && run[0] == open[0] && len(run) >= len(open) && strings.TrimSpace(rest) == "" {
+				open, l.fence = "", true
+			} else {
+				l.fenced = true
 			}
-		} else if strings.HasPrefix(trim, mark) {
-			mark, l.fence = "", true
-		} else {
-			l.fenced = true
 		}
 		r.lines = append(r.lines, l)
 		if !l.fence && !l.fenced {
@@ -122,13 +139,16 @@ type rdCmd struct {
 }
 
 var (
-	rdSpanRe     = regexp.MustCompile("`([^`]+)`")
 	rdPlaceRe    = regexp.MustCompile(`<[^<>]+>`)
 	rdOptionRe   = regexp.MustCompile(`\[[^\]]*\]`)
 	rdMakeLineRe = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9_.-]*)\s*:($|[^=])`)
+	rdEventLogRe = regexp.MustCompile(`"event":"([^"]*)"`)
+	rdCurlRe     = regexp.MustCompile(`^http://127\.0\.0\.1:2700[0-3]/status$`)
+	rdDigitsRe   = regexp.MustCompile(`^[0-9]+$`)
 )
 
-// rdCut cuts a command line at the first >, |, ; or && outside quotes.
+// rdCut cuts a command line at the first >, |, ; or && outside quotes. A "|"
+// inside a token (for example quick|full) is a character of the token.
 func rdCut(s string) string {
 	quote := byte(0)
 	for i := 0; i < len(s); i++ {
@@ -140,6 +160,8 @@ func rdCut(s string) string {
 			}
 		case c == '\'' || c == '"':
 			quote = c
+		case c == '|' && i > 0 && i+1 < len(s) && !strings.ContainsRune(" |", rune(s[i-1])) && !strings.ContainsRune(" |", rune(s[i+1])):
+			// inside a token
 		case c == '>' || c == '|' || c == ';':
 			return s[:i]
 		case c == '&' && i+1 < len(s) && s[i+1] == '&':
@@ -151,13 +173,9 @@ func rdCut(s string) string {
 
 func rdMakeCmd(no int, raw string) rdCmd {
 	s := strings.TrimPrefix(strings.TrimSpace(raw), "$ ")
-	template := rdPlaceRe.MatchString(s) || rdOptionRe.MatchString(s)
-	for _, tok := range strings.Fields(s) {
-		if tok != "|" && strings.Contains(tok, "|") {
-			template = true
-		}
-	}
-	return rdCmd{no: no, raw: s, tokens: strings.Fields(rdCut(s)), template: template}
+	first := rdCut(s) // the template decision uses the first part only
+	template := rdPlaceRe.MatchString(first) || rdOptionRe.MatchString(first) || strings.Contains(first, "|")
+	return rdCmd{no: no, raw: s, tokens: strings.Fields(first), template: template}
 }
 
 // commandsOf lists the command lines: each line in a fenced block, and each
@@ -172,7 +190,7 @@ func commandsOf(lines []rdLine) []rdCmd {
 				out = append(out, rdMakeCmd(l.no, l.text))
 			}
 		default:
-			for _, m := range rdSpanRe.FindAllStringSubmatch(l.text, -1) {
+			for _, m := range spanRe.FindAllStringSubmatch(l.text, -1) {
 				out = append(out, rdMakeCmd(l.no, m[1]))
 			}
 		}
@@ -215,7 +233,8 @@ type rdLink struct {
 }
 
 var (
-	rdInlineLinkRe = regexp.MustCompile(`\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)`)
+	// An inline link: a target, then an optional title in "...", '...' or (...).
+	rdInlineLinkRe = regexp.MustCompile(`\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)`)
 	rdRefDefRe     = regexp.MustCompile(`^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?`)
 )
 
@@ -240,10 +259,9 @@ func rdIsURL(target string) bool {
 	return strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "mailto:")
 }
 
-// rdLinkPath removes the #fragment and the ?query of a relative link.
+// rdLinkPath removes the #fragment of a relative link.
 func rdLinkPath(target string) string {
 	p, _, _ := strings.Cut(target, "#")
-	p, _, _ = strings.Cut(p, "?")
 	return p
 }
 
@@ -453,7 +471,14 @@ type rdForm struct {
 	line       string
 	words      []string        // the subcommand words
 	flags      map[string]bool // flag name -> takes a value
+	required   map[string]bool // flag name -> the flag is outside [...] in the line
 	positional int
+}
+
+// rdWord is a word of a usage line, without its brackets.
+type rdWord struct {
+	text     string
+	optional bool // the word is inside [...]
 }
 
 func rdEvalString(e ast.Expr) (string, bool) {
@@ -505,22 +530,29 @@ func rdUsageForms(t *testing.T) []rdForm {
 		if s == "" {
 			continue
 		}
-		toks := strings.Fields(strings.NewReplacer("[", " ", "]", " ").Replace(s))
-		f := rdForm{line: line, flags: map[string]bool{}}
+		var toks []rdWord
+		depth := 0
+		for _, w := range strings.Fields(s) {
+			toks = append(toks, rdWord{text: strings.Trim(w, "[]"), optional: depth > 0 || strings.HasPrefix(w, "[")})
+			depth += strings.Count(w, "[") - strings.Count(w, "]")
+		}
+		f := rdForm{line: line, flags: map[string]bool{}, required: map[string]bool{}}
 		i := 0
-		for i < len(toks) && !strings.HasPrefix(toks[i], "-") && !strings.HasPrefix(toks[i], "<") {
-			f.words = append(f.words, toks[i])
+		for i < len(toks) && !strings.HasPrefix(toks[i].text, "-") && !strings.HasPrefix(toks[i].text, "<") {
+			f.words = append(f.words, toks[i].text)
 			i++
 		}
 		for ; i < len(toks); i++ {
 			switch tok := toks[i]; {
-			case strings.HasPrefix(tok, "--"):
-				takes := i+1 < len(toks) && strings.HasPrefix(toks[i+1], "<")
-				f.flags[strings.TrimPrefix(tok, "--")] = takes
+			case strings.HasPrefix(tok.text, "--"):
+				name := strings.TrimPrefix(tok.text, "--")
+				takes := i+1 < len(toks) && strings.HasPrefix(toks[i+1].text, "<")
+				f.flags[name] = takes
+				f.required[name] = !tok.optional
 				if takes {
 					i++
 				}
-			case strings.HasPrefix(tok, "<"):
+			case strings.HasPrefix(tok.text, "<"):
 				f.positional++
 			}
 		}
@@ -544,6 +576,7 @@ func rdCheckCtl(forms []rdForm, c rdCmd) string {
 	}
 	args := rest[len(best.words):]
 	pos := 0
+	seen := map[string]bool{}
 	for i := 0; i < len(args); i++ {
 		tok := args[i]
 		if strings.HasPrefix(tok, "-") && len(tok) > 1 {
@@ -555,6 +588,7 @@ func rdCheckCtl(forms []rdForm, c rdCmd) string {
 			if !known {
 				return fmt.Sprintf("the flag %s is not in the usage line %q", tok, strings.TrimSpace(best.line))
 			}
+			seen[name] = true
 			if takes && !hasVal {
 				i++
 				if i >= len(args) {
@@ -564,6 +598,11 @@ func rdCheckCtl(forms []rdForm, c rdCmd) string {
 			continue
 		}
 		pos++
+	}
+	for _, name := range slices.Sorted(maps.Keys(best.required)) {
+		if best.required[name] && !seen[name] {
+			return fmt.Sprintf("the required flag --%s of the usage line %q is missing", name, strings.TrimSpace(best.line))
+		}
 	}
 	if pos != best.positional {
 		return fmt.Sprintf("it has %d positional arguments, the usage line %q has %d", pos, strings.TrimSpace(best.line), best.positional)
@@ -727,7 +766,7 @@ func TestReadme_RunCluster(t *testing.T) {
 			continue
 		}
 		for _, tok := range c.tokens {
-			if regexp.MustCompile(`^http://127\.0\.0\.1:2700[0-3]/status$`).MatchString(strings.Trim(tok, `'"`)) {
+			if rdCurlRe.MatchString(strings.Trim(tok, `'"`)) {
 				curl = true
 			}
 		}
@@ -753,7 +792,7 @@ func TestReadme_Commands(t *testing.T) {
 
 	events := rdNodeEvents(t)
 	for _, l := range r.lines {
-		for _, m := range regexp.MustCompile(`"event":"([^"]*)"`).FindAllStringSubmatch(l.text, -1) {
+		for _, m := range rdEventLogRe.FindAllStringSubmatch(l.text, -1) {
 			if !events[m[1]] {
 				t.Errorf("README line %d: the log search names the event %q, which is not an event value in internal/node", l.no, m[1])
 			}
@@ -822,7 +861,7 @@ func TestReadme_Scenarios(t *testing.T) {
 			if name, _, ok := rdScenarioArg(c); ok && name == want {
 				named = true
 				if len(c.tokens) == 8 && slices.Equal(c.tokens[:5], []string{"go", "run", "-buildvcs=true", "./cmd/sim", "-seed"}) &&
-					regexp.MustCompile(`^[0-9]+$`).MatchString(c.tokens[5]) && c.tokens[6] == "-scenario" {
+					rdDigitsRe.MatchString(c.tokens[5]) && c.tokens[6] == "-scenario" {
 					form = true
 				}
 			}
@@ -898,7 +937,6 @@ func TestReadme_NoPerformanceFigure(t *testing.T) {
 
 var (
 	rdBannedRe = regexp.MustCompile(`(?i)\b(teaching|training|study\s+project|educational)\b`)
-	rdHexRe    = regexp.MustCompile(`[0-9A-Fa-f]{64,}`)
 	rdCIRe     = regexp.MustCompile(`\bCI\b`)
 )
 
@@ -914,14 +952,14 @@ func TestReadme_PublicText(t *testing.T) {
 				break
 			}
 		}
-		if h := rdHexRe.FindString(l.text); h != "" {
+		if h := hexRe.FindString(l.text); h != "" {
 			t.Errorf("README line %d: a hex string of %d characters (no key, seed or hash)", l.no, len(h))
 		}
 		if strings.HasPrefix(l.text, "-----BEGIN") {
 			t.Errorf("README line %d: a line that starts with -----BEGIN (a key)", l.no)
 		}
-		if strings.Contains(l.text, "![") {
-			t.Errorf("README line %d: an image (![ ...) or a badge", l.no)
+		if strings.Contains(l.text, "![") || strings.Contains(strings.ToLower(l.text), "<img") {
+			t.Errorf("README line %d: an image (![ ... or <img) or a badge", l.no)
 		}
 		if rdCIRe.MatchString(l.text) {
 			t.Errorf("README line %d: the word CI", l.no)

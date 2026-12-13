@@ -11,7 +11,8 @@ runs in a deterministic in-memory simulation and in real processes over TCP.
   validators. The default is n = 4 and f = 1.
 - Up to f validators can be Byzantine. A Byzantine validator can send any
   message, or no message, but it can sign only with its own key. Honest
-  validators can crash and start again.
+  validators can crash and start again, with their own data directory kept
+  (see "Limits").
 - The network is partially synchronous. Before an unknown time GST, message
   delays have no bound. After GST, a message between honest validators that
   arrives, arrives within a bound. Messages can be lost and reordered before
@@ -51,8 +52,11 @@ by the mass run of 1000 or more seeds (see "Repeat a Byzantine scenario").
 
 ## Architecture
 
-The layers import only downward. `internal/archtest` has a test that checks
-this layering and the rules below.
+The layers import only downward (ADR-0003). In the non-test files of `cmd/` and
+`internal/`, the test in `internal/archtest` checks the import directions, that
+only `internal/sim` and `cmd/byznode` import `internal/byzantine`, where `go`
+statements can be, and, in the deterministic packages, that there is no call of
+the wall clock, of a timer or of the global random source (ADR-0002).
 
 ```
 cmd/node   cmd/byznode   cmd/consensusctl   cmd/sim      binaries
@@ -83,18 +87,20 @@ cmd/node   cmd/byznode   cmd/consensusctl   cmd/sim      binaries
 +--------------------------------------------------------------+
 ```
 
-- The consensus core (`internal/consensus`) is a state machine. It has no
-  network, no timers, no goroutines and no I/O: the input is messages and
-  timeout events, the output is actions.
-- The node (`internal/node`) has no goroutines. It does not call the clock, the
-  network, the timers or the file system directly. It gets them through ports.
-  The simulation and the TCP runtime give these ports. Thus the same node runs
-  in both runtimes.
+- By the design (contract C1, invariant 1), the consensus core
+  (`internal/consensus`) is a state machine. It has no network, no timers, no
+  goroutines and no I/O: the input is messages and timeout events, the output is
+  actions.
+- By the design (contract C2 and ADR-0002), the node (`internal/node`) has no
+  goroutines. It does not call the clock, the network, the timers or the file
+  system directly. It gets them through ports. The simulation and the TCP
+  runtime give these ports. Thus the same node runs in both runtimes.
 - `internal/byzantine` holds the Byzantine test behavior. Only `cmd/byznode` and
   `internal/sim` import it. The honest `cmd/node` does not.
-- Goroutines are permitted only in `internal/sim/runner` (one goroutine for each
-  seed) and in the real-runtime packages: `internal/transport`,
-  `internal/runtime`, `internal/api` and the binaries.
+- In the non-test files, `go` statements are permitted only in
+  `internal/sim/runner` (one goroutine for each seed) and in the real-runtime
+  packages: `internal/transport`, `internal/runtime`, `internal/api` and the
+  binaries.
 
 [docs/spec-map.md](docs/spec-map.md) maps each line of Algorithm 1 to the code
 and to the tests. The decisions and the contracts are in
@@ -104,7 +110,8 @@ and to the tests. The decisions and the contracts are in
 
 Both forms start 4 validators. Validators 0, 1 and 2 are honest. Validator 3 is
 Byzantine: it signs two conflicting votes for each own vote. The HTTP API of
-validator i listens on `127.0.0.1:27000` to `127.0.0.1:27003` (port 27000 + i).
+validator i is reachable on the host at `127.0.0.1:27000` to `127.0.0.1:27003`
+(port 27000 + i).
 
 With Go on the host:
 
