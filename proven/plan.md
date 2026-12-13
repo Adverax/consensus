@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-13, client-api delivery session 2 (done)
+Last updated: 2026-12-13, demo issue session (ready)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -28,7 +28,7 @@ Parked by: `OQ-` IDs, or `-`.
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | done | - |
 | mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | done | - |
 | client-api | M6 | F-21; S-05 | mempool, evidence | done | - |
-| demo | M6 | F-15; S-02 | tcp-transport, byzantine-nodes, client-api | planned | - |
+| demo | M6 | F-15; S-02 | tcp-transport, byzantine-nodes, client-api | ready | - |
 | spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | planned | - |
 | readme | M7 | F-16; S-01 | demo, spec-map | planned | - |
 
@@ -74,6 +74,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | `make demo` and `make demo-smoke` use `consensusctl put` and `get` for the S-05 transaction; the demo runs `consensusctl load` against the four validator processes, so that the NFR-10 output (tx/s, mean time to commit) exists on real processes; the demo genesis keeps `127.0.0.1` HTTP addresses (client-api/A-05 Host rule) | client-api (goal r5, non-goals; AC-11 (e) uses the in-process cluster) | demo | F-15, F-21, NFR-10, S-02, S-05; RAT-168 |
 
 ## Change history
+- 2026-12-13 — demo `ready` (goal r3, issued under the mandate; contract review round 2 PASS after round 1 FAIL; RAT-170..RAT-177; RISK-40 new); it takes the carried checks evidence → demo (RAT-105 (3)) as R-03 / AC-01 (e), AC-02; block-sync → demo (RAT-126, RISK-35) as R-08 / AC-06; byzantine-nodes → demo (RAT-147) as R-02, R-10 / AC-08; client-api → demo (RAT-168) as R-05 / AC-01, AC-04; no new carried check; no sequence or dependency change.
 - 2026-12-13 — client-api `done` (candidate cebecbe; code review rounds 1–3, round 3 PASS; full regression pass; carried checks mempool → client-api RAT-68, RAT-69 and evidence → client-api RAT-105 done; RISK-28 closed); the carried check client-api → demo (RAT-168) stays with demo; no sequence or dependency change.
 - 2026-12-13 — client-api `ready` (goal r5, issued under the mandate; contract review round 4 PASS after rounds 1–3 FAIL; RAT-156..RAT-167); it takes the carried checks mempool → client-api (RAT-68 client-api part, RAT-69) and evidence → client-api (RAT-105 (1)); new carried check client-api → demo (RAT-168); no sequence or dependency change.
 - 2026-12-13 — mass-runner `done` (candidate fdae441; code review round 2 PASS; done gate PASS); carried checks RAT-68 (R-05, AC-05) and RAT-139 (R-04, R-07, AC-04) done; RAT-155 (a reading of A-02); no sequence or dependency change.
