@@ -140,7 +140,7 @@
     "approval": "mandate r10"
   },
   "candidate": {
-    "commit": "36735d7035d9b904d2dcf57af5635f19558c7535",
-    "tree": "ddc56a769d99d77ea59a9faf47d0ee871a9bd86f"
+    "commit": "452b7b09fd05a85c84bdcde9179d7e1a034ea328",
+    "tree": "c439fc5ddc321c73733f92342045293e5236aae1"
   }
 }

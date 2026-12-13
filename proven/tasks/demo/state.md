@@ -10,7 +10,8 @@ Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r21 (C2 §Sync, C6, C7 and C7 note r21, C9; the delivery adds a C7 note r22, A-06); ADR-0001, ADR-0002 r4, ADR-0003 r2, ADR-0008 r2 (no change); threat model r14 (T-17, T-18, T-27 text written before the code, RAT-178, Q-131)
 Base commit: 7e35dbb20464dd26badc0f3c6c0ecf8cb3218636 (`main` at the start of delivery; code outside `proven/` equals 4088230 and the client-api candidate cebecbe)
-Candidate: 36735d7035d9b904d2dcf57af5635f19558c7535 (tree ddc56a769d; code commit cfac8b8, later commits change only `proven/`)
+Candidate: 452b7b0 (code commit dec73fd = review round 1 test remedies on cfac8b8; later commits change only `proven/`)
+Previous candidate: 36735d7 (code cfac8b8; review round 1 PASS/PASS, full regression run pass; superseded by the round 1 remedies)
 Machine record: `evidence.json` (base and contract recorded with `proven-check set`)
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` from `main` 7e35dbb
