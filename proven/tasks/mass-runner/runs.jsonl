@@ -1,0 +1,16 @@
+{"at":"2026-12-13T00:32:03.688Z","id":"BASE-test-race-1","kind":"baseline","command":"go test -race -count=1 ./...","exit":0,"duration_ms":195164,"commit":"b1f070717eab0ac99e166cee7aa9b2391f80aa4f"}
+{"at":"2026-12-13T00:35:21.582Z","id":"BASE-test-race-2","kind":"baseline","command":"go test -race -count=1 ./...","exit":0,"duration_ms":195571,"commit":"b1f070717eab0ac99e166cee7aa9b2391f80aa4f"}
+{"at":"2026-12-13T00:38:40.174Z","id":"BASE-quick-1","kind":"baseline","command":"go test -race -count=1 -run TestQuickMode ./internal/sim/runner","exit":0,"duration_ms":3150,"commit":"b1f070717eab0ac99e166cee7aa9b2391f80aa4f"}
+{"at":"2026-12-13T00:38:43.517Z","id":"BASE-quick-2","kind":"baseline","command":"go test -race -count=1 -run TestQuickMode ./internal/sim/runner","exit":0,"duration_ms":2999,"commit":"b1f070717eab0ac99e166cee7aa9b2391f80aa4f"}
+{"at":"2026-12-13T00:38:46.740Z","id":"BASE-sim-full-1","kind":"baseline","command":"make sim-full","exit":0,"duration_ms":2051,"commit":"b1f070717eab0ac99e166cee7aa9b2391f80aa4f"}
+{"at":"2026-12-13T00:38:48.991Z","id":"BASE-sim-full-2","kind":"baseline","command":"make sim-full","exit":0,"duration_ms":1835,"commit":"b1f070717eab0ac99e166cee7aa9b2391f80aa4f"}
+{"at":"2026-12-13T01:14:45.001Z","id":"CAND-test-race-1","kind":"check","command":"go test -race -count=1 ./...","exit":0,"duration_ms":254845,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:19:02.743Z","id":"CAND-test-race-2","kind":"check","command":"go test -race -count=1 ./...","exit":0,"duration_ms":253553,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:23:16.520Z","id":"CAND-quick-1","kind":"check","command":"go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner","exit":0,"duration_ms":14476,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:23:31.183Z","id":"CAND-quick-2","kind":"check","command":"go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner","exit":0,"duration_ms":31324,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:24:06.805Z","id":"CAND-sim-full-1","kind":"check","command":"make sim-full","exit":0,"duration_ms":9910,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:24:16.902Z","id":"CAND-sim-full-2","kind":"check","command":"make sim-full","exit":0,"duration_ms":9797,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:24:26.885Z","id":"CAND-check","kind":"check","command":"make check","exit":0,"duration_ms":752,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:24:27.826Z","id":"CAND-seed42","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":151,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:24:28.160Z","id":"CAND-golden-diff","kind":"check","command":"git diff --exit-code b1f0707 HEAD -- internal/sim/testdata/ws_base_digests.txt","exit":0,"duration_ms":13,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}
+{"at":"2026-12-13T01:24:31.409Z","id":"CAND-ac-tests","kind":"check","command":"go test -race -count=1 -v -run 'TestMR_|TestWS_AC10_CrashFreeDigestsEqualBase' ./internal/sim/... ./cmd/sim/...","exit":0,"duration_ms":72569,"commit":"8880c373e67aa6ba044c2f9684b4b64d8e1a9851"}

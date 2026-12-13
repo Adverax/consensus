@@ -1,12 +1,209 @@
 {
   "schema": 1,
   "task": "mass-runner",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE-test-race-1",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./...",
+      "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/BASE-test-race-1.log",
+      "at": "2026-12-13T00:32:03.688Z",
+      "duration_ms": 195164,
+      "recorder": "proven-check",
+      "log_sha256": "16855e6d5c118042614e3bd84c18ad0999d13ce608d5030337a7fd29a78fe6db"
+    },
+    {
+      "id": "BASE-test-race-2",
+      "kind": "baseline",
+      "command": "go test -race -count=1 ./...",
+      "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/BASE-test-race-2.log",
+      "at": "2026-12-13T00:35:21.582Z",
+      "duration_ms": 195571,
+      "recorder": "proven-check",
+      "log_sha256": "5f322370a2ba7b70ee4f524f1dd1e5b222427daf14d5ec3dd0033aa31f145063"
+    },
+    {
+      "id": "BASE-quick-1",
+      "kind": "baseline",
+      "command": "go test -race -count=1 -run TestQuickMode ./internal/sim/runner",
+      "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/BASE-quick-1.log",
+      "at": "2026-12-13T00:38:40.174Z",
+      "duration_ms": 3150,
+      "recorder": "proven-check",
+      "log_sha256": "e6ccfaab800ffe521bf600eea261e800fe1c468bccffc5aba76fbf015bfff535"
+    },
+    {
+      "id": "BASE-quick-2",
+      "kind": "baseline",
+      "command": "go test -race -count=1 -run TestQuickMode ./internal/sim/runner",
+      "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/BASE-quick-2.log",
+      "at": "2026-12-13T00:38:43.517Z",
+      "duration_ms": 2999,
+      "recorder": "proven-check",
+      "log_sha256": "ea5bdc9a89a35a832f5eb7b58c164210a41073701f92643c904e7ba0f9fe4014"
+    },
+    {
+      "id": "BASE-sim-full-1",
+      "kind": "baseline",
+      "command": "make sim-full",
+      "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/BASE-sim-full-1.log",
+      "at": "2026-12-13T00:38:46.740Z",
+      "duration_ms": 2051,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "BASE-sim-full-2",
+      "kind": "baseline",
+      "command": "make sim-full",
+      "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/BASE-sim-full-2.log",
+      "at": "2026-12-13T00:38:48.991Z",
+      "duration_ms": 1835,
+      "recorder": "proven-check",
+      "log_sha256": "91a3647d792fd44c1537fdf7f6b2969dc92dc68d38b7c11f7ff58039a70684dd"
+    },
+    {
+      "id": "CAND-test-race-1",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-test-race-1.log",
+      "at": "2026-12-13T01:14:45.001Z",
+      "duration_ms": 254845,
+      "recorder": "proven-check",
+      "log_sha256": "1d3a807b03d6142c23949b345f85e5d9ba432e3f8ba063d560e8a61d43e99614"
+    },
+    {
+      "id": "CAND-test-race-2",
+      "kind": "check",
+      "command": "go test -race -count=1 ./...",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-test-race-2.log",
+      "at": "2026-12-13T01:19:02.743Z",
+      "duration_ms": 253553,
+      "recorder": "proven-check",
+      "log_sha256": "bf16e251243234de48c35854737f83a3768ebce721289fa90c54d79a00aad0a6"
+    },
+    {
+      "id": "CAND-quick-1",
+      "kind": "check",
+      "command": "go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-quick-1.log",
+      "at": "2026-12-13T01:23:16.520Z",
+      "duration_ms": 14476,
+      "recorder": "proven-check",
+      "log_sha256": "dd9b3686039d58d98685cba6850645eba2ad77406ab799cc2d69f3c1eb9893a1"
+    },
+    {
+      "id": "CAND-quick-2",
+      "kind": "check",
+      "command": "go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-quick-2.log",
+      "at": "2026-12-13T01:23:31.183Z",
+      "duration_ms": 31324,
+      "recorder": "proven-check",
+      "log_sha256": "a2458a5779fca832569ebc920dd90a4251e64af75c039e1fe7fa1766d1f5e304"
+    },
+    {
+      "id": "CAND-sim-full-1",
+      "kind": "check",
+      "command": "make sim-full",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-sim-full-1.log",
+      "at": "2026-12-13T01:24:06.805Z",
+      "duration_ms": 9910,
+      "recorder": "proven-check",
+      "log_sha256": "a9dad9b47bae20c900abdea73099308fdb62768256756e94c39cfe1b8559b3fd"
+    },
+    {
+      "id": "CAND-sim-full-2",
+      "kind": "check",
+      "command": "make sim-full",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-sim-full-2.log",
+      "at": "2026-12-13T01:24:16.902Z",
+      "duration_ms": 9797,
+      "recorder": "proven-check",
+      "log_sha256": "a9dad9b47bae20c900abdea73099308fdb62768256756e94c39cfe1b8559b3fd"
+    },
+    {
+      "id": "CAND-check",
+      "kind": "check",
+      "command": "make check",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-check.log",
+      "at": "2026-12-13T01:24:26.885Z",
+      "duration_ms": 752,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "CAND-seed42",
+      "kind": "check",
+      "command": "go run -buildvcs=true ./cmd/sim -seed 42",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-seed42.log",
+      "at": "2026-12-13T01:24:27.826Z",
+      "duration_ms": 151,
+      "recorder": "proven-check",
+      "log_sha256": "0c07e160326677926fdcd34dfdcbfdca3bfa8d7d63ee4fb3b01f62e432d0cb3b"
+    },
+    {
+      "id": "CAND-golden-diff",
+      "kind": "check",
+      "command": "git diff --exit-code b1f0707 HEAD -- internal/sim/testdata/ws_base_digests.txt",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-golden-diff.log",
+      "at": "2026-12-13T01:24:28.160Z",
+      "duration_ms": 13,
+      "recorder": "proven-check",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "CAND-ac-tests",
+      "kind": "check",
+      "command": "go test -race -count=1 -v -run 'TestMR_|TestWS_AC10_CrashFreeDigestsEqualBase' ./internal/sim/... ./cmd/sim/...",
+      "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+      "exit": 0,
+      "log": "proven/tasks/mass-runner/evidence/CAND-ac-tests.log",
+      "at": "2026-12-13T01:24:31.409Z",
+      "duration_ms": 72569,
+      "recorder": "proven-check",
+      "log_sha256": "b49166ee885de2d25a3a6f086a40f8377d3cb90948356ea21b43243e070c7a53"
+    }
+  ],
   "base": {
     "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f"
   },
   "contract": {
     "revision": 3,
     "approval": "mandate r10"
+  },
+  "candidate": {
+    "commit": "8880c373e67aa6ba044c2f9684b4b64d8e1a9851",
+    "tree": "6b9624a0e7050e322f5c25fd0039700d747a14aa"
   }
 }

@@ -1,0 +1,6 @@
+=== RUN   TestQuickMode
+    runner_test.go:101: quick mode base seed 96745896175 (repeat: go test ./internal/sim/runner -run TestQuickMode -base 96745896175)
+    runner_test.go:116: mean events per seed: 2577; time bound status checked: 20 of 100 seeds
+--- PASS: TestQuickMode (12.77s)
+PASS
+ok  	github.com/adverax/consensus/internal/sim/runner	14.107s
