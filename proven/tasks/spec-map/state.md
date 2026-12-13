@@ -49,7 +49,7 @@ Contract review round 1 FAIL (1 major, 6 minor, 2 notes), round 2 PASS (7 minor,
 Issue session records committed on `main`.
 
 ## Blockers and next action
-Delivery started 2026-12-13: branch `factory/spec-map`; integrator (agent aebe0cedb9d184a90) did baseline run, map, A-04 check, AC-02 (d) command, mutants K1..K20 (commits d54b4ea, 7f4bd34). Next: full regression run `proven-check regress spec-map` in the foreground (factory rule), then review gate and AC-07 review.
+Delivery started 2026-12-13: branch `factory/spec-map`; integrator (agent aebe0cedb9d184a90) did baseline run, map, A-04 check, AC-02 (d) command, mutants K1..K20 (commits d54b4ea, 7f4bd34). Full regression run on 7f4bd34 (run on dced849, same code): 9/9 steps exit 0 (commit 63d277d). Review gate PASS. Code review round 1: CHANGES_REQUIRED (0 blocker, 1 major SM-R1-01, 7 minor, 2 notes; `review.md`). Coordinator ruling SM-R1-03: D-5 is given by C1 Snapshot and inv. 8; no park. Next: integrator repairs SM-R1-01..10, mutants again, AC-02 (d) again, new candidate, full regression run, review round 2.
 No blocker. Notes for the delivery: no network (C-04); a difference from Algorithm 1 that no accepted decision gives parks the task (§Stop), also for the two code facts of R-03; the delivery adds the owner queue row of AC-04 (d).
 Next: `/proven:deliver spec-map --factory` (the driver starts it).
 Resume: `/proven:deliver spec-map` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
