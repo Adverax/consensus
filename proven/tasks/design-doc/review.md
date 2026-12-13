@@ -71,3 +71,19 @@ Verdict: PASS (0 blocker, 0 major, 4 minor, 7 notes). r5 = r4 plus these remedie
 | DD-C4-09 | note | R-02 (c) | "starts block sync" too strong (a trigger during an attempt does nothing). | fixed r5: "a block-sync trigger". |
 | DD-C4-10 | note | OQ-84 | Source should be `proven/project.md` r11 §Factory mandate. | fixed r5. |
 | DD-C4-11 | note | path token rule | `internal/consensus.Proposer` is a trap. | fixed r5: preference for Go identifiers. |
+
+## Code review round 1 (delivery)
+Reviewer: new `proven:reviewer` agent a67663e7abd7cb7f9 (model pending (driver)). Candidate 734378b (tree 5c7307e4cb32c273e7916a13848a03b35fb5e79f; document blob efa5b39eebff5121e8626ad0d8cc2132372f769d), base b87e5fc. Handoff `review-evidence/code-review-1.md`. Scope: the two new files, the AC-09 statement table against the profile r11, C1..C4, ADR-0006, ADR-0007, threat model, RISK-16/31/32, explanation notes and the code; the check against AC-01..AC-07. Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 5 minor, 4 note). Minimality: minimal (two new files; small extras DD-R1-07). All CFT statements are in A-03; guarantees not stronger than NFR-01/NFR-02.
+
+| ID | Severity | Related | Finding | Disposition |
+|---|---|---|---|---|
+| DD-R1-01 | minor | R-02 (d), R-04 | Rotation is given as the protection against different blocks (line 107); T-10 gives the locks; "leader" in a BFT paragraph. | accepted; repair in the next candidate. |
+| DD-R1-02 | minor | C-05 | "Quorums": "not the same as a majority" (equal at n=4); "votes once for one value in a round" (once in each step); "one of them is honest" (one or more). | accepted; repair. |
+| DD-R1-03 | minor | C-05, C3 | The signed fields leave out the proposal valid round (`internal/types/sign.go:48-50`). | accepted; repair. |
+| DD-R1-04 | minor | R-02 (2) | "Costs and limits" has no failure that the BFT change prevents. | accepted; repair. |
+| DD-R1-05 | minor | AC-01 (c), AC-07 | Fence rule `^ *` treats a 4-space-indented ``` as a fence; a heading inside such a block is hidden (proposed D46). Setext and 1–3-space headings are outside the contract rule. | accepted: fence rule `^ {0,3}` and mutant D46; setext and indented headings recorded as known limits of the contract rule. |
+| DD-R1-06 | note | AC-03, AC-05 (e) | `os.Stat` ignores letter case on APFS; Linux run and `git ls-files` catch it. | no change (regression step test-linux and AC-05 (i) cover it). |
+| DD-R1-07 | note | minimal code | `ddFlat(s.flat())` double join; `ddBannedWord` repeats `ddHas`; `<img` check; regexps compiled per call. | remove the double join and the duplicate function; keep `<img` (R-04 "no image"); compile cost not changed. |
+| DD-R1-08 | note | R-04, STE | Long lines and a 36-word sentence; "the same rule is stronger here"; process text at lines 120-121; "follower" in a BFT paragraph. | accepted; repair with DD-R1-01. |
+| DD-R1-09 | major | goal §Baseline; input contract §2 | The r11 mandate reserved line was changed (commit 38f179c) and OQ-84 withdrawn without an owner answer or a ratification row; X-01 still open. Not in the code candidate. | accepted: RAT-201 (revision without material change, pending), Q-141 (coordinator), X-01 resolved. Fixed in records. |
+| DD-R1-10 | note | AC-07 evidence | No raw mutant logs; D11 count (4 occurrences on 3 lines); test-race used the cache. | accepted: rerun D11 with all occurrences and keep raw mutant output; test-linux ran fresh. |
