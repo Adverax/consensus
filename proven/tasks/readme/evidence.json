@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "readme",
+  "evidence": [],
+  "base": {
+    "commit": "1d7e553bfd030d48f0054f4f99d971e5cc2a3c98"
+  },
+  "contract": {
+    "revision": 4,
+    "approval": "mandate r10"
+  }
+}

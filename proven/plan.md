@@ -30,7 +30,7 @@ Parked by: `OQ-` IDs, or `-`.
 | client-api | M6 | F-21; S-05 | mempool, evidence | done | - |
 | demo | M6 | F-15; S-02 | tcp-transport, byzantine-nodes, client-api | done | - |
 | spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | done | - |
-| readme | M7 | F-16; S-01 | demo, spec-map | ready | - |
+| readme | M7 | F-16; S-01 | demo, spec-map | in-progress | - |
 
 `design-doc` (F-17) is outside the mandate scope: the owner writes it (Q-019); it stays in the profile task sequence, not in this plan.
 

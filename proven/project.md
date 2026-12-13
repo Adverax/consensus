@@ -235,7 +235,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 17 | client-api | HTTP API, CLI, load generator | done |
 | 18 | demo | Demo: make demo and docker-compose | done |
 | 19 | spec-map | Specification map to Algorithm 1 and TLA+ | done |
-| 20 | readme | README | ready |
+| 20 | readme | README | in-progress |
 | 21 | design-doc | Design doc CFT vs BFT (owner writes) | planned |
 
 ## Design baseline
