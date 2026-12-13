@@ -47,3 +47,27 @@ Trace result: item 1 satisfied (dependencies done); item 2 each R and AC cites a
 | DM-C2-17 | note | AC-01 (h) should scan the `make` output; `.demo` clean-up. | AC-01 (h). |
 
 Result: r3 = r2 plus the round 2 minor remedies and notes only. Contract `ready` under the mandate (input contract §5.4 item 6).
+
+## Code review (delivery session 1)
+
+### Round 1 — candidate 36735d7 (code cfac8b8) — general PASS, security PASS
+Reviewers: two new `proven:reviewer` agents (general a3254942af9770e41; security a73bf36fdfc70e190), 2026-12-13. Read-only; inputs: goal r3, contracts r22, threat model r14, ADR-0001/0002/0003/0008, `review-evidence/round1/` (diff 7e35dbb..cfac8b8, identity, verification), evidence logs, evidence-notes. The full regression run was complete on the same candidate before the reviews (factory rule). Verdicts: PASS and PASS; 0 blocker, 0 major.
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| DM-R1-01 | minor | AC-02 (a), AC-06 (c), AC-01 (c) log the elapsed time but do not compare it with the 60 s bound; the windows start later than the AC says. | Remedy: assert the bounds from the AC start points (round 2 candidate). |
+| DM-R1-02 | minor | AC-07 (j) checks only `ps --status running`; a validator that starts and exits passes. | Remedy: compare each validator's `StartedAt` before and after `up -d`. |
+| DM-R1-03 | minor | AC-07 (e) "no other key file" uses `find -name '*.key'`, not `ls -A` as the AC names. | Remedy: exact `ls -A /v` set check. |
+| DM-R1-04 | minor | AC-06 (a) margin is one height (H_r − H_k = 6, bound 5); flake risk (RISK-39). | Remedy: D = 15 s inside A-05 (≤ 30 s), recorded. |
+| DM-R1-05 | minor | AC-07 (f) bind-mounts a just-written file without the Docker Desktop wait of the baseline. | Remedy: restore the wait. |
+| DM-R1-06 / DM-S1-05 | minor / note | AC-11 refusal case calls `run` with no deadline; a removed guard hangs until the global timeout. | Remedy: context with a deadline. |
+| DM-S1-01 | minor | No test keeps `internal/byzantine` and `internal/sim` out of `cmd/consensusctl`, which the honest image holds (T-27 r14 text). | Remedy: archtest row for `cmd/consensusctl`. |
+| DM-R1-07 | note | `down -v` of an older run acts on nothing (random project name); a Go test timeout panic skips Cleanup. Failure mode is a failed next run, not a false pass. | Kept; recorded. |
+| DM-R1-08 | note | Runtime test files changed only for the `wrapNet` → `WrapNetwork` rename (permitted by the goal). | No change. |
+| DM-R1-09 | note | `--host-prefix` also works without `--volumes`; recorded in C7 note r22; default `keygen` unchanged. | Kept (small, documented, no extra code path). |
+| DM-R1-10 | note | Stray untracked `evidence-notes/e2e_head.tmp`. | Not committed; agents cannot delete files; owner removes it. |
+| DM-R1-11 | note | The round 1 demo-smoke step did not run alone (an extra `go test` ran at the same time). | Round 2 regression run runs the steps without other load. |
+| DM-R1-12 | note | `make demo` waits count iterations; a hung `status` call (10 s timeout) can extend them. | Kept; not observable in a normal run. |
+| DM-R1-13 | note | Dead code `_ = i` in `e2e/demomake_test.go`. | Remedy: remove. |
+| DM-S1-02 | note | The genesis is now in the writable volume too; the T-17 residual names only the key. Peers refuse a changed genesis by the Hello genesis hash (T-23). | Threat model text in its next revision (no code). |
+| DM-S1-03 | note | The `keys` service is on the compose network but needs none. | Kept (optional defense in depth; keygen has no network code). |
+| DM-S1-04 | note | `keygen --volumes` writes without fsync; a crash after the first `up` can leave a bad key file; the node then refuses to start (safe). | Kept; recovery `down -v`. |
