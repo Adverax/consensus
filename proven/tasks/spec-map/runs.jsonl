@@ -1,1 +1,10 @@
 {"at":"2026-12-13T09:32:35.703Z","id":"BASE","kind":"baseline","command":"go test -race ./...","exit":0,"duration_ms":2732,"commit":"f966c2822d9ccb19e381add6e209e3b70369993b"}
+{"at":"2026-12-13T09:48:42.731Z","id":"REG.static","kind":"full-regression","step":"static","command":"make check","exit":0,"duration_ms":1231,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T09:48:42.731Z","id":"REG.vuln","kind":"full-regression","step":"vuln","command":"make vuln","exit":0,"duration_ms":1652,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T09:48:42.731Z","id":"REG.secrets","kind":"full-regression","step":"secrets","command":"make secrets","exit":0,"duration_ms":6339,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T09:48:50.829Z","id":"REG.test-race","kind":"full-regression","step":"test-race","command":"go test -race ./...","exit":0,"duration_ms":35953,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T09:49:26.831Z","id":"REG.test-linux","kind":"full-regression","step":"test-linux","command":"make test-linux","exit":0,"duration_ms":264044,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T09:53:50.933Z","id":"REG.sim-full","kind":"full-regression","step":"sim-full","command":"make sim-full","exit":0,"duration_ms":10656,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T09:54:01.635Z","id":"REG.fuzz","kind":"full-regression","step":"fuzz","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":584703,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T10:04:17.511Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":161576,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
+{"at":"2026-12-13T10:07:00.863Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":77376,"commit":"dced849effc94bafdb2abda8156a8744e519be18"}
