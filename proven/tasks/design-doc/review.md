@@ -53,3 +53,21 @@ Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 2 minor, 4 notes).
 | DD-C3-05 | note | R-02 (i); AC-02 (i) | `2f+1` for CFT needs the second branch of A-03 (2). | fixed r4: R-02 (i) says that f counts the same number of faults on both sides. |
 | DD-C3-06 | note | A-08 | Where the merge result is. | fixed r4: merge `main` into the task branch and check there; `main` advances only after the checks pass. |
 | DD-C3-07 | note | matching rules | Anchor rule for `#` links not defined. | fixed r4: GitHub-style anchor as `rdAnchor`. |
+
+### Round 4 — contract r4 (2026-12-13; commit c24f709)
+Reviewer: new `proven:reviewer` (Opus), independent; check of the round 3 dispositions (all done) and a full trace check of r4 (profile r11, register, plan (no carried check to design-doc), RAT-193..RAT-200, RISK-05, RISK-16, RISK-31, RISK-32, RISK-43, RISK-44, OQ-84, TZ §8 and line 84, contracts C1 inv. 9 and 12, C2 ingress, action processing and §Sync, C3, C4, ADR-0006, threat model A1, A7, T-01, T-05, T-09, T-12, the lock-properties note, `docs/readme_test.go`, `.gitignore`, `README.md`, input contract 2, 3, 5.3–5.9, the code). Code facts of R-02 confirmed again; the A-03 list covers each CFT part of R-01 and R-02 (a)–(i). Trace (5.4 item 2), scope (item 3), assumptions (item 4) and the approval flow (5.3, 5.7, 5.8) agree. Limit: read tools only; no Git.
+Verdict: PASS (0 blocker, 0 major, 4 minor, 7 notes). r5 = r4 plus these remedies only.
+
+| ID | Severity | Location | Finding | Disposition |
+|---|---|---|---|---|
+| DD-C4-01 | minor | matching rules; AC-02, AC-04 (a), AC-05 (a), (f) | White space and line breaks in multi-word strings not defined; a wrapped document can fail. | fixed r5: white space joined before each match (as `rdSection.flat`); mutant D45 and control C1. |
+| DD-C4-02 | minor | AC-05 (e), (i); AC-07 | No criterion fails on a bad `#` anchor; anchor-only targets not excluded from the path and Git checks. | fixed r5: AC-05 (e), (i); mutant D41. |
+| DD-C4-03 | minor | A-03 | No Raft commit rule; "decided when a majority stores it" is false (Raft §5.4.2). | fixed r5: A-03 item (13) with the ban; RAT-195. |
+| DD-C4-04 | minor | AC-10 (c); A-08 | An owner change request that conflicts with an assumption needs a rejected RAT row, `reopened` and a new contract revision (5.5). | fixed r5: AC-10 (c). |
+| DD-C4-05 | note | AC-07 | No mutant for a duplicate heading or for the `ms`/`TPS` units. | fixed r5: D42, D43, D44. |
+| DD-C4-06 | note | header | C1 inv. 12, asset A1 missing; glossary column name. | fixed r5. |
+| DD-C4-07 | note | A-03; R-01 | "names no other product" can ban "Tendermint". | fixed r5: Raft and Tendermint can be named. |
+| DD-C4-08 | note | R-02 (a) | "in each run" unclear; use the README form. | fixed r5. |
+| DD-C4-09 | note | R-02 (c) | "starts block sync" too strong (a trigger during an attempt does nothing). | fixed r5: "a block-sync trigger". |
+| DD-C4-10 | note | OQ-84 | Source should be `proven/project.md` r11 §Factory mandate. | fixed r5. |
+| DD-C4-11 | note | path token rule | `internal/consensus.Proposer` is a trap. | fixed r5: preference for Go identifiers. |

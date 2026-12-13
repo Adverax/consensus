@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "design-doc",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": ["OQ-84"],
+  "ratification": ["RAT-193", "RAT-194", "RAT-195", "RAT-196", "RAT-197", "RAT-198", "RAT-199", "RAT-200"],
+  "reason": "The contract for the design doc is issued under the mandate after four independent reviews (round 4 PASS); the owner approves the finished document before it goes into main."
+}
