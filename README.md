@@ -106,6 +106,10 @@ cmd/node   cmd/byznode   cmd/consensusctl   cmd/sim      binaries
 and to the tests. The decisions and the contracts are in
 [proven/architecture](proven/architecture).
 
+[CFT vs BFT: what changes when nodes cannot be trusted](docs/cft-vs-bft.md)
+compares this implementation with a crash fault tolerant (CFT) protocol of the
+Raft type. It tells what changes when nodes cannot be trusted.
+
 ## Run a cluster
 
 Both forms start 4 validators. Validators 0, 1 and 2 are honest. Validator 3 is

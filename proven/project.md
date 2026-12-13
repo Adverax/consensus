@@ -237,7 +237,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 19 | spec-map | Specification map to Algorithm 1 and TLA+ | done |
 | 20 | readme | README | done |
 | 21 | design-doc | Design doc CFT vs BFT (agents write, owner approves; Q-138) | done |
-| 22 | readme-link | README link to the design doc (Q-143) | ready |
+| 22 | readme-link | README link to the design doc (Q-143) | done |
 
 ## Design baseline
 Status: not applicable (no user interface; owner Q-023) — stage 3 skipped
