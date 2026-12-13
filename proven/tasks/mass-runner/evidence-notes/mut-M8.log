@@ -1,0 +1,9 @@
+--- FAIL: TestMR_AC03c_VariantsOccur (0.00s)
+    mix_test.go:196: sf1-equivocating-proposer: Byzantine nodes map[0:true 2:true], want all 4
+    mix_test.go:196: sf2-double-vote: Byzantine nodes map[1:true 3:true], want all 4
+    mix_test.go:196: sf3-silent: Byzantine nodes map[0:true 2:true], want all 4
+    mix_test.go:196: sf4-bad-signatures: Byzantine nodes map[1:true 3:true], want all 4
+    mix_test.go:200: S-F6 variants map[c:map[1:true 3:true] kind:map[2:true] offset:map[2:true 3:true] type:map[2:true]], want 4 crashed nodes, 3 answer kinds, 2 crash types, 3 offsets of b
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.237s
+FAIL

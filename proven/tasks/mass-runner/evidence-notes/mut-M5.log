@@ -1,0 +1,5 @@
+--- FAIL: TestMR_AC05g_TransactionOnlyInItsPool (0.55s)
+    workload_test.go:197: failure "liveness" (heights [122 122 122 122] after 19410 events), want "workload"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.783s
+FAIL

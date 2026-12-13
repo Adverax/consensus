@@ -1,0 +1,32 @@
+--- FAIL: TestMR_AC02a_TwoRunsEqual (0.00s)
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/123 (0.09s)
+        mix_test.go:272: two runs differ: "" 450 events, "" 516 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/127 (0.10s)
+        mix_test.go:272: two runs differ: "" 343 events, "" 918 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/126 (0.10s)
+        mix_test.go:272: two runs differ: "" 336 events, "" 775 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/125 (0.10s)
+        mix_test.go:272: two runs differ: "" 1045 events, "" 737 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/124 (0.11s)
+        mix_test.go:272: two runs differ: "" 763 events, "" 909 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/135 (0.12s)
+        mix_test.go:272: two runs differ: "" 1080 events, "" 1061 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/133 (0.07s)
+        mix_test.go:272: two runs differ: "" 918 events, "" 412 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/134 (0.14s)
+        mix_test.go:272: two runs differ: "" 1104 events, "" 1318 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/137 (0.09s)
+        mix_test.go:272: two runs differ: "" 632 events, "" 1076 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/136 (0.10s)
+        mix_test.go:272: two runs differ: "" 1239 events, "" 1015 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/132 (0.62s)
+        mix_test.go:272: two runs differ: "" 7833 events, "" 6819 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/131 (0.70s)
+        mix_test.go:272: two runs differ: "" 9734 events, "" 6565 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/122 (0.83s)
+        mix_test.go:272: two runs differ: "" 9931 events, "" 8129 events
+    --- FAIL: TestMR_AC02a_TwoRunsEqual/121 (1.41s)
+        mix_test.go:272: two runs differ: "" 13197 events, "" 20202 events
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	1.738s
+FAIL

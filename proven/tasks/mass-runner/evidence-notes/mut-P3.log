@@ -1,0 +1,220 @@
+mode=full base=1 seeds=1000 (repeat: -mode full -base 1 -seeds 1000)
+FAIL seed=8 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=12938930629512: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 8 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=9 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=9724433657472: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 9 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=38 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=10299824662237: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 38 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=39 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=4101318661885: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 39 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=68 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=12825969315026: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 68 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=69 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=3349645294826: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 69 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=98 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=10406805660783: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 98 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=99 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=12684053895591: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 99 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=128 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=9211514700496: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 128 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=129 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=6960241633360: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 129 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=158 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=9494091932141: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 158 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=159 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=1125667609613: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 159 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=188 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=551059658358: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 188 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=189 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=7331996721846: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 189 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=218 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=1713413512975: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 218 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=219 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=10888909484743: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 219 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=248 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=4369248265736: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 248 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=249 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=4849848067028: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 249 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=278 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=190470423609: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 278 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=279 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=11285555031945: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 279 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=308 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=6733435210906: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 308 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=309 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=11801673290482: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 309 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=338 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=9685154552435: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 338 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=339 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=1025188178231: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 339 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=368 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=758535206568: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 2, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 368 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=369 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=6259538852832: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 369 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=398 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=9321362534245: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 398 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=399 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=3557472695713: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 399 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=428 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=11699076606926: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 428 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=429 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=9646196950790: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 429 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=458 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=3390669145659: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 458 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=459 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=5375644486935: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 459 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=488 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=5842926135004: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 488 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=489 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=8450720329936: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 489 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=518 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=9968878357337: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 518 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=519 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=6320368042481: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 519 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=548 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=5417726031126: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 548 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=549 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=2869420572702: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 549 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=578 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=7846499763331: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 2, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 578 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=579 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=592554732391: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 579 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=608 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=629878228880: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 608 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=609 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=7440674247968: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 609 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=638 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=347850175965: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 2, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 638 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=639 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=6721894456809: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 639 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=668 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=10853008238938: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 668 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=669 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=11505070691062: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 669 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=698 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=6976141547039: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 698 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=699 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=12223224601475: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 699 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=728 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=1024475328444: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 2, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 728 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=729 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=10733454843708: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 729 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=758 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=10823527920193: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 758 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=759 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=505150973185: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 759 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=788 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=1406776982066: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 788 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=789 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=1699483117814: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 789 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=818 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=9474136334535: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 2, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 818 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=819 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=9049253425587: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 819 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=848 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=11103576311752: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 2, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 848 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=849 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=7468044775516: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 849 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=878 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=826795509437: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 3, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 878 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=879 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=7074970966577: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 879 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=908 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=3533862112650: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 2 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 908 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=909 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=4989103899738: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 2
+  repeat: go run -buildvcs=true ./cmd/sim -seed 909 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=938 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=10860286223179: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 3 on node 1, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 938 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=939 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=9865376336383: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 3
+  repeat: go run -buildvcs=true ./cmd/sim -seed 939 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=968 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=5324889557528: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 0 on node 2, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 968 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=969 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=2346455346752: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 0
+  repeat: go run -buildvcs=true ./cmd/sim -seed 969 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=998 scenario=mix invariant=scenario
+  category=named scenario=sf1-equivocating-proposer scenario-seed=8090490936909: scenario sf1-equivocating-proposer: expected result missing: no proposal Evidence for validator 1 on node 0, which receives both proposals
+  repeat: go run -buildvcs=true ./cmd/sim -seed 998 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+FAIL seed=999 scenario=mix invariant=scenario
+  category=named scenario=sf2-double-vote scenario-seed=2587414565889: scenario sf2-double-vote: expected result missing: no honest node has Evidence for validator 1
+  repeat: go run -buildvcs=true ./cmd/sim -seed 999 -scenario mix (go1.27.5, commit 8880c373e67aa6ba044c2f9684b4b64d8e1a9851)
+summary: 1000 seeds
+  fault-free: 100 seeds, checked 0 (0.0%), short 100 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 301ms virtual time
+  delay: 100 seeds, checked 100 (100.0%), short 0 (0.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 10347 events, 41.125s virtual time
+  loss-partition: 100 seeds, checked 100 (100.0%), short 0 (0.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 9573 events, 41.453s virtual time
+  post-loss: 100 seeds, checked 0 (0.0%), short 0 (0.0%), not applicable (loss) 100 (100.0%), not applicable (faulty > f) 0 (0.0%); mean 795 events, 6.391s virtual time
+  crash: 100 seeds, checked 0 (0.0%), short 100 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 1104 events, 7.75s virtual time
+  workload: 100 seeds, checked 0 (0.0%), short 8 (8.0%), not applicable (loss) 92 (92.0%), not applicable (faulty > f) 0 (0.0%); mean 1049 events, 8.219s virtual time
+  byzantine: 200 seeds, checked 0 (0.0%), short 23 (11.5%), not applicable (loss) 177 (88.5%), not applicable (faulty > f) 0 (0.0%); mean 1438 events, 9.905s virtual time
+  named: 200 seeds, checked 0 (0.0%), short 200 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 1176 events, 4.816s virtual time
+  all: 1000 seeds, checked 200 (20.0%), short 431 (43.1%), not applicable (loss) 369 (36.9%), not applicable (faulty > f) 0 (0.0%); mean 2836 events, 13.468s virtual time
+  checked seeds with R0 >= 1: 14
+  check counts: commits 222756, sync commits 1676, integrity checks 445512, executed blocks 222756, non-empty blocks 2984, signed messages 510100
+  largest gap/bound ratio: 0.124 (seed 227)
+1000 seeds, 2836713 events (mean 2836 per seed), exit 1
+exit status 1

@@ -1,0 +1,8 @@
+mode=full base=1 seeds=1000 (repeat: -mode full -base 1 -seeds 1000)
+summary: 1000 seeds
+  happy: 1000 seeds, checked 0 (0.0%), short 1000 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 267 events, 305ms virtual time
+  all: 1000 seeds, checked 0 (0.0%), short 1000 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 267 events, 305ms virtual time
+  checked seeds with R0 >= 1: 0
+  check counts: commits 40000, sync commits 0, integrity checks 80000, executed blocks 40000, non-empty blocks 0, signed messages 92244
+  largest gap/bound ratio: 0.002 (seed 620)
+1000 seeds, 267317 events (mean 267 per seed), exit 0

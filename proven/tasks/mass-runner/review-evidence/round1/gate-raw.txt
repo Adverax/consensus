@@ -1,0 +1,2 @@
+proven-check task mass-runner --gate review: PASS (0 fail, 0 warn)
+exit=0

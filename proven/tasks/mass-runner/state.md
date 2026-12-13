@@ -10,8 +10,8 @@ Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r20 (no change, C-01); ADR-0002 r4; ADR-0003 r2; skeleton.md DRV-23, §Test strategy, row 16; threat model (no change); invariants goal r3; byzantine-nodes goal r6; mempool goal r4
 Base commit: b1f070717eab0ac99e166cee7aa9b2391f80aa4f (`main`; code outside `proven/` = dc82786, empty `git diff --stat dc82786 b1f0707 -- . ':!proven'`)
-Candidate: none
-Machine record: `evidence.json` (base, contract 3, approval "mandate r10")
+Candidate: 8880c37 (code commit on `factory/mass-runner`; 14 paths, all in C-02)
+Machine record: `evidence.json` (base, contract 3, approval "mandate r10", candidate 8880c37)
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/mass-runner` from `main` b1f0707
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task)
@@ -34,7 +34,32 @@ Base evidence: full regression run of the byzantine-nodes candidate dc82786 (sam
 `goal.md` §Interface contracts (accepted with the contract under the mandate): `cmd/sim` scenario `mix`, mode default `mix`, summary lines, failure name `workload`; `internal/sim` mix category in `sim.Result`. No change of C1–C11.
 
 ## Evidence
-None yet.
+Integrator slice (1)–(4) done (session 1). Changed paths: new `internal/sim/mix.go`, `internal/sim/workload.go`, `cmd/sim/summary.go`, tests `internal/sim/mix_test.go`, `workload_test.go`, `mixbase_test.go`, `cmd/sim/mix_test.go`; edited `internal/sim/sim.go`, `oracle.go` (workload check call at the end of `verdict`), `cmd/sim/main.go`, `cmd/sim/main_test.go`, `internal/sim/runner/runner_test.go`, `Makefile` (comment), `CLAUDE.md` (simulation line). Base worktree `bin/mr-base` (detached b1f0707; never committed).
+
+A-02 values (inside the contract ranges): Δ in [20 ms, 300 ms]; GST in [1 s, 5 s] (`crash` [0 s, 8 s]); `delay` maximum delay in [100 ms, 2 s]; other categories maximum delay in [20 ms, 300 ms]; lossy shares 1–50 %; PostLoss in (0, 10 %]. Time limits: `delay`, `loss-partition` GST + B0(R0 = GST / 1 s) + 30 s; others T0 + 120 s. `named` s' = q + 12·(40-bit hash of the seed), q = occurrence index of the scenario.
+
+First slice (one `delay`/`loss-partition` run, GST 3 s, R0 = 0, status `checked` each): wall time without/with `-race`: Δ 20 ms 1.5 s / 23–24 s; 60 ms 0.56 / 9 s; 100 ms 0.37 / 6 s; 150 ms 0.28 / 4.5 s; 200 ms 0.23 / 3.7 s; 300 ms 0.24 / 3.7–4 s. Small Δ makes the heavy runs (Δ 20 ms: about 1 100 heights, 36 000 events, 36 s virtual time). Tests other than the quick-mode test use seeds with Δ ≥ 150 ms where A-06 permits.
+
+Recorded runs (all exit 0; `proven-check run`; logs in `evidence/`), environment: owner laptop (macOS, Go 1.27.5):
+| ID | Kind | Command | Code | Duration |
+|---|---|---|---|---|
+| BASE-test-race-1/-2 | baseline | `go test -race -count=1 ./...` (worktree bin/mr-base) | b1f0707 | 195.2 s / 195.6 s |
+| BASE-quick-1/-2 | baseline | `go test -race -count=1 -run TestQuickMode ./internal/sim/runner` | b1f0707 | 3.2 s / 3.0 s |
+| BASE-sim-full-1/-2 | baseline | `make sim-full` | b1f0707 | 2.1 s / 1.8 s |
+| CAND-test-race-1/-2 | check | `go test -race -count=1 ./...` | 8880c37 | 254.8 s / 253.6 s |
+| CAND-quick-1/-2 | check | `go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner` | 8880c37 | 14.5 s / 31.3 s |
+| CAND-sim-full-1/-2 | check | `make sim-full` | 8880c37 | 9.9 s / 9.8 s |
+| CAND-check | check | `make check` | 8880c37 | 0.8 s |
+| CAND-seed42 | check | `go run -buildvcs=true ./cmd/sim -seed 42` | 8880c37 | 0.2 s |
+| CAND-golden-diff | check | `git diff --exit-code b1f0707 HEAD -- internal/sim/testdata/ws_base_digests.txt` | 8880c37 | 0.0 s |
+| CAND-ac-tests | check | `go test -race -count=1 -v -run 'TestMR_\|TestWS_AC10_CrashFreeDigestsEqualBase' ./internal/sim/... ./cmd/sim/...` | 8880c37 | 72.6 s |
+
+AC-08: quick mode ≤ 31.3 s (limit 120 s); `make sim-full` ≤ 9.9 s (limit 600 s); `go test -race ./...` median 195.4 s → 254.2 s, +58.8 s (limit +120 s).
+AC-04 (c), full-mode run (CAND-sim-full-1, seeds 1..1000): no failed seed; `checked` 200 (20.0 %), `short` 431, `not applicable (loss)` 369, `not applicable (faulty > f)` 0; `delay` and `loss-partition` 100 % `checked`, other categories 0 %; 14 `checked` seeds with R0 ≥ 1; largest gap/bound ratio 0.124 (seed 227). Check-count sums: commits 222 756; sync commits 1 676; Integrity checks 445 512; executed blocks 222 756; non-empty blocks 2 984; signed messages 510 100.
+AC-05 (b): 100 `workload` seeds of 1..1000: 2 000 submitted, 1 924 eligible, 76 not eligible; each seed passes; each honest node has ≥ 1 non-empty block.
+AC-08 means per seed (full-mode run): fault-free 266 events / 0.30 s virtual; delay 10 347 / 41.1 s; loss-partition 9 573 / 41.5 s; post-loss 795 / 6.4 s; crash 1 104 / 7.75 s; workload 1 049 / 8.2 s; byzantine 1 438 / 9.9 s; named 1 176 / 4.8 s; all 2 836 / 13.5 s.
+C-04 changed tests: `TestQuickMode` runs `mix` (assertions kept; adds the ≥ 15 % `checked` assertion and logs the repeat command of each failed seed); `TestModeRunIsRepeatable` base 100 → 103 (mode run now `mix`; seeds 103..107 are short categories; same assertion).
+Not run yet: full regression run (`proven-check regress`), AC-09 (5000 seeds), AC-10 mutants.
 
 ## Review and minimality
 Contract review: `review.md` rounds 1 (FAIL, 4 major) and 2 (PASS, 6 minor, 8 notes); remedies in r3. Code review: not started.

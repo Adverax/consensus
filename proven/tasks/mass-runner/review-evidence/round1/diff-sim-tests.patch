@@ -1,0 +1,689 @@
+diff --git a/internal/sim/mix_test.go b/internal/sim/mix_test.go
+new file mode 100644
+index 0000000..b4138a6
+--- /dev/null
++++ b/internal/sim/mix_test.go
+@@ -0,0 +1,358 @@
++package sim
++
++// Tests of task mass-runner for the scenario mix: AC-01 (f), AC-02 (a), AC-03,
++// AC-04 (the stop rule), AC-06. The AC-05 tests are in workload_test.go.
++
++import (
++	"fmt"
++	"math/rand/v2"
++	"reflect"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// mixFirst and mixCount are the seeds of the AC-02 runs: consecutive, so that the
++// runner test can run the same range in one call. 118..139 has the six named
++// scenarios (118, 119, 128, 129, 138, 139) and two seeds of each other category.
++// The delay and loss-partition seeds of this range have a Delta of 179 ms or more,
++// so that the runs are not the heaviest ones (A-06).
++const mixFirst, mixCount = 118, 22
++
++// ---- AC-03: the configuration (no run)
++
++// AC-03 (a): the categories of 100 consecutive seeds have the counts of the A-02
++// table, and each named scenario occurs.
++func TestMR_AC03a_CategoryShares(t *testing.T) {
++	random := rand.Uint64N(1 << 40)
++	t.Logf("random base %d", random)
++	want := map[string]int{CatFaultFree: 10, CatDelay: 10, CatLossPartition: 10, CatPostLoss: 10, CatCrash: 10, CatWorkload: 10, CatByzantine: 20, CatNamed: 20}
++	for _, base := range []uint64{1, 1001, random} {
++		got, named := map[string]int{}, map[string]int{}
++		for seed := base; seed < base+100; seed++ {
++			p := mixOf(seed)
++			got[p.category]++
++			if p.category == CatNamed {
++				named[p.scenario]++
++			}
++		}
++		if !reflect.DeepEqual(got, want) {
++			t.Errorf("base %d: categories %v, want %v", base, got, want)
++		}
++		for _, name := range Scenarios {
++			if named[name] < 1 {
++				t.Errorf("base %d: no seed of %s", base, name)
++			}
++		}
++	}
++}
++
++// AC-03 (b): each configuration of the seeds 1..1000 obeys C-06 and the values of its A-02 row.
++func TestMR_AC03b_ConfigurationsObeyC06AndA02(t *testing.T) {
++	crashTypes := map[CrashType]bool{} // the crash types of the category crash
++	sec := time.Second
++	for seed := uint64(1); seed <= 1000; seed++ {
++		p := mixOf(seed)
++		f, nonHonest, named6 := p.faults, p.nonHonest, false
++		if p.category == CatNamed { // the named scenario sets the configuration
++			pl, ok := planOf(p.scenario, p.scenarioSeed)
++			if !ok {
++				t.Fatalf("seed %d: unknown scenario %q", seed, p.scenario)
++			}
++			f, nonHonest, named6 = pl.faults, pl.nonHonest, p.scenario == ScenarioSF6
++			if f.TimeLimit != scnTimeLimit {
++				t.Errorf("seed %d: named time limit %v, want %v", seed, f.TimeLimit, scnTimeLimit)
++			}
++		}
++		fail := func(format string, args ...any) {
++			t.Errorf("seed %d (%s): %s", seed, p.category, fmt.Sprintf(format, args...))
++		}
++		// C-06
++		if err := f.validate(nodes); err != nil {
++			fail("invalid faults: %v", err)
++		}
++		if len(nonHonest) > 1 {
++			fail("%d non-honest validators", len(nonHonest))
++		}
++		if len(nonHonest) > 0 && len(f.Crashes) > 0 && !named6 {
++			fail("a Byzantine validator together with a crash")
++		}
++		for _, pt := range f.Partitions {
++			if f.HasGST && pt.End > f.GST {
++				fail("partition ends at %v, after GST %v", pt.End, f.GST)
++			}
++		}
++		for _, c := range f.Crashes {
++			if c.RestartAt <= c.At {
++				fail("crash of node %d at %v has no restart", c.Node, c.At)
++			}
++			crashTypes[c.Type] = p.category == CatCrash || crashTypes[c.Type]
++		}
++		if f.PostLoss > 0.1 || f.PreLoss > 0.5 {
++			fail("loss rates %v and %v", f.PreLoss, f.PostLoss)
++		}
++		// the A-02 row
++		if p.category != CatFaultFree && p.category != CatNamed {
++			if f.Delta < mixDeltaMin || f.Delta > mixDeltaMax || f.Delay.Min < time.Millisecond {
++				fail("delta %v or delay %v", f.Delta, f.Delay)
++			}
++		}
++		t0 := f.GST
++		for _, c := range f.Crashes {
++			t0 = max(t0, c.RestartAt)
++		}
++		switch p.category {
++		case CatFaultFree:
++			if !f.isZero() || len(nonHonest) != 0 || len(p.workload) != 0 {
++				fail("not the zero configuration")
++			}
++		case CatDelay, CatLossPartition:
++			if f.GST < sec || f.GST > 5*sec || f.PostLoss != 0 || len(f.Crashes) != 0 || p.stop != stopBound || f.TimeLimit < boundLimit(f.GST, f.Delta) {
++				fail("faults %+v", f)
++			}
++			if p.category == CatDelay && (f.PreLoss != 0 || len(f.Partitions) != 0 || f.Delay.Max < 100*time.Millisecond || f.Delay.Max > 2*sec) {
++				fail("faults %+v", f)
++			}
++			if p.category == CatLossPartition {
++				pt := f.Partitions
++				if f.PreLoss <= 0 || len(pt) != 1 || pt[0].End != f.GST || pt[0].Start < 0 || pt[0].Start >= f.GST || len(pt[0].Groups) != 2 || len(pt[0].Groups[0])+len(pt[0].Groups[1]) != nodes {
++					fail("faults %+v", f)
++				}
++			}
++		case CatPostLoss:
++			if f.GST < sec || f.GST > 5*sec || f.PostLoss <= 0 || len(f.Partitions) > 1 || len(f.Crashes) != 0 || f.TimeLimit < f.GST+120*sec {
++				fail("faults %+v", f)
++			}
++		case CatCrash:
++			if f.GST > 8*sec || f.PreLoss > 0.2 || f.PostLoss != 0 || len(f.Partitions) != 0 || len(f.Crashes) < 1 || len(f.Crashes) > 2 || f.TimeLimit < t0+120*sec || p.stop != stopHeights {
++				fail("faults %+v", f)
++			}
++			for _, c := range f.Crashes {
++				if c.At > 6*sec || c.RestartAt > 8*sec {
++					fail("crash %+v", c)
++				}
++			}
++		case CatWorkload:
++			if f.GST < sec || f.GST > 5*sec || f.PreLoss <= 0 || f.PreLoss > 0.3 || f.PostLoss > 0.1 || len(f.Partitions) != 1 || len(f.Crashes) != 1 || f.TimeLimit < t0+120*sec ||
++				f.Crashes[0].At > 6*sec || f.Crashes[0].RestartAt > 8*sec || len(p.workload) != 20 || p.stop != stopWorkload {
++				fail("faults %+v", f)
++			}
++			seen := map[string]bool{}
++			for _, w := range p.workload {
++				if _, err := app.DecodeTx(w.Tx); err != nil || seen[string(w.Tx)] || w.Node < 0 || w.Node >= nodes || w.Height > 8 {
++					fail("workload entry %+v", w)
++				}
++				seen[string(w.Tx)] = true
++			}
++		case CatByzantine:
++			if len(nonHonest) != 1 || p.byz == nil || p.byz.node != nonHonest[0] || len(f.Crashes) != 0 || f.Delay.Max > 300*time.Millisecond || f.PreLoss > 0.3 || f.PostLoss > 0.1 || len(f.Partitions) > 1 || f.TimeLimit < f.GST+120*sec {
++				fail("faults %+v", f)
++			}
++		case CatNamed:
++		default:
++			fail("unknown category")
++		}
++	}
++	if !crashTypes[CrashProcess] || !crashTypes[CrashPower] {
++		t.Errorf("crash types in the category crash: %v, want PC and PL", crashTypes)
++	}
++}
++
++// AC-03 (c): over the seeds 1..1000, the variants of R-03 occur.
++func TestMR_AC03c_VariantsOccur(t *testing.T) {
++	bs := map[string]map[int]bool{}  // scenario -> b
++	f6 := map[string]map[int]bool{}  // "c", "kind", "type", "offset" -> value
++	byz := map[int]map[string]bool{} // b -> behavior
++	for seed := uint64(1); seed <= 1000; seed++ {
++		p := mixOf(seed)
++		switch p.category {
++		case CatNamed:
++			pl, _ := planOf(p.scenario, p.scenarioSeed)
++			if bs[p.scenario] == nil {
++				bs[p.scenario] = map[int]bool{}
++			}
++			bs[p.scenario][pl.b] = true
++			if p.scenario == ScenarioSF6 {
++				for k, v := range map[string]int{"c": pl.c, "kind": int(pl.byz.cfg.SyncKind), "type": int(pl.faults.Crashes[0].Type), "offset": (pl.b - pl.c + nodes) % nodes} {
++					if f6[k] == nil {
++						f6[k] = map[int]bool{}
++					}
++					f6[k][v] = true
++				}
++			}
++		case CatByzantine:
++			b := p.nonHonest[0]
++			if byz[b] == nil {
++				byz[b] = map[string]bool{}
++			}
++			byz[b][p.behavior] = true
++		}
++	}
++	for _, name := range []string{ScenarioSF1, ScenarioSF2, ScenarioSF3, ScenarioSF4} {
++		if len(bs[name]) != nodes {
++			t.Errorf("%s: Byzantine nodes %v, want all %d", name, bs[name], nodes)
++		}
++	}
++	if len(f6["c"]) != nodes || len(f6["kind"]) != 3 || len(f6["type"]) != 2 || len(f6["offset"]) != 3 {
++		t.Errorf("S-F6 variants %v, want 4 crashed nodes, 3 answer kinds, 2 crash types, 3 offsets of b", f6)
++	}
++	for b := range nodes {
++		if len(byz[b]) != len(mixBehaviors) {
++			t.Errorf("Byzantine node %d: behaviors %v, want %d", b, byz[b], len(mixBehaviors))
++		}
++	}
++}
++
++// AC-06 (a), configuration part: the NonHonest of each byzantine configuration has its Byzantine validator.
++func TestMR_AC06a_ByzantineNonHonest(t *testing.T) {
++	n := 0
++	for seed := uint64(1); seed <= 1000; seed++ {
++		p := mixOf(seed)
++		if p.category != CatByzantine {
++			continue
++		}
++		n++
++		if !slices.Equal(p.nonHonest, []int{p.byz.node}) || p.byz.node < 0 || p.byz.node >= nodes {
++			t.Errorf("seed %d: NonHonest %v, byz %+v", seed, p.nonHonest, p.byz)
++		}
++	}
++	if n != 200 {
++		t.Errorf("%d byzantine seeds, want 200", n)
++	}
++	// And a run keeps it in the result.
++	_, res := runSim(Config{Seed: 6, Scenario: ScenarioMix, TargetHeight: 10}, nil)
++	if res.Failure != "" || !slices.Equal(res.NonHonest, mixOf(6).nonHonest) || len(res.NonHonest) != 1 {
++		t.Errorf("seed 6: %q (%s), NonHonest %v", res.Failure, res.Detail, res.NonHonest)
++	}
++}
++
++// ---- AC-01 (f), R-01
++
++// AC-01 (f): mix refuses a caller Faults, NonHonest or Workload before the first event.
++func TestMR_AC01f_MixRefusesCallerFields(t *testing.T) {
++	for name, cfg := range map[string]Config{
++		"faults":    {Seed: 10, Scenario: ScenarioMix, TargetHeight: 10, Faults: Faults{PreLoss: 0.1}},
++		"time":      {Seed: 10, Scenario: ScenarioMix, TargetHeight: 10, Faults: Faults{TimeLimit: time.Second}},
++		"nonhonest": {Seed: 10, Scenario: ScenarioMix, TargetHeight: 10, NonHonest: []int{1}},
++		"workload":  {Seed: 10, Scenario: ScenarioMix, TargetHeight: 10, Workload: []ClientTx{{Node: 0, Tx: setTx("k", "v")}}},
++	} {
++		s, res := runSim(cfg, nil)
++		if res.Failure != "usage" || res.Events != 0 || s != nil || res.Scenario != ScenarioMix {
++			t.Errorf("%s: failure %q events %d (%s)", name, res.Failure, res.Events, res.Detail)
++		}
++	}
++}
++
++// R-01: the run target is the larger of Config.TargetHeight and the target of the category.
++func TestMR_R01_TargetIsTheLarger(t *testing.T) {
++	_, res := runSim(Config{Seed: 10, Scenario: ScenarioMix, TargetHeight: 25}, nil)
++	if res.Failure != "" || slices.ContainsFunc(res.Heights, func(h types.Height) bool { return h < 25 }) {
++		t.Errorf("target 25: %q, heights %v", res.Failure, res.Heights)
++	}
++	_, res = runSim(Config{Seed: 10, Scenario: ScenarioMix, TargetHeight: 3}, nil)
++	if res.Failure != "" || slices.ContainsFunc(res.Heights, func(h types.Height) bool { return h < mixTarget }) {
++		t.Errorf("target 3: %q, heights %v", res.Failure, res.Heights)
++	}
++}
++
++// ---- AC-02 (a), AC-06 (b)
++
++// AC-02 (a) (NFR-03): two runs of a mix seed give equal results, also the digest.
++// The seeds are 118..139 (see mixFirst). The runs of the same seeds are in the runner test.
++func TestMR_AC02a_TwoRunsEqual(t *testing.T) {
++	for seed := uint64(mixFirst); seed < mixFirst+mixCount; seed++ {
++		t.Run(fmt.Sprint(seed), func(t *testing.T) {
++			t.Parallel()
++			cfg := Config{Seed: seed, Scenario: ScenarioMix, TargetHeight: 10}
++			a, b := Run(cfg), Run(cfg)
++			if !reflect.DeepEqual(a, b) {
++				t.Errorf("two runs differ: %q %d events, %q %d events", a.Failure, a.Events, b.Failure, b.Events)
++			}
++			if a.Failure != "" || a.Mix == nil || a.Scenario != ScenarioMix || a.Seed != seed {
++				t.Errorf("result %q (%s), mix %+v", a.Failure, a.Detail, a.Mix)
++			}
++		})
++	}
++}
++
++// AC-06 (b): for each named scenario, a mix seed of the category named gives the
++// result of the named scenario with the scenario seed; the digest is equal and
++// only the seed, the scenario name and the mix fields differ.
++func TestMR_AC06b_NamedSeedGivesTheScenarioRun(t *testing.T) {
++	covered := map[string]bool{}
++	for _, seed := range []uint64{8, 9, 18, 19, 28, 29} {
++		p := mixOf(seed)
++		if p.category != CatNamed {
++			t.Fatalf("seed %d is in the category %s", seed, p.category)
++		}
++		covered[p.scenario] = true
++		t.Run(fmt.Sprintf("%d-%s", seed, p.scenario), func(t *testing.T) {
++			t.Parallel()
++			m := Run(Config{Seed: seed, Scenario: ScenarioMix, TargetHeight: 10})
++			n := Run(Config{Seed: p.scenarioSeed, Scenario: p.scenario, TargetHeight: 10})
++			if m.Failure != "" || m.Digest != n.Digest || m.Mix == nil || m.Mix.Scenario != p.scenario || m.Mix.ScenarioSeed != p.scenarioSeed || m.Mix.Category != CatNamed {
++				t.Fatalf("mix %q (%s) digest %x, scenario run %q digest %x, mix %+v", m.Failure, m.Detail, m.Digest, n.Failure, n.Digest, m.Mix)
++			}
++			m.Seed, m.Scenario, m.Mix = n.Seed, n.Scenario, nil
++			if !reflect.DeepEqual(m, n) {
++				t.Errorf("results differ besides the seed, the scenario and the mix fields")
++			}
++		})
++	}
++	if len(covered) != len(Scenarios) {
++		t.Errorf("seeds cover %v", covered)
++	}
++}
++
++// ---- AC-04: the stop rules
++
++// R-04, A-02 (crash): the run stops only after the last restart and 3 heights
++// after T0 at each node; a run of delay or loss-partition has the status checked.
++func TestMR_AC04_StopRules(t *testing.T) {
++	for _, cat := range []string{CatCrash, CatDelay, CatLossPartition} {
++		t.Run(cat, func(t *testing.T) {
++			t.Parallel()
++			n := 0
++			for seed := uint64(1); n < 3 && seed < 300; seed++ {
++				p := mixOf(seed)
++				if p.category != cat || p.faults.Delta < 150*time.Millisecond { // the heavy runs of a small delta are in the full-mode run
++					continue
++				}
++				n++
++				s, res := runSim(Config{Seed: seed, Scenario: ScenarioMix, TargetHeight: 10}, nil)
++				if res.Failure != "" {
++					t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++				}
++				b := res.Checks.Bound
++				if cat != CatCrash {
++					if b.Status != BoundChecked || b.Span <= b.B0 {
++						t.Errorf("seed %d: status %q, span %v, B0 %v", seed, b.Status, b.Span, b.B0)
++					}
++					continue
++				}
++				if s.now < p.lastRestartOf() || b.T0 < p.t0 {
++					t.Errorf("seed %d: the run ends at %v, T0 %v, last restart %v", seed, s.now, b.T0, p.t0)
++				}
++				for i := range nodes {
++					if k := newHeights(s.col.commits, i, b.T0); k < minNewHeights {
++						t.Errorf("seed %d: node %d has %d new heights after T0, want %d", seed, i, k, minNewHeights)
++					}
++				}
++			}
++			if n < 3 {
++				t.Fatalf("%d seeds", n)
++			}
++		})
++	}
++}
++
++// lastRestartOf is the latest restart of the faults of the plan.
++func (p *mixPlan) lastRestartOf() (t time.Duration) {
++	for _, c := range p.faults.Crashes {
++		t = max(t, c.RestartAt)
++	}
++	return t
++}
+diff --git a/internal/sim/mixbase_test.go b/internal/sim/mixbase_test.go
+new file mode 100644
+index 0000000..4c0b2f1
+--- /dev/null
++++ b/internal/sim/mixbase_test.go
+@@ -0,0 +1,39 @@
++package sim
++
++// AC-11 (c) of task mass-runner (C-03): configurations that are not mix give the
++// events and the digest of the base (b1f0707). The values come from a run at the base.
++
++import (
++	"fmt"
++	"testing"
++)
++
++func TestMR_AC11c_NonMixRunsEqualBase(t *testing.T) {
++	f, w, _ := mpSetup(42)
++	r := Run(Config{Seed: 42, Scenario: ScenarioHappy, TargetHeight: mpTarget, Faults: f, Workload: w})
++	if got := fmt.Sprintf("%q %d %x", r.Failure, r.Events, r.Digest); got != `"" 454 105bc426b1dce8bb064401095302048f6524aee5b75aba7d52893581ce5b7cec` {
++		t.Errorf("mempool AC-10 seed 42: %s", got)
++	}
++	want := map[string]string{
++		ScenarioSF1 + "/1":  `"" 1209 3f49cb62141ee5a4de5e6242caebc09f202a0ffa5eab6a936cd21aaa1860c4c8`,
++		ScenarioSF1 + "/42": `"" 949 8bd04fda5f2e1dc084685a8763d496639b7d9fc06529f4d31a60aafa517cc3e2`,
++		ScenarioSF2 + "/1":  `"" 328 ad01e42bef2da00cb84530ca0514066bddfbadb127fc7610576baef3211a68ad`,
++		ScenarioSF2 + "/42": `"" 322 c006a6085f2c3e3da68039186c83e3ba1a4aa20910d2e50b469621a66176eee7`,
++		ScenarioSF3 + "/1":  `"" 691 5185e248544747b3bcde84000740bd515304d30fe5236a63b56a9b66fa4edec6`,
++		ScenarioSF3 + "/42": `"" 528 e07c704117f0ad5e08fb4f9cd0176242433c8e959343b091f2b3b6b66bfc2fdd`,
++		ScenarioSF4 + "/1":  `"" 1243 ab93892a00b8db0944971c5b0da92db2e1b40fe5b10fab4bd374651bd4984857`,
++		ScenarioSF4 + "/42": `"" 966 8c905a22e9deed2c1a5c82dc8d9ffb10da7de15d6268c773ba5096730be1f3b4`,
++		ScenarioSF5 + "/1":  `"" 669 552df3d0080ecfe16512b1db7828be29dbd177aecc8297eff1568b5fba7c4b3d`,
++		ScenarioSF5 + "/42": `"" 715 4629da04a7e5862f9c0eabde4b5083e9b2fdc766de49fc7a0745f538d9d1bbb8`,
++		ScenarioSF6 + "/1":  `"" 3414 63f525513c7dbe2b1791702c52f617ee051c85fcb3290826aad0279341e0272f`,
++		ScenarioSF6 + "/42": `"" 3388 45eb1afe902ab016ca2364697992a964c8d1589e6dc0c852564b70466c00548d`,
++	}
++	for _, name := range Scenarios {
++		for _, seed := range []uint64{1, 42} {
++			r := Run(Config{Seed: seed, Scenario: name, TargetHeight: 10})
++			if got := fmt.Sprintf("%q %d %x", r.Failure, r.Events, r.Digest); got != want[fmt.Sprintf("%s/%d", name, seed)] {
++				t.Errorf("%s seed %d: %s", name, seed, got)
++			}
++		}
++	}
++}
+diff --git a/internal/sim/runner/runner_test.go b/internal/sim/runner/runner_test.go
+index 3aea216..6777a01 100644
+--- a/internal/sim/runner/runner_test.go
++++ b/internal/sim/runner/runner_test.go
+@@ -99,16 +99,47 @@ func TestQuickMode(t *testing.T) {
+ 		first = rand.Uint64N(1 << 40)
+ 	}
+ 	t.Logf("quick mode base seed %d (repeat: go test ./internal/sim/runner -run TestQuickMode -base %d)", first, first)
+-	results := Run(first, quickSeeds, sim.Config{Scenario: sim.ScenarioHappy, TargetHeight: 10})
+-	events := 0
++	results := Run(first, quickSeeds, sim.Config{Scenario: sim.ScenarioMix, TargetHeight: 10})
++	events, checked := 0, 0
+ 	for i, r := range results {
+ 		if r.Seed != first+uint64(i) {
+ 			t.Fatalf("result %d has seed %d: not in seed order", i, r.Seed)
+ 		}
+ 		if r.Failure != "" {
+-			t.Errorf("FAIL seed=%d scenario=%s invariant=%s: %s", r.Seed, r.Scenario, r.Failure, r.Detail)
++			t.Errorf("FAIL seed=%d scenario=%s invariant=%s: %s\n  repeat: go run -buildvcs=true ./cmd/sim -seed %d -scenario %s", r.Seed, r.Scenario, r.Failure, r.Detail, r.Seed, sim.ScenarioMix)
++		}
++		if r.Checks.Bound.Status == sim.BoundChecked {
++			checked++
+ 		}
+ 		events += r.Events
+ 	}
+-	t.Logf("mean events per seed: %d", events/quickSeeds)
++	t.Logf("mean events per seed: %d; time bound status checked: %d of %d seeds", events/quickSeeds, checked, quickSeeds)
++	// AC-04 (b), R-04 (A-06): at least 15 % of the seeds have the status checked.
++	if checked*100 < 15*quickSeeds {
++		t.Errorf("%d of %d seeds have the status checked, want 15 %% or more", checked, quickSeeds)
++	}
++}
++
++// AC-02 (b): one runner call over the seeds 118..139 (the six named scenarios
++// and two seeds of each other category; the seeds of the test AC-02 (a) of package sim)
++// gives for each seed the result of the single run.
++func TestMR_AC02b_RunnerEqualsSingleRuns(t *testing.T) {
++	const first, count = 118, 22
++	results := Run(first, count, sim.Config{Scenario: sim.ScenarioMix, TargetHeight: 10})
++	cats := map[string]int{}
++	for i, r := range results {
++		seed := uint64(first + i)
++		single := sim.Run(sim.Config{Seed: seed, Scenario: sim.ScenarioMix, TargetHeight: 10})
++		if !reflect.DeepEqual(single, r) {
++			t.Errorf("seed %d: parallel and single runs differ", seed)
++		}
++		if r.Failure != "" || r.Mix == nil {
++			t.Errorf("seed %d: %q (%s), mix %+v", seed, r.Failure, r.Detail, r.Mix)
++			continue
++		}
++		cats[r.Mix.Category]++
++	}
++	if len(cats) != len(sim.Categories) {
++		t.Errorf("categories %v, want all %d", cats, len(sim.Categories))
++	}
+ }
+diff --git a/internal/sim/workload_test.go b/internal/sim/workload_test.go
+new file mode 100644
+index 0000000..7b0d42f
+--- /dev/null
++++ b/internal/sim/workload_test.go
+@@ -0,0 +1,218 @@
++package sim
++
++// Tests of task mass-runner AC-05: the workload category and its check (A-03).
++// The input seams (wlTweak, tweak) change what a check reads; the run does not
++// change. The run seam of AC-05 (g) is the in-package hook onNew (no product option).
++
++import (
++	"fmt"
++	"slices"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++const mixWorkloadSeed = 5 // a seed of the category workload
++
++// wlRun runs a mix seed with an input seam of the workload check (and an optional
++// seam of the oracles).
++func wlRun(seed uint64, tweak func(*wlInput), oracle func(*oracleInput)) (*sim, Result) {
++	return runSim(Config{Seed: seed, Scenario: ScenarioMix, TargetHeight: 10, onNew: func(s *sim) { s.wlTweak, s.tweak = tweak, oracle }}, nil)
++}
++
++// txOf is the transaction with the hash h in the blocks of the input.
++func txOf(in *wlInput, h types.Hash) []byte {
++	for _, r := range in.commits {
++		for _, tx := range r.b.Txs {
++			if types.HashBytes(tx) == h {
++				return tx
++			}
++		}
++	}
++	return nil
++}
++
++// dropEligible removes the first eligible and committed transaction of the input
++// from the blocks that the check reads.
++func dropEligible(t *testing.T, in *wlInput) submission {
++	t.Helper()
++	v := in.view()
++	for _, sub := range in.subs {
++		if _, ok := v.height[sub.hash]; !ok || !in.eligible(sub, &v) {
++			continue
++		}
++		in.commits = slices.Clone(in.commits)
++		for i := range in.commits {
++			b := in.commits[i].b
++			b.Txs = slices.DeleteFunc(slices.Clone(b.Txs), func(tx []byte) bool { return types.HashBytes(tx) == sub.hash })
++			in.commits[i].b = b
++		}
++		return sub
++	}
++	t.Fatal("no eligible committed transaction")
++	return submission{}
++}
++
++// AC-05 (a), (b): each workload seed of 1..1000 passes, each honest node executes
++// a non-empty block, and the counts of the submissions show eligible and not eligible transactions.
++func TestMR_AC05ab_WorkloadSeeds(t *testing.T) {
++	var mu sync.Mutex
++	var total wlStats
++	runs := 0
++	t.Run("seeds", func(t *testing.T) {
++		for seed := uint64(mixWorkloadSeed); seed <= 1000; seed += 10 {
++			t.Run(fmt.Sprint(seed), func(t *testing.T) {
++				t.Parallel()
++				s, res := runSim(Config{Seed: seed, Scenario: ScenarioMix, TargetHeight: 10}, nil)
++				if res.Failure != "" {
++					t.Errorf("seed %d: %s: %s", seed, res.Failure, res.Detail)
++				}
++				for i := range nodes {
++					if res.Checks.Nodes[i].NonEmpty < 1 {
++						t.Errorf("seed %d: node %d executed no non-empty block (counts %+v)", seed, i, res.Checks.Nodes[i])
++					}
++				}
++				if st := s.wlStats; st.Submitted != mixTxs || st.Eligible+st.NotEligible != st.Submitted {
++					t.Errorf("seed %d: counts %+v", seed, st)
++				}
++				mu.Lock()
++				defer mu.Unlock()
++				runs++
++				total.Submitted += s.wlStats.Submitted
++				total.Eligible += s.wlStats.Eligible
++				total.NotEligible += s.wlStats.NotEligible
++			})
++		}
++	})
++	t.Logf("workload seeds of 1..1000: %d runs; submitted %d, eligible %d, not eligible %d", runs, total.Submitted, total.Eligible, total.NotEligible)
++	if runs != 100 || total.NotEligible < 1 || total.Eligible < 1 {
++		t.Errorf("%d runs, counts %+v: want 100 runs, and eligible and not eligible transactions", runs, total)
++	}
++}
++
++// AC-05 (c): one eligible transaction is removed from the committed blocks that
++// the check reads: workload, with the hash and the validator in the detail.
++func TestMR_AC05c_MissingEligibleTransaction(t *testing.T) {
++	var sub submission
++	_, res := wlRun(mixWorkloadSeed, func(in *wlInput) { sub = dropEligible(t, in) }, nil)
++	wantRun(t, res, InvWorkload, fmt.Sprintf("%x", sub.hash[:6]), fmt.Sprintf("validator %d", sub.node), "in no committed block")
++}
++
++// AC-05 (d): an eligible transaction is also in a second block of the same honest
++// chain, 5 heights later: workload.
++func TestMR_AC05d_Duplicate(t *testing.T) {
++	var sub submission
++	var h types.Height
++	var node int
++	_, res := wlRun(mixWorkloadSeed, func(in *wlInput) {
++		v := in.view()
++		for _, s := range in.subs {
++			first, ok := v.height[s.hash]
++			if !ok || !in.eligible(s, &v) {
++				continue
++			}
++			for i, r := range in.commits { // the record of height first+5 of a node that has the transaction at first
++				if r.b.Header.Height == first+5 && slices.Contains(v.has[r.node][s.hash], first) {
++					tx := txOf(in, s.hash)
++					in.commits = slices.Clone(in.commits)
++					b := in.commits[i].b
++					b.Txs = append(slices.Clone(b.Txs), tx)
++					in.commits[i].b = b
++					sub, h, node = s, first, r.node
++					return
++				}
++			}
++		}
++		t.Fatal("no eligible transaction with a block 5 heights later")
++	}, nil)
++	wantRun(t, res, InvWorkload, fmt.Sprintf("%x", sub.hash[:6]), fmt.Sprintf("heights %d and %d of node %d", h, h+5, node))
++}
++
++// AC-05 (e): a transaction that is not eligible and is not committed: pass.
++func TestMR_AC05e_NotEligibleNotCommitted(t *testing.T) {
++	s, res := wlRun(mixWorkloadSeed, func(in *wlInput) {
++		sub := dropEligible(t, in)
++		in.crashes = append(slices.Clone(in.crashes), Crash{Node: sub.node, At: sub.at, Type: CrashProcess, RestartAt: sub.at + time.Millisecond})
++	}, nil)
++	wantRun(t, res, "")
++	if s.wlStats.NotEligible < 1 {
++		t.Errorf("counts %+v, want a transaction that is not eligible", s.wlStats)
++	}
++}
++
++// AC-05 (f), regression of the base behavior (RISK-27, sim part): a workload
++// transaction whose trigger height is above the height of its validator at a
++// crash is submitted after the restart. The configuration is not mix.
++func TestMR_AC05f_SubmissionWaitsForTheRestart(t *testing.T) {
++	// Every message takes 10 ms, so a height takes 30 ms: node 1 commits height 3 at
++	// 90 ms, crashes at 92 ms and restarts at 95 ms, before the next proposal (100 ms).
++	faults := Faults{Delay: Delay{Min: 10 * ms, Max: 10 * ms}, TimeLimit: 10 * time.Second,
++		Crashes: []Crash{{Node: 1, At: 92 * ms, Type: CrashProcess, RestartAt: 95 * ms}}}
++	work := []ClientTx{{Node: 1, Height: 5, Tx: setTx("k", "v")}}
++	var sm *sim
++	var decides int
++	var submits []time.Duration
++	_, res := runSim(Config{Seed: 3, Scenario: ScenarioHappy, TargetHeight: 10, Faults: faults, Workload: work, onNew: func(s *sim) { sm = s }},
++		func(kind byte, node int, _ []byte) {
++			switch {
++			case kind == recDecide && node == 1 && sm.now < 95*ms:
++				decides++
++			case kind == recSubmit:
++				submits = append(submits, sm.now)
++			}
++		})
++	if res.Failure != "" { // also not usage
++		t.Fatalf("%s: %s", res.Failure, res.Detail)
++	}
++	if decides != 3 || len(submits) != 1 || submits[0] <= 95*ms {
++		t.Errorf("node 1 commits %d heights before its crash; submission records at %v, want one after 95ms", decides, submits)
++	}
++}
++
++// AC-05 (g): a real run. The Tx frames and the proposal frames of the validator of
++// one eligible transaction are dropped (run seam onNew): the transaction stays in
++// the pool of its validator only. The honest validators reach the target, and the
++// result is workload, not liveness (A-03 (3)).
++func TestMR_AC05g_TransactionOnlyInItsPool(t *testing.T) {
++	p := mixOf(mixWorkloadSeed)
++	crashed := p.faults.Crashes[0].Node
++	i := slices.IndexFunc(p.workload, func(w ClientTx) bool { return w.Node != crashed })
++	v, hash := p.workload[i].Node, types.HashBytes(p.workload[i].Tx)
++	dropped := 0
++	s, res := runSim(Config{Seed: mixWorkloadSeed, Scenario: ScenarioMix, TargetHeight: 10, onNew: func(s *sim) {
++		s.filter = func(from, _ int, frame []byte, _ bool) bool {
++			typ, _, err := types.DecodeFrame(frame)
++			drop := from == v && err == nil && (typ == types.FrameTx || typ == types.FrameProposal)
++			if drop {
++				dropped++
++			}
++			return drop
++		}
++	}}, nil)
++	if dropped == 0 {
++		t.Fatal("no frame dropped")
++	}
++	wantRun(t, res, InvWorkload, "validator", "in no committed block")
++	for n, h := range res.Heights {
++		if h < 10 {
++			t.Errorf("node %d at height %d: the honest validators did not reach the target", n, h)
++		}
++	}
++	t.Logf("validator %d, transaction %x: %d frames dropped, %d events, %v virtual time; %s", v, hash[:6], dropped, res.Events, s.now, res.Detail)
++}
++
++// AC-05 (h): a safety failure and a workload failure in one run report the safety name (A-03 (4)).
++func TestMR_AC05h_SafetyBeforeWorkload(t *testing.T) {
++	drop := func(in *wlInput) { dropEligible(t, in) }
++	_, res := wlRun(mixWorkloadSeed, drop, nil)
++	wantRun(t, res, InvWorkload)
++	_, res = wlRun(mixWorkloadSeed, drop, func(in *oracleInput) { // a second block at height 1: Agreement fails
++		r := in.commits[0]
++		r.node = (r.node + 1) % nodes
++		r.b.Header.StateHash[0] ^= 1
++		in.commits = append(slices.Clone(in.commits), r)
++	})
++	wantRun(t, res, InvAgreement, "height 1")
++}

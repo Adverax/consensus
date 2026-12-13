@@ -1,0 +1,40 @@
+--- FAIL: TestMR_AC01b_ModeRunRunsTheMix (0.06s)
+    mix_test.go:36: no summary line of one seed of post-loss in
+        mode=quick base=123 seeds=4 (repeat: -mode quick -base 123 -seeds 4)
+        summary: 4 seeds
+          happy: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          all: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          checked seeds with R0 >= 1: 0
+          check counts: commits 160, sync commits 0, integrity checks 320, executed blocks 160, non-empty blocks 0, signed messages 367
+          largest gap/bound ratio: 0.002 (seed 126)
+        4 seeds, 1064 events (mean 266 per seed), exit 0
+    mix_test.go:36: no summary line of one seed of crash in
+        mode=quick base=123 seeds=4 (repeat: -mode quick -base 123 -seeds 4)
+        summary: 4 seeds
+          happy: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          all: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          checked seeds with R0 >= 1: 0
+          check counts: commits 160, sync commits 0, integrity checks 320, executed blocks 160, non-empty blocks 0, signed messages 367
+          largest gap/bound ratio: 0.002 (seed 126)
+        4 seeds, 1064 events (mean 266 per seed), exit 0
+    mix_test.go:36: no summary line of one seed of workload in
+        mode=quick base=123 seeds=4 (repeat: -mode quick -base 123 -seeds 4)
+        summary: 4 seeds
+          happy: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          all: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          checked seeds with R0 >= 1: 0
+          check counts: commits 160, sync commits 0, integrity checks 320, executed blocks 160, non-empty blocks 0, signed messages 367
+          largest gap/bound ratio: 0.002 (seed 126)
+        4 seeds, 1064 events (mean 266 per seed), exit 0
+    mix_test.go:36: no summary line of one seed of byzantine in
+        mode=quick base=123 seeds=4 (repeat: -mode quick -base 123 -seeds 4)
+        summary: 4 seeds
+          happy: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          all: 4 seeds, checked 0 (0.0%), short 4 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 266 events, 306ms virtual time
+          checked seeds with R0 >= 1: 0
+          check counts: commits 160, sync commits 0, integrity checks 320, executed blocks 160, non-empty blocks 0, signed messages 367
+          largest gap/bound ratio: 0.002 (seed 126)
+        4 seeds, 1064 events (mean 266 per seed), exit 0
+FAIL
+FAIL	github.com/adverax/consensus/cmd/sim	0.279s
+FAIL

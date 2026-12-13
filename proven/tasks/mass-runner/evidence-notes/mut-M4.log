@@ -1,0 +1,5 @@
+--- FAIL: TestMR_AC05d_Duplicate (0.08s)
+    workload_test.go:130: failure "" (), want "workload"
+FAIL
+FAIL	github.com/adverax/consensus/internal/sim	0.317s
+FAIL

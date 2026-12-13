@@ -1,0 +1,15 @@
+mode=full base=1001 seeds=5000 (repeat: -mode full -base 1001 -seeds 5000)
+summary: 5000 seeds
+  fault-free: 500 seeds, checked 0 (0.0%), short 500 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 267 events, 304ms virtual time
+  delay: 500 seeds, checked 500 (100.0%), short 0 (0.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 10582 events, 40.945s virtual time
+  loss-partition: 500 seeds, checked 500 (100.0%), short 0 (0.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 10401 events, 41.307s virtual time
+  post-loss: 500 seeds, checked 0 (0.0%), short 0 (0.0%), not applicable (loss) 500 (100.0%), not applicable (faulty > f) 0 (0.0%); mean 809 events, 6.259s virtual time
+  crash: 500 seeds, checked 0 (0.0%), short 500 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 1149 events, 7.92s virtual time
+  workload: 500 seeds, checked 0 (0.0%), short 41 (8.2%), not applicable (loss) 459 (91.8%), not applicable (faulty > f) 0 (0.0%); mean 1032 events, 8.053s virtual time
+  byzantine: 1000 seeds, checked 0 (0.0%), short 88 (8.8%), not applicable (loss) 912 (91.2%), not applicable (faulty > f) 0 (0.0%); mean 1431 events, 9.991s virtual time
+  named: 1000 seeds, checked 0 (0.0%), short 1000 (100.0%), not applicable (loss) 0 (0.0%), not applicable (faulty > f) 0 (0.0%); mean 1197 events, 4.924s virtual time
+  all: 5000 seeds, checked 1000 (20.0%), short 2129 (42.6%), not applicable (loss) 1871 (37.4%), not applicable (faulty > f) 0 (0.0%); mean 2950 events, 13.462s virtual time
+  checked seeds with R0 >= 1: 86
+  check counts: commits 1185615, sync commits 8295, integrity checks 2371230, executed blocks 1185615, non-empty blocks 15239, signed messages 2712332
+  largest gap/bound ratio: 0.155 (seed 1007)
+5000 seeds, 14750882 events (mean 2950 per seed), exit 0

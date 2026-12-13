@@ -1,0 +1,22 @@
+go test -tags e2e -count=1 -timeout 10m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$' ./e2e
+=== RUN   TestDemoSmoke
+    e2e_test.go:236: start order seed 1797126342152804000
+    e2e_test.go:262: start node 0 after 689ms
+    e2e_test.go:262: start node 2 after 127ms
+    e2e_test.go:262: start node 1 after 747ms
+    e2e_test.go:262: start node 3 after 2.142s
+--- PASS: TestDemoSmoke (5.35s)
+=== RUN   TestWS_AC13a_NoDataFlag
+--- PASS: TestWS_AC13a_NoDataFlag (0.83s)
+=== RUN   TestWS_AC13b_KillRestart
+    restart_test.go:151: attempt 1: height before the kill 3, restart_done B=3 intents=2
+--- PASS: TestWS_AC13b_KillRestart (6.83s)
+=== RUN   TestAC12b_ThreeOfFourProcessesProgress
+    threeofour_test.go:21: start order seed 1797126355163034000, order [3 1 0] (node 2 never starts)
+    threeofour_test.go:45: start node 3 after 1.451s
+    threeofour_test.go:45: start node 1 after 115ms
+    threeofour_test.go:45: start node 0 after 1.451s
+    threeofour_test.go:59: height 3 on the three processes 7.147s after the last start
+--- PASS: TestAC12b_ThreeOfFourProcessesProgress (10.85s)
+PASS
+ok  	github.com/adverax/consensus/e2e	24.108s
