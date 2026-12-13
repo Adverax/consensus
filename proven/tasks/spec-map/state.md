@@ -1,6 +1,7 @@
 # Task state: spec-map
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session)
 Previous status: ready (issue session)
 Previous status: planned (plan; no contract)
 Last updated: 2026-12-13 (factory delivery session, `/proven:deliver spec-map --factory`)
@@ -64,7 +65,7 @@ Delivery started 2026-12-13: branch `factory/spec-map`; integrator (agent aebe0c
 Records: RAT-184 (D-5 ruling), Q-135; OQ-77, OQ-78 (ratification RAT-179..RAT-184), OQ-79 (worktree `bin/sm-mut`); plan, project task sequence, requirements register (F-19, S-07, spec-map rows `verified`), risks (RISK-41 stays open, RISK-09 no change) updated.
 ADR: none (no important architecture decision; a document and a test-only check). Interface contracts: the map form of goal §Interface contracts; the candidate agrees (review round 2 "Contract agreement"); C1..C11 unchanged.
 Minimality: 3 new files; checks beyond A-04 removed in round 1; one unnecessary test removed (SM-R1-08).
-Next: done gate, then the integrator merges `factory/spec-map` into `main` and runs the smoke set.
+Done gate: `proven-check task spec-map --gate done` PASS (exit 0) on 24ea92b. Next: the integrator merges `factory/spec-map` into `main` and runs the smoke set.
 No blocker. Notes for the delivery: no network (C-04); a difference from Algorithm 1 that no accepted decision gives parks the task (§Stop), also for the two code facts of R-03; the delivery adds the owner queue row of AC-04 (d).
 Next: `/proven:deliver spec-map --factory` (the driver starts it).
 Resume: `/proven:deliver spec-map` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
