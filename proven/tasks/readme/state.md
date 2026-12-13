@@ -10,7 +10,7 @@ Contract: `goal.md` revision 4; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r22 (§C1 inv. 1, C2, C3, C4, C6, C7 with notes r21 and r22, C8; no change by this task); ADR-0002, ADR-0003 (no change); threat model (T-18, T-27; no change); plan carried checks RAT-68 (readme part), RAT-98; RISK-16, RISK-31, RISK-34
 Base commit: 1d7e553 (`main`; code outside `proven/` = spec-map candidate 56599c9; `git diff --stat 56599c9 1d7e553 -- . ':!proven'` is empty)
-Candidate: ab41b4a (`README.md`, new `docs/readme_test.go`; records commit 772dda3 changes only `proven/`)
+Candidate: 3363afa (`README.md`, new `docs/readme_test.go`; repairs of code review round 1; records commit c4b6d6d changes only `proven/`)
 Machine record: `evidence.json` (base 1d7e553, contract 4, approval "mandate r10")
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/readme` (from `main` 10c7d21)
@@ -46,7 +46,8 @@ Integrator (agent a205e384add18d130) on `factory/readme`, macOS host; Linux `gol
 - On ab41b4a, kind check, each exit 0: SIM-1..SIM-6 `go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer … sf6-crash-restart` (each prints `PASS seed=42 scenario=<name>`; AC-05 (c)); no other non-template sim command in the README (`-mode quick|full` is a template; `make sim-full` is the regression step); LINKS `git ls-files --error-unmatch docs/spec-map.md proven/architecture LICENSE` (AC-07 (i)); SCOPE `git diff --name-only 1d7e553 ab41b4a` = `README.md`, `docs/readme_test.go`, `proven/` paths only (AC-09); DOCS `go test -race -count=1 ./docs/` (A-04 check, AC-01..AC-07 automated items).
 - Mutants K1..K43 (AC-10): 43/43 detected on bcd7944, K16 again on ab41b4a; no added check needed; `evidence-notes/mutants.md`. Mutant worktrees `.claude/worktrees/readme-mut`, `readme-mut2`, `readme-mut3`, `readme-mut4` (detached, clean; `readme-mut4` holds two ignored scratch files `.demo/genesis.json`, `docs/description.md` for K25, K34). Note: K3, K12, K40, K43 changed each occurrence of the text.
 - Full regression run on ab41b4a (`proven-check regress readme --step <s>`, one step per command, foreground): static 2 s, vuln 2 s, secrets 17 s, test-race 3 s, test-linux 304 s, sim-full 11 s, fuzz 597 s, demo-smoke 163 s, compose-smoke 79 s; 9/9 exit 0. No unsatisfactory result; no failure from the baseline.
-- Records commit 772dda3.
+- Records commit 772dda3. These records on ab41b4a are stale after round 1 (replaced below with the same IDs).
+- Round 1 repairs (integrator agent ad885290cc7ba18e3): candidate 3363afa (README 35 lines and check 114 lines in the `git diff --stat ab41b4a 3363afa`). K44..K48 passed on ab41b4a (findings reproduced) and fail on 3363afa (`evidence-notes/repro-r1.md`). On 3363afa, each exit 0: SIM-1..SIM-6 (same six commands, `PASS seed=42`), LINKS, SCOPE (`README.md`, `docs/readme_test.go`, `proven/` only), DOCS; mutants K1..K48 48/48 detected (`evidence-notes/mutants.md`); full regression run 9/9 exit 0 (static 1 s, vuln 2 s, secrets 8 s, test-race 2 s with the Go test cache for unchanged packages, test-linux 265 s, sim-full 10 s, fuzz 586 s, demo-smoke 154 s, compose-smoke 74 s). Records commit c4b6d6d.
 Not available in the factory: a view of the README in the GitHub renderer; a manual walk of the client commands against a running `make demo` (demo-smoke runs the same command forms).
 
 ## Review and minimality
