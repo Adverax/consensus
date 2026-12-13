@@ -55,6 +55,71 @@ func dropEligible(t *testing.T, in *wlInput) submission {
 	return submission{}
 }
 
+// eligibleCommitted is the first eligible and committed transaction of the input
+// that satisfies ok, with the time of its first commit.
+func eligibleCommitted(t *testing.T, in *wlInput, ok func(submission, time.Duration) bool) (submission, time.Duration) {
+	t.Helper()
+	v := in.view()
+	for _, sub := range in.subs {
+		if tc, has := v.at[sub.hash]; has && in.eligible(sub, &v) && ok(sub, tc) {
+			return sub, tc
+		}
+	}
+	t.Fatal("no eligible committed transaction of that shape")
+	return submission{}, 0
+}
+
+// MR-R1-03, A-03 (1): a validator that crashed before the submission of a
+// transaction does not make it not eligible. The transaction is removed from the
+// blocks: workload (a mutant that counts it as not eligible passes the run).
+func TestMR_AC05_CrashBeforeSubmissionStaysEligible(t *testing.T) {
+	var sub submission
+	_, res := wlRun(mixWorkloadSeed, func(in *wlInput) {
+		sub, _ = eligibleCommitted(t, in, func(s submission, _ time.Duration) bool { return s.at > 0 })
+		in.crashes = append(slices.Clone(in.crashes), Crash{Node: sub.node, At: sub.at - 1, Type: CrashProcess, RestartAt: sub.at})
+		in.commits = withoutTx(in.commits, sub.hash, -1)
+	}, nil)
+	wantRun(t, res, InvWorkload, fmt.Sprintf("%x", sub.hash[:6]), fmt.Sprintf("validator %d", sub.node), "in no committed block")
+}
+
+// MR-R1-03, A-03 (1): a validator that crashed after the first commit of a
+// transaction does not make it not eligible. Only the node of the first commit
+// keeps the transaction: the other nodes lack it, so the check fails.
+func TestMR_AC05_CrashAfterFirstCommitStaysEligible(t *testing.T) {
+	var sub submission
+	_, res := wlRun(mixWorkloadSeed, func(in *wlInput) {
+		var tc time.Duration
+		sub, tc = eligibleCommitted(t, in, func(submission, time.Duration) bool { return true })
+		keep := -1
+		for _, r := range in.commits {
+			if r.at == tc && slices.ContainsFunc(r.b.Txs, func(tx []byte) bool { return types.HashBytes(tx) == sub.hash }) {
+				keep = r.node
+				break
+			}
+		}
+		if keep < 0 {
+			t.Fatal("no record of the first commit")
+		}
+		in.crashes = append(slices.Clone(in.crashes), Crash{Node: sub.node, At: tc + 1, Type: CrashProcess, RestartAt: tc + time.Millisecond})
+		in.commits = withoutTx(in.commits, sub.hash, keep)
+	}, nil)
+	wantRun(t, res, InvWorkload, fmt.Sprintf("%x", sub.hash[:6]), "but not in the chain of node")
+}
+
+// withoutTx removes the transaction from the blocks of all records, except those of node keep (-1: none).
+func withoutTx(commits []commitRec, hash types.Hash, keep int) []commitRec {
+	commits = slices.Clone(commits)
+	for i := range commits {
+		if commits[i].node == keep {
+			continue
+		}
+		b := commits[i].b
+		b.Txs = slices.DeleteFunc(slices.Clone(b.Txs), func(tx []byte) bool { return types.HashBytes(tx) == hash })
+		commits[i].b = b
+	}
+	return commits
+}
+
 // AC-05 (a), (b): each workload seed of 1..1000 passes, each honest node executes
 // a non-empty block, and the counts of the submissions show eligible and not eligible transactions.
 func TestMR_AC05ab_WorkloadSeeds(t *testing.T) {

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/adverax/consensus/internal/app"
+	"github.com/adverax/consensus/internal/byzantine"
+	"github.com/adverax/consensus/internal/node"
 	"github.com/adverax/consensus/internal/types"
 )
 
@@ -54,8 +56,13 @@ func TestMR_AC03a_CategoryShares(t *testing.T) {
 func TestMR_AC03b_ConfigurationsObeyC06AndA02(t *testing.T) {
 	crashTypes := map[CrashType]bool{} // the crash types of the category crash
 	sec := time.Second
+	partitioned := map[string][2]int{} // category -> seeds without and with a partition
 	for seed := uint64(1); seed <= 1000; seed++ {
 		p := mixOf(seed)
+		if c := partitioned[p.category]; p.category == CatPostLoss || p.category == CatByzantine {
+			c[min(len(p.faults.Partitions), 1)]++
+			partitioned[p.category] = c
+		}
 		f, nonHonest, named6 := p.faults, p.nonHonest, false
 		if p.category == CatNamed { // the named scenario sets the configuration
 			pl, ok := planOf(p.scenario, p.scenarioSeed)
@@ -110,7 +117,7 @@ func TestMR_AC03b_ConfigurationsObeyC06AndA02(t *testing.T) {
 				fail("not the zero configuration")
 			}
 		case CatDelay, CatLossPartition:
-			if f.GST < sec || f.GST > 5*sec || f.PostLoss != 0 || len(f.Crashes) != 0 || p.stop != stopBound || f.TimeLimit < boundLimit(f.GST, f.Delta) {
+			if f.GST < sec || f.GST > 5*sec || f.PostLoss != 0 || len(f.Crashes) != 0 || p.stop != stopBound || f.TimeLimit < boundLimit(f.GST, f.Delta) || f.TimeLimit < f.GST+120*sec {
 				fail("faults %+v", f)
 			}
 			if p.category == CatDelay && (f.PreLoss != 0 || len(f.Partitions) != 0 || f.Delay.Max < 100*time.Millisecond || f.Delay.Max > 2*sec) {
@@ -136,7 +143,7 @@ func TestMR_AC03b_ConfigurationsObeyC06AndA02(t *testing.T) {
 				}
 			}
 		case CatWorkload:
-			if f.GST < sec || f.GST > 5*sec || f.PreLoss <= 0 || f.PreLoss > 0.3 || f.PostLoss > 0.1 || len(f.Partitions) != 1 || len(f.Crashes) != 1 || f.TimeLimit < t0+120*sec ||
+			if f.GST < sec || f.GST > 5*sec || f.PreLoss <= 0 || f.PreLoss > 0.3 || f.PostLoss > 0.1 || len(f.Partitions) != 1 || f.Partitions[0].End != f.GST || len(f.Crashes) != 1 || f.TimeLimit < t0+120*sec ||
 				f.Crashes[0].At > 6*sec || f.Crashes[0].RestartAt > 8*sec || len(p.workload) != 20 || p.stop != stopWorkload {
 				fail("faults %+v", f)
 			}
@@ -158,6 +165,52 @@ func TestMR_AC03b_ConfigurationsObeyC06AndA02(t *testing.T) {
 	}
 	if !crashTypes[CrashProcess] || !crashTypes[CrashPower] {
 		t.Errorf("crash types in the category crash: %v, want PC and PL", crashTypes)
+	}
+	// A partition in about half of the seeds of post-loss and byzantine (A-02).
+	for cat, c := range partitioned {
+		if n := c[0] + c[1]; c[0] < n*3/10 || c[1] < n*3/10 {
+			t.Errorf("%s: %d seeds without and %d with a partition, want both near half", cat, c[0], c[1])
+		}
+	}
+	if len(partitioned) != 2 {
+		t.Errorf("partition counts of %v, want post-loss and byzantine", partitioned)
+	}
+}
+
+// MR-R1-01: the time limit of delay and loss-partition is the larger of T0 + 120 s
+// and T0 + B0(R0 upper bound) + 30 s; T0 is GST (no crash). The numbers are
+// computed by hand from the oracle constants: n = 4, f = 1, retransmit P 0.5 s,
+// sync delay 1 s, request timeout 0.5 s, timeout 1 s + 0.5 s per round.
+// B0 = d + y + sum, d = delta + 0.5 s, y = d + 5 s + 2 delta; the sum has rd + 3 rounds
+// from R0 (R0 bound = GST in seconds), each 3 t(r) + 3 d, t(r) = 1 s + 0.5 s r, rd the
+// first round with t >= 2 d.
+func TestMR_R01_BoundLimitLiterals(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		gst, delta time.Duration
+		want       time.Duration
+	}{
+		// d 0.52, y 5.56, rd 1, rounds 1..4: 27 + 6.24 = 33.24, B0 39.32; 1 + 39.32 + 30 = 70.32 s < 121 s.
+		{"floor, delta 20 ms, GST 1 s", 1000 * ms, 20 * ms, 121000 * ms},
+		// d 0.8, y 6.4, rd 2, rounds 5..9: 67.5 + 12 = 79.5, B0 86.7; 5 + 86.7 + 30 = 121.7 s < 125 s.
+		{"floor, delta 300 ms, GST 5 s", 5000 * ms, 300 * ms, 125000 * ms},
+		// Out of the mix range: the bound term is the larger one.
+		// d 0.52, rd 1, rounds 10..13: 81 + 6.24 = 87.24, B0 93.32; 10 + 93.32 + 30 = 133.32 s > 130 s.
+		{"bound, delta 20 ms, GST 10 s", 10000 * ms, 20 * ms, 133320 * ms},
+		// d 0.8, rd 2, rounds 10..14: 105 + 12 = 117, B0 124.2; 10 + 124.2 + 30 = 164.2 s > 130 s.
+		{"bound, delta 300 ms, GST 10 s", 10000 * ms, 300 * ms, 164200 * ms},
+	} {
+		if got := boundLimit(c.gst, c.delta); got != c.want {
+			t.Errorf("%s: boundLimit %v, want %v", c.name, got, c.want)
+		}
+	}
+	// The plan of each seed has it (the first seeds of both categories give the literals' shape).
+	for seed := uint64(1); seed <= 1000; seed++ {
+		if p := mixOf(seed); p.category == CatDelay || p.category == CatLossPartition {
+			if want := boundLimit(p.faults.GST, p.faults.Delta); p.faults.TimeLimit != want || want < p.faults.GST+120*time.Second {
+				t.Fatalf("seed %d: limit %v, want %v (and not below GST + 120 s)", seed, p.faults.TimeLimit, want)
+			}
+		}
 	}
 }
 
@@ -346,6 +399,39 @@ func TestMR_AC04_StopRules(t *testing.T) {
 				t.Fatalf("%d seeds", n)
 			}
 		})
+	}
+}
+
+// MR-R1-04 (R-03, R-06): a run of a mix seed with the behavior far-future delivers
+// the far-future prevotes (height at least FarFutureOffset) to each honest node.
+func TestMR_R03_FarFutureVotesReachHonestNodes(t *testing.T) {
+	const seed = 126 // category byzantine, behavior far-future
+	if p := mixOf(seed); p.category != CatByzantine || !p.farFuture || p.behavior != "far-future" {
+		t.Fatalf("seed %d: %s %q, want the behavior far-future", seed, p.category, p.behavior)
+	}
+	var far [nodes]int
+	var honest [nodes]bool
+	_, res := runSim(Config{Seed: seed, Scenario: ScenarioMix, TargetHeight: 10, onNew: func(s *sim) {
+		honest = s.honest
+		s.onDeliver = func(to, _ int, _ node.Peer, _ node.ConnID, frame []byte) {
+			typ, body, err := types.DecodeFrame(frame)
+			if err != nil || typ != types.FrameVote || !s.honest[to] {
+				return
+			}
+			if m, err := types.DecodeVote(body); err == nil && m.Vote.Vote.Kind == types.KindPrevote &&
+				m.Vote.Vote.Height >= byzantine.FarFutureOffset && m.Vote.Verify(chainID, s.vs) {
+				far[to]++
+			}
+		}
+	}}, nil)
+	if res.Failure != "" {
+		t.Fatalf("seed %d: %s: %s", seed, res.Failure, res.Detail)
+	}
+	for n := range nodes {
+		// The run may end before the last send time, so each node needs one or more.
+		if honest[n] && far[n] < 1 {
+			t.Errorf("honest node %d got %d far-future prevotes, want 1 or more", n, far[n])
+		}
 	}
 }
 

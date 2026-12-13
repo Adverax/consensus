@@ -159,10 +159,11 @@ func mixHash(seed uint64) uint64 {
 
 // boundLimit is the time limit of delay and loss-partition: past T0 + B0 of the
 // highest R0 that a run can have (each round takes 1 s or more, so R0 <= GST / 1 s),
-// and 30 s more (A-02).
+// and 30 s more, and not below T0 + 120 s (A-02). T0 of these two categories is
+// GST: they have no crash (the oracle takes the latest of GST and the crashes).
 func boundLimit(gst, delta time.Duration) time.Duration {
 	b0, _ := bounds(delta, (nodes-1)/3, int(gst/time.Second))
-	return gst + b0 + mixBoundExtra
+	return max(gst+mixLongRun, gst+b0+mixBoundExtra)
 }
 
 // mixOf gives the configuration of the mix seed (A-02).

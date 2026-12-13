@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/adverax/consensus/internal/sim"
 	"github.com/adverax/consensus/internal/sim/runner"
@@ -21,7 +23,7 @@ func TestMR_AC01a_PassLine(t *testing.T) {
 	}
 }
 
-// AC-01 (b): a mode run of the seeds 120..126 prints the first line in its current
+// AC-01 (b): a mode run of the seeds 123..126 prints the first line in its current
 // form, runs the mix (the summary shows the categories of these seeds), and two runs
 // print the same. The seeds are of the short categories, and the category delay
 // has a heavy seed only in the run of 20 seeds (AC-07).
@@ -93,18 +95,43 @@ func TestMR_AC07_Summary(t *testing.T) {
 	// The seeds 125..144 have two delay and two loss-partition seeds, with a Delta of 179 ms or more.
 	results := runner.Run(125, 20, sim.Config{Scenario: sim.ScenarioMix, TargetHeight: 10})
 	results[0].Failure, results[0].Detail = sim.InvWorkload, "the detail"
+	results[7].Failure, results[7].Detail = sim.InvLiveness, "the second detail"
 	var out, errb bytes.Buffer
 	code := report(&out, &errb, results, "mix")
 	got := out.String()
 	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
 	events := 0
-	cats, status := map[string]int{}, map[string]int{}
-	checkedR0, commits, nonEmpty, messages := 0, 0, 0, 0
+	cats := map[string]int{}
+	checkedR0, messages := 0, 0
+	var sums sim.NodeChecks
 	ratio, ratioSeed := 0.0, uint64(0)
-	for _, r := range results {
+	// The text of a group line, built from the results: the seeds, each status with its count and share, the means.
+	groupLine := func(rs []sim.Result) string {
+		s := fmt.Sprintf("%d seeds", len(rs))
+		for _, st := range []string{sim.BoundChecked, sim.BoundShort, sim.BoundNALoss, sim.BoundNAFaulty} {
+			c := 0
+			for _, r := range rs {
+				if r.Checks.Bound.Status == st {
+					c++
+				}
+			}
+			s += fmt.Sprintf(", %s %d (%.1f%%)", st, c, 100*float64(c)/float64(len(rs)))
+		}
+		ev, virtual := 0, time.Duration(0)
+		for _, r := range rs {
+			ev += r.Events
+			virtual += r.Checks.Bound.T0 + r.Checks.Bound.Span
+		}
+		return s + fmt.Sprintf("; mean %d events, %v virtual time", ev/len(rs), (virtual/time.Duration(len(rs))).Round(time.Millisecond))
+	}
+	byCat := map[string][]sim.Result{}
+	for i, r := range results {
+		if r.Seed != uint64(125+i) {
+			t.Errorf("result %d has seed %d, want %d", i, r.Seed, 125+i)
+		}
 		events += r.Events
 		cats[r.Mix.Category]++
-		status[r.Checks.Bound.Status]++
+		byCat[r.Mix.Category] = append(byCat[r.Mix.Category], r)
 		if r.Checks.Bound.Status == sim.BoundChecked && r.Checks.Bound.R0 >= 1 {
 			checkedR0++
 		}
@@ -112,8 +139,11 @@ func TestMR_AC07_Summary(t *testing.T) {
 			ratio, ratioSeed = r.Checks.Bound.Ratio, r.Seed
 		}
 		for _, n := range r.Checks.Nodes {
-			commits += n.Commits
-			nonEmpty += n.NonEmpty
+			sums.Commits += n.Commits
+			sums.SyncCommits += n.SyncCommits
+			sums.Integrity += n.Integrity
+			sums.Executed += n.Executed
+			sums.NonEmpty += n.NonEmpty
 		}
 		messages += r.Checks.Messages
 	}
@@ -127,27 +157,40 @@ func TestMR_AC07_Summary(t *testing.T) {
 		!strings.HasPrefix(lines[failAt+2], "  repeat: go run -buildvcs=true ./cmd/sim -seed 125 -scenario mix (go") {
 		t.Errorf("detail and repeat lines: %q, %q", lines[failAt+1], lines[failAt+2])
 	}
-	summary := strings.Join(lines[sumAt:len(lines)-1], "\n")
+	// The seed order: the FAIL blocks come in the order of the seeds, before the summary.
+	if second := slicesIndex(lines, "FAIL seed=132 scenario=mix invariant=liveness"); second < failAt+3 || second > sumAt {
+		t.Errorf("the FAIL block of seed 132 is at %d, the first at %d, the summary at %d", second, failAt, sumAt)
+	}
+	// The summary lines, whole: the exact text of each line.
+	want := []string{"summary: 20 seeds"}
+	for _, c := range sim.Categories {
+		if rs := byCat[c]; len(rs) > 0 {
+			want = append(want, fmt.Sprintf("  %s: %s", c, groupLine(rs)))
+		}
+	}
+	want = append(want, "  all: "+groupLine(results),
+		fmt.Sprintf("  checked seeds with R0 >= 1: %d", checkedR0),
+		fmt.Sprintf("  check counts: commits %d, sync commits %d, integrity checks %d, executed blocks %d, non-empty blocks %d, signed messages %d",
+			sums.Commits, sums.SyncCommits, sums.Integrity, sums.Executed, sums.NonEmpty, messages),
+		fmt.Sprintf("  largest gap/bound ratio: %.3f (seed %d)", ratio, ratioSeed))
+	if got := lines[sumAt : len(lines)-1]; !slices.Equal(got, want) {
+		t.Errorf("summary lines\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
 	for c, n := range cats {
-		if !strings.Contains(summary, fmt.Sprintf("\n  %s: %d seeds, ", c, n)) {
-			t.Errorf("no count %d of %s in\n%s", n, c, summary)
+		if got := len(byCat[c]); got != n || !strings.HasPrefix(slicesFind(lines, "  "+c+": "), fmt.Sprintf("  %s: %d seeds, ", c, n)) {
+			t.Errorf("count of %s: %d, line %q", c, n, slicesFind(lines, "  "+c+": "))
 		}
 	}
-	for st, n := range status {
-		if !strings.Contains(summary, "\n  all: 20 seeds, ") || !strings.Contains(summary, fmt.Sprintf("%s %d (%.1f%%)", st, n, 100*float64(n)/20)) {
-			t.Errorf("no status %q with %d in\n%s", st, n, summary)
+}
+
+// slicesFind is the first line with the prefix, or "".
+func slicesFind(lines []string, prefix string) string {
+	for _, l := range lines {
+		if strings.HasPrefix(l, prefix) {
+			return l
 		}
 	}
-	for _, want := range []string{
-		fmt.Sprintf("checked seeds with R0 >= 1: %d", checkedR0),
-		fmt.Sprintf("commits %d, ", commits),
-		fmt.Sprintf("non-empty blocks %d, signed messages %d", nonEmpty, messages),
-		fmt.Sprintf("largest gap/bound ratio: %.3f (seed %d)", ratio, ratioSeed),
-	} {
-		if !strings.Contains(summary, want) {
-			t.Errorf("no %q in\n%s", want, summary)
-		}
-	}
+	return ""
 }
 
 func slicesIndex(lines []string, s string) int {
