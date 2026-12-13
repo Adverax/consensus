@@ -34,3 +34,7 @@
 {"at":"2026-12-13T04:54:35.578Z","id":"REG.test-race","kind":"full-regression","step":"test-race","command":"go test -race ./...","exit":0,"duration_ms":44744,"commit":"8f03b3ff4df9d4c9925be87b1dba77735e93fe85"}
 {"at":"2026-12-13T04:55:20.363Z","id":"REG.test-linux","kind":"full-regression","step":"test-linux","command":"make test-linux","exit":0,"duration_ms":263879,"commit":"8f03b3ff4df9d4c9925be87b1dba77735e93fe85"}
 {"at":"2026-12-13T04:59:44.298Z","id":"REG.sim-full","kind":"full-regression","step":"sim-full","command":"make sim-full","exit":0,"duration_ms":11031,"commit":"8f03b3ff4df9d4c9925be87b1dba77735e93fe85"}
+{"at":"2026-12-13T05:14:23.440Z","id":"REG.fuzz","kind":"full-regression","step":"fuzz","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":584606,"commit":"ae0513d042332b5c4cec3182b581e44dc071e9ac"}
+{"at":"2026-12-13T05:24:08.111Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":28719,"commit":"ae0513d042332b5c4cec3182b581e44dc071e9ac"}
+{"at":"2026-12-13T05:24:36.888Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":8217,"commit":"ae0513d042332b5c4cec3182b581e44dc071e9ac"}
+{"at":"2026-12-13T05:24:46.966Z","id":"CAND-seed42","kind":"check","command":"go run -buildvcs=true ./cmd/sim -seed 42","exit":0,"duration_ms":456,"commit":"ae0513d042332b5c4cec3182b581e44dc071e9ac"}

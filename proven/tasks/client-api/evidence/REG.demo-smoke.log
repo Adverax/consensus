@@ -1,22 +1,22 @@
 go test -tags e2e -count=1 -timeout 10m -v -run '^(TestDemoSmoke|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$' ./e2e
 === RUN   TestDemoSmoke
-    e2e_test.go:236: start order seed 1797135073505588000
-    e2e_test.go:262: start node 1 after 1.419s
-    e2e_test.go:262: start node 2 after 2.304s
-    e2e_test.go:262: start node 3 after 612ms
-    e2e_test.go:262: start node 0 after 2.093s
---- PASS: TestDemoSmoke (8.03s)
+    e2e_test.go:236: start order seed 1797139448789988000
+    e2e_test.go:262: start node 2 after 1.583s
+    e2e_test.go:262: start node 1 after 1.828s
+    e2e_test.go:262: start node 0 after 2.32s
+    e2e_test.go:262: start node 3 after 2.316s
+--- PASS: TestDemoSmoke (9.71s)
 === RUN   TestWS_AC13a_NoDataFlag
---- PASS: TestWS_AC13a_NoDataFlag (0.83s)
+--- PASS: TestWS_AC13a_NoDataFlag (0.82s)
 === RUN   TestWS_AC13b_KillRestart
-    restart_test.go:151: attempt 1: height before the kill 2, restart_done B=3 intents=1
---- PASS: TestWS_AC13b_KillRestart (6.77s)
+    restart_test.go:151: attempt 1: height before the kill 3, restart_done B=3 intents=2
+--- PASS: TestWS_AC13b_KillRestart (6.87s)
 === RUN   TestAC12b_ThreeOfFourProcessesProgress
-    threeofour_test.go:21: start order seed 1797135089140238000, order [0 3 2] (node 1 never starts)
-    threeofour_test.go:45: start node 0 after 1.799s
-    threeofour_test.go:45: start node 3 after 7ms
-    threeofour_test.go:45: start node 2 after 1.182s
-    threeofour_test.go:59: height 3 on the three processes 4.496s after the last start
---- PASS: TestAC12b_ThreeOfFourProcessesProgress (8.25s)
+    threeofour_test.go:21: start order seed 1797139466198719000, order [2 1 3] (node 0 never starts)
+    threeofour_test.go:45: start node 2 after 1.927s
+    threeofour_test.go:45: start node 1 after 1.816s
+    threeofour_test.go:45: start node 3 after 1.812s
+    threeofour_test.go:59: height 3 on the three processes 4.301s after the last start
+--- PASS: TestAC12b_ThreeOfFourProcessesProgress (10.60s)
 PASS
-ok  	github.com/adverax/consensus/e2e	24.236s
+ok  	github.com/adverax/consensus/e2e	28.271s
