@@ -1,0 +1,150 @@
+{
+  "prompt": "/proven:deliver tcp-transport --factory",
+  "startedAt": 1797083366534,
+  "endedAt": 1797084482010,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a76aeb8e690f9694f",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a2df6ffd7bc726119",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad882950175925538",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "acf65e5eaafc28659",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a8f7e80ec6e9e3c64",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 7.095604600000001,
+  "denials": [
+    {
+      "at": "2026-12-12T13:49:32.882Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cat proven/tasks/tcp-transport/state.md proven/tasks/tcp-transport/review.md proven/tasks/tcp-transport/outcome.json; ls -t proven/factory/sessions | head -4; cat proven/factory/sessions/$(ls -t proven/factory/sessions | head -1)\",\"description\":\"Read task state, review, outcome, latest s",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-12T13:50:22.397Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"docker version --format 'client {{.Client.Version}} server {{.Server.Version}}'\",\"description\":\"Check Docker is reachable\"}",
+      "reason": "command not in the mandate: docker version --format"
+    },
+    {
+      "at": "2026-12-12T13:54:41.115Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"D=proven/tasks/tcp-transport/review-evidence/session3 && mkdir -p $D && git diff 9983be4 f28541a -- . ':!proven' > $D/diff-full.patch && wc -lc $D/diff-full.patch && { echo \\\"== stat\\\"; git diff --stat 9983be4 f28541a -- . ':!proven'; echo; echo \\\"== name-status\\\"; git diff --name-status",
+      "reason": "command not readable (variable in a redirect target)"
+    },
+    {
+      "at": "2026-12-12T13:54:59.108Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"for c in 2e9d0e9 e4ae8a4 6ef2295; do echo \\\"== $c: $(git rev-parse $c^{tree}) code-diff-vs-f28541a bytes: $(git diff f28541a $c -- . ':!proven' | wc -c)\\\"; done; git diff --stat 2e9d0e9 f28541a -- . ':!proven' | tail -5; git log --oneline 2e9d0e9..f28541a | head -20; ls proven/tasks/tcp-",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-12T13:56:44.859Z",
+      "agent": "coordinator",
+      "tool": "ScheduleWakeup",
+      "input": "{\"delaySeconds\":1800,\"reason\":\"Fallback heartbeat while two reviewers run; their completion notifications are the primary signal.\",\"prompt\":\"/proven:deliver tcp-transport --factory\",\"noop\":false}",
+      "reason": "tool not in the mandate: ScheduleWakeup"
+    },
+    {
+      "at": "2026-12-12T14:01:28.830Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '1,12p;40,44p' proven/architecture/threat-model.md | cut -c1-400; grep -n \\\"RISK-34\\\" proven/risks.md | cut -c1-300; sed -n '55,66p' proven/plan.md | cut -c1-300; tail -5 proven/ratification.md | cut -c1-300\",\"description\":\"Read threat model T-08, RISK-34, plan carried checks, rat",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-12T14:02:28.012Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"for c in 2e9d0e9 e4ae8a4 HEAD 6ef2295; do echo \\\"== $c\\\"; git diff --stat f28541a $c -- . ':!proven' | tail -1; done; git status --short | head; sed -n '25,34p' proven/tasks/tcp-transport/review-evidence/session3/identity.md\",\"description\":\"Verify code identity of evidence commits vs can",
+      "reason": "command not in the mandate: for c in"
+    },
+    {
+      "at": "2026-12-12T14:02:40.993Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^## Code review\\\\|^### Round 1 — candidate\\\\|^Result\\\\|^Verdict\\\" proven/tasks/tcp-transport/review.md; sed -n '28,35p;48,60p' proven/tasks/tcp-transport/review.md | cut -c1-300; grep -n \\\"tcp-transport\\\" proven/requirements.md | cut -c1-250 | head -30\",\"description\":\"Read revi",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-12T14:05:11.507Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"t() { s=$(date +%s); \\\"$@\\\" >/tmp/smk.log 2>&1; r=$?; echo \\\"EXIT $r $(( $(date +%s)-s ))s :: $*\\\"; tail -3 /tmp/smk.log; }; t go build ./...; t go vet ./...; t go run -buildvcs=true ./cmd/sim -seed 42; t go run -buildvcs=true ./cmd/sim -seed 42; t go test -race -count=1 -run 'TestSmokeS",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-12T14:05:13.307Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time go build ./... ; echo EXIT $?\"}",
+      "reason": "command not in the mandate: time go build"
+    },
+    {
+      "at": "2026-12-12T14:05:13.595Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time go vet ./... ; echo EXIT $?\"}",
+      "reason": "command not in the mandate: time go vet"
+    },
+    {
+      "at": "2026-12-12T14:06:45.987Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"date +%s; cd /Users/romanmiakotin/factory/consensus && make demo-smoke 2>&1 | tail -15; echo EXIT ${pipestatus[1]}; date +%s\",\"timeout\":900000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-12T14:06:47.653Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"date +%s; cd /Users/romanmiakotin/factory/consensus && make demo-smoke > /tmp/demo-smoke.log 2>&1; echo EXIT $?; date +%s; tail -8 /tmp/demo-smoke.log\",\"timeout\":900000}",
+      "reason": "redirect outside the project: /tmp/demo-smoke.log"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "7310077a-8095-4b1a-b12e-0d76e2313294"
+}

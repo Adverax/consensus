@@ -1,0 +1,87 @@
+{
+  "prompt": "/proven:elicit byzantine-nodes --factory",
+  "startedAt": 1797109788535,
+  "endedAt": 1797112147403,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "aa9cacfdcb9053d74",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a9ec70ada51edbe55",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a1e559e17052ca106",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a780aa3964b1259ee",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aa9b9dd34a99cdb43",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 14.002917999999989,
+  "denials": [
+    {
+      "at": "2026-12-12T21:10:07.715Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n 1,140p proven/architecture/skeleton.md | grep -v \\\"^$\\\" | head -150\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-12T21:10:36.532Z",
+      "agent": "coordinator",
+      "tool": "Agent",
+      "input": "{\"description\":\"Code baseline for byzantine-nodes\",\"prompt\":\"Read-only code survey of the Go repo at /Users/romanmiakotin/factory/consensus (BFT consensus, stdlib only). I am writing a task contract for \\\"byzantine-nodes\\\" (Byzantine test actors for the six failure scenarios S-F1..S-F6: S-F1 propose",
+      "reason": "agent that is not a proven agent: Explore"
+    },
+    {
+      "at": "2026-12-12T21:11:15.396Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '575,602p;676,760p;822,835p' internal/sim/sync_test.go | grep -n \\\"^//\\\\|^func\\\\|NonHonest\\\\|inject\\\\|filter\\\\|wantRun\\\\|Failure\\\" | head -60\"}",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-12T21:11:17.084Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^// \\\\|^func Test\\\\|NonHonest\\\\|Failure !=\\\\|Failure ==\\\\|wantRun\\\" internal/sim/sync_test.go | awk -F: '$1>=560' | head -60\"}",
+      "reason": "command not in the mandate: awk -F: $1>=560 (use grep, sed -n or the Read tool)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "936fccab-6548-4e4a-854f-7b7f07da51f2"
+}

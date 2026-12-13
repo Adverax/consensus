@@ -1,0 +1,57 @@
+{
+  "prompt": "/proven:elicit block-sync --factory",
+  "startedAt": 1797084483019,
+  "endedAt": 1797087983409,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a9b4541550393ad49",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a04c4cc261e6fe940",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a34d1e167e6805fd7",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a394617f2fc6b8a6f",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 21.710035200000014,
+  "denials": [
+    {
+      "at": "2026-12-12T14:08:48.539Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"awk 'NR==70' proven/architecture/skeleton.md; echo; grep -n \\\"Reply\\\\|Append\\\\|decided\\\\|Decide\\\\|func (n \\\\*simNet\\\\|type .*struct\\\" internal/sim/sim.go | head -50\",\"description\":\"Read skeleton review-driven sims and sim network\"}",
+      "reason": "command not in the mandate: awk NR==70 proven/architecture/skeleton.md (use grep, sed -n or the Read tool)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "feb3a0fc-a335-4b7a-bf44-f02b6e554699"
+}

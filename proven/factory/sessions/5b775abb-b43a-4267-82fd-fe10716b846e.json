@@ -1,0 +1,46 @@
+{
+  "prompt": "/proven:elicit mass-runner --factory",
+  "startedAt": 1797119944104,
+  "endedAt": 1797121779757,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "af7e65677611e0cf2",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a80b42d9c46737aec",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 10.6877288,
+  "denials": [
+    {
+      "at": "2026-12-13T00:05:56.115Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"Behavior\\\\b\\\\|^\\\\t[A-Z][A-Za-z]* *Behavior\\\\|= 1 << iota\\\\|^\\\\t[A-Z][a-zA-Z]*$\\\" internal/byzantine/*.go | grep -v _test | head -20; grep -n \\\"VotesTo\\\\|Split[A-Z]\\\" internal/byzantine/*.go | grep \\\"=\\\\|const\\\" | grep -v _test | head\",\"description\":\"List Byzantine actor behavio",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T00:28:34.460Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^| RISK-37 \\\" proven/risks.md | cut -c1-12; awk 'NR==49' proven/risks.md | tail -c 600\",\"description\":\"Get the end of the RISK-37 row\"}",
+      "reason": "command not in the mandate: awk NR==49 proven/risks.md (use grep, sed -n or the Read tool)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "5b775abb-b43a-4267-82fd-fe10716b846e"
+}
