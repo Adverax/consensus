@@ -1,12 +1,29 @@
 {
   "schema": 1,
   "task": "spec-map",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "f966c2822d9ccb19e381add6e209e3b70369993b",
+      "exit": 0,
+      "log": "proven/tasks/spec-map/evidence/BASE.log",
+      "at": "2026-12-13T09:32:35.703Z",
+      "duration_ms": 2732,
+      "recorder": "proven-check",
+      "log_sha256": "f6dc7beb574229f7c3b8b6cbeea40ed4c8598d2a6a68260a2e8fa07c0449d6fe"
+    }
+  ],
   "base": {
     "commit": "652f82d116d8b8ea855ebe5e3bc6deacbf5a799a"
   },
   "contract": {
     "revision": 3,
     "approval": "mandate r10"
+  },
+  "candidate": {
+    "commit": "7f4bd340416e068c3e1b813beff428921d4d958c",
+    "tree": "3dd1780c89c169c565cafcc894c09a58881b0084"
   }
 }

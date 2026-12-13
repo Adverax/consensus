@@ -10,7 +10,7 @@ Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r22 (§C1 inv. 3, 4 (r17), 6, 7, 8, 9, 10, 11, 13, 14; no change by this task); consensus-core goal r4 (R-02, A-04, A-05); lock-properties goal r7 ("Accepted input"); vote-conflicts goal r3 and design-note §5; ADR-0001, ADR-0003 (no change)
 Base commit: 652f82d (`main`; code outside `proven/` = demo candidate e4e0789)
-Candidate: none (no delivery yet)
+Candidate: 7f4bd340416e068c3e1b813beff428921d4d958c (tree 3dd1780c89c169c565cafcc894c09a58881b0084; code = d54b4ea; changed paths vs 652f82d: `docs/spec-map.md`, `docs/specmap_test.go`, `internal/consensus/specmap_facts_test.go`)
 Machine record: `evidence.json` (base 652f82d, contract 3, approval "mandate r10")
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/spec-map` from `main` bc43bef (bc43bef = 652f82d outside `proven/`; `git diff --stat 652f82d bc43bef -- . ':!proven'` empty)
@@ -34,7 +34,13 @@ No ADR and no contract change: the task adds one public document (`docs/spec-map
 `goal.md` §Interface contracts (accepted with the contract under the mandate): the form of `docs/spec-map.md` (sections, table columns, reference formats of A-04). No change of C1..C11.
 
 ## Evidence
-None yet (issue session). Contract reviews: `review.md` rounds 1–2.
+Contract reviews: `review.md` rounds 1–2.
+- BASE (baseline): `go test -race ./...` on f966c28 (code = 652f82d), macOS, exit 0 — `evidence/BASE.log`.
+- Integrator (Sonnet) on d54b4ea, not a recorded gate run: `go test -race ./...`, `go vet ./...`, `gofmt -l`, `make check` pass; A-04 check `docs/specmap_test.go` 7 tests pass; new `internal/consensus/specmap_facts_test.go` 4 tests (`TestSM_*`) pass on unchanged product code.
+- AC-02 (d): 49 named tests in `internal/consensus` and `internal/node`, `go test -race -json -run` exit 0, 49 top-level pass events, 0 fail — `evidence-notes/ac02d.md`, `ac02d.json`.
+- AC-06: mutants K1..K20 all detected by the A-04 check, each message names the row or reference — `evidence-notes/mutants.md`; mutant worktree `bin/sm-mut` (detached d54b4ea, clean, never committed).
+- R-03 code facts: (a) `Valid` computed once per kept proposal (`consensus.go:426-431`), recorded as implementation choice (C1 inv. 1, C2 App determinism); (b) first-time flags restart after restore (`consensus.go:205,322`), recorded as deviation D-5 (C1 Snapshot fields, inv. 7, 8). No difference without an accepted clause found by the integrator; AC-07 reviewer re-checks.
+- AC-04 (d): owner queue row OQ-77 (open).
 
 ## Review and minimality
 Contract review round 1 FAIL (1 major, 6 minor, 2 notes), round 2 PASS (7 minor, 5 notes; remedied in r3).
@@ -43,7 +49,7 @@ Contract review round 1 FAIL (1 major, 6 minor, 2 notes), round 2 PASS (7 minor,
 Issue session records committed on `main`.
 
 ## Blockers and next action
-Delivery started 2026-12-13: branch `factory/spec-map`; integrator brief: baseline run, map, A-04 check, AC-02 (d) command, mutants K1..K20.
+Delivery started 2026-12-13: branch `factory/spec-map`; integrator (agent aebe0cedb9d184a90) did baseline run, map, A-04 check, AC-02 (d) command, mutants K1..K20 (commits d54b4ea, 7f4bd34). Next: full regression run `proven-check regress spec-map` in the foreground (factory rule), then review gate and AC-07 review.
 No blocker. Notes for the delivery: no network (C-04); a difference from Algorithm 1 that no accepted decision gives parks the task (§Stop), also for the two code facts of R-03; the delivery adds the owner queue row of AC-04 (d).
 Next: `/proven:deliver spec-map --factory` (the driver starts it).
 Resume: `/proven:deliver spec-map` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
