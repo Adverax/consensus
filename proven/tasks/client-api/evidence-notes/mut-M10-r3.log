@@ -1,0 +1,22 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.54s)
+    --- FAIL: TestCA_AC03_RejectedRequests/d_order (0.00s)
+        client_test.go:354: POST /status: Content-Type "text/plain; charset=utf-8"
+        client_test.go:354: POST /status: body "the method is not allowed for this path\n": invalid character 'h' in literal true (expecting 'r')
+--- FAIL: TestCA_AC04_Host (0.04s)
+    client_test.go:437: OPTIONS /tx: Content-Type "text/plain; charset=utf-8"
+    client_test.go:437: OPTIONS /tx: body "the method is not allowed for this path\n": invalid character 'h' in literal true (expecting 'r')
+--- FAIL: TestCA_AC06_Problems (0.01s)
+    client_test.go:508: POST /status: Content-Type "text/plain; charset=utf-8"
+    client_test.go:508: POST /status: body "the method is not allowed for this path\n": invalid character 'h' in literal true (expecting 'r')
+    client_test.go:508: GET /tx: Content-Type "text/plain; charset=utf-8"
+    client_test.go:508: GET /tx: body "the method is not allowed for this path\n": invalid character 'h' in literal true (expecting 'r')
+    client_test.go:508: DELETE /kv/a: Content-Type "text/plain; charset=utf-8"
+    client_test.go:508: DELETE /kv/a: body "the method is not allowed for this path\n": invalid character 'h' in literal true (expecting 'r')
+    client_test.go:508: PUT /evidence: Content-Type "text/plain; charset=utf-8"
+    client_test.go:508: PUT /evidence: body "the method is not allowed for this path\n": invalid character 'h' in literal true (expecting 'r')
+    client_test.go:508: POST /kv/a: Content-Type "text/plain; charset=utf-8"
+    client_test.go:508: POST /kv/a: body "the method is not allowed for this path\n": invalid character 'h' in literal true (expecting 'r')
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.896s
+FAIL
+exit status: 1

@@ -1,0 +1,6 @@
+--- FAIL: TestCA_AC18a_NotRunYet (10.01s)
+    client_test.go:633: the calls did not return within 10 s
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	18.266s
+FAIL
+exit status: 1

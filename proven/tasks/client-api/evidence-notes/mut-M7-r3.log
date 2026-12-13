@@ -1,0 +1,18 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.54s)
+    --- FAIL: TestCA_AC03_RejectedRequests/c_form (0.02s)
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"1\"}{}": status 202, want 400 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"1\"} x": status 202, want 400 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"1\"}}": status 202, want 400 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+    client_test.go:378: SubmitTx got 4 calls, want exactly one (the 8192-byte body)
+--- FAIL: FuzzTxRequest (0.00s)
+    --- FAIL: FuzzTxRequest/seed#22 (0.00s)
+        client_test.go:644: body "{\"key\":\"a\",\"value\":\"1\"}{}": not exactly the two members of the transaction (map[], invalid character '{' after top-level value)
+    --- FAIL: FuzzTxRequest/seed#23 (0.00s)
+        client_test.go:644: body "{\"key\":\"a\",\"value\":\"1\"} x": not exactly the two members of the transaction (map[], invalid character 'x' after top-level value)
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.894s
+FAIL
+exit status: 1

@@ -1,0 +1,17 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.54s)
+    --- FAIL: TestCA_AC03_RejectedRequests/c_form (0.02s)
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"\\ud800\"}": status 202, want 400 (body {"tx_hash":"06083ffb6dc072e7b5edc3b439d85c31df8ff8b912a0c1aac69b3ec7c675eb55"}
+            )
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"\\udc00\\ud800\"}": status 202, want 400 (body {"tx_hash":"450e13b0dc5cc5b39c1e51f03af4e6a2baec7e4afe4dcb8c72879312f4865e3c"}
+            )
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"\\ud800x\"}": status 202, want 400 (body {"tx_hash":"17ab06245f7ee4e72d9b4821825196ba398b95dba722e6f024293f9d403ce390"}
+            )
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"\\udc00\"}": status 202, want 400 (body {"tx_hash":"06083ffb6dc072e7b5edc3b439d85c31df8ff8b912a0c1aac69b3ec7c675eb55"}
+            )
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"\\ud800\\ud800\"}": status 202, want 400 (body {"tx_hash":"450e13b0dc5cc5b39c1e51f03af4e6a2baec7e4afe4dcb8c72879312f4865e3c"}
+            )
+    client_test.go:378: SubmitTx got 6 calls, want exactly one (the 8192-byte body)
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.889s
+FAIL
+exit status: 1

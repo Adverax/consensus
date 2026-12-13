@@ -75,3 +75,43 @@ Notes:
 - CA-R2-01: the AC-17 (b) slow body is a valid request body (`{"key":"a","value":"1"}` plus spaces to 30 bytes), sent at 1 byte per second (commit 1ae87e1). Commit cebecbe changes the test design only (AC-17 (b) is not changed): the client sends until the server closes the connection or all 30 bytes are sent, then reads the answer with a read deadline of 5 s. Two `Errorf` assertions: (1) close or error answer within 12 s of the first byte; (2) the fake source got no call. On the correct code the test ends in about 10 s.
 - M20 (no `ReadTimeout` in `NewServer`), worktree at cebecbe, diff `mut-M20-r2.diff`, log `mut-M20-r2.log` (command `go test -race -count=1 -timeout 300s -run TestCA_AC17 -v ./internal/api/`, exit 1). The server limit check `t.Fatalf("server limits ...")` stops the test before part (b) and (b) is not a separate test run, so that line was changed to `t.Logf` in the worktree only (the diff holds both edits; reverted). Result: `b slow body` fails (`the connection was not closed ... within 12 s of the first byte: it lived 30.004149041s`) and the parent fails on the no-call check (`SubmitTx got 1 calls, want none`). M20 is killed by both assertions.
 - The worktree `client-api-mut` was reverted by hand (the factory driver denies `git checkout -- .`); `git status --short` is empty.
+
+## Candidate 3 (cebecbe), all mutants
+
+The worktree `.claude/worktrees/client-api-mut` was moved to cebecbe (`git checkout --detach`). Each of M1..M29 was applied alone by hand (latest diff form: `-r1` where it exists, M20 as `mut-M20-r2.diff` with the worktree-only `Logf` edit, M27 as `mut-M27.diff`; M5..M9, M11, M12, M15, M17..M19, M21..M26 from the first-round diffs), the kill command ran once with `-race -count=1 -timeout 300s` (log `mut-<ID>-r3.log`, last line `exit status: N`), and the change was reverted by hand. Commands A, N, T, R, C are the commands at the top of this file. After the last revert `git status --short` and `git diff --stat` of the worktree are empty. No mutant is committed. The extra information run "M13 AC-12 (b)" (`TestCA_AC12b`) was not repeated: the instruction was one run of the kill command for each mutant.
+
+| ID | Cmd | Exit | Killing test or failure line | Killed |
+|---|---|---|---|---|
+| M1 | A | 1 | TestCA_AC04_Host, TestCA_HeadIsGetWithoutBody | yes |
+| M2 | A | 1 | TestCA_AC04_Host, TestCA_LoopbackHostLocalhostASCII | yes |
+| M3 | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M4 | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M5 | A | 1 | TestCA_AC03_RejectedRequests, FuzzTxRequest (seeds) | yes |
+| M6 | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M7 | A | 1 | TestCA_AC03_RejectedRequests, FuzzTxRequest (seeds) | yes |
+| M8 | A | 1 | TestCA_AC02_SubmitResults | yes |
+| M9 | A | 1 | TestCA_AC02_SubmitResults | yes |
+| M10 | A | 1 | TestCA_AC03_RejectedRequests, TestCA_AC04_Host, TestCA_AC06_Problems | yes |
+| M11 | R | 1 | TestCA_AC07a_FixedMembersAndNoKeyMaterial, TestCA_AC09_TransactionCommitsOnAllNodes, TestCA_AC18a_NotRunYet, TestCA_AC18b_AfterRun, TestCA_AC18c_GoneCallerDoesNotBlockTheLoop; 16 `DATA RACE` lines | yes |
+| M12 | N | 1 | TestCA_AC08_Query | yes |
+| M13 | T | 1 | TestTxQueue_AC12a_OtherFramesKeepFullQueue, TestTxQueue_AC12c_StalledPeer, TestTxQueue_ClassificationOfBadHeader, TestTxQueue_OtherDropLogStepsIgnoreTxDrops | yes |
+| M14 | T | 1 | TestTxQueue_AC12a_OtherFramesKeepFullQueue, TestTxQueue_AC12c_StalledPeer, TestTxQueue_OtherDropLogStepsIgnoreTxDrops | yes |
+| M15 | C | 1 | TestAC11_Rate, TestAC11_NotCommitted, TestAC11_Rejected, TestAC11_HeldAnswers, TestAC11_ReadsAfterHeightIncrease | yes |
+| M16 | C | 1 | TestAC10_Success, TestAC10_DefaultAddress | yes |
+| M17 | A | 1 | TestCA_AC05_Kv: `/kv/bin: status 200, want 422` | yes |
+| M18 | A | 1 | TestCA_AC03_RejectedRequests, FuzzTxRequest (seeds) | yes |
+| M19 | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M20 (r2 form) | A | 1 | TestCA_AC17_ServerLimits/b_slow_body (`it lived 30.002757959s`) and `SubmitTx got 1 calls, want none` | yes |
+| M21 | A | 1 | TestCA_AC17_ServerLimits | yes |
+| M22 | C | 1 | TestAC10_Usage | yes |
+| M23 | R | 1 | TestCA_AC18a_NotRunYet (10.01 s) | yes |
+| M24 | R | 1 | `panic: test timed out after 5m0s`, running test TestCA_AC18c_GoneCallerDoesNotBlockTheLoop (hang; no `--- FAIL` line) | yes |
+| M25 | C | 1 | TestAC11_HeldAnswers | yes |
+| M26 | C | 1 | TestAC11_ReadsAfterHeightIncrease | yes |
+| M27 | `-run TestCA_AC01 ./internal/api/` | 1 | TestCA_AC01_ValidBodies/c, /e1_pair, /e2_escape_fffd | yes |
+| M28 | A | 1 | TestCA_LoopbackHostLocalhostASCII | yes |
+| M29 | A | 1 | TestCA_HeadIsGetWithoutBody | yes |
+
+Control runs (no mutant, same worktree at cebecbe, one run each): A `unmutated-api-r3.log` exit 0 (`ok`, 21.9 s); N `unmutated-node-r3.log` exit 0; T `unmutated-transport-r3.log` exit 0; R `unmutated-runtime-r3.log` exit 0; C `unmutated-cli-r3.log` exit 0.
+
+Count: 29 of 29 killed, 0 survivors. M24 is killed by the 300 s limit (a hang), not by an assertion.
