@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "readme-link",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-202", "RAT-203", "RAT-204", "RAT-205", "RAT-206"],
+  "reason": "The contract for the README link to the approved design doc passed the independent contract review (round 2 PASS) and is ready for delivery under the mandate."
+}

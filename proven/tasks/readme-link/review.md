@@ -17,3 +17,19 @@ Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 6 minor, 2 notes).
 | RL-C-07 | minor | header (profile r11) | The readme-link rows in profile r11 (task sequence row 22, M7 row) have no revision entry. | fixed r2: commit 62a410d checked; recorded as a revision without material change, RAT-206 (pending). |
 | RL-C-08 | note | assumptions | RAT-202..RAT-205 not yet in `proven/ratification.md`. | fixed r2: rows written (pending). |
 | RL-C-09 | note | header vs change history | Lists of readme items differ. | fixed r2. |
+
+### Round 2 — contract r2 (2026-12-13; commit f52376b)
+Reviewer: new `proven:reviewer` (Opus), independent; check of the round 1 dispositions and a full trace check of r2 (profile r11 S-01, F-16, F-17, PC-07, PC-08, Q-007, mandate; answers Q-142, Q-143; RAT-202..RAT-206; register rows readme-link/* and readme/A-03-note; plan; `README.md`, `docs/readme_test.go`, `docs/designdoc_test.go`, `docs/cft-vs-bft.md` lines 1–4, `.gitignore`). The reviewer ran no Git command and no test; mutant results by a read of the test code.
+Verdict: PASS (0 blocker, 0 major, 4 minor, 3 notes). Round 1 dispositions confirmed (RL-C-02 partly; see RL-C2-01).
+
+| ID | Severity | Location | Finding | Disposition |
+|---|---|---|---|---|
+| RL-C2-01 | minor | R-02; register readme/A-03-note | R-02 credits Q-143 with the restatement, but Q-143 permits only the link; the restatement is the mandate decision A-02. | fixed r3: R-02 and the register row separate Q-143 (link and title) from A-02 (RAT-203, restatement). |
+| RL-C2-02 | minor | R-02 vs A-02, RAT-203 | Different wording of the permitted statement; paraphrase not settled. | fixed r3: one wording; same-meaning words that add no claim are permitted. |
+| RL-C2-03 | minor | matching rules; AC-07 | A link inside a code span, an HTML comment or after `\` passes the check but shows no link. | fixed r3: matching rule excludes them; mutants L11..L13. |
+| RL-C2-04 | minor | AC-05 (a) | `--name-only` with rename detection hides a renamed test file. | fixed r3: `--name-status --no-renames`; exactly `M README.md` and one `A docs/<name>_test.go` outside `proven/`. |
+| RL-C2-05 | note | AC-02 (b) | `git ls-files` checks the checkout index, not the candidate. | fixed r3: `git ls-tree <candidate> -- docs/cft-vs-bft.md`. |
+| RL-C2-06 | note | matching rules | Title rule does not name `\r`. | fixed r3. |
+| RL-C2-07 | note | header | "Profile revision 11" names more than one text. | fixed r3: header names commit 62a410d and RAT-201, RAT-206. |
+
+r3 = r2 plus these minor remedies and notes only; status `ready` (input contract §5.4 item 6).

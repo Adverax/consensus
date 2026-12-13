@@ -32,7 +32,7 @@ Parked by: `OQ-` IDs, or `-`.
 | spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | done | - |
 | readme | M7 | F-16; S-01 | demo, spec-map | done | - |
 | design-doc | M7 | F-17; S-01 | readme | done | - |
-| readme-link | M7 | F-16; F-17 | design-doc | planned | - |
+| readme-link | M7 | F-16; F-17 | design-doc | ready | - |
 
 `design-doc` (F-17): the agents write it, the owner approves it (Q-138; approved Q-142). `readme-link` (F-16): a link from `README.md` to the design doc (Q-143).
 
@@ -78,6 +78,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | README text points for the owner read before the first push: the Liveness bullet of "Fault model" gets a pointer to the TCP connection-slot limit of "Limits" (RISK-34); "one named scenario for each failure of the fault model" becomes "for each failure scenario S-F1..S-F6"; replace "for a moment" with an exact phrase | readme (code review RM-R2-01 minor, RM-R2-06 note; open at done) | release gate (with the owner read of the README) | C-05, R-01, R-05 (i); RISK-34 |
 
 ## Change history
+- 2026-12-13 — readme-link `ready` (goal r3, issued under the mandate r11; contract review round 2 PASS after round 1 CHANGES_REQUIRED; RAT-202..RAT-205; RAT-206 for the profile r11 in-place edit of 62a410d). The carried row "README text points" stays at the release gate (out of the readme-link scope). No sequence or dependency change.
 - 2026-12-13 — design-doc `done`: approved blob e98089c5 checked on the branch; `main` merged into `factory/design-doc` (23705e1), AC-08 and the full regression run 9/9 pass there; merged into `main` (6fdcf5d), AC-10 (b) and the smoke set pass on `main`. Next task: `readme-link`. No carried check taken or added; no sequence or dependency change.
 - 2026-12-13 — owner answers at the M7 stop: design-doc `parked` → `ready` (approval Q-142 of blob e98089c5, A-08); new task `readme-link` after design-doc (Q-143); RAT-28..RAT-201 ratified (Q-145).
 - 2026-12-13 — design-doc `parked` (OQ-85, owner approval of the document, A-08): candidate c2dec26 on `factory/design-doc`, document blob e98089c5; AC-01..AC-09 pass; code review rounds 1 (CHANGES_REQUIRED), 2 and 3 (PASS); full regression run 9/9 pass; not merged into `main`. New owner rows OQ-86 (README link), OQ-87 (ratification RAT-193..RAT-201), OQ-88 (worktrees); RAT-201 (mandate line repair). No carried check taken or added; no sequence or dependency change.
