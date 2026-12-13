@@ -53,10 +53,28 @@ Not available in the factory: a view of the README in the GitHub renderer; a man
 ## Review and minimality
 Contract review round 1 FAIL (3 major), round 2 FAIL (1 major), round 3 PASS (6 minor, 9 notes; remedied in r4).
 Code review round 1 (reviewer a149146ed29707eb3, Opus) on ab41b4a: CHANGES_REQUIRED, 0 blocker, 1 major (RM-R1-01 `--genesis` not required by the check), 5 minor, 4 notes; dispositions in `review.md`. Repairs go to a new integrator; the evidence on ab41b4a becomes stale for the new candidate.
+Code review round 2 (new reviewer ab3bb256fef6ddf3b, Opus) on 3363afa: PASS, 0 blocker, 0 major; RM-R1-01..07 fixed; open: RM-R2-01 (minor, Liveness bullet without a pointer to the RISK-34 limit) and notes RM-R2-02..06, recorded in `review.md`; RM-R2-01 and RM-R2-06 carried to the plan maintenance row for the release gate and OQ-83 (owner read of the README).
+Minimality: the diff outside `proven/` is `README.md` and `docs/readme_test.go` only (AC-09). The check reuses the `docs` package helpers `spanRe` and `hexRe` (RM-R1-07); the `?query` strip that the contract does not name was removed. No ADR, no new dependency, no change of code or of an existing test.
+
+## Acceptance
+| AC | Result on 3363afa | Evidence |
+|---|---|---|
+| AC-01 | pass | DOCS (A-04 check); mutants K1, K2, K30, K46 |
+| AC-02 | pass (words automated; (a)–(d) review) | DOCS; K22, K40; round 2 AC-11 pass; RM-R2-01 minor open |
+| AC-03 | pass | DOCS ((a)–(d)); K11, K13, K23, K33, K37; review (e) rounds 1–2 |
+| AC-04 | pass | DOCS ((a)–(e)); K12, K18, K21, K24, K31, K32, K36, K38, K39, K42, K44; REG.demo-smoke, REG.compose-smoke ((f)); review (g) |
+| AC-05 | pass | DOCS ((a), (b), (d)); SIM-1..SIM-6 ((c)); K3, K4, K14, K45; review (e) |
+| AC-06 | pass | DOCS ((a)–(c)); K5, K15, K16, K19, K20, K41, K43; review (d) |
+| AC-07 | pass | DOCS ((a)–(g)); K6..K10, K17, K25..K29, K34, K35, K47, K48; regression 9/9 ((h)); LINKS ((i)); review (English) |
+| AC-08 | withdrawn (r3) | — |
+| AC-09 | pass | SCOPE |
+| AC-10 | pass | 48/48 mutants detected on 3363afa (`evidence-notes/mutants.md`, `repro-r1.md`) |
+| AC-11 | pass | code review round 2 PASS (`review.md`) |
+Security: no new asset, trust boundary or untrusted input (goal §Security). Secrets: gitleaks (REG.secrets) exit 0; the check bans keys, 64-hex strings, PEM lines and absolute paths. Not applicable: injection, authentication, SSRF, LLM input, deserialization (the task adds a document and a test that reads repository files).
 
 ## Checkpoints and recovery
-Issue session records committed on `factory/readme` and fast-forwarded into `main` (10c7d21).
+Issue session records committed on `factory/readme` and fast-forwarded into `main` (10c7d21). Delivery commits on `factory/readme`: cf0173c (start), bcd7944, ab41b4a, 3363afa (code), 772dda3, c4b6d6d (records), ca0b286, 873cf4d (review packages), 5fe174c and later (state, review).
 
 ## Blockers and next action
-No blocker. Next: integrator writes the README and the check, runs the baseline and the AC-05 (c), AC-07 (i), AC-09 records and the mutants.
+No blocker. Next: done gate, then the `proven:integrator` merges `factory/readme` into `main` and runs the smoke set.
 Resume: `/proven:deliver readme` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.

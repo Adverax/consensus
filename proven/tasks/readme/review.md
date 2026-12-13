@@ -91,3 +91,19 @@ Reviewer: new `proven:reviewer` (Opus), agent a149146ed29707eb3. Candidate ab41b
 | RM-R1-08 | note | AC-10 | 42 of 43 mutants ran on bcd7944, not on ab41b4a. | Accepted: all mutants run again on the repaired candidate. |
 | RM-R1-09 | note | AC-04 (g) | `put` and `status` with the default `--addr` are not run by the e2e tests; `make demo` runs `load` without `--addr`. | Recorded; low risk (C7 default). No change. |
 | RM-R1-10 | note | R-02 | The diagram shows `internal/byzantine` only in the simulation box; the text gives the `cmd/byznode` rule. | Recorded; no change (archtest does not forbid the diagram; the text is correct). |
+
+Repairs: candidate 3363afa (integrator ad885290cc7ba18e3). K44..K48 pass on ab41b4a and fail on 3363afa (`evidence-notes/repro-r1.md`).
+
+## Code review round 2
+Reviewer: new `proven:reviewer` (Opus), agent ab3bb256fef6ddf3b (not the round 1 reviewer). Candidate 3363afa, base 1d7e553. Evidence: `review-evidence/round2/` (diff-full sha256 78e7f7af…5655; diff-r1 e882698d…b8a7; diff-r0 fbfbe682…6af8). Gate PASS before the review; all 9 regression steps on 3363afa exit 0 before the review (factory mode: long checks in the foreground). Coordinator identity check before and after the review: `git diff --stat 3363afa HEAD -- . ':!proven'` empty. Verdict: PASS (0 blocker, 0 major, 1 minor, 5 notes). RM-R1-01..RM-R1-07 fixed (each checked with a counterexample try against the new code). AC-11 sentence pass: each statement has a source and agrees with the code.
+
+| ID | Severity | Item | Finding | Disposition (coordinator) |
+|---|---|---|---|---|
+| RM-R2-01 | minor | C-05, AC-02 (d), R-05 (i); `README.md:28`, `:37-38` | The Liveness bullet has the NFR-02 words but no pointer to the TCP connection-slot limit (RISK-34), which "Limits" (i) states. | Open, recorded. Not repaired in this task: the words are those of NFR-02 that R-01 requires, and R-05 (i) puts the limit in "Limits" as the contract says. A text change would make a new candidate for a reading point only. Carried to the release-gate maintenance row of the plan (with the owner read of the README before the first push). |
+| RM-R2-02 | note | AC-01 fence rule; `docs/readme_test.go:51` | A fence with 4 or more leading spaces counts as a fence; CommonMark accepts up to 3 outside a list. | Recorded; contrived; no change. |
+| RM-R2-03 | note | AC-05 (a), RISK-42; `:823-833` | `-scenario=<name>` is not read as a scenario name (the contract rule names the token after `-scenario`). | Recorded; contract gap; the per-command `proven-check run` covers the current text. |
+| RM-R2-04 | note | AC-01, AC-07 (e) | HTML comments, `<a href>` links and paths that only a nested `.gitignore` ignores are not checked. | Recorded; contract gap; AC-07 (i) `git ls-files` covers the tracked rule. |
+| RM-R2-05 | note | R-05 (b), T-18; `README.md:230-231` | Inside the compose network, another container can reach the API with `Host: 127.0.0.1`. | Recorded for the T-18 owner; the README statement is about the host and agrees with T-18. |
+| RM-R2-06 | note | ASD-STE100, clarity; `README.md:184`, `:162-163` | "one named scenario for each failure of the fault model" is not exact; "for a moment" is not precise. | Carried with RM-R2-01 to the release-gate maintenance row. |
+
+Code review result: PASS on 3363afa.

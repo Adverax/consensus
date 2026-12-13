@@ -252,12 +252,12 @@
     "tree": "d1bc557b9c5b2abf3062c68ea97834531e91c53a"
   },
   "review": {
-    "verdict": "CHANGES_REQUIRED",
-    "commit": "ab41b4a9ea3471818ed088ed9dd745904ff49424",
-    "round": 1,
+    "verdict": "PASS",
+    "commit": "3363afaeecc23723b2256d8eb7887b0fa54133de",
+    "round": 2,
     "open": {
       "blocker": 0,
-      "major": 1
+      "major": 0
     }
   }
 }
