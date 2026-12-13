@@ -125,6 +125,24 @@ func surrogatesPaired(b []byte) bool {
 	return true
 }
 
+// asciiEqualFold reports whether s equals the lower-case ASCII word w when only
+// the ASCII letters A-Z are folded (strings.EqualFold also folds U+017F to "s").
+func asciiEqualFold(s, w string) bool {
+	if len(s) != len(w) {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != w[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // loopbackHost reports whether h, the value of r.Host, is a loopback name (A-05):
 // "localhost" in any letter case, a dotted-decimal IPv4 literal in 127.0.0.0/8, or
 // a bracketed IPv6 literal without a zone that is ::1; each with an optional port.
@@ -147,7 +165,7 @@ func loopbackHost(h string) bool {
 		if i := strings.LastIndexByte(h, ':'); i >= 0 {
 			host, port = h[:i], h[i:]
 		}
-		if strings.EqualFold(host, "localhost") {
+		if asciiEqualFold(host, "localhost") {
 			// ok
 		} else {
 			ip, err := netip.ParseAddr(host)

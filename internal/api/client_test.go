@@ -104,7 +104,11 @@ func raw(t *testing.T, addr string, req []byte) answer {
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(15 * time.Second))
 	go func() { conn.Write(req) }()
-	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	br := bufio.NewReader(conn)
+	resp, err := http.ReadResponse(br, nil)
+	for err == nil && resp.StatusCode == http.StatusContinue { // the interim answer to Expect: 100-continue
+		resp, err = http.ReadResponse(br, nil)
+	}
 	if err != nil {
 		t.Fatalf("read answer: %v", err)
 	}
@@ -211,6 +215,10 @@ func wantProblem(t *testing.T, what string, a answer, code int, extra ...string)
 
 const okBody = `{"key":"a","value":"1"}`
 
+// bs is one backslash; the bodies below write JSON escapes as bs + "uXXXX", so
+// that the 6-character escape stays in the source and is not turned into a character.
+const bs = `\`
+
 // AC-01 (R-01, A-01, A-06): valid bodies give 202 and one SubmitTx call with the A-01 bytes.
 func TestCA_AC01_ValidBodies(t *testing.T) {
 	cases := []struct {
@@ -218,10 +226,10 @@ func TestCA_AC01_ValidBodies(t *testing.T) {
 	}{
 		{"a", "application/json", okBody, "a", "1"},
 		{"b", "application/json; charset=UTF-8", `{"value":"","key":"k-1._~"}`, "k-1._~", ""},
-		{"c", "application/json", `{"key":"a","value":"` + strings.Repeat(`é`, 512) + `"}`, "a", strings.Repeat("é", 512)},
+		{"c", "application/json", `{"key":"a","value":"` + strings.Repeat(bs+"u00e9", 512) + `"}`, "a", strings.Repeat("\xC3\xA9", 512)}, // 512 six-character escapes
 		{"d", "application/json", `{"key":"` + strings.Repeat("k", 64) + `","value":"` + strings.Repeat("v", 1024) + `"}`, strings.Repeat("k", 64), strings.Repeat("v", 1024)},
-		{"e1 pair", "application/json", `{"key":"a","value":"😀"}`, "a", "\xF0\x9F\x98\x80"},
-		{"e2 escape fffd", "application/json", `{"key":"a","value":"�"}`, "a", "\xEF\xBF\xBD"},
+		{"e1 pair", "application/json", `{"key":"a","value":"` + bs + "ud83d" + bs + "ude00" + `"}`, "a", "\xF0\x9F\x98\x80"},
+		{"e2 escape fffd", "application/json", `{"key":"a","value":"` + bs + "ufffd" + `"}`, "a", "\xEF\xBF\xBD"},
 		{"e3 raw fffd", "application/json", "{\"key\":\"a\",\"value\":\"\xEF\xBF\xBD\"}", "a", "\xEF\xBF\xBD"},
 		{"escaped solidus and quote", "application/json", `{"key":"a","value":"x\"\\\/\n"}`, "a", "x\"\\/\n"},
 	}
@@ -344,6 +352,27 @@ func TestCA_AC03_RejectedRequests(t *testing.T) {
 	})
 	t.Run("d order", func(t *testing.T) {
 		wantProblem(t, "POST /status", raw(t, addr, rawReq("POST", "/status", "127.0.0.1", nil, []byte("x"))), 405)
+	})
+	t.Run("e chunked body", func(t *testing.T) { // CA-SEC-03: no Content-Length, 1 MiB of spaces
+		var b bytes.Buffer
+		b.WriteString("POST /tx HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n")
+		chunk := bytes.Repeat([]byte(" "), 1<<16)
+		for range 16 {
+			fmt.Fprintf(&b, "%x\r\n", len(chunk))
+			b.Write(chunk)
+			b.WriteString("\r\n")
+		}
+		b.WriteString("0\r\n\r\n")
+		wantProblem(t, "chunked 1 MiB", raw(t, addr, b.Bytes()), 413)
+	})
+	t.Run("f expect continue", func(t *testing.T) { // CA-SEC-03: the answer comes while the client writes
+		req := rawReq("POST", "/tx", "127.0.0.1", []string{"Content-Type: application/json", "Expect: 100-continue"}, bytes.Repeat([]byte(" "), 1<<20))
+		wantProblem(t, "Expect 100-continue, 1 MiB", raw(t, addr, req), 413)
+	})
+	t.Run("g escaped duplicate and charset", func(t *testing.T) { // CA-SEC-03
+		wantProblem(t, "duplicate key", post("application/json", []byte(`{"key":"a","key":"b","value":"1"}`)), 400)
+		wantProblem(t, "duplicate key by escape", post("application/json", []byte(`{"key":"a","k`+bs+`u0065y":"b","value":"1"}`)), 400)
+		wantProblem(t, "duplicate charset", post("application/json;charset=utf-8;charset=latin1", []byte(okBody)), 415)
 	})
 	if s, _ := src.calls(); len(s) != 1 || !bytes.Equal(s[0], handTx("a", "1")) {
 		t.Fatalf("SubmitTx got %d calls, want exactly one (the 8192-byte body)", len(s))
@@ -468,8 +497,8 @@ func TestCA_AC06_Problems(t *testing.T) {
 	_, addr := newTestServer(t, &recSource{})
 	wantProblem(t, "GET /nothing", raw(t, addr, rawReq("GET", "/nothing", "127.0.0.1", nil, nil)), 404)
 	for _, c := range []struct{ method, path, allow string }{
-		{"POST", "/status", "GET"}, {"GET", "/tx", "POST"}, {"DELETE", "/kv/a", "GET"}, {"PUT", "/evidence", "GET"},
-		{"POST", "/kv/a", "GET"}, {"GET", "/tx/", ""},
+		{"POST", "/status", "GET, HEAD"}, {"GET", "/tx", "POST"}, {"DELETE", "/kv/a", "GET, HEAD"}, {"PUT", "/evidence", "GET, HEAD"},
+		{"POST", "/kv/a", "GET, HEAD"}, {"GET", "/tx/", ""},
 	} {
 		a := raw(t, addr, rawReq(c.method, c.path, "127.0.0.1", nil, nil))
 		if c.allow == "" {
@@ -559,6 +588,8 @@ func TestCA_AC17_ServerLimits(t *testing.T) {
 func FuzzTxRequest(f *testing.F) {
 	for _, s := range []string{
 		okBody, `{"value":"","key":"k-1._~"}`, `{"key":"a","value":"` + strings.Repeat(`é`, 512) + `"}`,
+		`{"key":"a","value":"` + strings.Repeat(bs+"u00e9", 512) + `"}`,
+		`{"key":"a","value":"` + bs + "ud83d" + bs + "ude00" + `"}`, `{"key":"a","value":"` + bs + "ufffd" + `"}`,
 		`{"key":"` + strings.Repeat("k", 64) + `","value":"` + strings.Repeat("v", 1024) + `"}`,
 		`{"key":"a","value":"😀"}`, `{"key":"a","value":"�"}`, "{\"key\":\"a\",\"value\":\"\xEF\xBF\xBD\"}",
 		``, `{`, `[]`, `"a"`, `null`, `{"key":"a"}`, `{"value":"1"}`, `{"key":"a","value":"1","x":1}`,
@@ -587,4 +618,69 @@ func FuzzTxRequest(f *testing.F) {
 			t.Fatalf("body %q: not exactly the two members of the transaction (%v, %v)", body, m, err)
 		}
 	})
+}
+
+// A-05 (CA-SEC-04): the "localhost" compare is ASCII-only and not case-sensitive.
+func TestCA_LoopbackHostLocalhostASCII(t *testing.T) {
+	for h, want := range map[string]bool{
+		"localhost":        true,
+		"LocalHost":        true,
+		"LOCALHOST:27000":  true,
+		"localhost.":       false,
+		"localhost.:27000": false,
+		"localhoſt":        false, // U+017F LATIN SMALL LETTER LONG S folds to "s"
+		"LOCALHOſT":        false,
+		"localhos":         false,
+		"xlocalhost":       false,
+	} {
+		if got := loopbackHost(h); got != want {
+			t.Errorf("loopbackHost(%q) = %v, want %v", h, got, want)
+		}
+	}
+}
+
+// HEAD (CA-CODE-06, RFC 9110 9.3.2): on the GET endpoints HEAD is GET without a
+// body, with the same status and headers; the common rules (Host) come first.
+func TestCA_HeadIsGetWithoutBody(t *testing.T) {
+	src := &recSource{query: func(_ context.Context, key string) ([]byte, bool, types.Height, error) {
+		return []byte("1"), key == "a", 7, nil
+	}}
+	srv, _ := newTestServer(t, src)
+	do := func(method, path, host string) *http.Response {
+		req, err := http.NewRequest(method, srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if host != "" {
+			req.Host = host
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { resp.Body.Close() })
+		return resp
+	}
+	for _, p := range []string{"/status", "/evidence", "/kv/a", "/kv/b", "/kv/a%2Fb"} {
+		g, h := do("GET", p, ""), do("HEAD", p, "")
+		body, _ := io.ReadAll(h.Body)
+		if h.StatusCode != g.StatusCode || len(body) != 0 {
+			t.Errorf("HEAD %s: status %d (GET %d), body %q", p, h.StatusCode, g.StatusCode, body)
+		}
+		if h.Header.Get("Content-Type") != g.Header.Get("Content-Type") || h.Header.Get("Content-Length") != g.Header.Get("Content-Length") {
+			t.Errorf("HEAD %s: headers %v, GET %v", p, h.Header, g.Header)
+		}
+	}
+	if h := do("HEAD", "/status", ""); h.StatusCode != 200 {
+		t.Errorf("HEAD /status: %d, want 200", h.StatusCode)
+	}
+	for _, p := range []string{"/status", "/evidence", "/kv/a", "/nothing"} {
+		resp := do("HEAD", p, "evil.example")
+		if resp.StatusCode != 421 {
+			t.Errorf("HEAD %s with a foreign Host: %d, want 421", p, resp.StatusCode)
+		}
+	}
+	if resp := do("HEAD", "/tx", ""); resp.StatusCode != 405 || resp.Header.Get("Allow") != "POST" {
+		t.Errorf("HEAD /tx: %d Allow %q, want 405 and POST", resp.StatusCode, resp.Header.Get("Allow"))
+	}
 }

@@ -107,7 +107,12 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "no such path")
 		return
 	}
-	if r.Method != allow {
+	// HEAD is GET without a body (RFC 9110 9.3.2): net/http drops the body.
+	head := allow == http.MethodGet && r.Method == http.MethodHead
+	if r.Method != allow && !head {
+		if allow == http.MethodGet {
+			allow = "GET, HEAD"
+		}
 		w.Header().Set("Allow", allow)
 		problem(w, http.StatusMethodNotAllowed, "the method is not allowed for this path")
 		return
