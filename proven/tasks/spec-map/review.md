@@ -57,3 +57,15 @@ Reviewer: new `proven:reviewer` (agent a83da9cd12a4507b1), 2026-12-13. Read-only
 | SM-R1-10 | note | `specmap_facts_test.go:26` reads `out[0]` before the length check. | Accepted; fix in the kept test. |
 
 Minimality: map short; A-04 check mostly necessary, parts beyond A-04 removed under SM-R1-06; one test removed under SM-R1-08.
+
+### Round 2 — candidate f8be730 (tree 45eff3a) — PASS
+Reviewer: new `proven:reviewer` (agent a48806a34fbf59635), 2026-12-13. Read-only; no network. Inputs: goal r3, round 1 table and rulings, `evidence-notes/review-package-r2.md`, `review-diff-r2.patch`, `review-repair-r1.patch`, evidence, C1, C2 ingress 3–6, design note §4–§6, consensus-core A-02, A-04, code and cited tests. SM-R1-01..SM-R1-10: all resolved. The reviewer agrees with the SM-R1-03 ruling and the K23 ruling. AC-07: each line row agrees with Algorithm 1 v3; AC-03 (a)–(f), AC-04 (a)–(c), AC-05 (b) met; §Stop: no difference without an accepted decision. Security N/A. Minimality: 3 remaining tests permitted by C-02 (D-4, D-5, D-7) and non-vacuous.
+
+| ID | Severity | Finding | Disposition (coordinator) |
+|---|---|---|---|
+| SM-R2-01 | minor | The repair removed the `len(ids)==0` check: a map without any `1807.04938v<k>` passes `TestSpecMap_ArxivVersion` (AC-05 (b) automation). | Accepted. Restore the check; mutant K18b. |
+| SM-R2-02 | minor | (a) liveness sentences of D-2, D-3, D-4 not in C1 and not marked "derived"; (b) D-5 "(lines 58, 62, 66)" attached to the step check; (c) D-4 ignores the C2 restart step 6 (a loaded proposal intent is signed again and retransmitted, `restart.go:139-145`). | Accepted. Mark derived; move "66"; mention the re-signed intent. |
+| SM-R2-03 | minor | TLA+ `MessageProcessing` / `Next` line lists probably incomplete (from memory); the OQ-77 owner check does not cover the "Algorithm 1 lines" column. | Accepted. The map says the line lists of composite actions are approximate; OQ-77 also asks the owner to check the "Algorithm 1 lines" column. |
+| SM-R2-04 | note | Three small checks beyond A-04 remain (lines 1, 2–9 kinds; "no behavior" text; reason length); `Test\w*` accepts `TestMain`, files with `_`/`.` prefix not ignored (AC-02 (d) catches these). | Recorded; no change (they agree with R-01; AC-02 (d) pass events cover the false-pass cases). |
+| SM-R2-05 | note | `specmap_facts_test.go:85` line-36 sub-test discriminates only through the internal flag `lockRuleRun`. | Recorded; no change (non-vacuous). |
+| SM-R2-06 | note | `state.md` Evidence section stale (d54b4ea, K1..K20); mutant and AC-02 (d) runs not tied to the candidate by a recorded diff. | Accepted; coordinator corrects `state.md`; the repair records the diff. |
