@@ -1,6 +1,7 @@
 # Task state: design-doc
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session 2, 2026-12-13: merge after the approval)
 Previous status: ready (owner approval Q-142; elicit session 2026-12-13)
 Previous status: parked (OQ-85; answered: the owner approved `docs/cft-vs-bft.md` at commit c2dec26, blob e98089c550236e3c3a24421f3934e0176fd923fb, Q-142; A-08: the next delivery session checks the blob, merges into `main` and sets `done`)
 Previous status: in-progress (delivery session, 2026-12-13)
@@ -13,7 +14,7 @@ Contract: `goal.md` revision 5; approval: mandate r11, issue rule, contract revi
 Project profile revision / architecture baseline: r11 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md (C1 inv. 9 and 12, C2, C3, C4; no change by this task); ADR-0002, ADR-0005, ADR-0006, ADR-0007 (no change); threat model (T-01, asset A1, T-09, T-12; no change); RISK-05, RISK-16, RISK-31, RISK-32, RISK-43, RISK-44
 Base commit: b87e5fc (contract baseline). `main` is at 38f179c; `git diff --name-only b87e5fc 38f179c` has only `proven/` paths, so the code is the same.
-Candidate: c2dec26 (`docs/cft-vs-bft.md` blob e98089c550236e3c3a24421f3934e0176fd923fb; records commit be05f9e)
+Candidate: c2dec26 (`docs/cft-vs-bft.md` blob e98089c550236e3c3a24421f3934e0176fd923fb; records commit be05f9e; the same code is on the merge result 23705e1 and on `main` 6fdcf5d)
 Previous candidate: 30e1c34 (blob c446b7157f1c4e56b85fc734a23287644ac21658; code review round 2 PASS with two minor wording items)
 Previous candidate: 734378b (blob efa5b39eebff5121e8626ad0d8cc2132372f769d; code review round 1 CHANGES_REQUIRED)
 Machine record: `evidence.json` (base b87e5fc, contract r5, approval "mandate r11" as the earlier factory tasks; answers log Q-140)
@@ -76,9 +77,9 @@ Worker: `proven:integrator` agent a216bf7182d19f7a3 (model pending (driver)). Wo
 | AC-05 (i) | pass | LINKS |
 | AC-06 | pass | SCOPE (only the two task files outside `proven/`) |
 | AC-07 | pass | mutants D1..D46 46/46 on 30e1c34 (check code unchanged at c2dec26), control C1 and D6, D7, D9, D26 on c2dec26 (`evidence-notes/`) |
-| AC-08 | pass | DOCS, TESTALL |
+| AC-08 | pass | DOCS, TESTALL on c2dec26; DOCS2, TESTALL2 on the merge result 23705e1 (session 2) |
 | AC-09 | pass | code review rounds 1–3 (`review.md`), round 3 PASS |
-| AC-10 | not done | owner approval OQ-85; (b) is checked on the merge result in the next session |
+| AC-10 | pass | (a) owner approval Q-142 of blob e98089c5; (b) BLOB on 23705e1 and BLOBMAIN on `main` 6fdcf5d = e98089c550236e3c3a24421f3934e0176fd923fb; (c) not applicable (no change request) |
 
 Security: no new asset, trust boundary or untrusted input (goal §Security); the public-text rules (no secret, key, URL, local path, TZ text) are in the A-05 check, and the secrets step (gitleaks) passed. Not applicable: injection, authorization, SSRF, data exposure beyond the public-text rules (the task adds a document and a test that reads repository files).
 Risks examined: RISK-43 and RISK-44 stay open with their responses (RISK-44: the owner reading for OQ-85 is a part of the response); RISK-05, RISK-16, RISK-31, RISK-32 no change. No new risk.
@@ -100,3 +101,14 @@ One writer: `proven:integrator` (Sonnet) in `/Users/romanmiakotin/factory/consen
 1. Merge `main` (62a410d) into `factory/design-doc` (records only; conflicts only in `proven/`).
 2. On the merge result: AC-08 again (`DOCS2`: `go test -race -count=1 ./docs/...`; `TESTALL2`: `go test -count=1 ./...`), AC-10 (b) (`BLOB`: `git rev-parse HEAD:docs/cft-vs-bft.md`), and the full regression run `proven-check regress design-doc --fresh` (all nine steps again, A-08).
 3. After the done gate: merge `factory/design-doc` into `main`, AC-10 (b) on `main` (`BLOBMAIN`), and the smoke set of the profile on `main`.
+
+## Session 2 results (macOS host, Go as in session 1; Linux step in the pinned golang container)
+- Integrator `proven:integrator` agent a7a605d1b8446a124 (model pending (driver)): merge of `main` 62a410d into `factory/design-doc` = 23705e1, no conflicts; `git diff --name-only main 23705e1` = the two task files and this `state.md`. On 23705e1 (each exit 0, `proven-check run`): DOCS2 `go test -race -count=1 ./docs/...` 2.2 s; TESTALL2 `go test -count=1 ./...` 45.5 s; BLOB `git rev-parse HEAD:docs/cft-vs-bft.md` = e98089c5…; full regression run `proven-check regress design-doc --fresh` 9/9 exit 0, 1453 s: static 3 s, vuln 2 s, secrets 57 s, test-race 5 s, test-linux 481 s, sim-full 67 s, fuzz 593 s, demo-smoke 159 s, compose-smoke 89 s. Records commit 0dcbb21.
+- Coordinator check: `git diff c2dec26 0dcbb21` outside `proven/` is empty (the reviewed code and document are the tested ones); `proven-check task design-doc --gate done` PASS on 0dcbb21.
+- Integrator `proven:integrator` agent a429bf867c46274db (model pending (driver)): `git merge --no-ff factory/design-doc` into `main` = 6fdcf5d; `git diff --stat 0dcbb21 6fdcf5d` empty; `git diff --stat c2dec26 6fdcf5d -- . ':!proven'` empty. BLOBMAIN on 6fdcf5d = e98089c5… (exit 0). Smoke set on `main` 6fdcf5d: `go build ./...` 0, `go vet ./...` 0, sim S-F1..S-F6 seed 42 all 0 (PASS), determinism pair seed 7 identical (`diff` exit 0), `make demo-smoke` 0 (163 s) — `evidence-notes/smoke-main.md` (commit a9c791d).
+- Coordinator check on `main` a9c791d: blob e98089c5…; code equals c2dec26; `proven-check task design-doc --gate done` PASS.
+- Failures from the baseline: none. Not run: none of the gate.
+
+## Branches and records (session 2)
+- `main` holds the document, the check and the records (merge 6fdcf5d). `factory/design-doc` stays at 0dcbb21 (contained in `main`); a person can delete it.
+- Worktrees `bin/dd-base`, `bin/dd-mut`, `bin/dd-rec`: the owner allowed the removal (Q-144); the factory cannot delete worktrees, so a person runs the commands of OQ-88.

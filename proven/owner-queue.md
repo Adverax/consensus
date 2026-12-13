@@ -1,7 +1,7 @@
 # Owner queue
 
 This queue is an index of the items that wait for the owner: questions, approvals, decisions and data. It is not a source of approval. The source item stays in its usual location: the profile, the requirements register, a task, a risk or a POC. The owner answers go into the answers log of the requirements register.
-Last updated: 2026-12-13, owner answers at the M7 stop (Q-142..Q-145)
+Last updated: 2026-12-13, design-doc delivery session 2 (`done`; no new row; OQ-88 answered Q-144: the worktree removal is an action for a person, because the factory cannot delete worktrees)
 
 ## Queue
 Type: question | approval | decision | data | ratification

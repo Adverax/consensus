@@ -1,7 +1,7 @@
 # Risk register
 
 This register contains uncertainties that can possibly make a requirement, decision, plan or release unsuccessful. It is not a source of approval. Security threats are in the threat model, and this register refers to them by `T-` ID. Missing items in requirements are in the requirements register.
-Last reviewed: 2026-12-13, factory issue session design-doc (RISK-43, RISK-44 new; RISK-05 row reconciled; RISK-16, RISK-31, RISK-32 reviewed)
+Last reviewed: 2026-12-13, factory delivery session design-doc at `done` (RISK-05, RISK-16, RISK-31, RISK-32, RISK-43, RISK-44 reviewed; no status change)
 
 ## Register
 Likelihood and impact: high | medium | low, each with one line that tells why. Do not invent probabilities or scores.
@@ -206,3 +206,6 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-13 | RISK-43 | identified; response reduce and monitor agreed by the coordinator (changes no requirement, scope or accepted decision) | design-doc contract r2 (issue session): the design-doc check fails when a named code path or a link no longer exists (A-05, AC-03, AC-05 (e)). |
 | 2026-12-13 | RISK-44 | identified; response reduce agreed by the coordinator (changes no requirement, scope or accepted decision) | design-doc contract r2: closed CFT list (A-03), no URL (A-04), reviewer (AC-09), owner approval (AC-10). |
 | 2026-12-13 | RISK-16, RISK-31, RISK-32 | reviewed; no change | design-doc contract r2: R-02 (f), (g) state the fsync assumption, the data directory rule and the detection window of Evidence. |
+| 2026-12-13 | RISK-43 | reviewed at design-doc `done`; stays open (reduce and monitor) | The design-doc check is in `go test ./...` on `main` 6fdcf5d (TESTALL2, regression run); the monitor trigger (a later task changes a named package) stays. |
+| 2026-12-13 | RISK-44 | reviewed at design-doc `done`; stays open (reduce); likelihood and impact no change | The owner read and approved the document (Q-142); the two paper references are still not checked against the papers (no network); publication (push) stays with the owner. |
+| 2026-12-13 | RISK-05, RISK-16, RISK-31, RISK-32 | reviewed at design-doc `done`; no change | No code change by the task (`git diff c2dec26 6fdcf5d` outside `proven/` is empty). |
