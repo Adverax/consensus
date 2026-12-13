@@ -65,7 +65,8 @@ Delivery started 2026-12-13: branch `factory/spec-map`; integrator (agent aebe0c
 Records: RAT-184 (D-5 ruling), Q-135; OQ-77, OQ-78 (ratification RAT-179..RAT-184), OQ-79 (worktree `bin/sm-mut`); plan, project task sequence, requirements register (F-19, S-07, spec-map rows `verified`), risks (RISK-41 stays open, RISK-09 no change) updated.
 ADR: none (no important architecture decision; a document and a test-only check). Interface contracts: the map form of goal §Interface contracts; the candidate agrees (review round 2 "Contract agreement"); C1..C11 unchanged.
 Minimality: 3 new files; checks beyond A-04 removed in round 1; one unnecessary test removed (SM-R1-08).
-Done gate: `proven-check task spec-map --gate done` PASS (exit 0) on 24ea92b. Next: the integrator merges `factory/spec-map` into `main` and runs the smoke set.
+Done gate: `proven-check task spec-map --gate done` PASS (exit 0) on 24ea92b and 116ed58. Merged into `main` by the integrator (agent a93f56fa5f724f7a4): merge commit 0c66f33 (`--no-ff`); `git diff --stat 56599c9 0c66f33 -- . ':!proven'` empty. Smoke set on `main` 0c66f33: `go build ./...` 0, `go vet ./...` 0, sim S-F1..S-F6 seed 42 all 0, determinism pair seed 7 identical, `make demo-smoke` 0 — `evidence-notes/smoke-main.md` (commit 5bb28a1). `proven-check project` PASS (0 fail). Checkout left on `main`.
+Next: the driver selects the next task (readme).
 No blocker. Notes for the delivery: no network (C-04); a difference from Algorithm 1 that no accepted decision gives parks the task (§Stop), also for the two code facts of R-03; the delivery adds the owner queue row of AC-04 (d).
 Next: `/proven:deliver spec-map --factory` (the driver starts it).
 Resume: `/proven:deliver spec-map` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
