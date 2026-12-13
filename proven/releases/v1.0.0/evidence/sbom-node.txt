@@ -1,0 +1,14 @@
+node: go1.27.5
+	path	github.com/adverax/consensus/cmd/node
+	mod	github.com/adverax/consensus	v0.0.0-20261213192225-448c3672edf3+dirty	
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=1
+	build	GOARCH=arm64
+	build	GOOS=darwin
+	build	GOARM64=v8.0
+	build	vcs=git
+	build	vcs.revision=448c3672edf3d83c6cca288cfa04bfa833937e6c
+	build	vcs.time=2026-12-13T19:22:25Z
+	build	vcs.modified=true

@@ -1,0 +1,49 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.06kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 65B done
+#3 DONE 0.0s
+
+#4 [build 1/6] FROM docker.io/library/golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4
+#4 resolve docker.io/library/golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 9.52kB done
+#5 DONE 0.0s
+
+#6 [build 3/6] COPY go.mod ./
+#6 CACHED
+
+#7 [build 5/6] COPY internal ./internal
+#7 CACHED
+
+#8 [build 6/6] RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/node ./cmd/node  && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/consensusctl ./cmd/consensusctl  && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/byznode ./cmd/byznode
+#8 CACHED
+
+#9 [build 4/6] COPY cmd ./cmd
+#9 CACHED
+
+#10 [build 2/6] WORKDIR /src
+#10 CACHED
+
+#11 [byzantine 1/1] COPY --from=build /out/byznode /byznode
+#11 CACHED
+
+#12 exporting to image
+#12 exporting layers done
+#12 exporting manifest sha256:038f99b3bbcb200ad575404b8e1eb69be79eb35a824adfd205fa92aa867e85cf 0.0s done
+#12 exporting config sha256:169a1fea1af7b02f9b1f5fac24c99118c5a48b571e2840b2921f96e55c3d476e
+#12 exporting config sha256:169a1fea1af7b02f9b1f5fac24c99118c5a48b571e2840b2921f96e55c3d476e done
+#12 exporting attestation manifest sha256:a2edfa68ca2a568abf510b5c52bd085dfc8b9c2b37471657c3153ad751bbbdf9 0.0s done
+#12 exporting manifest list sha256:032e5d564f4e48a1b10ebe9d02fea33ee9b1dab5307c77130a522af3a0ad7238 done
+#12 naming to docker.io/library/consensus-byznode:local done
+#12 unpacking to docker.io/library/consensus-byznode:local done
+#12 DONE 0.1s

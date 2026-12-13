@@ -1,0 +1,9 @@
+go test -tags e2e -count=1 -timeout 30m -v -run '^TestComposeSmoke$' ./e2e
+=== RUN   TestComposeSmoke
+    compose_test.go:214: docker compose up -d --build took 6s
+    compose_test.go:326: (b) honest heights: first map[127.0.0.1:27000:2 127.0.0.1:27001:2 127.0.0.1:27002:2]
+    compose_test.go:427: (g) last key service line: keygen: every genesis.json and node.key exists in /vol: wrote nothing
+    compose_test.go:482: (j) new key service lines: ["keygen: an incomplete set of files, wrote nothing; missing: /vol/2/node.key"]
+--- PASS: TestComposeSmoke (84.69s)
+PASS
+ok  	github.com/adverax/consensus/e2e	84.792s

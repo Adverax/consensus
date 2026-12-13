@@ -1,0 +1,31 @@
+command: go test -race -count=1 ./...
+448c3672edf3d83c6cca288cfa04bfa833937e6c
+ M proven/factory/denials.md
+ M proven/requirements.md
+?? proven/factory/sessions/4f6ac5ca-965f-4d48-bf02-e375c014d5d0.json
+?? proven/factory/sessions/c4509450-905d-470f-bd9f-6e24bcc157ed.json
+?? proven/factory/sessions/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698.json
+?? proven/releases/
+Sun Dec 13 21:56:20 EET 2026
+ok  	github.com/adverax/consensus/cmd/byznode	1.390s
+ok  	github.com/adverax/consensus/cmd/consensusctl	14.709s
+ok  	github.com/adverax/consensus/cmd/node	1.355s
+ok  	github.com/adverax/consensus/cmd/sim	22.777s
+ok  	github.com/adverax/consensus/docs	1.627s
+ok  	github.com/adverax/consensus/internal/api	21.874s
+ok  	github.com/adverax/consensus/internal/app	5.474s
+ok  	github.com/adverax/consensus/internal/archtest	2.307s
+ok  	github.com/adverax/consensus/internal/byzantine	1.682s
+ok  	github.com/adverax/consensus/internal/chain	60.687s
+ok  	github.com/adverax/consensus/internal/consensus	44.111s
+ok  	github.com/adverax/consensus/internal/evidence	1.308s
+ok  	github.com/adverax/consensus/internal/mempool	1.307s
+ok  	github.com/adverax/consensus/internal/node	28.762s
+ok  	github.com/adverax/consensus/internal/runtime	48.815s
+ok  	github.com/adverax/consensus/internal/sim	277.446s
+ok  	github.com/adverax/consensus/internal/sim/runner	80.700s
+ok  	github.com/adverax/consensus/internal/transport	9.943s
+ok  	github.com/adverax/consensus/internal/types	2.656s
+ok  	github.com/adverax/consensus/internal/wal	1.448s
+exit: 0
+Sun Dec 13 22:00:58 EET 2026

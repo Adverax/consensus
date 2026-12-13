@@ -1,0 +1,5 @@
+# Built binaries of the release gate: keep them out of Git (public history; REL-R1-04).
+# Their SHA-256 hashes are in ../sha256.txt and ../artifact.md.
+*
+!.gitignore
+!*.iid

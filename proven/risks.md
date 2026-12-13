@@ -1,7 +1,7 @@
 # Risk register
 
 This register contains uncertainties that can possibly make a requirement, decision, plan or release unsuccessful. It is not a source of approval. Security threats are in the threat model, and this register refers to them by `T-` ID. Missing items in requirements are in the requirements register.
-Last reviewed: 2026-12-13, factory delivery session design-doc at `done` (RISK-05, RISK-16, RISK-31, RISK-32, RISK-43, RISK-44 reviewed; no status change)
+Last reviewed: 2026-12-13, release gate v1.0.0 (all open risks reviewed; no status change; owner decisions OQ-95..OQ-99)
 
 ## Register
 Likelihood and impact: high | medium | low, each with one line that tells why. Do not invent probabilities or scores.
@@ -211,3 +211,7 @@ Only add new entries. Do not change or remove the current entries.
 | 2026-12-13 | RISK-05, RISK-16, RISK-31, RISK-32 | reviewed at design-doc `done`; no change | No code change by the task (`git diff c2dec26 6fdcf5d` outside `proven/` is empty). |
 | 2026-12-13 | RISK-42 | linked to readme-link (contract r3); response no change | The readme-link check (A-03) fails when the README design link no longer has the exact path `docs/cft-vs-bft.md` and the current design doc title; the matching rules also close the HTML-comment and code-span gap for this one link (RL-C2-03; RM-R2-04 stays open for the other README links). No new risk. |
 | 2026-12-13 | RISK-42 | reviewed at readme-link `done` (candidate d034b0e); response in place; stays open; likelihood and impact no change | `docs/readmelink_test.go` fails on each of the mutants L1..L13 (`proven/tasks/readme-link/evidence-notes/mutants.md`). Known gaps of the readme-link check: a double-backtick code span or a code span over two lines around the link passes (code review RL-R1-01, minor, open); an indented code block or a raw HTML block passes (RL-R1-03, contract rules). A later task can close them. |
+| 2026-12-13 | all open risks | reviewed at the release gate v1.0.0 (release commit 448c367); no status or rating change | Release record `proven/releases/v1.0.0.md` §Gate lists each open risk with its response. Owner decisions asked: RISK-27 (OQ-95), RISK-31 (OQ-96), RISK-33 (OQ-97), RISK-34 (OQ-98), RISK-06 residual (OQ-99). The release run passed all nine regression steps and a fresh `go test -race -count=1 ./...` (`proven/releases/v1.0.0/evidence/summary.md`). |
+| 2026-12-13 | RISK-25 | decide-by point passed without the response; stays open; carried | The `make fuzz` minimize-time change did not occur before the release gate (no task changed the Makefile). Carried to the maintenance task OQ-100. The long fuzzing of 5 min per target on 448c367 is OQ-101. |
+| 2026-12-13 | RISK-37 | coverage stated; no rating change | Release run `make sim-full` at 448c367: the bound oracle is `checked` in 200 of 1000 seeds and in 0 of 400 `byzantine` and `named` seeds; liveness with a Byzantine validator rests on the named-scenario targets and the demo (release review REL-R1-08). |
+| 2026-12-13 | RISK-06 | new related item | Release review REL-R1-06 (b): the local home path with the OS user name occurs in about 120 files under `proven/`, which Q-017 publishes; no threat entry. Owner decision OQ-99, with the RISK-06 residual. |

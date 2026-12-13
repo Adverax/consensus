@@ -1,0 +1,57 @@
+proven-check project: PASS (0 fail, 56 warn)
+  WARN queue.stale: OQ-99 is open, but its source RISK-06 is reduced; the queue can be out of date [proven/owner-queue.md:111]
+  WARN worktree.nested: the worktree .claude/worktrees/client-api-base is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/client-api-base]
+  WARN worktree.nested: the worktree .claude/worktrees/client-api-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/client-api-mut]
+  WARN worktree.nested: the worktree .claude/worktrees/client-api-w1 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/client-api-w1]
+  WARN worktree.nested: the worktree .claude/worktrees/client-api-w2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/client-api-w2]
+  WARN worktree.nested: the worktree .claude/worktrees/demo-mut-1 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/demo-mut-1]
+  WARN worktree.nested: the worktree .claude/worktrees/demo-mut-2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/demo-mut-2]
+  WARN worktree.nested: the worktree .claude/worktrees/demo-mut-3 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/demo-mut-3]
+  WARN worktree.nested: the worktree .claude/worktrees/demo-mut-4 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/demo-mut-4]
+  WARN worktree.nested: the worktree .claude/worktrees/readme-link-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/readme-link-mut]
+  WARN worktree.nested: the worktree .claude/worktrees/readme-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/readme-mut]
+  WARN worktree.nested: the worktree .claude/worktrees/readme-mut2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/readme-mut2]
+  WARN worktree.nested: the worktree .claude/worktrees/readme-mut3 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/readme-mut3]
+  WARN worktree.nested: the worktree .claude/worktrees/readme-mut4 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [.claude/worktrees/readme-mut4]
+  WARN worktree.nested: the worktree bin/bn-mut-1 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/bn-mut-1]
+  WARN worktree.nested: the worktree bin/bs-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/bs-mut]
+  WARN worktree.nested: the worktree bin/bs-mut2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/bs-mut2]
+  WARN worktree.nested: the worktree bin/inv-base is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/inv-base]
+  WARN worktree.nested: the worktree bin/inv-base2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/inv-base2]
+  WARN worktree.nested: the worktree bin/inv-base3 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/inv-base3]
+  WARN worktree.nested: the worktree bin/inv-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/inv-mut]
+  WARN worktree.nested: the worktree bin/inv-mut2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/inv-mut2]
+  WARN worktree.nested: the worktree bin/mr-base is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/mr-base]
+  WARN worktree.nested: the worktree bin/mr-base-c is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/mr-base-c]
+  WARN worktree.nested: the worktree bin/mr-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/mr-mut]
+  WARN worktree.nested: the worktree bin/mr-mut2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/mr-mut2]
+  WARN worktree.nested: the worktree bin/rl-base is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/rl-base]
+  WARN worktree.nested: the worktree bin/sm-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/sm-mut]
+  WARN worktree.nested: the worktree bin/tt-base is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/tt-base]
+  WARN worktree.nested: the worktree bin/tt-base2 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/tt-base2]
+  WARN worktree.nested: the worktree bin/tt-cand is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/tt-cand]
+  WARN worktree.nested: the worktree bin/tt-mut is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/tt-mut]
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-base is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-base
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w1 (client-api-w1) is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w1 && git branch -d client-api-w1
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w2 (client-api-w2) is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w2 && git branch -d client-api-w2
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/demo-mut-2 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/demo-mut-2
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-link-mut is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-link-mut
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut2 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut2
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut3 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut3
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut4 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/.claude/worktrees/readme-mut4
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/bn-mut-1 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/bn-mut-1
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/bs-mut is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/bs-mut
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/bs-mut2 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/bs-mut2
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/inv-base3 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/inv-base3
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/inv-mut2 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/inv-mut2
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/mr-base is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/mr-base
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/mr-mut is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/mr-mut
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/mr-mut2 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/mr-mut2
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/rl-base is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/rl-base
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/tt-base2 is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/tt-base2
+  WARN worktree.stale: the worktree /Users/romanmiakotin/factory/consensus/bin/tt-mut is merged into the trunk and has no changes; the owner can remove it: git worktree remove /Users/romanmiakotin/factory/consensus/bin/tt-mut
+  WARN task message-validation: done before the check baseline; its records are not checked again [proven/tasks/message-validation/state.md]
+  WARN task sim-faults: done before the check baseline; its records are not checked again [proven/tasks/sim-faults/state.md]
+  WARN task walking-skeleton: done before the check baseline; its records are not checked again [proven/tasks/walking-skeleton/state.md]
