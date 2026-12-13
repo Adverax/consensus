@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "readme-link",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
+  "status": "done",
+  "candidate": "d034b0e7f359d5e76987acaf42270e041a1edda6",
+  "owner_queue": ["OQ-90", "OQ-91"],
   "ratification": ["RAT-202", "RAT-203", "RAT-204", "RAT-205", "RAT-206"],
-  "reason": "The contract for the README link to the approved design doc passed the independent contract review (round 2 PASS) and is ready for delivery under the mandate."
+  "reason": "The README now links to the approved design doc with its exact title, an automatic test guards the link, all checks and the independent review passed, and the branch is merged into main with a passing smoke set."
 }
