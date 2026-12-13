@@ -262,7 +262,7 @@ func TestEV_AC08_UsageAndFileErrors(t *testing.T) {
 	}
 	for name, args := range map[string][]string{
 		"no arguments":       {"evidence"},
-		"unknown subcommand": {"evidence", "list"},
+		"unknown subcommand": {"evidence", "nope"},
 		"no genesis":         {"evidence", "verify", ev},
 		"no file":            {"evidence", "verify", "--genesis", gen},
 		"two files":          {"evidence", "verify", "--genesis", gen, ev, ev},
