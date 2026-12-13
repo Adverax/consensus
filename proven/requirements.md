@@ -16,7 +16,7 @@ For task requirements, use qualified IDs: `<task-id>/R-01`.
 | S-04 | Mass simulation run; failed seed repeats with one command — profile | TZ §7 | approved / r2 | not started | none |
 | S-05 | Client sends a transaction over HTTP; it is committed and applied — profile | TZ §3.7, §3.8; Q-006 | approved / r2 | not started | none |
 | S-06 | Crash and restart without double signature; block sync — profile | TZ §3.11, §5; Q-005 | approved / r2 | not started | none |
-| S-07 | Code maps to the lines of Algorithm 1 — profile | TZ preamble (inferred) | approved / r2 | not started (spec-map contract r3 `ready`, 2026-12-13; no candidate) | spec-map |
+| S-07 | Code maps to the lines of Algorithm 1 — profile | TZ preamble (inferred) | approved / r2 | in progress (spec-map delivery started 2026-12-13, branch `factory/spec-map`; no candidate) | spec-map |
 | S-F1..S-F6 | Byzantine failure scenarios with expected results — profile | TZ §5 | approved / r2 | not started | none |
 | F-01 | Consensus state machine (Algorithm 1, rotation, timeouts) — profile | TZ §3.1, §3.2, §3.4 | approved / r2 | partial (consensus-core and lock-properties verified; chain-commit follows) | consensus-core, candidate ddc37bd (`proven/tasks/consensus-core/evidence.json`) |
 | F-02 | Locks lockedValue/lockedRound, validValue/validRound, full tests — profile | TZ §3.3 | approved / r2 | verified (consensus-core and lock-properties) | consensus-core, candidate ddc37bd (`proven/tasks/consensus-core/evidence.json`); lock-properties, candidate 6ca5207 (`proven/tasks/lock-properties/evidence.json`) |
@@ -36,7 +36,7 @@ For task requirements, use qualified IDs: `<task-id>/R-01`.
 | F-16 | README with the required sections — profile | TZ §8, §9.2 | approved / r2 | not started | none |
 | F-17 | Design doc "CFT vs BFT" — profile | TZ §9.3 | approved / r2 | not started | none |
 | F-18 | Gossip layer (optional in TZ) — profile | TZ §4; Q-009 | deferred / r2 — after v1 (CS-01) | not applicable | none |
-| F-19 | Map: Algorithm 1 lines → code and tests; link and name map to the official Tendermint TLA+ spec — profile | TZ §7; Q-011 | approved / r2 | not started (spec-map contract r3 `ready`, 2026-12-13; no candidate) | spec-map |
+| F-19 | Map: Algorithm 1 lines → code and tests; link and name map to the official Tendermint TLA+ spec — profile | TZ §7; Q-011 | approved / r2 | in progress (spec-map delivery started 2026-12-13, branch `factory/spec-map`; no candidate) | spec-map |
 | F-20 | Block sync for a validator that is behind (restart or missed decision), no snapshots — profile | TZ §5 row 6; Q-005; coordinator proposal | approved / r2 | not started | none |
 | F-21 | HTTP API, CLI tool and demo load generator — profile | Q-006 | approved / r2 | verified for the client-api scope (HTTP API, CLI, load generator; candidate cebecbe, `proven/tasks/client-api/evidence.json`); the load run on the real demo processes is the carried check to demo (RAT-168) | client-api |
 | CS-01..CS-07 | Anticipated changes with weights — profile | Q-025 | approved / r2 | not applicable | none |

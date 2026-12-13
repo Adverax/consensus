@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "spec-map",
+  "evidence": [],
+  "base": {
+    "commit": "652f82d116d8b8ea855ebe5e3bc6deacbf5a799a"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "mandate r10"
+  }
+}
