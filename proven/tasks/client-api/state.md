@@ -71,12 +71,26 @@ AC-15 carries over: R1 changed only `internal/api`, `internal/transport` and tes
 Without CI: the last full regression run (vuln, e2e: demo-smoke, compose-smoke) is mass-runner candidate fdae441, 2026-12-13 (`proven/tasks/mass-runner/evidence.json`), less than one day ago; no extra start run.
 Baseline run: W3 runs `go test -race ./...` on the base before code changes (kind baseline).
 
-Final gate: full regression run `proven-check regress client-api` (delivery)
-Threat model entries covered and updates: T-18 (C-05), T-19 (AC-03, AC-04), T-20 (AC-03, AC-17), T-21 (AC-03, AC-13), T-22 (AC-07), T-31 (AC-12); no threat model change
-Security tooling results vs thresholds and exceptions: delivery
+### Candidate 3 (cebecbe; records commit b59759d) — final evidence
+Environment: macOS (darwin) checkout `/Users/romanmiakotin/factory/consensus`, Go of the project toolchain; `test-linux` in the pinned golang container; Docker for compose-smoke. Code of cebecbe = code of 03e9a47, bac45f6, b59759d (`git diff --stat cebecbe <rev> -- . ':!proven'` empty, checked by the coordinator).
+| ID | Command | Exit | Result |
+|---|---|---|---|
+| R2-test-race | `go test -race -count=1 ./...` | 0 | 252.7 s, uncached, 18 of 18 packages ok |
+| R2-fuzz-txrequest (security) | `go test -run NONE -fuzz FuzzTxRequest -fuzztime 60s -fuzzminimizetime 0 ./internal/api/` | 0 | 14.57 M execs |
+| REG (`proven-check regress client-api --fresh`) | static, vuln, secrets, test-race, test-linux, sim-full, fuzz, demo-smoke, compose-smoke | 0 each | 1, 2, 5, 22 (cached replay of R2-test-race; uncached runs: R2-test-race and test-linux), 263, 10, 585, 34, 8 s; total 929 s |
+| CAND-seed42 | `go run -buildvcs=true ./cmd/sim -seed 42` | 0 | PASS, heights [10 10 10 10], 267 events, digest bb372b41…8a89 (equal to base) |
+| CAND-ac15-digests | `git diff --no-index --exit-code evidence-notes/digests-base.txt evidence-notes/digests-cand3.txt` | 0 | AC-15: 1001 lines each, SHA-256 84e96e82…5d86a each (`ac15.md`) |
+AC-14 (`mutants.md` "Candidate 3 (cebecbe), all mutants"; worktree `.claude/worktrees/client-api-mut` at cebecbe, clean after the runs): M1..M29 applied one at a time by hand: 29 of 29 killed (M24 by the 300 s timeout of `TestCA_AC18c`; M20 with the disclosed worktree-only `Logf` edit, fails both AC-17 (b) assertions); control runs A, N, T, R, C exit 0. Every `mut-M*-r3.log` shows `FAIL` or the timeout panic (coordinator check).
+Acceptance: AC-01..AC-18 pass on cebecbe (the API, runtime, transport, node and CLI tests in R2-test-race and REG.test-linux; AC-13 fuzz; AC-14 mutants; AC-15 digests; AC-16 = the full regression; AC-10 (f) and AC-09 CLI by the built binary). Not satisfied: none. Not run: none. Baseline failures: none (BASE-test-race).
+Review gate: `proven-check task client-api --gate review` PASS (0 fail, 0 warn) on candidate 3.
+
+Final gate: full regression run `proven-check regress client-api --fresh` on candidate 3 (above).
+Threat model entries covered and updates: T-18 (C-05, compose-smoke), T-19 (AC-03, AC-04), T-20 (AC-03, AC-17, AC-18), T-21 (AC-01, AC-03, AC-13), T-22 (AC-07), T-31 (AC-12); threat model r13 (T-20, T-21, T-31 text; RAT-169, Q-128).
+Security tooling results vs thresholds and exceptions: `make check` (gofmt, vet, staticcheck, stdlib guard), `make vuln` (no finding), `make secrets` (no finding) exit 0 on candidate 3; no exception. Not applicable: TLS and authentication (Q-022, NFR-08), ASVS (Q-022), browser end-to-end and visual tests (no browser layer, Q-023), request smuggling (no proxy), HTTP/2 (not enabled), migrations, load SLOs, alerts and runbooks (no deployment and no SLO in this profile; no new failure mode outside the API answers).
 
 ## Review and minimality
-Contract review rounds 1–3 FAIL (4, 2, 1 major), round 4 PASS (3 minor, 2 notes; remedied in r5). Code review round 1 on 8f29322 (general + security, two new Opus reviewers): CHANGES_REQUIRED, 0 blocker, 1 major (CA-CODE-01 = CA-SEC-01), minors and notes; all accepted, repair round R1 (`review.md`).
+Contract review rounds 1–3 FAIL (4, 2, 1 major), round 4 PASS (3 minor, 2 notes; remedied in r5). Code review round 1 on 8f29322 (general + security, two new Opus reviewers): CHANGES_REQUIRED, 0 blocker, 1 major (CA-CODE-01 = CA-SEC-01), minors and notes; all accepted, repair round R1 (`review.md`). Round 2 on 36924ed (general + security, two new Opus reviewers): PASS, 0 blocker, 0 major; minors CA-R2-01, CA-R2-02, CA-R2S-01 repaired (R2, threat model r13), notes recorded. Round 3 on cebecbe (one new Opus reviewer, R2 delta and candidate 3 evidence): PASS, notes only (CA-R3-01..05, recorded). Minimality: no unnecessary product code found in any round; the R2 delta is test code and one comment; not added: a C6 text change for `HEAD` (CA-R2-06), a CLI output filter (CA-R2S-02), load counter changes (CA-R2-03, CA-R2-04).
+Contracts: the candidate agrees with goal r5 §Interface contracts and contracts.md r21 (rounds 2 and 3). ADRs: none needed (ADR-0001, ADR-0002 r4, ADR-0003 r2 hold; archtest in the suite).
 
 ## Checkpoints and recovery
 Issue session records committed on `main` (100c7bc). Delivery branch `factory/client-api`.
@@ -86,5 +100,6 @@ Delivery session 1 stopped (driver: no run outcome) during the full regression r
 Session 2 (resume): verified refs (`factory/client-api` a31d046, candidate code 36924ed; `main` 378e90a = 100c7bc + driver records only). Next: `proven:integrator` finishes the regression (`proven-check regress client-api` resume: fuzz, demo-smoke, compose-smoke) and CAND-seed42 in the foreground; then the code review round 2 (new Opus reviewer) on candidate 2.
 Session 2: full regression on 36924ed complete (REG fuzz 585 s, demo-smoke 29 s, compose-smoke 8 s exit 0; CAND-seed42 PASS digest bb372b41…8a89; commit 7987c75). Code review round 2 on 36924ed: PASS, 0 blocker, 0 major (`review.md`); threat model r13 (RAT-169) for CA-R2S-01. Next: repair round R2 (`proven:integrator`, test-only and comment: CA-R2-01, CA-R2-05) → candidate 3; then AC-14 mutants M1–M29 and the AC-15 compare on candidate 3 (CA-R2-02), full regression, and a focused Opus review of the R2 delta.
 Repair round R2 done: 1ae87e1 (AC-17 (b) valid slow body; package comment), cebecbe (AC-17 (b) sends to the end, so the no-call check can fail; M20 now fails it: `SubmitTx got 1 calls, want none`, `evidence-notes/mut-M20-r2.log`; correct code 10.0 s). Candidate 3 recorded; R1-* records dropped (logs stay). Next: `proven:integrator` on candidate 3: mutants M1–M29 (AC-14), AC-15 digest compare, `-count=1` suite, `FuzzTxRequest` 60 s, full regression `--fresh`, seed 42.
+Candidate 3 verified and reviewed (above). Next: done gate, then `proven:integrator` merges `factory/client-api` into `main` and runs the smoke set.
 No blocker.
 Resume: `/proven:deliver client-api` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.

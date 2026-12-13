@@ -108,3 +108,16 @@ Two new `proven:reviewer` agents (Opus), independent, read-only tools (delivery 
 | CA-R2S-02 | note | Q-022 | The CLI writes a server `detail` to stderr without a control-character filter; only a local impostor on the API port can use it. | Recorded; accepted residual of no authentication (Q-022); no change. |
 | CA-R2S-03 | note | AC-13 | The fuzz oracle (`json.Unmarshal` to a map) cannot see accepted duplicates or lone surrogates. | Recorded; AC-13 asks only the round-trip property; the AC-03 table tests and mutants M6, M19 cover these cases. |
 | CA-R2S-04 | note | A-05 | An absolute-form request target sets `r.Host` from the URL; a browser never sends it. | Recorded; A-05 design; not a T-19 bypass; no change. |
+
+Repair round R2 (commits 1ae87e1, cebecbe): CA-R2-01, CA-R2-05 repaired; CA-R2-02: all mutants M1–M29 and the AC-15 compare ran again on cebecbe (29 of 29 killed; digests equal). First repair form could not fail the no-call check (the client stopped at 15 s before the body completed); coordinator decision: AC-17 (b) unchanged, the test sends to the end; M20 then fails both assertions.
+
+### Round 3 — candidate cebecbe (repair R2 delta and candidate 3 evidence) — PASS
+One new `proven:reviewer` (Opus), independent, read-only tools. Inputs: goal r5 (AC-14..AC-17), `review-evidence/round3/` (identity, `diff-r2.patch` 2 files, `diff-full.patch` 21 paths), `evidence.json`, logs, mutant and digest notes. Verdict PASS: 0 blocker, 0 major, 0 minor. Round 2 coverage of the unchanged 19 paths stands (the code of those paths is equal at 36924ed and cebecbe).
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| CA-R3-01 | note | AC-17 (b) | The failure message says "no error answer came", but the test times only the close; a server that answers 4xx and keeps the connection open fails the test (stricter than the AC). | Recorded; stricter than the AC and `net/http` closes; no change. |
+| CA-R3-02 | note | AC-17 (b), RISK-39 | Margin about 2 s (server closes at about 10 s, bound 12 s, clock starts before the headers). | Recorded in RISK-39; all recorded runs pass. |
+| CA-R3-03 | note | minimality | Test helper `end` struct and `done` flag can be simpler. | Recorded; test code only; no change. |
+| CA-R3-04 | note | AC-14 | M21 is killed by the field check, so the 431 part never runs against it. | Recorded; AC-14 needs one failing AC test. |
+| CA-R3-05 | note | identity | The reviewer could not run Git for the code equality of the recorded commits. | Checked by the coordinator: `git diff --stat cebecbe <rev> -- . ':!proven'` empty for bac45f6, 03e9a47 and HEAD. |
