@@ -69,3 +69,10 @@ Notes:
 - M27 was run first on the working tree before the commit (`TestCA_AC01_ValidBodies/c, e1, e2` failed, the same result); the saved log and diff come from the run on the committed tree in the worktree.
 - M28 and M29 are new mutants for the tests of CA-SEC-04 and CA-CODE-06. M13, M14 and M16 change files that the repair touched (`transport.go`) or tests that it changed (`client_test.go` of the CLI).
 - Count: 12 of 12 killed, 0 survivors.
+
+## Round 2 repairs
+
+- CA-R2-01: the AC-17 (b) slow body is now a valid request body (`{"key":"a","value":"1"}` plus spaces to 30 bytes), sent at 1 byte per second (commit 1ae87e1).
+- M20 (no `ReadTimeout` in `NewServer`), log `mut-M20-r2.log`: the test fails on the server limit check (`server limits 5s 0s 10s 1m0s 8192`). With that check set to log only (worktree only, reverted), `b slow body` fails on the time bound (`the connection lived 15.002s`).
+- The no-call assertion did not fail. The test client closes the connection at 15 s, and the full body arrives only at 30 s, so the server never gets a complete request. The no-call check cannot fail in this timing without a change of the rate or of the time bound. This is reported to the coordinator.
+- The worktree `client-api-mut` was reverted by hand (the factory driver denies `git checkout -- .`); `git status --short` is empty.
