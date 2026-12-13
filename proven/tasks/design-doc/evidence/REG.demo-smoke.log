@@ -1,50 +1,50 @@
 go test -tags e2e -count=1 -timeout 35m -v -run '^(TestDemo_AC01_MakeDemo|TestDemoSmoke|TestDemoAC06_KillRestartCatchUp|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$' ./e2e
 === RUN   TestDemoSmoke
-    demo_test.go:190: start order seed 1797176429419608000
-    demo_test.go:190: start node 1 after 2.047s
-    demo_test.go:190: start node 0 after 2.678s
-    demo_test.go:190: start node 3 after 867ms
-    demo_test.go:190: start node 2 after 689ms
+    demo_test.go:190: start order seed 1797178054594175000
+    demo_test.go:190: start node 2 after 1.258s
+    demo_test.go:190: start node 0 after 1.31s
+    demo_test.go:190: start node 3 after 1.275s
+    demo_test.go:190: start node 1 after 2.19s
     demo_test.go:245: AC-02 (a): first detection 1ms after the honest height >= 1
 === RUN   TestDemoSmoke/AC-02_evidence
-    demo_test.go:290: evidence items on the 3 honest nodes: 9
+    demo_test.go:290: evidence items on the 3 honest nodes: 12
 === RUN   TestDemoSmoke/AC-03_progress
 === RUN   TestDemoSmoke/AC-04_put_get_load
-    demo_test.go:364: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.70 tps=17.09 mean_commit_ms=1682
+    demo_test.go:364: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.70 tps=17.09 mean_commit_ms=1706
 === RUN   TestDemoSmoke/AC-05_agreement
---- PASS: TestDemoSmoke (82.66s)
-    --- PASS: TestDemoSmoke/AC-02_evidence (0.06s)
+--- PASS: TestDemoSmoke (83.23s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.12s)
     --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
-    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.01s)
-    --- PASS: TestDemoSmoke/AC-05_agreement (0.02s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.89s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.03s)
 === RUN   TestDemo_AC01_MakeDemo
     demomake_test.go:128: (c) height >= 1 on each honest node 102ms after the first log line
-    demomake_test.go:192: (e) detection 29ms after (c)
-    demomake_test.go:233: make output load line: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=12.00 tps=16.67 mean_commit_ms=1659
-    demomake_test.go:288: RISK-33: node 0 Evidence items 19
-    demomake_test.go:288: RISK-33: node 1 Evidence items 19
+    demomake_test.go:192: (e) detection 45ms after (c)
+    demomake_test.go:233: make output load line: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.30 tps=17.70 mean_commit_ms=1722
+    demomake_test.go:288: RISK-33: node 0 Evidence items 20
+    demomake_test.go:288: RISK-33: node 1 Evidence items 20
     demomake_test.go:288: RISK-33: node 2 Evidence items 21
-    demomake_test.go:293: RISK-33: log node0.log size 21373 bytes, equivocation_detected lines 19
-    demomake_test.go:293: RISK-33: log node1.log size 21373 bytes, equivocation_detected lines 19
-    demomake_test.go:293: RISK-33: log node2.log size 23177 bytes, equivocation_detected lines 21
-    demomake_test.go:293: RISK-33: log node3.log size 4404 bytes, equivocation_detected lines 0
---- PASS: TestDemo_AC01_MakeDemo (16.34s)
+    demomake_test.go:293: RISK-33: log node0.log size 22009 bytes, equivocation_detected lines 20
+    demomake_test.go:293: RISK-33: log node1.log size 22009 bytes, equivocation_detected lines 20
+    demomake_test.go:293: RISK-33: log node2.log size 22911 bytes, equivocation_detected lines 21
+    demomake_test.go:293: RISK-33: log node3.log size 4142 bytes, equivocation_detected lines 0
+--- PASS: TestDemo_AC01_MakeDemo (16.91s)
 === RUN   TestWS_AC13a_NoDataFlag
---- PASS: TestWS_AC13a_NoDataFlag (0.84s)
+--- PASS: TestWS_AC13a_NoDataFlag (6.57s)
 === RUN   TestWS_AC13b_KillRestart
-    restart_test.go:151: attempt 1: height before the kill 2, restart_done B=3 intents=2
---- PASS: TestWS_AC13b_KillRestart (6.77s)
+    restart_test.go:151: attempt 1: height before the kill 2, restart_done B=2 intents=1
+--- PASS: TestWS_AC13b_KillRestart (12.41s)
 === RUN   TestDemoAC06_KillRestartCatchUp
-    restartsync_test.go:71: seed 1797176536028983000: chosen validator 2, D = 15s
-    restartsync_test.go:97: H_k = 3, H_r = 14, D = 15.002s
-    restartsync_test.go:175: H_k = 3, H_r = 14, D = 15s, (c) after 10.219s, (d) 12.175s after (c), decided in (H_k, H_r]: source=sync 10, source=decide 1
---- PASS: TestDemoAC06_KillRestartCatchUp (41.53s)
+    restartsync_test.go:71: seed 1797178173708046000: chosen validator 3, D = 15s
+    restartsync_test.go:97: H_k = 3, H_r = 12, D = 15.002s
+    restartsync_test.go:175: H_k = 3, H_r = 12, D = 15s, (c) after 9.832s, (d) 11.537s after (c), decided in (H_k, H_r]: source=sync 5, source=decide 4
+--- PASS: TestDemoAC06_KillRestartCatchUp (44.00s)
 === RUN   TestAC12b_ThreeOfFourProcessesProgress
-    threeofour_test.go:21: start order seed 1797176577555952000, order [1 3 2] (node 0 never starts)
-    threeofour_test.go:45: start node 1 after 23ms
-    threeofour_test.go:45: start node 3 after 1.057s
-    threeofour_test.go:45: start node 2 after 50ms
-    threeofour_test.go:59: height 3 on the three processes 4.249s after the last start
---- PASS: TestAC12b_ThreeOfFourProcessesProgress (6.17s)
+    threeofour_test.go:21: start order seed 1797178217707487000, order [0 1 3] (node 2 never starts)
+    threeofour_test.go:45: start node 0 after 568ms
+    threeofour_test.go:45: start node 1 after 1.949s
+    threeofour_test.go:45: start node 3 after 1.564s
+    threeofour_test.go:59: height 3 on the three processes 5.371s after the last start
+--- PASS: TestAC12b_ThreeOfFourProcessesProgress (11.35s)
 PASS
-ok  	github.com/adverax/consensus/e2e	154.527s
+ok  	github.com/adverax/consensus/e2e	174.673s

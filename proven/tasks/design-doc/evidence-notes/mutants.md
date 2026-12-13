@@ -64,3 +64,7 @@ Round 1 table:
 Control C1 (Raft title wrapped over three lines, `consensusctl evidence verify` wrapped over two lines): `go test -count=1 ./docs/` gives `ok`.
 
 Notes: D11 and D30 needed several edits because the word occurs several times in the section. D31 used `rm` of the file in the worktree. No mutant survived; the check did not change after the candidate commit.
+
+## Round 3 (candidate c2dec262c5dc49f81c8584f999fc61bbfe727715, wording repairs DD-R2-01, 02, 04)
+
+Document blob e98089c550236e3c3a24421f3934e0176fd923fb (2573 words by `wc -w`). The check code did not change, so only the mutants whose target text is in a changed passage were run again, in `bin/dd-mut` (the document copied in with `cp`, restored with `cp`). Raw output: `mutants-r3/<ID>.txt`. Result: control C1 `ok`; D6, D7, D9 and D26 detected (4 of 4) with the same messages as in round 2. D6 `lockedRound` became `lockround`, D7 `lockedValue` became `lockedvalue`, D9 `f+1` removed from "Quorums", D26 428 words added (3001). D11 (GST in "Fault model") was not run: its text did not change.
