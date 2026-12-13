@@ -1,0 +1,1229 @@
+diff --git a/cmd/node/main.go b/cmd/node/main.go
+index 3aba72f..143bd86 100644
+--- a/cmd/node/main.go
++++ b/cmd/node/main.go
+@@ -100,7 +100,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 
+ 	ctx, cancel := context.WithCancel(ctx)
+ 	defer cancel()
+-	srv := &http.Server{Handler: api.Handler(rt), ReadHeaderTimeout: 5 * time.Second}
++	srv := newHTTPServer(rt)
+ 	go func() {
+ 		if err := srv.Serve(httpLn); !errors.Is(err, http.ErrServerClosed) {
+ 			log.Error("http server stopped", "event", "http_stopped", "err", err)
+@@ -120,6 +120,10 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 	return code
+ }
+ 
++// newHTTPServer builds the HTTP server of the node with the limits of the api
++// package (client-api A-03). It is the only place that builds an http.Server.
++func newHTTPServer(src api.Source) *http.Server { return api.NewServer(api.Handler(src)) }
++
+ // resolveHTTP returns the HTTP listen address: the explicit flag, or the
+ // genesis address when its host is a loopback IP.
+ func resolveHTTP(genesisAddr, flagValue string) (string, error) {
+diff --git a/cmd/node/server_test.go b/cmd/node/server_test.go
+new file mode 100644
+index 0000000..63aebd0
+--- /dev/null
++++ b/cmd/node/server_test.go
+@@ -0,0 +1,28 @@
++package main
++
++import (
++	"os"
++	"strings"
++	"testing"
++	"time"
++)
++
++// client-api AC-17 (e): the server of cmd/node comes from the constructor of
++// the api package (A-03), and cmd/node has no other http.Server literal.
++func TestHTTPServerBuilder(t *testing.T) {
++	srv := newHTTPServer(nil)
++	if srv.Handler == nil || srv.ReadHeaderTimeout != 5*time.Second || srv.ReadTimeout != 10*time.Second ||
++		srv.WriteTimeout != 10*time.Second || srv.IdleTimeout != 60*time.Second || srv.MaxHeaderBytes != 8192 {
++		t.Fatalf("server %+v does not have the A-03 limits", srv)
++	}
++	src, err := os.ReadFile("main.go")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if n := strings.Count(string(src), "http.Server{"); n != 0 {
++		t.Errorf("main.go has %d http.Server literals, want none (use api.NewServer)", n)
++	}
++	if !strings.Contains(string(src), "srv := newHTTPServer(rt)") {
++		t.Error("main.go does not build its server with newHTTPServer")
++	}
++}
+diff --git a/internal/api/api.go b/internal/api/api.go
+index dbf75db..8b3a182 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -1,21 +1,41 @@
+-// Package api serves the HTTP API of a node (contract C6): GET /status and
+-// GET /evidence. The handler reads a source that is safe to call
+-// from any goroutine; it never touches the node directly (ADR-0002).
++// Package api serves the HTTP API of a node (contract C6): GET /status,
++// GET /evidence, POST /tx and GET /kv/{key}. The handler reads a source that is
++// safe to call from any goroutine; it never touches the node directly (ADR-0002).
++//
++// Each request goes through the checks in this order (task client-api, A-04):
++// Host (421), route (404, 405), media type of POST /tx (415), body size (413),
++// body or key form (400), the call of the source. Each error that the handler
++// writes is an RFC 9457 problem. The handler never sets a CORS header.
+ package api
+ 
+ import (
+ 	"context"
+ 	"encoding/hex"
+ 	"encoding/json"
++	"errors"
++	"io"
++	"mime"
+ 	"net/http"
++	"strings"
++	"time"
++	"unicode/utf8"
+ 
++	"github.com/adverax/consensus/internal/app"
+ 	"github.com/adverax/consensus/internal/evidence"
++	"github.com/adverax/consensus/internal/node"
+ 	"github.com/adverax/consensus/internal/types"
+ )
+ 
+ // DefaultHost is the host of a default listen address (threat T-18).
+ const DefaultHost = "127.0.0.1"
+ 
++const (
++	// maxBody is the largest request body (A-03).
++	maxBody = 8192
++	// callTimeout is the time that a call of the source can take (A-03).
++	callTimeout = 5 * time.Second
++)
++
+ // Status is the body of GET /status. Height is the last committed height
+ // (BlockStore.Height()), and LastBlockHash is the hash of the block at that
+ // height. At height 0 there is no block, and the hash is the genesis hash.
+@@ -34,46 +54,187 @@ func NewStatus(self types.ValidatorIndex, h types.Height, last, state types.Hash
+ 	}
+ }
+ 
+-// Source gives the current status and the Evidence list. It must be safe for
+-// concurrent use. Evidence gives the list in detection order; the caller does
+-// not change it.
++// Source gives the current status and the Evidence list, and it passes the
++// client calls to the node. It must be safe for concurrent use. Evidence gives
++// the list in detection order; the caller does not change it. SubmitTx and Query
++// have the results of the node methods of the same names; a call that the node
++// loop does not take or answer before ctx ends gives the context error.
+ type Source interface {
+ 	Status(ctx context.Context) (Status, error)
+ 	Evidence(ctx context.Context) ([]evidence.Evidence, error)
++	SubmitTx(ctx context.Context, tx []byte) (types.Hash, error)
++	Query(ctx context.Context, key []byte) (value []byte, ok bool, height types.Height, err error)
++}
++
++// NewServer returns the HTTP server of a node with the limits of A-03. The
++// caller sets no other field except through this function.
++func NewServer(h http.Handler) *http.Server {
++	return &http.Server{
++		Handler:           h,
++		ReadHeaderTimeout: 5 * time.Second,
++		ReadTimeout:       10 * time.Second,
++		WriteTimeout:      10 * time.Second,
++		IdleTimeout:       60 * time.Second,
++		MaxHeaderBytes:    8192,
++	}
+ }
+ 
+ // Handler returns the HTTP handler of the node.
+ func Handler(src Source) http.Handler {
+-	mux := http.NewServeMux()
+-	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+-		st, err := src.Status(r.Context())
+-		if err != nil {
+-			problem(w, http.StatusServiceUnavailable, "status is not available")
+-			return
+-		}
+-		w.Header().Set("Content-Type", "application/json")
+-		json.NewEncoder(w).Encode(st)
+-	})
+-	mux.HandleFunc("GET /evidence", func(w http.ResponseWriter, r *http.Request) {
+-		list, err := src.Evidence(r.Context())
+-		if err != nil {
+-			problem(w, http.StatusServiceUnavailable, "evidence is not available")
+-			return
++	return handler{src}
++}
++
++type handler struct{ src Source }
++
++func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
++	if !loopbackHost(r.Host) {
++		problem(w, http.StatusMisdirectedRequest, "the Host header is not a loopback name")
++		return
++	}
++	p := r.URL.Path
++	var allow string
++	var serve func(http.ResponseWriter, *http.Request)
++	switch {
++	case p == "/status":
++		allow, serve = http.MethodGet, h.status
++	case p == "/evidence":
++		allow, serve = http.MethodGet, h.evidence
++	case p == "/tx":
++		allow, serve = http.MethodPost, h.tx
++	case strings.HasPrefix(p, "/kv/"):
++		allow, serve = http.MethodGet, h.kv
++	default:
++		problem(w, http.StatusNotFound, "no such path")
++		return
++	}
++	// HEAD is GET without a body (RFC 9110 9.3.2): net/http drops the body.
++	head := allow == http.MethodGet && r.Method == http.MethodHead
++	if r.Method != allow && !head {
++		if allow == http.MethodGet {
++			allow = "GET, HEAD"
+ 		}
+-		body, err := evidence.EncodeList(list) // "[]" for an empty list (C6, A-01)
+-		if err != nil {
+-			problem(w, http.StatusInternalServerError, "evidence cannot be encoded")
+-			return
++		w.Header().Set("Allow", allow)
++		problem(w, http.StatusMethodNotAllowed, "the method is not allowed for this path")
++		return
++	}
++	serve(w, r)
++}
++
++func (h handler) status(w http.ResponseWriter, r *http.Request) {
++	st, err := h.src.Status(r.Context())
++	if err != nil {
++		problem(w, http.StatusServiceUnavailable, "status is not available")
++		return
++	}
++	writeJSON(w, http.StatusOK, st)
++}
++
++func (h handler) evidence(w http.ResponseWriter, r *http.Request) {
++	list, err := h.src.Evidence(r.Context())
++	if err != nil {
++		problem(w, http.StatusServiceUnavailable, "evidence is not available")
++		return
++	}
++	body, err := evidence.EncodeList(list) // "[]" for an empty list (C6, A-01)
++	if err != nil {
++		problem(w, http.StatusInternalServerError, "evidence cannot be encoded")
++		return
++	}
++	w.Header().Set("Content-Type", "application/json")
++	w.Write(append(body, '\n'))
++}
++
++func (h handler) tx(w http.ResponseWriter, r *http.Request) {
++	if !jsonMediaType(r.Header.Get("Content-Type")) {
++		problem(w, http.StatusUnsupportedMediaType, "the content type must be application/json (charset utf-8)")
++		return
++	}
++	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
++	if err != nil {
++		var tooBig *http.MaxBytesError
++		if errors.As(err, &tooBig) {
++			problem(w, http.StatusRequestEntityTooLarge, "the body is larger than 8192 bytes")
++		} else {
++			problem(w, http.StatusBadRequest, "the body cannot be read")
+ 		}
+-		w.Header().Set("Content-Type", "application/json")
+-		w.Write(append(body, '\n'))
+-	})
+-	return mux
++		return
++	}
++	tx, err := decodeTxRequest(body)
++	if err != nil {
++		problem(w, http.StatusBadRequest, err.Error())
++		return
++	}
++	ctx, cancel := context.WithTimeout(r.Context(), callTimeout)
++	defer cancel()
++	hash, err := h.src.SubmitTx(ctx, tx)
++	switch {
++	case err == nil:
++		writeJSON(w, http.StatusAccepted, map[string]string{"tx_hash": hex.EncodeToString(hash[:])})
++	case errors.Is(err, node.ErrAlreadyCommitted):
++		writeProblem(w, http.StatusConflict, "the transaction is already committed within the last 100 heights",
++			map[string]any{"tx_hash": hex.EncodeToString(hash[:])})
++	case errors.Is(err, node.ErrInvalidTx):
++		problem(w, http.StatusBadRequest, "the transaction is not valid")
++	case errors.Is(err, node.ErrMempoolFull):
++		w.Header().Set("Retry-After", "1")
++		problem(w, http.StatusServiceUnavailable, "the transaction pool is full")
++	default: // node stopped, no answer in time, or another source error
++		problem(w, http.StatusServiceUnavailable, "the node cannot take the transaction now")
++	}
++}
++
++func (h handler) kv(w http.ResponseWriter, r *http.Request) {
++	key := strings.TrimPrefix(r.URL.Path, "/kv/")
++	if _, err := (app.Tx{Key: []byte(key)}).Encode(); err != nil {
++		problem(w, http.StatusBadRequest, "the key is not valid")
++		return
++	}
++	ctx, cancel := context.WithTimeout(r.Context(), callTimeout)
++	defer cancel()
++	value, ok, height, err := h.src.Query(ctx, []byte(key))
++	switch {
++	case err != nil:
++		problem(w, http.StatusServiceUnavailable, "the node cannot read the key now")
++	case !ok:
++		problem(w, http.StatusNotFound, "the key is not in the state")
++	case !utf8.Valid(value):
++		problem(w, http.StatusUnprocessableEntity, "the stored value is not valid UTF-8")
++	default:
++		writeJSON(w, http.StatusOK, struct {
++			Key    string `json:"key"`
++			Value  string `json:"value"`
++			Height uint64 `json:"height"`
++		}{key, string(value), uint64(height)})
++	}
++}
++
++// jsonMediaType reports whether the Content-Type value is application/json with
++// no charset parameter or with charset utf-8 (A-02).
++func jsonMediaType(v string) bool {
++	mt, params, err := mime.ParseMediaType(v)
++	if err != nil || mt != "application/json" {
++		return false
++	}
++	cs, has := params["charset"]
++	return !has || strings.EqualFold(cs, "utf-8")
++}
++
++func writeJSON(w http.ResponseWriter, code int, v any) {
++	w.Header().Set("Content-Type", "application/json")
++	w.WriteHeader(code)
++	json.NewEncoder(w).Encode(v)
+ }
+ 
+ // problem writes an RFC 9457 problem details body.
+-func problem(w http.ResponseWriter, code int, detail string) {
++func problem(w http.ResponseWriter, code int, detail string) { writeProblem(w, code, detail, nil) }
++
++// writeProblem writes a problem with the extra members.
++func writeProblem(w http.ResponseWriter, code int, detail string, extra map[string]any) {
++	m := map[string]any{"type": "about:blank", "title": http.StatusText(code), "status": code, "detail": detail}
++	for k, v := range extra {
++		m[k] = v
++	}
+ 	w.Header().Set("Content-Type", "application/problem+json")
+ 	w.WriteHeader(code)
+-	json.NewEncoder(w).Encode(map[string]any{"type": "about:blank", "title": http.StatusText(code), "status": code, "detail": detail})
++	json.NewEncoder(w).Encode(m)
+ }
+diff --git a/internal/api/api_test.go b/internal/api/api_test.go
+index 3cfc2d5..c2fed9b 100644
+--- a/internal/api/api_test.go
++++ b/internal/api/api_test.go
+@@ -27,6 +27,13 @@ func (f fakeSource) Status(context.Context) (Status, error) { return f.st, f.err
+ // Evidence is the method that api.Source got for GET /evidence (C-04 (a)).
+ func (f fakeSource) Evidence(context.Context) ([]evidence.Evidence, error) { return f.ev, f.err }
+ 
++// SubmitTx and Query are the methods that api.Source got for POST /tx and
++// GET /kv/{key} (client-api C-02); these tests do not call them.
++func (f fakeSource) SubmitTx(context.Context, []byte) (types.Hash, error) { return types.Hash{}, f.err }
++func (f fakeSource) Query(context.Context, []byte) ([]byte, bool, types.Height, error) {
++	return nil, false, 0, f.err
++}
++
+ // AC-12: GET /status returns 200 with exactly the four fields of C6.
+ func TestStatusFields(t *testing.T) {
+ 	last, state := types.HashBytes([]byte("block")), types.HashBytes([]byte("state"))
+diff --git a/internal/api/client_test.go b/internal/api/client_test.go
+new file mode 100644
+index 0000000..6d2e5c5
+--- /dev/null
++++ b/internal/api/client_test.go
+@@ -0,0 +1,686 @@
++package api
++
++// Tests of task client-api for the HTTP API: AC-01 .. AC-06, AC-13 (fuzz) and
++// AC-17. The expected transaction bytes are written by hand (0x01 | u16 keyLen |
++// key | u32 valueLen | value), the expected hashes are SHA-256 of those bytes;
++// neither comes from the code under test.
++
++import (
++	"bufio"
++	"bytes"
++	"context"
++	"crypto/sha256"
++	"encoding/binary"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"reflect"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/evidence"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++func handTx(key, value string) []byte {
++	b := []byte{1}
++	b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++	b = append(b, key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(value)))
++	return append(b, value...)
++}
++
++func hashHex(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
++
++// recSource is a source that records each call of SubmitTx and Query.
++type recSource struct {
++	mu      sync.Mutex
++	submits [][]byte
++	queries []string
++	submit  func(ctx context.Context, tx []byte) (types.Hash, error)
++	query   func(ctx context.Context, key string) ([]byte, bool, types.Height, error)
++}
++
++func (s *recSource) Status(context.Context) (Status, error) { return Status{}, nil }
++func (s *recSource) Evidence(context.Context) ([]evidence.Evidence, error) {
++	return nil, nil
++}
++func (s *recSource) SubmitTx(ctx context.Context, tx []byte) (types.Hash, error) {
++	s.mu.Lock()
++	s.submits = append(s.submits, append([]byte{}, tx...))
++	s.mu.Unlock()
++	if s.submit != nil {
++		return s.submit(ctx, tx)
++	}
++	return types.Hash(sha256.Sum256(tx)), nil
++}
++func (s *recSource) Query(ctx context.Context, key []byte) ([]byte, bool, types.Height, error) {
++	s.mu.Lock()
++	s.queries = append(s.queries, string(key))
++	s.mu.Unlock()
++	if s.query != nil {
++		return s.query(ctx, string(key))
++	}
++	return nil, false, 0, nil
++}
++func (s *recSource) calls() (submits [][]byte, queries []string) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return append([][]byte{}, s.submits...), append([]string{}, s.queries...)
++}
++
++type answer struct {
++	code int
++	hdr  http.Header
++	body []byte
++}
++
++func checkNoCORS(t *testing.T, a answer) {
++	t.Helper()
++	for k := range a.hdr {
++		if strings.HasPrefix(strings.ToLower(k), "access-control-") {
++			t.Errorf("answer has the header %s", k)
++		}
++	}
++}
++
++// raw sends the request bytes over a TCP connection to the server at addr and
++// reads the answer while it writes (the server can close before it reads all).
++func raw(t *testing.T, addr string, req []byte) answer {
++	t.Helper()
++	conn, err := net.Dial("tcp", addr)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++	conn.SetDeadline(time.Now().Add(15 * time.Second))
++	go func() { conn.Write(req) }()
++	br := bufio.NewReader(conn)
++	resp, err := http.ReadResponse(br, nil)
++	for err == nil && resp.StatusCode == http.StatusContinue { // the interim answer to Expect: 100-continue
++		resp, err = http.ReadResponse(br, nil)
++	}
++	if err != nil {
++		t.Fatalf("read answer: %v", err)
++	}
++	defer resp.Body.Close()
++	b, _ := io.ReadAll(resp.Body)
++	a := answer{resp.StatusCode, resp.Header, b}
++	checkNoCORS(t, a)
++	return a
++}
++
++func rawReq(method, path, host string, headers []string, body []byte) []byte {
++	var b bytes.Buffer
++	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n", method, path, host)
++	for _, h := range headers {
++		b.WriteString(h + "\r\n")
++	}
++	if body != nil {
++		fmt.Fprintf(&b, "Content-Length: %d\r\n", len(body))
++	}
++	b.WriteString("\r\n")
++	b.Write(body)
++	return b.Bytes()
++}
++
++func newTestServer(t *testing.T, src Source) (*httptest.Server, string) {
++	t.Helper()
++	srv := httptest.NewServer(Handler(src))
++	t.Cleanup(srv.Close)
++	return srv, srv.Listener.Addr().String()
++}
++
++func send(t *testing.T, method, url, ctype string, body []byte) answer {
++	t.Helper()
++	req, err := http.NewRequest(method, url, bytes.NewReader(body))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if ctype != "" {
++		req.Header.Set("Content-Type", ctype)
++	}
++	resp, err := http.DefaultClient.Do(req)
++	if err != nil {
++		t.Fatalf("%s %s: %v", method, url, err)
++	}
++	defer resp.Body.Close()
++	b, _ := io.ReadAll(resp.Body)
++	a := answer{resp.StatusCode, resp.Header, b}
++	checkNoCORS(t, a)
++	return a
++}
++
++func jsonEqual(t *testing.T, got []byte, want string) bool {
++	t.Helper()
++	dec := json.NewDecoder(bytes.NewReader(got))
++	var g, w any
++	if err := dec.Decode(&g); err != nil {
++		return false
++	}
++	if _, err := dec.Token(); err != io.EOF {
++		return false
++	}
++	if err := json.Unmarshal([]byte(want), &w); err != nil {
++		t.Fatal(err)
++	}
++	return reflect.DeepEqual(g, w)
++}
++
++// wantProblem checks the problem form (A-04): the media type, exactly the A-04
++// members, and the status.
++func wantProblem(t *testing.T, what string, a answer, code int, extra ...string) {
++	t.Helper()
++	if a.code != code {
++		t.Errorf("%s: status %d, want %d (body %s)", what, a.code, code, a.body)
++		return
++	}
++	if a.hdr.Get("Content-Type") != "application/problem+json" {
++		t.Errorf("%s: Content-Type %q", what, a.hdr.Get("Content-Type"))
++	}
++	var m map[string]any
++	if err := json.Unmarshal(a.body, &m); err != nil {
++		t.Errorf("%s: body %q: %v", what, a.body, err)
++		return
++	}
++	want := map[string]bool{"type": true, "title": true, "status": true, "detail": true}
++	for _, e := range extra {
++		want[e] = true
++	}
++	for k := range m {
++		if !want[k] {
++			t.Errorf("%s: unexpected member %q", what, k)
++		}
++		delete(want, k)
++	}
++	if len(want) != 0 {
++		t.Errorf("%s: missing members %v", what, want)
++	}
++	if m["type"] != "about:blank" || m["title"] != http.StatusText(code) || m["status"] != float64(code) {
++		t.Errorf("%s: problem %s", what, a.body)
++	}
++	if d, _ := m["detail"].(string); d == "" {
++		t.Errorf("%s: empty detail", what)
++	}
++}
++
++const okBody = `{"key":"a","value":"1"}`
++
++// bs is one backslash; the bodies below write JSON escapes as bs + "uXXXX", so
++// that the 6-character escape stays in the source and is not turned into a character.
++const bs = `\`
++
++// AC-01 (R-01, A-01, A-06): valid bodies give 202 and one SubmitTx call with the A-01 bytes.
++func TestCA_AC01_ValidBodies(t *testing.T) {
++	cases := []struct {
++		name, ctype, body, key, value string
++	}{
++		{"a", "application/json", okBody, "a", "1"},
++		{"b", "application/json; charset=UTF-8", `{"value":"","key":"k-1._~"}`, "k-1._~", ""},
++		{"c", "application/json", `{"key":"a","value":"` + strings.Repeat(bs+"u00e9", 512) + `"}`, "a", strings.Repeat("\xC3\xA9", 512)}, // 512 six-character escapes
++		{"d", "application/json", `{"key":"` + strings.Repeat("k", 64) + `","value":"` + strings.Repeat("v", 1024) + `"}`, strings.Repeat("k", 64), strings.Repeat("v", 1024)},
++		{"e1 pair", "application/json", `{"key":"a","value":"` + bs + "ud83d" + bs + "ude00" + `"}`, "a", "\xF0\x9F\x98\x80"},
++		{"e2 escape fffd", "application/json", `{"key":"a","value":"` + bs + "ufffd" + `"}`, "a", "\xEF\xBF\xBD"},
++		{"e3 raw fffd", "application/json", "{\"key\":\"a\",\"value\":\"\xEF\xBF\xBD\"}", "a", "\xEF\xBF\xBD"},
++		{"escaped solidus and quote", "application/json", `{"key":"a","value":"x\"\\\/\n"}`, "a", "x\"\\/\n"},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			src := &recSource{}
++			srv, _ := newTestServer(t, src)
++			a := send(t, "POST", srv.URL+"/tx", c.ctype, []byte(c.body))
++			want := handTx(c.key, c.value)
++			if a.code != 202 || a.hdr.Get("Content-Type") != "application/json" || !jsonEqual(t, a.body, `{"tx_hash":"`+hashHex(want)+`"}`) {
++				t.Fatalf("answer %d %q %s", a.code, a.hdr.Get("Content-Type"), a.body)
++			}
++			if s, _ := src.calls(); len(s) != 1 || !bytes.Equal(s[0], want) {
++				t.Fatalf("SubmitTx calls %x, want exactly one with %x", s, want)
++			}
++		})
++	}
++}
++
++// AC-02 (R-02, A-04; RAT-68): each SubmitTx result has its own answer.
++func TestCA_AC02_SubmitResults(t *testing.T) {
++	h := types.Hash{1, 2, 3}
++	cases := []struct {
++		name  string
++		err   error
++		hash  types.Hash
++		check func(t *testing.T, a answer)
++	}{
++		{"a committed", node.ErrAlreadyCommitted, h, func(t *testing.T, a answer) {
++			wantProblem(t, "committed", a, 409, "tx_hash")
++			var m map[string]any
++			json.Unmarshal(a.body, &m)
++			if m["tx_hash"] != hex.EncodeToString(h[:]) {
++				t.Errorf("tx_hash %v", m["tx_hash"])
++			}
++		}},
++		{"b invalid", fmt.Errorf("%w: x", node.ErrInvalidTx), types.Hash{}, func(t *testing.T, a answer) { wantProblem(t, "invalid", a, 400) }},
++		{"c full", node.ErrMempoolFull, types.Hash{}, func(t *testing.T, a answer) {
++			wantProblem(t, "full", a, 503)
++			if a.hdr.Get("Retry-After") != "1" {
++				t.Errorf("Retry-After %q", a.hdr.Get("Retry-After"))
++			}
++		}},
++		{"d stopped", fmt.Errorf("%w: wal", node.ErrStopped), types.Hash{}, func(t *testing.T, a answer) {
++			wantProblem(t, "stopped", a, 503)
++			if a.hdr.Get("Retry-After") != "" {
++				t.Errorf("Retry-After %q on a stopped node", a.hdr.Get("Retry-After"))
++			}
++		}},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			srv, _ := newTestServer(t, &recSource{submit: func(context.Context, []byte) (types.Hash, error) { return c.hash, c.err }})
++			c.check(t, send(t, "POST", srv.URL+"/tx", "application/json", []byte(okBody)))
++		})
++	}
++	t.Run("e blocked", func(t *testing.T) {
++		t.Parallel()
++		srv, _ := newTestServer(t, &recSource{submit: func(ctx context.Context, _ []byte) (types.Hash, error) {
++			<-ctx.Done()
++			return types.Hash{}, ctx.Err()
++		}})
++		start := time.Now()
++		a := send(t, "POST", srv.URL+"/tx", "application/json", []byte(okBody))
++		wantProblem(t, "blocked", a, 503)
++		if d := time.Since(start); d > 6*time.Second || d < 4*time.Second {
++			t.Errorf("answered after %v, want about 5 s", d)
++		}
++	})
++}
++
++// AC-03 (R-05, R-06, R-07; T-19, T-20, T-21): media type, size and form checks.
++func TestCA_AC03_RejectedRequests(t *testing.T) {
++	src := &recSource{}
++	_, addr := newTestServer(t, src)
++	post := func(ctype string, body []byte) answer {
++		var hs []string
++		if ctype != "" {
++			hs = append(hs, "Content-Type: "+ctype)
++		}
++		return raw(t, addr, rawReq("POST", "/tx", "127.0.0.1", hs, body))
++	}
++	t.Run("a media type", func(t *testing.T) {
++		for _, ct := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "application/json; charset=latin1", "application/jsonx", "application/json;;", "application/json; charset=utf-16"} {
++			body := []byte(okBody)
++			if ct == "application/x-www-form-urlencoded" {
++				body = []byte("key=a&value=1")
++			}
++			wantProblem(t, "Content-Type "+ct, post(ct, body), 415)
++		}
++	})
++	pad := func(n int) []byte { return append([]byte(okBody), bytes.Repeat([]byte(" "), n-len(okBody))...) }
++	t.Run("b size", func(t *testing.T) {
++		wantProblem(t, "8193 bytes", post("application/json", pad(8193)), 413)
++		wantProblem(t, "1 MiB", post("application/json", pad(1<<20)), 413)
++		a := post("application/json", pad(8192))
++		if a.code != 202 {
++			t.Errorf("8192 bytes: %d %s", a.code, a.body)
++		}
++	})
++	t.Run("c form", func(t *testing.T) {
++		bodies := []string{
++			``, `{`, `[]`, `"a"`, `null`, `{"key":"a"}`, `{"value":"1"}`,
++			`{"key":"a","value":"1","x":1}`, `{"key":"a","key":"b","value":"1"}`, `{"key":"a","value":null}`,
++			`{"key":"a","value":1}`, `{"key":1,"value":"1"}`, `{"key":"a","value":"1"}{}`, `{"key":"a","value":"1"} x`,
++			`{"key":"a/b","value":"1"}`, `{"key":"` + strings.Repeat("a", 65) + `","value":"1"}`, `{"key":"..","value":"1"}`,
++			`{"key":"é","value":"1"}`, `{"key":"a","value":"` + strings.Repeat("v", 1025) + `"}`,
++			`{"key":"a","value":"` + strings.Repeat("é", 513) + `"}`, "{\"key\":\"a\",\"value\":\"\xFF\"}",
++			`{"KEY":"a","value":"1"}`, `{"key":"a","Value":"1"}`, `{"key":"a","KEY":"b","value":"1"}`,
++			`{"key":"a","value":"\ud800"}`, `{"key":"a","value":"\udc00\ud800"}`,
++			// more cases of the same classes
++			`{"key":"a","value":"\ud800x"}`, `{"key":"a","value":"\udc00"}`, `{"key":"a","value":"\ud800\ud800"}`,
++			`{"key":"a","value":"1",}`, `{"key":"a" "value":"1"}`, `{"key":"a","value":"1"}}`, `{"key":"a","value":["1"]}`,
++			`{"key":"a","value":{"x":"1"}}`, `{"key":"a","value":true}`, `{"key":"","value":"1"}`, `{"key":"a","value":"\u00"}`,
++			`{"key":"a","value":"\x"}`, `{"key":"a","value":"1","value":"2"}`, "\xEF\xBB\xBF" + okBody,
++		}
++		for _, b := range bodies {
++			wantProblem(t, fmt.Sprintf("body %q", b), post("application/json", []byte(b)), 400)
++		}
++	})
++	t.Run("d order", func(t *testing.T) {
++		wantProblem(t, "POST /status", raw(t, addr, rawReq("POST", "/status", "127.0.0.1", nil, []byte("x"))), 405)
++	})
++	t.Run("e chunked body", func(t *testing.T) { // CA-SEC-03: no Content-Length, 1 MiB of spaces
++		var b bytes.Buffer
++		b.WriteString("POST /tx HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n")
++		chunk := bytes.Repeat([]byte(" "), 1<<16)
++		for range 16 {
++			fmt.Fprintf(&b, "%x\r\n", len(chunk))
++			b.Write(chunk)
++			b.WriteString("\r\n")
++		}
++		b.WriteString("0\r\n\r\n")
++		wantProblem(t, "chunked 1 MiB", raw(t, addr, b.Bytes()), 413)
++	})
++	t.Run("f expect continue", func(t *testing.T) { // CA-SEC-03: the answer comes while the client writes
++		req := rawReq("POST", "/tx", "127.0.0.1", []string{"Content-Type: application/json", "Expect: 100-continue"}, bytes.Repeat([]byte(" "), 1<<20))
++		wantProblem(t, "Expect 100-continue, 1 MiB", raw(t, addr, req), 413)
++	})
++	t.Run("g escaped duplicate and charset", func(t *testing.T) { // CA-SEC-03
++		wantProblem(t, "duplicate key", post("application/json", []byte(`{"key":"a","key":"b","value":"1"}`)), 400)
++		wantProblem(t, "duplicate key by escape", post("application/json", []byte(`{"key":"a","k`+bs+`u0065y":"b","value":"1"}`)), 400)
++		wantProblem(t, "duplicate charset", post("application/json;charset=utf-8;charset=latin1", []byte(okBody)), 415)
++	})
++	if s, _ := src.calls(); len(s) != 1 || !bytes.Equal(s[0], handTx("a", "1")) {
++		t.Fatalf("SubmitTx got %d calls, want exactly one (the 8192-byte body)", len(s))
++	}
++}
++
++// AC-04 (R-05, A-05; T-19): the Host rule on each endpoint, and no CORS header.
++func TestCA_AC04_Host(t *testing.T) {
++	src := &recSource{
++		query: func(_ context.Context, key string) ([]byte, bool, types.Height, error) {
++			return []byte("1"), key == "a", 7, nil
++		},
++	}
++	_, addr := newTestServer(t, src)
++	type ep struct {
++		method, path string
++		ctype        string
++		body         []byte
++		ok           int
++	}
++	eps := []ep{
++		{"GET", "/status", "", nil, 200}, {"GET", "/evidence", "", nil, 200}, {"GET", "/kv/a", "", nil, 200},
++		{"POST", "/tx", "application/json", []byte(okBody), 202}, {"GET", "/nothing", "", nil, 404},
++	}
++	do := func(e ep, host string, nohost bool) answer {
++		var hs []string
++		if e.ctype != "" {
++			hs = append(hs, "Content-Type: "+e.ctype)
++		}
++		if nohost {
++			var b bytes.Buffer
++			fmt.Fprintf(&b, "%s %s HTTP/1.0\r\n", e.method, e.path)
++			for _, h := range hs {
++				b.WriteString(h + "\r\n")
++			}
++			if e.body != nil {
++				fmt.Fprintf(&b, "Content-Length: %d\r\n", len(e.body))
++			}
++			b.WriteString("\r\n")
++			b.Write(e.body)
++			return raw(t, addr, b.Bytes())
++		}
++		return raw(t, addr, rawReq(e.method, e.path, host, hs, e.body))
++	}
++	foreign := []string{"evil.example", "127.0.0.1.evil.example", "localhost.evil.example", "10.0.0.1:27000", "0.0.0.0:27000",
++		"[::2]:27000", "[::ffff:127.0.0.1]", "127.1", "2130706433", "127.000.000.001", "[::1%25lo0]"}
++	for _, e := range eps {
++		for _, h := range foreign {
++			wantProblem(t, e.method+" "+e.path+" Host "+h, do(e, h, false), 421)
++		}
++		wantProblem(t, e.method+" "+e.path+" HTTP/1.0 no Host", do(e, "", true), 421)
++		for _, h := range []string{"127.0.0.1:27000", "127.5.6.7", "localhost", "LOCALHOST:27000", "[::1]:27000", "[0:0:0:0:0:0:0:1]"} {
++			if a := do(e, h, false); a.code != e.ok {
++				t.Errorf("%s %s Host %s: %d, want %d", e.method, e.path, h, a.code, e.ok)
++			}
++		}
++	}
++	// (d) a foreign Host and a wrong content type: 421, not 415.
++	wantProblem(t, "foreign Host and text/plain", raw(t, addr, rawReq("POST", "/tx", "evil.example", []string{"Content-Type: text/plain"}, []byte(okBody))), 421)
++	// (e) a preflight is a 405 with Allow: POST.
++	a := raw(t, addr, rawReq("OPTIONS", "/tx", "127.0.0.1", []string{"Origin: http://evil.example", "Access-Control-Request-Method: POST"}, nil))
++	wantProblem(t, "OPTIONS /tx", a, 405)
++	if a.hdr.Get("Allow") != "POST" {
++		t.Errorf("Allow %q, want POST", a.hdr.Get("Allow"))
++	}
++	// The source got calls only for the (c) requests, never for a foreign Host.
++	s, q := src.calls()
++	if len(s) != 6 { // POST /tx with each of the six loopback Hosts
++		t.Errorf("%d SubmitTx calls, want 6", len(s))
++	}
++	if len(q) != 6 { // GET /kv/a with each of them
++		t.Errorf("%d Query calls, want 6", len(q))
++	}
++}
++
++// AC-05 (R-03, A-01, A-04, A-06): GET /kv/{key}.
++func TestCA_AC05_Kv(t *testing.T) {
++	src := &recSource{query: func(ctx context.Context, key string) ([]byte, bool, types.Height, error) {
++		switch key {
++		case "a":
++			return []byte("1"), true, 7, nil
++		case "b":
++			return nil, false, 7, nil
++		case "bin":
++			return []byte{0xFF, 0}, true, 7, nil
++		case "err":
++			return nil, false, 0, fmt.Errorf("%w: x", node.ErrStopped)
++		case "slow":
++			<-ctx.Done()
++			return nil, false, 0, ctx.Err()
++		}
++		t.Errorf("Query(%q)", key)
++		return nil, false, 0, nil
++	}}
++	_, addr := newTestServer(t, src)
++	get := func(path string) answer { return raw(t, addr, rawReq("GET", path, "127.0.0.1", nil, nil)) }
++
++	a := get("/kv/a")
++	if a.code != 200 || a.hdr.Get("Content-Type") != "application/json" || !jsonEqual(t, a.body, `{"key":"a","value":"1","height":7}`) {
++		t.Errorf("/kv/a: %d %q %s", a.code, a.hdr.Get("Content-Type"), a.body)
++	}
++	wantProblem(t, "/kv/b", get("/kv/b"), 404)
++	wantProblem(t, "/kv/bin", get("/kv/bin"), 422)
++	wantProblem(t, "/kv/err", get("/kv/err"), 503)
++	for _, p := range []string{"/kv/a%2Fb", "/kv/" + strings.Repeat("a", 65), "/kv/%C3%A9", "/kv/", "/kv/.", "/kv/..", "/kv/%2E%2E", "/kv/a%00", "/kv/a%20b"} {
++		wantProblem(t, p, get(p), 400) // the handler gives 400; the node is never called (checked below)
++	}
++	t.Run("slow", func(t *testing.T) {
++		start := time.Now()
++		wantProblem(t, "/kv/slow", get("/kv/slow"), 503)
++		if d := time.Since(start); d > 6*time.Second {
++			t.Errorf("answered after %v", d)
++		}
++	})
++	if _, q := src.calls(); !reflect.DeepEqual(q, []string{"a", "b", "bin", "err", "slow"}) {
++		t.Errorf("Query calls %v", q)
++	}
++}
++
++// AC-06 (R-08, A-04): each error is a problem; 404, 405 with Allow, source errors.
++func TestCA_AC06_Problems(t *testing.T) {
++	_, addr := newTestServer(t, &recSource{})
++	wantProblem(t, "GET /nothing", raw(t, addr, rawReq("GET", "/nothing", "127.0.0.1", nil, nil)), 404)
++	for _, c := range []struct{ method, path, allow string }{
++		{"POST", "/status", "GET, HEAD"}, {"GET", "/tx", "POST"}, {"DELETE", "/kv/a", "GET, HEAD"}, {"PUT", "/evidence", "GET, HEAD"},
++		{"POST", "/kv/a", "GET, HEAD"}, {"GET", "/tx/", ""},
++	} {
++		a := raw(t, addr, rawReq(c.method, c.path, "127.0.0.1", nil, nil))
++		if c.allow == "" {
++			wantProblem(t, c.method+" "+c.path, a, 404)
++			continue
++		}
++		wantProblem(t, c.method+" "+c.path, a, 405)
++		if a.hdr.Get("Allow") != c.allow {
++			t.Errorf("%s %s: Allow %q, want %q", c.method, c.path, a.hdr.Get("Allow"), c.allow)
++		}
++	}
++	srv := httptest.NewServer(Handler(fakeSource{err: errors.New("down")}))
++	defer srv.Close()
++	for _, p := range []string{"/status", "/evidence"} {
++		wantProblem(t, p, raw(t, srv.Listener.Addr().String(), rawReq("GET", p, "127.0.0.1", nil, nil)), 503)
++	}
++}
++
++// AC-17 (R-07, A-03; T-20): the server limits.
++func TestCA_AC17_ServerLimits(t *testing.T) {
++	src := &recSource{}
++	srv := NewServer(Handler(src))
++	if srv.ReadHeaderTimeout != 5*time.Second || srv.ReadTimeout != 10*time.Second || srv.WriteTimeout != 10*time.Second ||
++		srv.IdleTimeout != 60*time.Second || srv.MaxHeaderBytes != 8192 {
++		t.Fatalf("server limits %v %v %v %v %d", srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout, srv.IdleTimeout, srv.MaxHeaderBytes)
++	}
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	go srv.Serve(ln)
++	t.Cleanup(func() { srv.Close() })
++	addr := ln.Addr().String()
++	closedWithin := func(t *testing.T, conn net.Conn, from time.Time) time.Duration {
++		conn.SetReadDeadline(time.Now().Add(15 * time.Second))
++		io.Copy(io.Discard, conn) // until the server closes
++		return time.Since(from)
++	}
++	t.Run("b slow body", func(t *testing.T) {
++		t.Parallel()
++		conn, err := net.Dial("tcp", addr)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer conn.Close()
++		start := time.Now()
++		fmt.Fprintf(conn, "POST /tx HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 30\r\n\r\n")
++		go func() {
++			for range 30 {
++				time.Sleep(time.Second)
++				if _, err := conn.Write([]byte(" ")); err != nil {
++					return
++				}
++			}
++		}()
++		if d := closedWithin(t, conn, start); d > 12*time.Second {
++			t.Errorf("the connection lived %v", d)
++		}
++	})
++	t.Run("c silent client", func(t *testing.T) {
++		t.Parallel()
++		conn, err := net.Dial("tcp", addr)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer conn.Close()
++		if d := closedWithin(t, conn, time.Now()); d > 7*time.Second {
++			t.Errorf("the connection lived %v", d)
++		}
++	})
++	t.Run("d big header", func(t *testing.T) {
++		a := raw(t, addr, rawReq("GET", "/status", "127.0.0.1", []string{"X-Big: " + strings.Repeat("a", 20000)}, nil))
++		if a.code != 431 {
++			t.Errorf("answer %d, want 431", a.code)
++		}
++	})
++	t.Cleanup(func() {
++		if s, _ := src.calls(); len(s) != 0 {
++			t.Errorf("SubmitTx got %d calls, want none", len(s))
++		}
++	})
++}
++
++// FuzzTxRequest (AC-13, R-06, T-21): the body decoder never panics, and an
++// accepted body gives a transaction that app.DecodeTx accepts and that
++// re-encodes to the same bytes.
++func FuzzTxRequest(f *testing.F) {
++	for _, s := range []string{
++		okBody, `{"value":"","key":"k-1._~"}`, `{"key":"a","value":"` + strings.Repeat(`é`, 512) + `"}`,
++		`{"key":"a","value":"` + strings.Repeat(bs+"u00e9", 512) + `"}`,
++		`{"key":"a","value":"` + bs + "ud83d" + bs + "ude00" + `"}`, `{"key":"a","value":"` + bs + "ufffd" + `"}`,
++		`{"key":"` + strings.Repeat("k", 64) + `","value":"` + strings.Repeat("v", 1024) + `"}`,
++		`{"key":"a","value":"😀"}`, `{"key":"a","value":"�"}`, "{\"key\":\"a\",\"value\":\"\xEF\xBF\xBD\"}",
++		``, `{`, `[]`, `"a"`, `null`, `{"key":"a"}`, `{"value":"1"}`, `{"key":"a","value":"1","x":1}`,
++		`{"key":"a","key":"b","value":"1"}`, `{"key":"a","value":null}`, `{"key":"a","value":1}`, `{"key":1,"value":"1"}`,
++		`{"key":"a","value":"1"}{}`, `{"key":"a","value":"1"} x`, `{"key":"a/b","value":"1"}`, `{"key":"..","value":"1"}`,
++		`{"key":"é","value":"1"}`, "{\"key\":\"a\",\"value\":\"\xFF\"}", `{"KEY":"a","value":"1"}`, `{"key":"a","Value":"1"}`,
++		`{"key":"a","KEY":"b","value":"1"}`, `{"key":"a","value":"\ud800"}`, `{"key":"a","value":"\udc00\ud800"}`,
++	} {
++		f.Add([]byte(s))
++	}
++	f.Fuzz(func(t *testing.T, body []byte) {
++		tx, err := decodeTxRequest(body)
++		if err != nil {
++			return
++		}
++		d, err := app.DecodeTx(tx)
++		if err != nil {
++			t.Fatalf("body %q gave %x that app.DecodeTx rejects: %v", body, tx, err)
++		}
++		again, err := d.Encode()
++		if err != nil || !bytes.Equal(again, tx) {
++			t.Fatalf("body %q: re-encode %x, %v; want %x", body, again, err, tx)
++		}
++		var m map[string]string
++		if err := json.Unmarshal(body, &m); err != nil || len(m) != 2 || m["key"] != string(d.Key) || m["value"] != string(d.Value) {
++			t.Fatalf("body %q: not exactly the two members of the transaction (%v, %v)", body, m, err)
++		}
++	})
++}
++
++// A-05 (CA-SEC-04): the "localhost" compare is ASCII-only and not case-sensitive.
++func TestCA_LoopbackHostLocalhostASCII(t *testing.T) {
++	for h, want := range map[string]bool{
++		"localhost":        true,
++		"LocalHost":        true,
++		"LOCALHOST:27000":  true,
++		"localhost.":       false,
++		"localhost.:27000": false,
++		"localhoſt":        false, // U+017F LATIN SMALL LETTER LONG S folds to "s"
++		"LOCALHOſT":        false,
++		"localhos":         false,
++		"xlocalhost":       false,
++	} {
++		if got := loopbackHost(h); got != want {
++			t.Errorf("loopbackHost(%q) = %v, want %v", h, got, want)
++		}
++	}
++}
++
++// HEAD (CA-CODE-06, RFC 9110 9.3.2): on the GET endpoints HEAD is GET without a
++// body, with the same status and headers; the common rules (Host) come first.
++func TestCA_HeadIsGetWithoutBody(t *testing.T) {
++	src := &recSource{query: func(_ context.Context, key string) ([]byte, bool, types.Height, error) {
++		return []byte("1"), key == "a", 7, nil
++	}}
++	srv, _ := newTestServer(t, src)
++	do := func(method, path, host string) *http.Response {
++		req, err := http.NewRequest(method, srv.URL+path, nil)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if host != "" {
++			req.Host = host
++		}
++		resp, err := http.DefaultClient.Do(req)
++		if err != nil {
++			t.Fatal(err)
++		}
++		t.Cleanup(func() { resp.Body.Close() })
++		return resp
++	}
++	for _, p := range []string{"/status", "/evidence", "/kv/a", "/kv/b", "/kv/a%2Fb"} {
++		g, h := do("GET", p, ""), do("HEAD", p, "")
++		body, _ := io.ReadAll(h.Body)
++		if h.StatusCode != g.StatusCode || len(body) != 0 {
++			t.Errorf("HEAD %s: status %d (GET %d), body %q", p, h.StatusCode, g.StatusCode, body)
++		}
++		if h.Header.Get("Content-Type") != g.Header.Get("Content-Type") || h.Header.Get("Content-Length") != g.Header.Get("Content-Length") {
++			t.Errorf("HEAD %s: headers %v, GET %v", p, h.Header, g.Header)
++		}
++	}
++	if h := do("HEAD", "/status", ""); h.StatusCode != 200 {
++		t.Errorf("HEAD /status: %d, want 200", h.StatusCode)
++	}
++	for _, p := range []string{"/status", "/evidence", "/kv/a", "/nothing"} {
++		resp := do("HEAD", p, "evil.example")
++		if resp.StatusCode != 421 {
++			t.Errorf("HEAD %s with a foreign Host: %d, want 421", p, resp.StatusCode)
++		}
++	}
++	if resp := do("HEAD", "/tx", ""); resp.StatusCode != 405 || resp.Header.Get("Allow") != "POST" {
++		t.Errorf("HEAD /tx: %d Allow %q, want 405 and POST", resp.StatusCode, resp.Header.Get("Allow"))
++	}
++}
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+new file mode 100644
+index 0000000..349a351
+--- /dev/null
++++ b/internal/api/decode.go
+@@ -0,0 +1,190 @@
++package api
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"io"
++	"net/netip"
++	"strings"
++	"unicode/utf8"
++
++	"github.com/adverax/consensus/internal/app"
++)
++
++// decodeTxRequest decodes the body of POST /tx (A-01, A-02) into the bytes of
++// the transaction "set key to value". The body is exactly one JSON object with
++// the members "key" and "value" (exact names, each once), each a JSON string,
++// valid UTF-8, with no lone or reversed surrogate escape, and no data after the
++// object except white space. The key and the value are in the kv-app A-01 limits.
++func decodeTxRequest(body []byte) ([]byte, error) {
++	if !utf8.Valid(body) {
++		return nil, errors.New("the body is not valid UTF-8")
++	}
++	if !surrogatesPaired(body) {
++		return nil, errors.New("the body has a lone or reversed surrogate escape")
++	}
++	dec := json.NewDecoder(bytes.NewReader(body))
++	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
++		return nil, errors.New("the body must be one JSON object")
++	}
++	var key, value string
++	var haveKey, haveValue bool
++	for dec.More() {
++		t, err := dec.Token()
++		name, isStr := t.(string)
++		if err != nil || !isStr {
++			return nil, errors.New("the body is not valid JSON")
++		}
++		var dst *string
++		var seen *bool
++		switch name {
++		case "key":
++			dst, seen = &key, &haveKey
++		case "value":
++			dst, seen = &value, &haveValue
++		default:
++			return nil, errors.New("the body has an unknown member")
++		}
++		if *seen {
++			return nil, errors.New("the body has a duplicate member")
++		}
++		*seen = true
++		v, err := dec.Token()
++		s, isStr := v.(string)
++		if err != nil || !isStr {
++			return nil, errors.New("the members key and value must be JSON strings")
++		}
++		*dst = s
++	}
++	if t, err := dec.Token(); err != nil || t != json.Delim('}') {
++		return nil, errors.New("the body is not valid JSON")
++	}
++	if _, err := dec.Token(); err != io.EOF {
++		return nil, errors.New("the body has data after the object")
++	}
++	if !haveKey || !haveValue {
++		return nil, errors.New("the body needs the members key and value")
++	}
++	tx, err := app.Tx{Key: []byte(key), Value: []byte(value)}.Encode()
++	if err != nil {
++		return nil, errors.New("the key or the value is out of the limits")
++	}
++	return tx, nil
++}
++
++// surrogatesPaired reports whether each \uD800..\uDBFF escape in b is followed
++// at once by a \uDC00..\uDFFF escape, and no other \uDC00..\uDFFF escape stands
++// alone. (encoding/json would change such an escape to U+FFFD.) A backslash
++// outside a JSON string is a syntax error that the decoder finds later.
++func surrogatesPaired(b []byte) bool {
++	hex4 := func(i int) (rune, bool) { // the escape \uXXXX at b[i:]
++		if i+6 > len(b) || b[i] != '\\' || b[i+1] != 'u' {
++			return 0, false
++		}
++		var r rune
++		for _, c := range b[i+2 : i+6] {
++			switch {
++			case c >= '0' && c <= '9':
++				c -= '0'
++			case c >= 'a' && c <= 'f':
++				c = c - 'a' + 10
++			case c >= 'A' && c <= 'F':
++				c = c - 'A' + 10
++			default:
++				return 0, false
++			}
++			r = r<<4 | rune(c)
++		}
++		return r, true
++	}
++	for i := 0; i < len(b); i++ {
++		if b[i] != '\\' {
++			continue
++		}
++		if i+1 < len(b) && b[i+1] != 'u' {
++			i++ // another escape, such as \\ or \"
++			continue
++		}
++		r, ok := hex4(i)
++		switch {
++		case !ok: // not a valid escape: the decoder rejects it
++			return true
++		case r >= 0xDC00 && r <= 0xDFFF:
++			return false
++		case r >= 0xD800 && r <= 0xDBFF:
++			lo, ok := hex4(i + 6)
++			if !ok || lo < 0xDC00 || lo > 0xDFFF {
++				return false
++			}
++			i += 11
++		default:
++			i += 5
++		}
++	}
++	return true
++}
++
++// asciiEqualFold reports whether s equals the lower-case ASCII word w when only
++// the ASCII letters A-Z are folded (strings.EqualFold also folds U+017F to "s").
++func asciiEqualFold(s, w string) bool {
++	if len(s) != len(w) {
++		return false
++	}
++	for i := 0; i < len(s); i++ {
++		c := s[i]
++		if c >= 'A' && c <= 'Z' {
++			c += 'a' - 'A'
++		}
++		if c != w[i] {
++			return false
++		}
++	}
++	return true
++}
++
++// loopbackHost reports whether h, the value of r.Host, is a loopback name (A-05):
++// "localhost" in any letter case, a dotted-decimal IPv4 literal in 127.0.0.0/8, or
++// a bracketed IPv6 literal without a zone that is ::1; each with an optional port.
++func loopbackHost(h string) bool {
++	host, port := h, ""
++	if strings.HasPrefix(h, "[") {
++		end := strings.IndexByte(h, ']')
++		if end < 0 {
++			return false
++		}
++		host, port = h[1:end], h[end+1:]
++		if port != "" && port[0] != ':' {
++			return false
++		}
++		ip, err := netip.ParseAddr(host)
++		if err != nil || ip.Zone() != "" || !ip.Is6() || ip.Is4In6() || ip != netip.IPv6Loopback() {
++			return false
++		}
++	} else {
++		if i := strings.LastIndexByte(h, ':'); i >= 0 {
++			host, port = h[:i], h[i:]
++		}
++		if asciiEqualFold(host, "localhost") {
++			// ok
++		} else {
++			ip, err := netip.ParseAddr(host)
++			if err != nil || !ip.Is4() || ip.As4()[0] != 127 {
++				return false
++			}
++		}
++	}
++	if port == "" {
++		return true
++	}
++	port = port[1:]
++	if len(port) < 1 || len(port) > 5 {
++		return false
++	}
++	for _, c := range port {
++		if c < '0' || c > '9' {
++			return false
++		}
++	}
++	return true
++}
