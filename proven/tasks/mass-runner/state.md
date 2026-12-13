@@ -40,7 +40,7 @@ A-02 values (inside the contract ranges): Δ in [20 ms, 300 ms]; GST in [1 s, 5 
 
 First slice (one `delay`/`loss-partition` run, GST 3 s, R0 = 0, status `checked` each): wall time without/with `-race`: Δ 20 ms 1.5 s / 23–24 s; 60 ms 0.56 / 9 s; 100 ms 0.37 / 6 s; 150 ms 0.28 / 4.5 s; 200 ms 0.23 / 3.7 s; 300 ms 0.24 / 3.7–4 s. Small Δ makes the heavy runs (Δ 20 ms: about 1 100 heights, 36 000 events, 36 s virtual time). Tests other than the quick-mode test use seeds with Δ ≥ 150 ms where A-06 permits.
 
-Recorded runs (all exit 0; `proven-check run`; logs in `evidence/`), environment: owner laptop (macOS, Go 1.27.5):
+Round 1 history — recorded runs on the earlier candidate 8880c37 (all exit 0; replaced by the same IDs on fdae441, see "Round 1 repairs" below; BASE rows stay current), environment: owner laptop (macOS, Go 1.27.5):
 | ID | Kind | Command | Code | Duration |
 |---|---|---|---|---|
 | BASE-test-race-1/-2 | baseline | `go test -race -count=1 ./...` (worktree bin/mr-base) | b1f0707 | 195.2 s / 195.6 s |
