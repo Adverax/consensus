@@ -75,3 +75,19 @@ Verdict: PASS (0 blocker, 0 major, 6 minor, 9 notes). Trace, scope (item 3) and 
 | RM-C3-15 | note | `plan.md` RAT-68 row | The corrected form is not recorded. | fixed: plan row and Q-136 record "taken in the corrected form R-05 (c)". |
 
 Contract result: r4 = r3 plus the round 3 minor remedies and notes only; status `ready` under the mandate (issue rule item 6).
+
+## Code review round 1
+Reviewer: new `proven:reviewer` (Opus), agent a149146ed29707eb3. Candidate ab41b4a (tree 2fa7305e5b66e11dc93997173218c7019de75efb), base 1d7e553. Evidence: `review-evidence/round1/` (diff sha256 8244e9ab…fdad1). Gate `proven-check task readme --gate review` PASS before the review. Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 5 minor, 4 notes). The reviewer found no unsourced README statement and no claim stronger than NFR-01 or NFR-02.
+
+| ID | Severity | Item | Finding | Disposition (coordinator) |
+|---|---|---|---|---|
+| RM-R1-01 | major | AC-04 (d); `docs/readme_test.go:508`, `:533-572` | The check does not require `--genesis` on `evidence verify`: the `usage` parse drops the `[…]` information, so a required flag is not found. Counterexample: `bin/consensusctl evidence verify .demo/ev.json` passes the check and gives exit 2. | Accepted. Repair: flags outside `[…]` are required; mutant K44 "remove `--genesis`". |
+| RM-R1-02 | minor | matching rules (template); `:152-161` | The template test uses the whole line, not the first part before `>`, `|`, `;`, `&&`. Counterexample: `… -scenario sf2-double-votes \| grep -E 'PASS\|FAIL'` is not checked. | Accepted (deviation from the contract rule). Repair; mutant K45. |
+| RM-R1-03 | minor | C-05, AC-03 (e); `README.md:54-55` | The README says that `internal/archtest` checks rules that it does not check (no network and no I/O). | Accepted. Name only the checked rules. Also state that the goroutine rule is for non-test files. |
+| RM-R1-04 | minor | AC-02 (d), RISK-31; `README.md:13-14` | The crash-and-restart bullet does not say that the data directory is kept. | Accepted. Add the condition with a pointer to Limits. |
+| RM-R1-05 | minor | AC-01, AC-07 (d), (e); `:63-67`, `:218` | A longer fence closed by a shorter fence; link titles in quotes or parentheses; an HTML `<img>` badge. | Accepted. Repair the fence rule and the link forms; ban `<img`; mutants K46..K48. |
+| RM-R1-06 | minor | C-05; `README.md:105-107` | In Docker the node listens on the container address; the host port is published on `127.0.0.1`. | Accepted. "reachable on the host at …". |
+| RM-R1-07 | note | minimality | `rdSpanRe`, `rdHexRe` repeat `spanRe`, `hexRe` of `docs/specmap_test.go`; regexps compiled in loops; `?query` strip not in the contract. | Accepted: reuse the package helpers where they are equal; compile once; remove the `?query` strip. |
+| RM-R1-08 | note | AC-10 | 42 of 43 mutants ran on bcd7944, not on ab41b4a. | Accepted: all mutants run again on the repaired candidate. |
+| RM-R1-09 | note | AC-04 (g) | `put` and `status` with the default `--addr` are not run by the e2e tests; `make demo` runs `load` without `--addr`. | Recorded; low risk (C7 default). No change. |
+| RM-R1-10 | note | R-02 | The diagram shows `internal/byzantine` only in the simulation box; the text gives the `cmd/byznode` rule. | Recorded; no change (archtest does not forbid the diagram; the text is correct). |

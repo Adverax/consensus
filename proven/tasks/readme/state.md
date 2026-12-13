@@ -50,7 +50,8 @@ Integrator (agent a205e384add18d130) on `factory/readme`, macOS host; Linux `gol
 Not available in the factory: a view of the README in the GitHub renderer; a manual walk of the client commands against a running `make demo` (demo-smoke runs the same command forms).
 
 ## Review and minimality
-Contract review round 1 FAIL (3 major), round 2 FAIL (1 major), round 3 PASS (6 minor, 9 notes; remedied in r4). Code review: not started.
+Contract review round 1 FAIL (3 major), round 2 FAIL (1 major), round 3 PASS (6 minor, 9 notes; remedied in r4).
+Code review round 1 (reviewer a149146ed29707eb3, Opus) on ab41b4a: CHANGES_REQUIRED, 0 blocker, 1 major (RM-R1-01 `--genesis` not required by the check), 5 minor, 4 notes; dispositions in `review.md`. Repairs go to a new integrator; the evidence on ab41b4a becomes stale for the new candidate.
 
 ## Checkpoints and recovery
 Issue session records committed on `factory/readme` and fast-forwarded into `main` (10c7d21).
