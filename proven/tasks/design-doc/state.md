@@ -10,7 +10,8 @@ Contract: `goal.md` revision 5; approval: mandate r11, issue rule, contract revi
 Project profile revision / architecture baseline: r11 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md (C1 inv. 9 and 12, C2, C3, C4; no change by this task); ADR-0002, ADR-0005, ADR-0006, ADR-0007 (no change); threat model (T-01, asset A1, T-09, T-12; no change); RISK-05, RISK-16, RISK-31, RISK-32, RISK-43, RISK-44
 Base commit: b87e5fc (contract baseline). `main` is at 38f179c; `git diff --name-only b87e5fc 38f179c` has only `proven/` paths, so the code is the same.
-Candidate: 30e1c34 (`docs/cft-vs-bft.md` blob c446b7157f1c4e56b85fc734a23287644ac21658; records commit 11cc0e5)
+Candidate: c2dec26 (`docs/cft-vs-bft.md` blob e98089c550236e3c3a24421f3934e0176fd923fb; records commit be05f9e)
+Previous candidate: 30e1c34 (blob c446b7157f1c4e56b85fc734a23287644ac21658; code review round 2 PASS with two minor wording items)
 Previous candidate: 734378b (blob efa5b39eebff5121e8626ad0d8cc2132372f769d; code review round 1 CHANGES_REQUIRED)
 Machine record: `evidence.json` (base b87e5fc, contract r5, approval "mandate r11" as the earlier factory tasks; answers log Q-140)
 Candidate identity exclusions: none
@@ -51,5 +52,10 @@ Worker: `proven:integrator` agent a216bf7182d19f7a3 (model pending (driver)). Wo
 - Repairs by `proven:integrator` agent a298229ae04992765 (model pending (driver)): candidate 30e1c34; `git diff --name-only 734378b 30e1c34` outside `proven/` = the two task files only.
 - Evidence on 30e1c34 (each exit 0): DOCS, TESTALL, LINKS (same three targets), SCOPE (two task files and `proven/` only); mutants D1..D46 46/46 detected, control C1 passes, raw output `evidence-notes/mutants-r2/`; full regression run 9/9 exit 0: static 3 s, vuln 2 s, secrets 24 s, test-race 3 s (cache except `docs`), test-linux 471 s (fresh), sim-full 23 s, fuzz 589 s, demo-smoke 155 s, compose-smoke 77 s. BASE stays on b87e5fc. Words: 2573.
 
+## Review round 2 and wording repairs
+- Code review round 2 on 30e1c34: PASS, 0 blocker, 0 major, 2 minor (DD-R2-01, DD-R2-02), 2 note. Coordinator decision: repair the two minor items before the approval request, because the owner approves the exact blob.
+- Repairs by `proven:integrator` agent a6cdc151abdba71cd (model pending (driver)): candidate c2dec26; `git diff --name-only 30e1c34 c2dec26` outside `proven/` = `docs/cft-vs-bft.md` only (the check did not change). Coordinator check: `git diff --name-only b87e5fc c2dec26` outside `proven/` = the two task files (the worker's note about `README.md` was wrong; SCOPE.log agrees).
+- Evidence on c2dec26 (each exit 0): DOCS, TESTALL, LINKS, SCOPE; control C1 and mutants D6, D7, D9, D26 (only text near them moved; `evidence-notes/mutants-r3/`); full regression run 9/9 exit 0: static 2 s, vuln 2 s, secrets 21 s, test-race 3 s, test-linux 373 s, sim-full 21 s, fuzz 590 s, demo-smoke 175 s, compose-smoke 100 s. Words: 2573.
+
 ## Next
-Review gate, then code review round 2 (the repairs, and a new read of the full document) by a new `proven:reviewer`.
+Review gate, then code review round 3 (the wording diff 30e1c34..c2dec26 only) by a new `proven:reviewer`; then park for the owner approval (A-08, AC-10).

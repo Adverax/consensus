@@ -188,8 +188,8 @@
     "approval": "mandate r11"
   },
   "candidate": {
-    "commit": "30e1c3423107b4d88d7826d19bc13558357ba695",
-    "tree": "a6e2af258cfe310f3ec28a59deb003a42ad92b1e"
+    "commit": "c2dec262c5dc49f81c8584f999fc61bbfe727715",
+    "tree": "d608df060b20b8c9ba5d414df060811e84e1f804"
   },
   "review": {
     "verdict": "PASS",
