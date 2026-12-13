@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "client-api",
+  "evidence": [],
+  "base": {
+    "commit": "100c7bc0aaaa5b8b8c1cb202dedf2176be4fab96"
+  },
+  "contract": {
+    "revision": 5,
+    "approval": "mandate r10"
+  }
+}
