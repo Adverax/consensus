@@ -185,6 +185,10 @@
   },
   "contract": {
     "revision": 5,
-    "approval": "Q-140"
+    "approval": "mandate r11"
+  },
+  "candidate": {
+    "commit": "734378b6a13c90f3cc7cd9d7e114b98135cefb33",
+    "tree": "5c7307e4cb32c273e7916a13848a03b35fb5e79f"
   }
 }
