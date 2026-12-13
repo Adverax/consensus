@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "mass-runner",
+  "evidence": [],
+  "base": {
+    "commit": "b1f070717eab0ac99e166cee7aa9b2391f80aa4f"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "mandate r10"
+  }
+}

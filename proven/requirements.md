@@ -31,7 +31,7 @@ For task requirements, use qualified IDs: `<task-id>/R-01`.
 | F-11 | TCP transport, 4 processes — profile | TZ §4 | approved / r2 | not started | none |
 | F-12 | Byzantine test nodes (six scenarios) — profile | TZ §5 | approved / r2 | verified (byzantine-nodes, candidate dc82786; `internal/byzantine` actors, named scenarios S-F1..S-F6 with expected-result checks; AC-01..AC-16; the TCP Byzantine process `cmd/byznode` is in demo, A-07) | byzantine-nodes, demo |
 | F-13 | Invariant check after each simulation run — profile | TZ §6 | approved / r2 | partial (invariants: Agreement, Integrity, Validity, no honest equivocation and liveness with the A-05 time bound after each sim run, candidate 1af7cf3; Byzantine scenarios S-F1..S-F6 with the honest set and the `scenario` check, byzantine-nodes candidate dc82786; 1000+ seeds in mass-runner) | invariants, byzantine-nodes, mass-runner |
-| F-14 | Mass simulation runner with seed repeat — profile | TZ §7 | approved / r2 | not started (contract mass-runner goal r3 `ready`, 2026-12-13) | mass-runner |
+| F-14 | Mass simulation runner with seed repeat — profile | TZ §7 | approved / r2 | in progress (mass-runner delivery started 2026-12-13, base b1f0707, goal r3; no candidate yet) | mass-runner |
 | F-15 | Demo with 4 validators, one Byzantine — profile | TZ §9.4 | approved / r2 | not started | none |
 | F-16 | README with the required sections — profile | TZ §8, §9.2 | approved / r2 | not started | none |
 | F-17 | Design doc "CFT vs BFT" — profile | TZ §9.3 | approved / r2 | not started | none |

@@ -26,7 +26,7 @@ Parked by: `OQ-` IDs, or `-`.
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | done | - |
 | invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | done | - |
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | done | - |
-| mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | ready | - |
+| mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | in-progress | - |
 | client-api | M6 | F-21; S-05 | mempool, evidence | planned | - |
 | demo | M6 | F-15; S-02 | tcp-transport, byzantine-nodes, client-api | planned | - |
 | spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | planned | - |
