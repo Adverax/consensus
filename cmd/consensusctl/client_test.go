@@ -6,8 +6,12 @@ package main
 // evidence tests in this package.
 
 import (
+	"bytes"
+	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +22,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adverax/consensus/internal/api"
+	"github.com/adverax/consensus/internal/evidence"
 	"github.com/adverax/consensus/internal/types"
 )
 
@@ -39,17 +45,10 @@ func newFixedServer(tb testing.TB, h http.HandlerFunc) *fixedServer {
 	s := &fixedServer{}
 	s.Server = httptest.NewUnstartedServer(nil)
 	s.Server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var b strings.Builder
-		buf := make([]byte, 4096)
-		for {
-			n, err := r.Body.Read(buf)
-			b.Write(buf[:n])
-			if err != nil {
-				break
-			}
-		}
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body)) // the handler reads the body again
 		s.mu.Lock()
-		s.reqs = append(s.reqs, fmt.Sprintf("%s %s %s %s", r.Method, r.URL.EscapedPath(), r.Header.Get("Content-Type"), b.String()))
+		s.reqs = append(s.reqs, fmt.Sprintf("%s %s %s %s", r.Method, r.URL.EscapedPath(), r.Header.Get("Content-Type"), body))
 		s.mu.Unlock()
 		h(w, r)
 	})
@@ -72,27 +71,42 @@ const statusBody = `{"validator_index":0,"height":7,"last_block_hash":"00","stat
 
 const txHashBody = `{"tx_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}` + "\n"
 
+// fakeSource is the api.Source behind fixedAnswers: fixed values, no node.
+type fakeSource struct{ ev []evidence.Evidence }
+
+func (f fakeSource) Status(context.Context) (api.Status, error) {
+	return api.Status{ValidatorIndex: 0, Height: 7, LastBlockHash: "00", StateHash: "11"}, nil
+}
+func (f fakeSource) Evidence(context.Context) ([]evidence.Evidence, error) { return f.ev, nil }
+func (f fakeSource) SubmitTx(context.Context, []byte) (types.Hash, error) {
+	var h types.Hash
+	b, _ := hex.DecodeString(strings.TrimSuffix(strings.Split(txHashBody, `"`)[3], "\n"))
+	copy(h[:], b)
+	return h, nil
+}
+func (f fakeSource) Query(_ context.Context, key []byte) ([]byte, bool, types.Height, error) {
+	if string(key) == "a" {
+		return []byte("1"), true, 7, nil
+	}
+	return nil, false, 7, nil
+}
+
+// fixedAnswers is a test server with the real api.Handler over a fake source
+// (AC-10 (a)); it records each request.
 func fixedAnswers(tb testing.TB) *fixedServer {
-	ev := evidenceBody(tb)
-	return newFixedServer(tb, func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.Method == "POST" && r.URL.Path == "/tx":
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(202)
-			fmt.Fprint(w, txHashBody)
-		case r.URL.Path == "/kv/a":
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"key":"a","value":"1","height":7}`+"\n")
-		case r.URL.Path == "/status":
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, statusBody)
-		case r.URL.Path == "/evidence":
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, ev)
-		default:
-			http.NotFound(w, r)
+	var raw []json.RawMessage
+	if err := json.Unmarshal([]byte(evidenceBody(tb)), &raw); err != nil {
+		tb.Fatal(err)
+	}
+	var list []evidence.Evidence
+	for _, r := range raw {
+		e, err := evidence.Decode(r)
+		if err != nil {
+			tb.Fatal(err)
 		}
-	})
+		list = append(list, e)
+	}
+	return newFixedServer(tb, api.Handler(fakeSource{ev: list}).ServeHTTP)
 }
 
 // AC-10 (a): a success answer gives its body on one line, nothing on stderr, exit 0.
