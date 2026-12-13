@@ -10,7 +10,7 @@ Contract: `goal.md` revision 4; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r22 (§C1 inv. 1, C2, C3, C4, C6, C7 with notes r21 and r22, C8; no change by this task); ADR-0002, ADR-0003 (no change); threat model (T-18, T-27; no change); plan carried checks RAT-68 (readme part), RAT-98; RISK-16, RISK-31, RISK-34
 Base commit: 1d7e553 (`main`; code outside `proven/` = spec-map candidate 56599c9; `git diff --stat 56599c9 1d7e553 -- . ':!proven'` is empty)
-Candidate: none (work in progress)
+Candidate: ab41b4a (`README.md`, new `docs/readme_test.go`; records commit 772dda3 changes only `proven/`)
 Machine record: `evidence.json` (base 1d7e553, contract 4, approval "mandate r10")
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/readme` (from `main` 10c7d21)
@@ -40,7 +40,14 @@ One sequential writer (no parallel work: one document and one check that reads i
 Baseline evidence plan: the base code equals spec-map candidate 56599c9, whose full regression run (9/9 steps exit 0, 2026-12-13, including `make vuln`, `demo-smoke`, `compose-smoke`) is recorded in `proven/tasks/spec-map/evidence.json`; tools and plugin version did not change. The rule "Without CI" is satisfied by these runs (less than one day). The task still records its own baseline run `BASE` (`go test -race ./...` on the base).
 
 ## Evidence
-None yet.
+Integrator (agent a205e384add18d130) on `factory/readme`, macOS host; Linux `golang` container for test-linux and compose; all runs through `proven-check` (`evidence.json`, logs `evidence/<ID>.log`, `runs.jsonl`):
+- BASE (baseline): `go test -race ./...` on cf0173c (code = 1d7e553), exit 0.
+- First candidate bcd7944 (README + check); final candidate ab41b4a (one README bullet reworded to the ADR-0002 form; one report for a performance figure).
+- On ab41b4a, kind check, each exit 0: SIM-1..SIM-6 `go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer … sf6-crash-restart` (each prints `PASS seed=42 scenario=<name>`; AC-05 (c)); no other non-template sim command in the README (`-mode quick|full` is a template; `make sim-full` is the regression step); LINKS `git ls-files --error-unmatch docs/spec-map.md proven/architecture LICENSE` (AC-07 (i)); SCOPE `git diff --name-only 1d7e553 ab41b4a` = `README.md`, `docs/readme_test.go`, `proven/` paths only (AC-09); DOCS `go test -race -count=1 ./docs/` (A-04 check, AC-01..AC-07 automated items).
+- Mutants K1..K43 (AC-10): 43/43 detected on bcd7944, K16 again on ab41b4a; no added check needed; `evidence-notes/mutants.md`. Mutant worktrees `.claude/worktrees/readme-mut`, `readme-mut2`, `readme-mut3`, `readme-mut4` (detached, clean; `readme-mut4` holds two ignored scratch files `.demo/genesis.json`, `docs/description.md` for K25, K34). Note: K3, K12, K40, K43 changed each occurrence of the text.
+- Full regression run on ab41b4a (`proven-check regress readme --step <s>`, one step per command, foreground): static 2 s, vuln 2 s, secrets 17 s, test-race 3 s, test-linux 304 s, sim-full 11 s, fuzz 597 s, demo-smoke 163 s, compose-smoke 79 s; 9/9 exit 0. No unsatisfactory result; no failure from the baseline.
+- Records commit 772dda3.
+Not available in the factory: a view of the README in the GitHub renderer; a manual walk of the client commands against a running `make demo` (demo-smoke runs the same command forms).
 
 ## Review and minimality
 Contract review round 1 FAIL (3 major), round 2 FAIL (1 major), round 3 PASS (6 minor, 9 notes; remedied in r4). Code review: not started.
