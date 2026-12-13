@@ -27,6 +27,13 @@ func (f fakeSource) Status(context.Context) (Status, error) { return f.st, f.err
 // Evidence is the method that api.Source got for GET /evidence (C-04 (a)).
 func (f fakeSource) Evidence(context.Context) ([]evidence.Evidence, error) { return f.ev, f.err }
 
+// SubmitTx and Query are the methods that api.Source got for POST /tx and
+// GET /kv/{key} (client-api C-02); these tests do not call them.
+func (f fakeSource) SubmitTx(context.Context, []byte) (types.Hash, error) { return types.Hash{}, f.err }
+func (f fakeSource) Query(context.Context, []byte) ([]byte, bool, types.Height, error) {
+	return nil, false, 0, f.err
+}
+
 // AC-12: GET /status returns 200 with exactly the four fields of C6.
 func TestStatusFields(t *testing.T) {
 	last, state := types.HashBytes([]byte("block")), types.HashBytes([]byte("state"))

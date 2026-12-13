@@ -100,7 +100,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	srv := &http.Server{Handler: api.Handler(rt), ReadHeaderTimeout: 5 * time.Second}
+	srv := newHTTPServer(rt)
 	go func() {
 		if err := srv.Serve(httpLn); !errors.Is(err, http.ErrServerClosed) {
 			log.Error("http server stopped", "event", "http_stopped", "err", err)
@@ -119,6 +119,10 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	srv.Shutdown(shutdown)
 	return code
 }
+
+// newHTTPServer builds the HTTP server of the node with the limits of the api
+// package (client-api A-03). It is the only place that builds an http.Server.
+func newHTTPServer(src api.Source) *http.Server { return api.NewServer(api.Handler(src)) }
 
 // resolveHTTP returns the HTTP listen address: the explicit flag, or the
 // genesis address when its host is a loopback IP.
