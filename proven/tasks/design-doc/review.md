@@ -19,3 +19,23 @@ Verdict: CHANGES_REQUIRED (0 blocker, 3 major, 6 minor, 2 notes).
 | DD-C-09 | minor | R-02 (e), (f) | Block sync: a peer can still hold back blocks; Evidence: detection window h and h+1, in memory only, verify needs the genesis. | fixed r2: R-02 (e), (f) qualifiers; ADR-0006, RISK-32 in the header. |
 | DD-C-10 | note | matching rules; AC-03 (b) | A file path or a placeholder `internal/…` fails the directory rule. | fixed r2: code paths can name existing non-test `.go` files; placeholders banned; mutants D32, D33. |
 | DD-C-11 | note | AC-05 (f) | `ms` without a boundary; it also bans timeout values. | fixed r2: unit followed by a non-letter; the timeout ban is stated as intended. |
+
+### Round 2 — contract r2 (2026-12-13; commit b8b10cb)
+Reviewer: new `proven:reviewer` (Opus), independent; check of the round 1 dispositions and a full trace check of r2 (profile r11, answers Q-007, Q-019, Q-088, Q-138, Q-139, register rows, plan, RAT-193..RAT-200, RISK-43, RISK-44, OQ-84, TZ §9.3, contracts C1, C2 §Sync, C4, C7, ADR-0006, T-01, T-12, explanation notes, `docs/readme_test.go`, `.gitignore`, the code). All round 1 dispositions done, except DD-C-10 partly (A-06 count). Code facts of R-02 confirmed (timeout formula and genesis default; rotation; block sync checks; Evidence window and memory store; `evidence verify --genesis`; WAL `Persist` before `Sign`; unsigned frames; scenario kinds; lock lemma). Limit: read tools only; no Git.
+Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 7 minor, 5 notes).
+
+| ID | Severity | Location | Finding | Disposition |
+|---|---|---|---|---|
+| DD-C2-01 | major | A-03; R-02 (a), (i) | No CFT statement about timing: the document would suggest that CFT is live without a timing bound (false: Raft needs election timeouts for liveness; its safety does not depend on timing). | fixed r3: A-03 item (9); R-02 (i) says that no liveness before GST is also true for CFT (a limit, not a difference). |
+| DD-C2-02 | minor | A-03; R-01; R-02 (d), (h) | CFT parts of the introduction (replicated state machine), testing and locks have no A-03 item. | fixed r3: A-03 items (10), (11) and the direct-result rule (the reviewer names the item). |
+| DD-C2-03 | minor | R-02 (a) | "signs only with its own keys" has no glossary source. | fixed r3: "cannot sign with the key of another validator" (T-01, asset A1, C3). |
+| DD-C2-04 | minor | A-06 | A-06 said D1..D31. | fixed r3: D1..D40. |
+| DD-C2-05 | minor | AC-05 (i) | `../README.md` given raw to `git ls-files` from the root is a false failure. | fixed r3: targets resolved to repository paths first. |
+| DD-C2-06 | minor | AC-03; matching rules | Test files and test-only directories (`internal/archtest`) could not be named. | fixed r3: the scan includes directories with any `.go` file; test files permitted. |
+| DD-C2-07 | minor | A-03 (2) | f used for the CFT crash count; the glossary gives f the Byzantine meaning. | fixed r3: 2c+1 nodes tolerate c stopped nodes; the writer names the meaning. |
+| DD-C2-08 | minor | A-08 | Repeat checks: on which commit; AC-09 not repeated. | fixed r3: on the merge result; AC-03 and AC-09 for packages changed on `main`. |
+| DD-C2-09 | note | R-02 (d), (g) | Unclear phrases (validValue; "count as Byzantine behavior"; lock move to the same value). | fixed r3: line 28 wording; "the safety argument counts that validator against f"; "the same value or a different value". |
+| DD-C2-10 | note | R-02 (e) | Needs "with not more than f Byzantine validators". | fixed r3. |
+| DD-C2-11 | note | header; AC-09 | Source lists incomplete. | fixed r3: header and AC-09 lists. |
+| DD-C2-12 | note | AC-07 | Mutants missing for the README link, the empty introduction, `http://`, `www.`, `/home/`, `C:\`. | fixed r3: D35..D40. |
+| DD-C2-13 | note | §Baseline; OQ-84 | The contradiction handling is correct; no park necessary. | no change. |
