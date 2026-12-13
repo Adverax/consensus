@@ -51,3 +51,4 @@
 {"at":"2026-12-13T17:28:33.692Z","id":"REG.fuzz","kind":"full-regression","step":"fuzz","command":"make fuzz FUZZTIME=30s","exit":0,"duration_ms":593381,"commit":"23705e1f7327f647a86a871c81a9914f1f9844f6"}
 {"at":"2026-12-13T17:38:27.224Z","id":"REG.demo-smoke","kind":"full-regression","step":"demo-smoke","command":"make demo-smoke","exit":0,"duration_ms":159482,"commit":"23705e1f7327f647a86a871c81a9914f1f9844f6"}
 {"at":"2026-12-13T17:41:06.799Z","id":"REG.compose-smoke","kind":"full-regression","step":"compose-smoke","command":"make compose-smoke","exit":0,"duration_ms":88535,"commit":"23705e1f7327f647a86a871c81a9914f1f9844f6"}
+{"at":"2026-12-13T17:43:15.091Z","id":"BLOBMAIN","kind":"check","command":"git rev-parse HEAD:docs/cft-vs-bft.md","exit":0,"duration_ms":17,"commit":"6fdcf5de7c15adf80d5f70a043cc0d6020656796"}

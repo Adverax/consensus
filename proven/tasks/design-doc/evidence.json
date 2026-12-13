@@ -214,6 +214,18 @@
       "duration_ms": 88535,
       "recorder": "proven-check",
       "log_sha256": "5dbe1976ec5117a0f585b5a2bd8246353990bdc9c7ee381e8487620189df100d"
+    },
+    {
+      "id": "BLOBMAIN",
+      "kind": "check",
+      "command": "git rev-parse HEAD:docs/cft-vs-bft.md",
+      "commit": "6fdcf5de7c15adf80d5f70a043cc0d6020656796",
+      "exit": 0,
+      "log": "proven/tasks/design-doc/evidence/BLOBMAIN.log",
+      "at": "2026-12-13T17:43:15.091Z",
+      "duration_ms": 17,
+      "recorder": "proven-check",
+      "log_sha256": "aaaa9f43f0450097a1ab3fa667f98fb8323bd465f25803fbec402b30d5af550d"
     }
   ],
   "base": {
