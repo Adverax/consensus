@@ -71,3 +71,14 @@ Reviewers: two new `proven:reviewer` agents (general a3254942af9770e41; security
 | DM-S1-02 | note | The genesis is now in the writable volume too; the T-17 residual names only the key. Peers refuse a changed genesis by the Hello genesis hash (T-23). | Threat model text in its next revision (no code). |
 | DM-S1-03 | note | The `keys` service is on the compose network but needs none. | Kept (optional defense in depth; keygen has no network code). |
 | DM-S1-04 | note | `keygen --volumes` writes without fsync; a crash after the first `up` can leave a bad key file; the node then refuses to start (safe). | Kept; recovery `down -v`. |
+
+### Round 2 — candidate 452b7b0 (code dec73fd) — PASS
+Reviewer: new `proven:reviewer` (ae11626cec2a21869), 2026-12-13. Inputs: `review-evidence/round2/` (remedy diff cfac8b8..dec73fd, full diff, identity, verification), round 2 full regression run (all 9 steps exit 0). All round 1 remedies confirmed (DM-R1-01..06, DM-R1-13, DM-S1-01; M14 killed). 0 blocker, 0 major.
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| DM-R2-01 | minor | AC-01 (e) and AC-06 (d) had no explicit bound check after the wait (same defect class as DM-R1-01). | Remedy in code 9728af8: wait budget from (c) and explicit check (60 s, 120 s). |
+| DM-R2-02 | minor | The round 1 `ls -A` remedy lost the recursive `*.key` search (a key in a subfolder would pass); M4 kill evidence stale. | Remedy in 9728af8: exact `ls -A` set plus recursive `find`; M4 run again (r3), killed (`evidence-notes/mut-M4-r3.log`). |
+| DM-R2-03 | minor | `evidence-notes/ac06.md` still said D = 10 s. | Remedy: updated with D = 15 s, reason (A-05, DM-R1-04) and round 2 numbers. |
+| DM-R2-04 | note | Comment "fails at once" (it fails at the 5 s deadline). | Remedy: comment text. |
+| DM-R2-05 | note | macOS race step used the Go test cache. | Kept: the cache is keyed by content; `test-linux` ran all tests fresh. |
+| DM-R2-06 | note | BASE item ran on 7ea9d77, the base is 7e35dbb. | Checked: `git diff 7e35dbb 7ea9d77` changes only `proven/` (the delivery start records); code identical. |
