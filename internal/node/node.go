@@ -315,6 +315,26 @@ func (n *Node) SubmitTx(tx []byte) (types.Hash, error) {
 	return h, nil
 }
 
+// Query reads a key of the committed state (C2 node method Query, task
+// client-api). value is a copy; ok is false if the state has no such key;
+// height is BlockStore.Height() at the read. It changes no state and sends no
+// frame. A block store error in the height read stops the node. After a
+// fail-stop, err matches ErrStopped.
+func (n *Node) Query(key []byte) (value []byte, ok bool, height types.Height, err error) {
+	if n.err != nil {
+		return nil, false, 0, n.err
+	}
+	height = n.Height()
+	if n.err != nil {
+		return nil, false, 0, n.err
+	}
+	v, ok := n.d.App.Get(key)
+	if !ok {
+		return nil, false, height, nil
+	}
+	return append([]byte{}, v...), true, height, nil
+}
+
 // admit applies the application rules (ErrInvalidTx) and then the pool to one
 // transaction. A relayed transaction (ingress) uses it too.
 func (n *Node) admit(tx []byte) (types.Hash, mempool.Result, error) {
