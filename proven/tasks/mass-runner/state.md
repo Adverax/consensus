@@ -1,6 +1,7 @@
 # Task state: mass-runner
 
-Status: in-progress
+Status: done
+Previous status: in-progress (delivery session 1, 2026-12-13)
 Previous status: ready (issue session, 2026-12-13)
 Previous status: planned (plan; no contract)
 Last updated: 2026-12-13 (delivery session 1, `/proven:deliver mass-runner --factory`)
@@ -23,7 +24,9 @@ Linked risks: RISK-13 (open; response R-04, AC-04), RISK-37 (open, monitor), RIS
 | Coordinator (issue session 5b775abb) | Opus | claude-opus-5-5 | driver record `proven/factory/sessions/5b775abb-b43a-4267-82fd-fe10716b846e.json` (modelsOk true) |
 | `proven:reviewer` contract review rounds 1–2 | Opus | claude-opus-5-5 (both) | same driver record |
 | Coordinator (delivery session 1) | Opus | pending (driver) | driver record |
-| `proven:integrator` (delivery session 1) | Sonnet | pending (driver) | driver record |
+| `proven:integrator` (delivery session 1: implementation aa484a9532ea9727c; long checks a84a2bf297356641f; repairs a21acdc0656d5d11d; merge) | Sonnet | pending (driver) | driver record |
+| `proven:clerk` (delivery session 1, a93430d177d3e5bef) | Sonnet | pending (driver) | driver record |
+| `proven:reviewer` code review round 1 (a0103c2ddcc479d5e), round 2 (a7179d226dc6f2b8c) | Opus | pending (driver) | driver record |
 
 ## Current design and decisions
 No ADR: the change stays inside `internal/sim` and `cmd/sim` (C-02), adds no package, no dependency and no boundary outside the `goal.md` §Interface contracts; ADR-0002 r4 and ADR-0003 r2 are sufficient. No architect: the contract gives the design to the level of the delegated choices (goal §Delegated choices). Mandate decisions A-01..A-06 (RAT-149..RAT-154, pending ratification).
@@ -74,6 +77,8 @@ Contract review: `review.md` rounds 1 (FAIL, 4 major) and 2 (PASS, 6 minor, 8 no
 Contract committed on `main` b1f0707. Delivery branch `factory/mass-runner`.
 
 ## Blockers and next action
-None. Next: integrator repairs MR-R1-01..MR-R1-05, MR-R1-08 (and MR-R1-06 if local), base run of AC-11 (c); new candidate; related checks, full regression, AC-09, the mutants of the repaired areas; review round 2.
+None. Done gate: `proven-check task mass-runner --gate done` PASS (0 fail, 0 warn) at ff1a122 (candidate fdae441).
+Completion: AC-01..AC-11 pass on fdae441 (Go tests `CAND-ac-tests`, `CAND-quick-*`, `CAND-test-race-*`; command runs `CAND-sim-full-*`, `CAND-ac09`, `CAND-seed42`, `CAND-golden-diff`; AC-10 mutants on 8880c37 and the repaired areas on fdae441; AC-11 (c) base side `evidence-notes/base-ac11c.*`). Review round 2 PASS. No ADR (see §Current design). Security: no trust boundary change (goal §Security; confirmed by both code reviews); tooling baseline steps static, vuln, secrets, fuzz exit 0. Residual: MR-R2-03 (note; AC-07 (b) sync-commit sum oracle), MR-R1-07 (note; C8 first-line hint). Risks: RISK-13 closed; RISK-37, RISK-38 open (monitor). Ratification: RAT-149..RAT-155 pending (OQ-71). Worktrees `bin/mr-base`, `bin/mr-base-c`, `bin/mr-mut`, `bin/mr-mut2` for the owner (OQ-72).
+Next: `proven:integrator` merges `factory/mass-runner` into `main` and runs the smoke set on the result.
 
 Resume: `/proven:deliver mass-runner` from a new Opus session in the specified checkout.

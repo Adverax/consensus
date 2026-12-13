@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 10 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088)
-Last updated: 2026-12-13, mass-runner issue session (ready)
+Last updated: 2026-12-13, mass-runner delivery session (done)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -26,7 +26,7 @@ Parked by: `OQ-` IDs, or `-`.
 | block-sync | M5 | F-20; S-06, S-F6, S-F3 | kv-app, retransmission, wal-signguard, tcp-transport | done | - |
 | invariants | M6 | F-13; S-03, S-04 | sim-faults, kv-app | done | - |
 | byzantine-nodes | M6 | F-12; S-03, S-F1..S-F6 | evidence, block-sync, invariants | done | - |
-| mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | in-progress | - |
+| mass-runner | M6 | F-14; S-04 | invariants, byzantine-nodes | done | - |
 | client-api | M6 | F-21; S-05 | mempool, evidence | planned | - |
 | demo | M6 | F-15; S-02 | tcp-transport, byzantine-nodes, client-api | planned | - |
 | spec-map | M7 | F-19; S-07 | consensus-core, lock-properties | planned | - |
@@ -73,6 +73,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | `cmd/byznode` (the Byzantine process of the demo) uses only the `internal/byzantine` actors on the TCP `Network`; `go list -deps ./cmd/node` stays free of `internal/byzantine` (T-27); if the byzantine-nodes split variant (AC-04 (b)) showed seeds with no Evidence (RISK-32 residual), the demo uses the S-F2 behavior that sends both votes to each honest validator | byzantine-nodes (goal r6, A-07) | demo | F-12, F-15, S-02, NFR-07, T-27; RISK-32; RAT-147 |
 
 ## Change history
+- 2026-12-13 — mass-runner `done` (candidate fdae441; code review round 2 PASS; done gate PASS); carried checks RAT-68 (R-05, AC-05) and RAT-139 (R-04, R-07, AC-04) done; RAT-155 (a reading of A-02); no sequence or dependency change.
 - 2026-12-13 — mass-runner `ready` (goal r3, issued under the mandate; contract review round 2 PASS after round 1 FAIL; RAT-149..RAT-154); it takes the carried checks mempool → mass-runner (RAT-68) as R-05 and invariants → mass-runner (RAT-139) as R-04, R-07; no new carried check; no sequence or dependency change.
 - 2026-12-12 — byzantine-nodes `ready` (goal r6, issued under the mandate; contract review round 5 PASS after rounds 1–4 FAIL; RAT-141..RAT-148); it takes the carried checks message-validation (RAT-17), kv-app (RAT-58), vote-conflicts (RAT-80), evidence (RAT-105), block-sync (RAT-126), invariants (RAT-139, RAT-140) → byzantine-nodes as R-04, R-06, R-08..R-12; new carried check byzantine-nodes → demo (`cmd/byznode`, RAT-147); no sequence or dependency change.
 - 2026-12-12 — invariants `done` (candidate 1af7cf3, code a848662; code review round 2 PASS; full regression run PASS); new carried check invariants → byzantine-nodes (RAT-140); no sequence or dependency change.

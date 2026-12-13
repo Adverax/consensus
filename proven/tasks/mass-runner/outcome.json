@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "mass-runner",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
-  "ratification": ["RAT-149", "RAT-150", "RAT-151", "RAT-152", "RAT-153", "RAT-154"],
-  "reason": "The contract for the mass simulation runner is written and passed an independent review; it is ready for delivery under the mandate."
+  "status": "done",
+  "candidate": "fdae441cb5892bb53aa0c0e4d9f7bc08c617f71f",
+  "owner_queue": ["OQ-71", "OQ-72"],
+  "ratification": ["RAT-149", "RAT-150", "RAT-151", "RAT-152", "RAT-153", "RAT-154", "RAT-155"],
+  "reason": "The mass run now mixes ten fault categories by seed; all checks, two code reviews and the done gate pass; merged into main after the smoke set."
 }
