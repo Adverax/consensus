@@ -91,3 +91,20 @@ Two new `proven:reviewer` agents (Opus), independent, read-only tools: a general
 | CA-CODE-08 | note | C-02 | The first writer `select` also prefers other frames over replies and cancel. | Accepted (smaller form): the priority only between the other-frames queue and the `Tx` queue. |
 | CA-SEC-03 | minor | T-20, T-21 | No test of a chunked or `Expect: 100-continue` large body, an escaped duplicate member name, or a duplicate `charset` parameter. | Accepted. Add the four tests. |
 | CA-SEC-04 | note | A-05 | `strings.EqualFold` accepts `localhoſt` (U+017F); reachable only by a local process. | Accepted. ASCII-only compare; unit cases `localhoſt`, `localhost.` → false. |
+
+### Round 2 — candidate 36924ed — PASS (general and security reviews)
+Two new `proven:reviewer` agents (Opus), independent, read-only tools (delivery session 2). Inputs: goal r5, contracts.md r21, ADRs, threat model, backend conventions, `review-evidence/round2/` (base 100c7bc, candidate 36924ed, 21 paths, `diff-r1.patch`), `evidence.json` with the full regression on 36924ed (all REG steps exit 0), round 1 findings. Both verdicts PASS: 0 blocker, 0 major. Each round 1 finding checked in the code and closed. No way around the TB-4 protections; no peer path that drops a non-`Tx` frame; no unnecessary code.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| CA-R2-01 | minor | AC-17 (b) | The slow body is 30 spaces (always 400), so the "fake source gets no call" check cannot fail. | Accepted. Repair R2: the slow body is a valid `POST /tx` body padded to 30 bytes; the mutant M20 (no `ReadTimeout`) must fail the no-call check. |
+| CA-R2-02 | minor | AC-14, AC-15 | 18 mutants and the AC-15 digest compare ran on candidate 1 only. | Accepted. All mutants M1–M29 and the AC-15 compare run again on the repair candidate. |
+| CA-R2-03 | note | A-09 | `load`: a transport error or timeout on `POST /tx` counts as neither accepted nor rejected. | Recorded; A-09 is silent; the output fields are as A-09 defines; no change. |
+| CA-R2-04 | note | A-09 | The `--wait` period starts after the answer of the last submission; a held answer extends the run up to the 10 s client timeout. | Recorded; never a wrong exit 0; no change. |
+| CA-R2-05 | note | — | `cmd/consensusctl/main.go` package comment says "two commands". | Accepted. Repair R2: correct the comment. |
+| CA-R2-06 | note | C6 r21 | `HEAD` on the GET endpoints is not named in C6. | Recorded; kept as the round 1 decision CA-CODE-06: `HEAD` is the GET method without a body (RFC 9110), so C6 r21 stays true; no contract change. |
+| CA-R2-07 | note | baseline | `BASE-test-race` ran on f66c320 (code = base 100c7bc) with cached packages. | Recorded; the uncached Linux suite and the `-count=1` runs cover the candidate; no effect. |
+| CA-R2S-01 | minor | T-18..T-22, T-31 | The threat model T-21 names `DisallowUnknownFields` (not used); no text for the local loop flood or the `Tx` queue protection. | Accepted. Threat model r13 (T-20, T-21, T-31), RAT-169. Status column kept `open` as for all rows (project convention). |
+| CA-R2S-02 | note | Q-022 | The CLI writes a server `detail` to stderr without a control-character filter; only a local impostor on the API port can use it. | Recorded; accepted residual of no authentication (Q-022); no change. |
+| CA-R2S-03 | note | AC-13 | The fuzz oracle (`json.Unmarshal` to a map) cannot see accepted duplicates or lone surrogates. | Recorded; AC-13 asks only the round-trip property; the AC-03 table tests and mutants M6, M19 cover these cases. |
+| CA-R2S-04 | note | A-05 | An absolute-form request target sets `r.Host` from the URL; a browser never sends it. | Recorded; A-05 design; not a T-19 bypass; no change. |
