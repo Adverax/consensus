@@ -51,3 +51,27 @@ Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 8 minor, 10 notes). Round 1 dispo
 | RM-C2-17 | note | A-08 | The README must tell exactly how to cut one object. | fixed r3: A-08 wording. |
 | RM-C2-18 | note | `CLAUDE.md` line 22 | "The core and the node have … no I/O" has the RM-C-02 error. | carried: plan §Carried checks maintenance item (with WS-R3-07). |
 | RM-C2-19 | note | R-01..R-07 | Long sentences (ASD-STE100). | partly: the matching rules are a list; the R rows stay one cell each (table form). |
+
+### Round 3 — contract r3 (2026-12-13; commit dd9d7ad, goal.md blob 8653a25276c50167be65dfa5f9bb0d6b455e4a95)
+Reviewer: new `proven:reviewer` (Opus), independent; checked the round 2 dispositions (all correct in r3) and did a full trace check of r3 (profile r10, threat model, plan carried checks, RISK-16, RISK-27, RISK-31, RISK-34, RISK-42, RAT-185..RAT-192, C1–C4, C6–C8, ADR-0002, ADR-0003, the redacted TZ, the code). Limit: read tools only; no Git, no test runs.
+Verdict: PASS (0 blocker, 0 major, 6 minor, 9 notes). Trace, scope (item 3) and assumptions (item 4) correct; RAT-185..RAT-192 agree with the assumptions; each mutant K1..K35 is caught by a stated check; one README can satisfy all ACs together.
+
+| ID | Severity | Location | Finding | Disposition |
+|---|---|---|---|---|
+| RM-C3-01 | minor | matching rules; AC-04 (d), AC-07 (g) | A line with `>` or `|` is a template, so a redirected command with a wrong flag passes. | fixed r4: a command line is cut at the first unquoted `>`, `|`, `;`, `&&`; templates only for `<…>`, `[…]` or `|` inside a token; K42. |
+| RM-C3-02 | minor | AC-05 (c) | Sim commands outside the "Repeat" section and full-mode variants do not run. | fixed r4: each sim command of the README runs, except the exact `sim-full` command. |
+| RM-C3-03 | minor | baseline; AC-04 | The logs are JSON lines; `grep event=…` finds nothing. | fixed r4: baseline, R-03 (JSON form of a log search), AC-04 (g). |
+| RM-C3-04 | minor | AC-07 | Reviewers cannot run `git ls-files`. | fixed r4: AC-07 (i) through `proven-check run`, read by the reviewer. |
+| RM-C3-05 | minor | AC-10 | No mutant for the code-side checks and some required strings. | fixed r4: K36..K41, K43. |
+| RM-C3-06 | minor | R-01, R-05 | RISK-34 (open, high): the TCP connection-slot exhaustion stops progress; the README must not state liveness without this limit. | fixed r4: R-05 (i) from RISK-34 (a risk-register source, C-05); AC-06 (a) `inbound connections`, (d). |
+| RM-C3-07 | note | AC-07 (h) | `FUZZTIME=30s` read as a target. | fixed r4: AC-07 (g), tokens with `=` are variables. |
+| RM-C3-08 | note | path-token rule | `./cmd/sim` and a sentence-final `.` break the exact token. | fixed r4: leading `./` and trailing `.` removed. |
+| RM-C3-09 | note | R-03, R-04 | Template forms in R text; "one command". | fixed r4: concrete commands; "one or more". |
+| RM-C3-10 | note | AC-02 (a) | `Hello` and peer authentication missing. | fixed r4. |
+| RM-C3-11 | minor | R-01 | "After GST messages arrive within a bound" with losses after GST claims more than NFR-02. | fixed r4: "a message that arrives, arrives within a bound; retransmission sends a lost message again, so that it arrives in the end". |
+| RM-C3-12 | note | `requirements.md` | No `readme/A-…` rows with `assumed`. | fixed: rows added with the issue (Q-136). |
+| RM-C3-13 | note | `plan.md` maintenance row | No owner queue row; the item can be lost again. | fixed: owner queue row `preparing` (complete after: release gate). |
+| RM-C3-14 | note | AC-07 | Item order; link forms. | fixed r4: order (a)–(i); inline and reference links, `#` targets, fragments. |
+| RM-C3-15 | note | `plan.md` RAT-68 row | The corrected form is not recorded. | fixed: plan row and Q-136 record "taken in the corrected form R-05 (c)". |
+
+Contract result: r4 = r3 plus the round 3 minor remedies and notes only; status `ready` under the mandate (issue rule item 6).

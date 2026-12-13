@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "readme",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": [],
+  "ratification": ["RAT-185", "RAT-186", "RAT-187", "RAT-188", "RAT-189", "RAT-190", "RAT-191", "RAT-192"],
+  "reason": "The README contract is ready under the mandate after three independent contract reviews (round 3 PASS)."
+}
