@@ -10,7 +10,7 @@ Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract revi
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md r21 (C2 §Sync, C6, C7 and C7 note r21, C9; the delivery adds a C7 note r22, A-06); ADR-0001, ADR-0002 r4, ADR-0003 r2, ADR-0008 r2 (no change); threat model r14 (T-17, T-18, T-27 text written before the code, RAT-178, Q-131)
 Base commit: 7e35dbb20464dd26badc0f3c6c0ecf8cb3218636 (`main` at the start of delivery; code outside `proven/` equals 4088230 and the client-api candidate cebecbe)
-Candidate: none (no candidate yet)
+Candidate: 36735d7035d9b904d2dcf57af5635f19558c7535 (tree ddc56a769d; code commit cfac8b8, later commits change only `proven/`)
 Machine record: `evidence.json` (base and contract recorded with `proven-check set`)
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` from `main` 7e35dbb
@@ -39,6 +39,10 @@ Sequential work: the slices share `e2e/` helpers, the `Makefile` and the Dockerf
 
 ## Evidence
 Baseline run: assigned to W1 (`proven-check run demo --id BASE --kind baseline -- go test -race ./...`). The "Without CI" rule: the last `make vuln` and full e2e runs are in the client-api full regression run of 2026-12-13 (`proven/tasks/client-api/evidence.json`, less than one day old).
+
+W1 results (code commit cfac8b8): baseline `proven-check run demo --id BASE --kind baseline -- go test -race ./...` exit 0 on 7ea9d77. AC-06 passed twice with the 1 s default (H_k 3/4, H_r 9/10, D 10 s, (c) 7.6 s/5.6 s, (d) 10.2 s/6.2 s, 5 `source=sync` lines each; `evidence-notes/ac06.md`): RISK-35 has measured evidence, no park. Development runs: `go test -race ./...` exit 0 (47 s), `make demo-smoke` pass (142 s), `make compose-smoke` pass (72 s, 78 s, warm Docker cache). RISK-33 data: 18–20 Evidence items per honest node after about 16 s; honest logs 20–22 KB (`evidence-notes/demo-run.md`).
+AC-10 mutants M1..M13: all killed (`evidence-notes/mutants.md`, commit 36735d7). Mutant worktrees `.claude/worktrees/demo-mut-1` (holds the uncommitted M6 file `internal/runtime/mut6.go`) and `.claude/worktrees/demo-mut-2` (clean), both detached at cfac8b8; the owner removes them (deletion is denied to agents).
+Contracts r22: C7 note (revision 22) written by the coordinator from the delivered flags and messages (RAT-175).
 
 ## Review and minimality
 Contract review round 1 FAIL (3 major), round 2 PASS (12 minor, 5 notes; remedied in r3). No code review yet.
