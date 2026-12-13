@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "readme",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": [],
+  "status": "done",
+  "candidate": "3363afa",
+  "owner_queue": ["OQ-81", "OQ-82", "OQ-83"],
   "ratification": ["RAT-185", "RAT-186", "RAT-187", "RAT-188", "RAT-189", "RAT-190", "RAT-191", "RAT-192"],
-  "reason": "The README contract is ready under the mandate after three independent contract reviews (round 3 PASS)."
+  "reason": "The public README and its automatic check are done, passed two independent reviews (round 2 PASS) and the full regression run, and are merged into main with a passing smoke set."
 }

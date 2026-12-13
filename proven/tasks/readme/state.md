@@ -76,6 +76,8 @@ Security: no new asset, trust boundary or untrusted input (goal §Security). Sec
 ## Checkpoints and recovery
 Issue session records committed on `factory/readme` and fast-forwarded into `main` (10c7d21). Delivery commits on `factory/readme`: cf0173c (start), bcd7944, ab41b4a, 3363afa (code), 772dda3, c4b6d6d (records), ca0b286, 873cf4d (review packages), 5fe174c and later (state, review).
 
+Done gate: `proven-check task readme --gate done` PASS (exit 0) before the status change (commit 7cb7b2e). Merged into `main` by the integrator (agent a39a92416c4dfa430): merge commit 673bfb7 (`--no-ff`); `git diff --stat 3363afa 673bfb7 -- . ':!proven'` empty. Smoke set on `main` 673bfb7: `go build ./...` 0, `go vet ./...` 0, sim S-F1..S-F6 seed 42 all 0 (PASS), determinism pair seed 7 identical (`diff` exit 0), `make demo-smoke` 0 (6 e2e tests, 164 s) — `evidence-notes/smoke-main.md` (commit ed87d60). `proven-check project` PASS (0 fail, 51 warn: worktrees, tasks before the check baseline). Checkout left on `main`.
+
 ## Blockers and next action
-No blocker. Next: done gate, then the `proven:integrator` merges `factory/readme` into `main` and runs the smoke set.
+No blocker. Owner items: OQ-81 (ratify RAT-185..RAT-192), OQ-82 (remove four mutant worktrees), OQ-83 (read the README before the first push). Next in the factory: the release session (all tasks of the plan are done).
 Resume: `/proven:deliver readme` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
