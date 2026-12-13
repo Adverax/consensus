@@ -1,0 +1,14 @@
+--- FAIL: TestAC11_Rate (3.00s)
+    load_test.go:174: last stdout line "load: submitted=60 accepted=60 rejected=0 committed=60 duration_s=-9223372036.85 tps=0.00 mean_commit_ms=0" does not have the A-09 form (stderr "")
+--- FAIL: TestAC11_NotCommitted (1.10s)
+    load_test.go:200: last stdout line "load: submitted=10 accepted=10 rejected=0 committed=10 duration_s=-9223372036.85 tps=0.00 mean_commit_ms=0" does not have the A-09 form (stderr "")
+--- FAIL: TestAC11_Rejected (2.00s)
+    load_test.go:212: last stdout line "load: submitted=40 accepted=32 rejected=8 committed=32 duration_s=-9223372036.85 tps=0.00 mean_commit_ms=0" does not have the A-09 form (stderr "")
+--- FAIL: TestAC11_HeldAnswers (2.29s)
+    load_test.go:245: last stdout line "load: submitted=71 accepted=71 rejected=0 committed=71 duration_s=-9223372036.85 tps=0.00 mean_commit_ms=0" does not have the A-09 form (stderr "")
+--- FAIL: TestAC11_ReadsAfterHeightIncrease (1.00s)
+    load_test.go:272: last stdout line "load: submitted=20 accepted=20 rejected=0 committed=20 duration_s=-9223372036.85 tps=0.00 mean_commit_ms=0" does not have the A-09 form (stderr "")
+FAIL
+FAIL	github.com/adverax/consensus/cmd/consensusctl	9.714s
+FAIL
+exit status: 1

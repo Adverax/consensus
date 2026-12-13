@@ -1,0 +1,13 @@
+diff --git a/cmd/consensusctl/load.go b/cmd/consensusctl/load.go
+index b64e0fb..049a481 100644
+--- a/cmd/consensusctl/load.go
++++ b/cmd/consensusctl/load.go
+@@ -222,7 +222,7 @@ func (l *loader) round() {
+ 		case !l.haveHeight[k.addr]:
+ 		case !k.hasRef:
+ 			k.ref, k.hasRef = h, true
+-		case h > k.ref:
++		case h >= k.ref:
+ 			k.ref = h
+ 			todo = append(todo, k)
+ 		}

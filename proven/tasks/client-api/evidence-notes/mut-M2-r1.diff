@@ -1,0 +1,14 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 349a351..4cb8c5e 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -148,6 +148,9 @@ func asciiEqualFold(s, w string) bool {
+ // a bracketed IPv6 literal without a zone that is ::1; each with an optional port.
+ func loopbackHost(h string) bool {
+ 	host, port := h, ""
++	if strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.") {
++		return true
++	}
+ 	if strings.HasPrefix(h, "[") {
+ 		end := strings.IndexByte(h, ']')
+ 		if end < 0 {

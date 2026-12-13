@@ -1,0 +1,1048 @@
+diff --git a/cmd/consensusctl/client.go b/cmd/consensusctl/client.go
+new file mode 100644
+index 0000000..c3f4a0c
+--- /dev/null
++++ b/cmd/consensusctl/client.go
+@@ -0,0 +1,126 @@
++package main
++
++import (
++	"bytes"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"io"
++	"net/http"
++	"net/url"
++	"strings"
++	"time"
++	"unicode/utf8"
++)
++
++// The client commands put, get, status and evidence list (task client-api,
++// A-08). Each sends one request to one node. A success answer: its JSON body on
++// stdout, exit 0. An error answer: one stderr line "<status> <title>: <detail>",
++// exit 1. A connection error or a timeout: exit 1. A usage error: exit 2 and no
++// request.
++
++const (
++	defaultAddr   = "127.0.0.1:27000" // node 0 of the default genesis
++	clientTimeout = 10 * time.Second
++	maxAnswer     = 16 << 20
++)
++
++// newHTTPClient makes a client that does not follow redirects.
++func newHTTPClient() *http.Client {
++	tr := http.DefaultTransport.(*http.Transport).Clone()
++	tr.MaxIdleConnsPerHost = 8
++	return &http.Client{
++		Timeout:   clientTimeout,
++		Transport: tr,
++		CheckRedirect: func(*http.Request, []*http.Request) error {
++			return http.ErrUseLastResponse
++		},
++	}
++}
++
++// call sends one request to addr and gives the status code and the body.
++func call(hc *http.Client, method, addr, path string, body []byte) (int, []byte, error) {
++	var rd io.Reader
++	if body != nil {
++		rd = bytes.NewReader(body)
++	}
++	req, err := http.NewRequest(method, "http://"+addr+path, rd)
++	if err != nil {
++		return 0, nil, err
++	}
++	if body != nil {
++		req.Header.Set("Content-Type", "application/json")
++	}
++	resp, err := hc.Do(req)
++	if err != nil {
++		return 0, nil, err
++	}
++	defer resp.Body.Close()
++	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
++	if err != nil {
++		return 0, nil, err
++	}
++	return resp.StatusCode, data, nil
++}
++
++// problemLine makes the stderr line of an error answer.
++func problemLine(code int, data []byte) string {
++	var p struct {
++		Title  string `json:"title"`
++		Detail string `json:"detail"`
++	}
++	if json.Unmarshal(data, &p) != nil || p.Title == "" {
++		p.Title, p.Detail = http.StatusText(code), "unexpected answer"
++	}
++	return fmt.Sprintf("%d %s: %s", code, p.Title, p.Detail)
++}
++
++// clientCmd runs one of "put", "get", "status", "evidence list".
++func clientCmd(cmd string, args []string, stdout, stderr io.Writer) int {
++	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
++	fs.SetOutput(stderr)
++	addr := fs.String("addr", defaultAddr, "node HTTP address")
++	if err := fs.Parse(args); err != nil {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++	want := map[string]int{"put": 2, "get": 1, "status": 0, "evidence list": 0}[cmd]
++	if fs.NArg() != want {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++	var method, path string
++	var body []byte
++	switch cmd {
++	case "put":
++		k, v := fs.Arg(0), fs.Arg(1)
++		if !utf8.ValidString(k) || !utf8.ValidString(v) { // json.Marshal would change them (A-01)
++			fmt.Fprintln(stderr, usage)
++			return 2
++		}
++		body, _ = json.Marshal(struct {
++			Key   string `json:"key"`
++			Value string `json:"value"`
++		}{k, v})
++		method, path = http.MethodPost, "/tx"
++	case "get":
++		method, path = http.MethodGet, "/kv/"+url.PathEscape(fs.Arg(0))
++	case "status":
++		method, path = http.MethodGet, "/status"
++	default:
++		method, path = http.MethodGet, "/evidence"
++	}
++	hc := newHTTPClient()
++	defer hc.CloseIdleConnections()
++	code, data, err := call(hc, method, *addr, path, body)
++	if err != nil {
++		fmt.Fprintln(stderr, cmd+":", err)
++		return 1
++	}
++	if code < 200 || code > 299 {
++		fmt.Fprintln(stderr, problemLine(code, data))
++		return 1
++	}
++	fmt.Fprintln(stdout, strings.TrimRight(string(data), "\r\n"))
++	return 0
++}
+diff --git a/cmd/consensusctl/client_test.go b/cmd/consensusctl/client_test.go
+new file mode 100644
+index 0000000..c66861a
+--- /dev/null
++++ b/cmd/consensusctl/client_test.go
+@@ -0,0 +1,277 @@
++package main
++
++// Tests of the client commands put, get, status and evidence list (task
++// client-api, AC-10; R-09, A-08). The servers here give fixed bodies in the C6
++// and C7 forms; the Evidence objects are built from the test keys of the
++// evidence tests in this package.
++
++import (
++	"bytes"
++	"context"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/evidence"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// fixedServer gives fixed bodies and records each request.
++type fixedServer struct {
++	*httptest.Server
++	mu   sync.Mutex
++	reqs []string // "METHOD path content-type body"
++}
++
++func (s *fixedServer) requests() []string {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return append([]string(nil), s.reqs...)
++}
++
++func newFixedServer(tb testing.TB, h http.HandlerFunc) *fixedServer {
++	tb.Helper()
++	s := &fixedServer{}
++	s.Server = httptest.NewUnstartedServer(nil)
++	s.Server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		body, _ := io.ReadAll(r.Body)
++		r.Body = io.NopCloser(bytes.NewReader(body)) // the handler reads the body again
++		s.mu.Lock()
++		s.reqs = append(s.reqs, fmt.Sprintf("%s %s %s %s", r.Method, r.URL.EscapedPath(), r.Header.Get("Content-Type"), body))
++		s.mu.Unlock()
++		h(w, r)
++	})
++	s.Server.Start()
++	tb.Cleanup(s.Server.Close)
++	return s
++}
++
++func addrOf(s *httptest.Server) string { return s.Listener.Addr().String() }
++
++// evidenceBody is a GET /evidence body with two Evidence objects (C7 r19).
++func evidenceBody(tb testing.TB) string {
++	g := good(tb)
++	pv := g
++	pv.kind, pv.a, pv.b = "proposal", propMsg(tb, 2, 7, 3, types.NoRound, "x"), propMsg(tb, 2, 7, 3, types.NoRound, "y")
++	return "[" + g.String() + "," + pv.String() + "]\n"
++}
++
++const statusBody = `{"validator_index":0,"height":7,"last_block_hash":"00","state_hash":"11"}` + "\n"
++
++const txHashBody = `{"tx_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}` + "\n"
++
++// fakeSource is the api.Source behind fixedAnswers: fixed values, no node.
++type fakeSource struct{ ev []evidence.Evidence }
++
++func (f fakeSource) Status(context.Context) (api.Status, error) {
++	return api.Status{ValidatorIndex: 0, Height: 7, LastBlockHash: "00", StateHash: "11"}, nil
++}
++func (f fakeSource) Evidence(context.Context) ([]evidence.Evidence, error) { return f.ev, nil }
++func (f fakeSource) SubmitTx(context.Context, []byte) (types.Hash, error) {
++	var h types.Hash
++	b, _ := hex.DecodeString(strings.TrimSuffix(strings.Split(txHashBody, `"`)[3], "\n"))
++	copy(h[:], b)
++	return h, nil
++}
++func (f fakeSource) Query(_ context.Context, key []byte) ([]byte, bool, types.Height, error) {
++	if string(key) == "a" {
++		return []byte("1"), true, 7, nil
++	}
++	return nil, false, 7, nil
++}
++
++// fixedAnswers is a test server with the real api.Handler over a fake source
++// (AC-10 (a)); it records each request.
++func fixedAnswers(tb testing.TB) *fixedServer {
++	var raw []json.RawMessage
++	if err := json.Unmarshal([]byte(evidenceBody(tb)), &raw); err != nil {
++		tb.Fatal(err)
++	}
++	var list []evidence.Evidence
++	for _, r := range raw {
++		e, err := evidence.Decode(r)
++		if err != nil {
++			tb.Fatal(err)
++		}
++		list = append(list, e)
++	}
++	return newFixedServer(tb, api.Handler(fakeSource{ev: list}).ServeHTTP)
++}
++
++// AC-10 (a): a success answer gives its body on one line, nothing on stderr, exit 0.
++func TestAC10_Success(t *testing.T) {
++	srv := fixedAnswers(t)
++	a := addrOf(srv.Server)
++	for _, c := range []struct {
++		args []string
++		want string
++	}{
++		{[]string{"put", "--addr", a, "a", "1"}, txHashBody},
++		{[]string{"get", "--addr", a, "a"}, `{"key":"a","value":"1","height":7}` + "\n"},
++		{[]string{"status", "--addr", a}, statusBody},
++		{[]string{"evidence", "list", "--addr", a}, evidenceBody(t)},
++	} {
++		code, out, errs := exec3(c.args...)
++		if code != 0 || out != c.want || errs != "" || strings.Count(out, "\n") != 1 {
++			t.Errorf("%v: exit %d, stdout %q, stderr %q", c.args, code, out, errs)
++		}
++	}
++	want := []string{
++		`POST /tx application/json {"key":"a","value":"1"}`,
++		"GET /kv/a  ", "GET /status  ", "GET /evidence  ",
++	}
++	got := srv.requests()
++	if len(got) != len(want) {
++		t.Fatalf("requests %q", got)
++	}
++	for i := range want {
++		if got[i] != want[i] {
++			t.Errorf("request %d: %q, want %q", i, got[i], want[i])
++		}
++	}
++}
++
++// The key is escaped in the path of get (A-08).
++func TestAC10_GetEscapesKey(t *testing.T) {
++	srv := fixedAnswers(t)
++	exec3("get", "--addr", addrOf(srv.Server), "a/b c")
++	if got := srv.requests(); len(got) != 1 || got[0] != "GET /kv/a%2Fb%20c  " {
++		t.Errorf("requests %q", got)
++	}
++}
++
++// AC-10 (b): an error answer gives one stderr line and exit 1.
++func TestAC10_ErrorAnswers(t *testing.T) {
++	for _, c := range []struct {
++		args   []string
++		status int
++		detail string
++	}{
++		{[]string{"put", "a", "1"}, 409, "the transaction is already committed"},
++		{[]string{"put", "a", "1"}, 400, "the key is not valid"},
++		{[]string{"put", "a", "1"}, 503, "the pool is full"},
++		{[]string{"get", "a"}, 404, "the key is not in the state"},
++		{[]string{"get", "a"}, 400, "the key is not valid"},
++		{[]string{"get", "a"}, 422, "the value is not valid UTF-8"},
++		{[]string{"status"}, 503, "status is not available"},
++		{[]string{"evidence", "list"}, 503, "evidence is not available"},
++	} {
++		srv := newFixedServer(t, func(w http.ResponseWriter, r *http.Request) {
++			w.Header().Set("Content-Type", "application/problem+json")
++			w.WriteHeader(c.status)
++			json.NewEncoder(w).Encode(map[string]any{"type": "about:blank", "title": http.StatusText(c.status), "status": c.status, "detail": c.detail})
++		})
++		args := append([]string{c.args[0]}, "--addr", addrOf(srv.Server))
++		args = append(args, c.args[1:]...)
++		if c.args[0] == "evidence" {
++			args = []string{"evidence", "list", "--addr", addrOf(srv.Server)}
++		}
++		code, out, errs := exec3(args...)
++		want := fmt.Sprintf("%d %s: %s\n", c.status, http.StatusText(c.status), c.detail)
++		if code != 1 || out != "" || errs != want {
++			t.Errorf("%v %d: exit %d, stdout %q, stderr %q, want stderr %q", c.args, c.status, code, out, errs, want)
++		}
++	}
++}
++
++// AC-10 (c): a closed port gives exit 1 within 11 s.
++func TestAC10_ConnectionError(t *testing.T) {
++	l, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	addr := l.Addr().String()
++	l.Close()
++	start := time.Now()
++	for _, args := range [][]string{{"put", "--addr", addr, "a", "1"}, {"get", "--addr", addr, "a"}, {"status", "--addr", addr}, {"evidence", "list", "--addr", addr}} {
++		if code, out, errs := exec3(args...); code != 1 || out != "" || errs == "" {
++			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, errs)
++		}
++	}
++	if d := time.Since(start); d > 11*time.Second {
++		t.Errorf("took %v", d)
++	}
++}
++
++// AC-10 (d): a usage error gives exit 2, the usage text and no request.
++func TestAC10_Usage(t *testing.T) {
++	srv := fixedAnswers(t)
++	a := addrOf(srv.Server)
++	for _, args := range [][]string{
++		{"put", "a"},
++		{"get"},
++		{"put", "--addr", a, "a", "1", "extra"},
++		{"status", "--addr", a, "extra"},
++		{"evidence", "list", "--addr", a, "extra"},
++		{"put", "--addr"},
++		{"put", "--addr", a, "a", "\xff"},
++		{"put", "--addr", a, "\xff", "1"},
++		{"get", "--addr", a, "a", "b"},
++		{"status", "--nope"},
++	} {
++		code, out, errs := exec3(args...)
++		if code != 2 || out != "" || !strings.Contains(errs, "usage: consensusctl") {
++			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, out, errs)
++		}
++	}
++	if got := srv.requests(); len(got) != 0 {
++		t.Errorf("requests %q, want none", got)
++	}
++	_, _, errs := exec3()
++	for _, w := range []string{"keygen", "evidence verify", "put", "get", "status", "evidence list", "load"} {
++		if !strings.Contains(errs, "consensusctl "+w) {
++			t.Errorf("usage text has no %q: %q", w, errs)
++		}
++	}
++}
++
++// AC-10 (e): each element of the evidence list, written to a file, passes evidence verify.
++func TestAC10_EvidenceListVerifies(t *testing.T) {
++	srv := fixedAnswers(t)
++	code, out, errs := exec3("evidence", "list", "--addr", addrOf(srv.Server))
++	if code != 0 {
++		t.Fatalf("exit %d: %s", code, errs)
++	}
++	var elems []json.RawMessage
++	if err := json.Unmarshal([]byte(out), &elems); err != nil || len(elems) != 2 {
++		t.Fatalf("output %q: %v", out, err)
++	}
++	dir := t.TempDir()
++	gen := writeGenesis(t, dir)
++	for i, e := range elems {
++		p := filepath.Join(dir, fmt.Sprintf("list%d.json", i))
++		if err := os.WriteFile(p, e, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if code, out, errs := exec3("evidence", "verify", "--genesis", gen, p); code != 0 {
++			t.Errorf("element %d: exit %d, stdout %q, stderr %q", i, code, out, errs)
++		}
++	}
++}
++
++// AC-10 (f): with no --addr the command uses 127.0.0.1:27000.
++func TestAC10_DefaultAddress(t *testing.T) {
++	l, err := net.Listen("tcp", "127.0.0.1:27000")
++	if err != nil {
++		t.Skipf("(f) skipped: port 27000 is busy: %v", err)
++	}
++	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, statusBody) }))
++	srv.Listener.Close()
++	srv.Listener = l
++	srv.Start()
++	defer srv.Close()
++	if code, out, errs := exec3("status"); code != 0 || out != statusBody || errs != "" {
++		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errs)
++	}
++}
+diff --git a/cmd/consensusctl/evidence.go b/cmd/consensusctl/evidence.go
+index 69d7e25..d96bff9 100644
+--- a/cmd/consensusctl/evidence.go
++++ b/cmd/consensusctl/evidence.go
+@@ -11,8 +11,7 @@ import (
+ 	"github.com/adverax/consensus/internal/runtime"
+ )
+ 
+-// evidenceCmd runs "consensusctl evidence ...". Only "verify" exists here (the
+-// list command is the client-api task).
++// evidenceCmd runs "consensusctl evidence ...": "verify" here, "list" in client.go.
+ //
+ // Exit codes of verify (A-02): 0 the Evidence is valid, 1 it is not valid (also
+ // a decode failure and the size limit), 2 a usage error, a file that cannot be
+@@ -20,6 +19,9 @@ import (
+ // line on stdout: "valid: validator <i> kind <k> height <h> round <r>" or
+ // "invalid: <check>[ detail]".
+ func evidenceCmd(args []string, stdout, stderr io.Writer) int {
++	if len(args) > 0 && args[0] == "list" {
++		return clientCmd("evidence list", args[1:], stdout, stderr)
++	}
+ 	if len(args) == 0 || args[0] != "verify" {
+ 		fmt.Fprintln(stderr, usage)
+ 		return 2
+diff --git a/cmd/consensusctl/evidence_test.go b/cmd/consensusctl/evidence_test.go
+index 67a88e4..01e9817 100644
+--- a/cmd/consensusctl/evidence_test.go
++++ b/cmd/consensusctl/evidence_test.go
+@@ -262,7 +262,7 @@ func TestEV_AC08_UsageAndFileErrors(t *testing.T) {
+ 	}
+ 	for name, args := range map[string][]string{
+ 		"no arguments":       {"evidence"},
+-		"unknown subcommand": {"evidence", "list"},
++		"unknown subcommand": {"evidence", "nope"},
+ 		"no genesis":         {"evidence", "verify", ev},
+ 		"no file":            {"evidence", "verify", "--genesis", gen},
+ 		"two files":          {"evidence", "verify", "--genesis", gen, ev, ev},
+diff --git a/cmd/consensusctl/load.go b/cmd/consensusctl/load.go
+new file mode 100644
+index 0000000..b64e0fb
+--- /dev/null
++++ b/cmd/consensusctl/load.go
+@@ -0,0 +1,259 @@
++package main
++
++import (
++	"crypto/rand"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"io"
++	"math"
++	"net/http"
++	"net/url"
++	"strconv"
++	"strings"
++	"sync"
++	"time"
++)
++
++// The load generator (task client-api, A-09, NFR-10). It sends distinct
++// transactions at a set rate to the given nodes, finds the commit of each
++// accepted transaction by reading the key at the accepting node, and prints
++// the counts, the committed transactions per second and the mean time to commit.
++
++const (
++	loadInFlight = 8                      // requests of the generator in flight, submissions included
++	loadRound    = 100 * time.Millisecond // period of the status reads
++	loadMaxTime  = 10 * time.Minute
++)
++
++var defaultLoadAddrs = "127.0.0.1:27000,127.0.0.1:27001,127.0.0.1:27002,127.0.0.1:27003"
++
++// loadKey is an accepted transaction that waits for its commit.
++type loadKey struct {
++	addr       int
++	key, value string
++	acceptedAt time.Time
++	ref        uint64 // the height of the node that the next read must exceed
++	hasRef     bool
++	done       bool
++}
++
++type loader struct {
++	hc    *http.Client
++	addrs []string
++	sem   chan struct{}
++
++	mu                                  sync.Mutex
++	height                              []uint64
++	haveHeight                          []bool
++	pending                             []*loadKey
++	submitted, accepted, rejected, comm int
++	sumCommit                           time.Duration
++	lastCommit                          time.Time
++	submitDone                          bool
++	waitUntil                           time.Time
++	t0                                  time.Time
++	submitSeeded                        []bool // used by the submit loop only
++}
++
++func loadCmd(args []string, stdout, stderr io.Writer) int {
++	fs := flag.NewFlagSet("load", flag.ContinueOnError)
++	fs.SetOutput(stderr)
++	addrList := fs.String("addr", defaultLoadAddrs, "node HTTP addresses, separated by commas")
++	rate := fs.Int("rate", 20, "transactions per second (1..1000)")
++	duration := fs.Duration("duration", 10*time.Second, "time of the submissions")
++	wait := fs.Duration("wait", 30*time.Second, "time to wait for commits after the last submission")
++	if err := fs.Parse(args); err != nil {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++	addrs := strings.Split(*addrList, ",")
++	ok := fs.NArg() == 0 && *rate >= 1 && *rate <= 1000 &&
++		*duration > 0 && *duration <= loadMaxTime && *wait > 0 && *wait <= loadMaxTime
++	for _, a := range addrs {
++		ok = ok && a != ""
++	}
++	if !ok {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++
++	l := &loader{
++		hc: newHTTPClient(), addrs: addrs, sem: make(chan struct{}, loadInFlight),
++		height: make([]uint64, len(addrs)), haveHeight: make([]bool, len(addrs)), submitSeeded: make([]bool, len(addrs)),
++	}
++	defer l.hc.CloseIdleConnections()
++	var prefix [4]byte
++	if _, err := rand.Read(prefix[:]); err != nil {
++		fmt.Fprintln(stderr, "load:", err)
++		return 1
++	}
++
++	go l.submit(fmt.Sprintf("load-%x", prefix), *rate, *duration, *wait)
++	// The poll rounds run until each accepted transaction is committed or the wait ends.
++	for tick := time.NewTicker(loadRound); ; <-tick.C {
++		l.round()
++		l.mu.Lock()
++		fin := l.submitDone && (l.accepted == l.comm || !time.Now().Before(l.waitUntil))
++		l.mu.Unlock()
++		if fin {
++			tick.Stop()
++			break
++		}
++	}
++
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	end := time.Now()
++	if l.comm > 0 {
++		end = l.lastCommit
++	}
++	dur, tps, mean := 0.0, 0.0, 0
++	if !l.t0.IsZero() {
++		dur = end.Sub(l.t0).Seconds()
++	}
++	if dur > 0 {
++		tps = float64(l.comm) / dur
++	}
++	if l.comm > 0 {
++		mean = int(math.Round(float64(l.sumCommit.Milliseconds()) / float64(l.comm)))
++	}
++	fmt.Fprintf(stdout, "load: submitted=%d accepted=%d rejected=%d committed=%d duration_s=%.2f tps=%.2f mean_commit_ms=%d\n",
++		l.submitted, l.accepted, l.rejected, l.comm, dur, tps, mean)
++	if l.accepted == 0 || l.comm != l.accepted {
++		return 1
++	}
++	return 0
++}
++
++// acquire takes one of the request slots; the caller calls release.
++func (l *loader) acquire() { l.sem <- struct{}{} }
++func (l *loader) release() { <-l.sem }
++
++// readHeight reads GET /status of an address and keeps the height.
++func (l *loader) readHeight(a int) {
++	l.acquire()
++	code, data, err := call(l.hc, http.MethodGet, l.addrs[a], "/status", nil)
++	l.release()
++	var st struct {
++		Height uint64 `json:"height"`
++	}
++	if err != nil || code != http.StatusOK || json.Unmarshal(data, &st) != nil {
++		return
++	}
++	l.mu.Lock()
++	l.height[a], l.haveHeight[a] = st.Height, true
++	l.mu.Unlock()
++}
++
++// submit sends the transactions: one every 1/rate s, none after duration.
++func (l *loader) submit(prefix string, rate int, duration, wait time.Duration) {
++	var wg sync.WaitGroup
++	interval := time.Second / time.Duration(rate)
++	for i := 0; ; i++ {
++		a := i % len(l.addrs)
++		if !l.submitSeeded[a] { // a height before the first submission to the address
++			l.submitSeeded[a] = true
++			l.readHeight(a)
++		}
++		if i == 0 {
++			l.mu.Lock()
++			l.t0 = time.Now()
++			l.mu.Unlock()
++		}
++		if d := time.Until(l.t0.Add(time.Duration(i) * interval)); d > 0 {
++			time.Sleep(d)
++		}
++		l.acquire() // a held submission waits here
++		if time.Since(l.t0) >= duration {
++			l.release()
++			break
++		}
++		k := &loadKey{addr: a, key: prefix + "-" + strconv.Itoa(i), value: strconv.Itoa(i)}
++		l.mu.Lock()
++		l.submitted++
++		k.ref, k.hasRef = l.height[a], l.haveHeight[a]
++		l.mu.Unlock()
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			body, _ := json.Marshal(map[string]string{"key": k.key, "value": k.value})
++			code, _, err := call(l.hc, http.MethodPost, l.addrs[k.addr], "/tx", body)
++			at := time.Now()
++			l.release()
++			l.mu.Lock()
++			defer l.mu.Unlock()
++			switch {
++			case err != nil:
++			case code == http.StatusAccepted:
++				k.acceptedAt = at
++				l.accepted++
++				l.pending = append(l.pending, k)
++			default:
++				l.rejected++
++			}
++		}()
++	}
++	wg.Wait()
++	l.mu.Lock()
++	l.submitDone, l.waitUntil = true, time.Now().Add(wait)
++	l.mu.Unlock()
++}
++
++// round reads the status of each address and then, for each pending key whose
++// node has a greater height than at the last look, the key.
++func (l *loader) round() {
++	var wg sync.WaitGroup
++	for a := range l.addrs {
++		wg.Add(1)
++		go func() { defer wg.Done(); l.readHeight(a) }()
++	}
++	wg.Wait()
++	var todo []*loadKey
++	l.mu.Lock()
++	live := l.pending[:0]
++	for _, k := range l.pending {
++		if k.done {
++			continue
++		}
++		live = append(live, k)
++		h := l.height[k.addr]
++		switch {
++		case !l.haveHeight[k.addr]:
++		case !k.hasRef:
++			k.ref, k.hasRef = h, true
++		case h > k.ref:
++			k.ref = h
++			todo = append(todo, k)
++		}
++	}
++	l.pending = live
++	l.mu.Unlock()
++	for _, k := range todo {
++		wg.Add(1)
++		go func() { defer wg.Done(); l.readKey(k) }()
++	}
++	wg.Wait()
++}
++
++// readKey reads a key at its accepting node; the first answer with the value is the commit.
++func (l *loader) readKey(k *loadKey) {
++	l.acquire()
++	code, data, err := call(l.hc, http.MethodGet, l.addrs[k.addr], "/kv/"+url.PathEscape(k.key), nil)
++	l.release()
++	obs := time.Now()
++	var kv struct {
++		Value string `json:"value"`
++	}
++	if err != nil || code != http.StatusOK || json.Unmarshal(data, &kv) != nil || kv.Value != k.value {
++		return
++	}
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	k.done = true
++	l.comm++
++	l.sumCommit += obs.Sub(k.acceptedAt)
++	if obs.After(l.lastCommit) {
++		l.lastCommit = obs
++	}
++}
+diff --git a/cmd/consensusctl/load_test.go b/cmd/consensusctl/load_test.go
+new file mode 100644
+index 0000000..aa0a759
+--- /dev/null
++++ b/cmd/consensusctl/load_test.go
+@@ -0,0 +1,286 @@
++package main
++
++// Tests of "consensusctl load" (task client-api, AC-11 (a)-(d), (f1), (f2);
++// R-10, A-09). The test server accepts each POST /tx and gives a key D after
++// its 202; its height follows a function of the time.
++
++import (
++	"encoding/json"
++	"fmt"
++	"io"
++	"math"
++	"net/http"
++	"net/http/httptest"
++	"regexp"
++	"strconv"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++)
++
++type loadServer struct {
++	*httptest.Server
++	d         time.Duration // a key is readable D after its 202 (404 before)
++	hold      time.Duration // each answer is held this long
++	failEvery int           // each n-th POST /tx gives 503 (0: never)
++	hidden    string        // the key that is never readable ("first": the first accepted key)
++	height    func(sinceFirst time.Duration, started bool) uint64
++
++	inflight, maxInflight atomic.Int32
++
++	mu       sync.Mutex
++	first    time.Time
++	posts    int
++	rejected int
++	keys     []string          // accepted keys in order
++	values   map[string]string // key -> value
++	at       map[string]time.Time
++	postAt   []time.Duration // arrival of each POST since the first one
++	kvAt     []time.Duration // arrival of each GET /kv since the first POST
++	requests int
++}
++
++func newLoadServer(tb testing.TB, ls *loadServer) *loadServer {
++	tb.Helper()
++	ls.values, ls.at = map[string]string{}, map[string]time.Time{}
++	if ls.height == nil {
++		created := time.Now()
++		ls.height = func(time.Duration, bool) uint64 { return uint64(time.Since(created) / (50 * time.Millisecond)) }
++	}
++	ls.Server = httptest.NewServer(http.HandlerFunc(ls.serve))
++	tb.Cleanup(ls.Server.Close)
++	return ls
++}
++
++func (s *loadServer) problem(w http.ResponseWriter, code int) {
++	w.Header().Set("Content-Type", "application/problem+json")
++	w.WriteHeader(code)
++	fmt.Fprintf(w, `{"type":"about:blank","title":%q,"status":%d,"detail":"test"}`, http.StatusText(code), code)
++}
++
++func (s *loadServer) serve(w http.ResponseWriter, r *http.Request) {
++	n := s.inflight.Add(1)
++	defer s.inflight.Add(-1)
++	for {
++		m := s.maxInflight.Load()
++		if n <= m || s.maxInflight.CompareAndSwap(m, n) {
++			break
++		}
++	}
++	now := time.Now()
++	s.mu.Lock()
++	s.requests++
++	var since time.Duration
++	started := !s.first.IsZero()
++	if started {
++		since = now.Sub(s.first)
++	}
++	switch {
++	case r.Method == "POST" && r.URL.Path == "/tx":
++		if !started {
++			s.first, since = now, 0
++		}
++		s.posts++
++		s.postAt = append(s.postAt, since)
++	case strings.HasPrefix(r.URL.Path, "/kv/"):
++		s.kvAt = append(s.kvAt, since)
++	}
++	s.mu.Unlock()
++	if s.hold > 0 {
++		time.Sleep(s.hold)
++	}
++	switch {
++	case r.Method == "POST" && r.URL.Path == "/tx":
++		var body struct{ Key, Value string }
++		data, _ := io.ReadAll(r.Body)
++		if err := json.Unmarshal(data, &body); err != nil {
++			s.problem(w, 400)
++			return
++		}
++		s.mu.Lock()
++		if s.failEvery > 0 && s.posts%s.failEvery == 0 {
++			s.rejected++
++			s.mu.Unlock()
++			s.problem(w, 503)
++			return
++		}
++		s.keys = append(s.keys, body.Key)
++		s.values[body.Key], s.at[body.Key] = body.Value, time.Now()
++		s.mu.Unlock()
++		w.WriteHeader(202)
++		fmt.Fprint(w, txHashBody)
++	case r.URL.Path == "/status":
++		fmt.Fprintf(w, `{"validator_index":0,"height":%d,"last_block_hash":"00","state_hash":"11"}`+"\n", s.height(since, started))
++	case strings.HasPrefix(r.URL.Path, "/kv/"):
++		key := strings.TrimPrefix(r.URL.Path, "/kv/")
++		s.mu.Lock()
++		v, ok := s.values[key]
++		readable := ok && time.Since(s.at[key]) >= s.d && !(s.hidden == "first" && key == s.keys[0])
++		s.mu.Unlock()
++		if !readable {
++			s.problem(w, 404)
++			return
++		}
++		fmt.Fprintf(w, `{"key":%q,"value":%q,"height":%d}`+"\n", key, v, s.height(since, started))
++	default:
++		s.problem(w, 404)
++	}
++}
++
++var summaryRE = regexp.MustCompile(`^load: submitted=(\d+) accepted=(\d+) rejected=(\d+) committed=(\d+) duration_s=(\d+\.\d\d) tps=(\d+\.\d\d) mean_commit_ms=(\d+)$`)
++
++type summary struct {
++	submitted, accepted, rejected, committed int
++	duration, tps                            float64
++	meanMS                                   int
++}
++
++func runLoad(t *testing.T, args ...string) (code int, s summary, stderr string) {
++	t.Helper()
++	code, out, errs := exec3(append([]string{"load"}, args...)...)
++	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
++	m := summaryRE.FindStringSubmatch(lines[len(lines)-1])
++	if m == nil {
++		t.Fatalf("last stdout line %q does not have the A-09 form (stderr %q)", lines[len(lines)-1], errs)
++	}
++	n := func(i int) int { v, _ := strconv.Atoi(m[i]); return v }
++	f := func(i int) float64 { v, _ := strconv.ParseFloat(m[i], 64); return v }
++	return code, summary{n(1), n(2), n(3), n(4), f(5), f(6), n(7)}, errs
++}
++
++var loadKeyRE = regexp.MustCompile(`^load-[0-9a-f]{8}-[0-9]+$`)
++
++func checkKeys(t *testing.T, s *loadServer) {
++	t.Helper()
++	seen := map[string]bool{}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for _, k := range s.keys {
++		if seen[k] || !loadKeyRE.MatchString(k) {
++			t.Errorf("key %q is repeated or not in the form", k)
++		}
++		seen[k] = true
++		if i := k[strings.LastIndex(k, "-")+1:]; s.values[k] != i {
++			t.Errorf("key %q has value %q, want %q", k, s.values[k], i)
++		}
++	}
++}
++
++// AC-11 (a): rate, counts, mean time to commit, duration, tps and the in-flight bound.
++func TestAC11_Rate(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 300 * time.Millisecond})
++	code, r, errs := runLoad(t, "--addr", addrOf(s.Server), "--rate", "20", "--duration", "3s", "--wait", "5s")
++	if code != 0 || errs != "" {
++		t.Fatalf("exit %d, stderr %q", code, errs)
++	}
++	if r.submitted < 55 || r.submitted > 65 || r.accepted != r.submitted || r.committed != r.submitted || r.rejected != 0 {
++		t.Errorf("counts %+v", r)
++	}
++	if r.meanMS < 290 || r.meanMS > 450 {
++		t.Errorf("mean_commit_ms %d", r.meanMS)
++	}
++	if r.duration < 3.0 || r.duration > 4.5 {
++		t.Errorf("duration_s %v", r.duration)
++	}
++	if math.Abs(r.tps-float64(r.committed)/r.duration) > 0.05 {
++		t.Errorf("tps %v, committed %d, duration_s %v", r.tps, r.committed, r.duration)
++	}
++	if m := s.maxInflight.Load(); m > 8 {
++		t.Errorf("%d requests in flight", m)
++	}
++	checkKeys(t, s)
++}
++
++// AC-11 (b): a key that never becomes readable gives exit 1 after the wait.
++func TestAC11_NotCommitted(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 100 * time.Millisecond, hidden: "first"})
++	start := time.Now()
++	code, r, _ := runLoad(t, "--addr", addrOf(s.Server), "--rate", "10", "--duration", "1s", "--wait", "2s")
++	if code != 1 || r.accepted == 0 || r.committed != r.accepted-1 {
++		t.Errorf("exit %d, counts %+v", code, r)
++	}
++	if time.Since(start) < 3*time.Second {
++		t.Errorf("the run ended before the wait: %v", time.Since(start))
++	}
++}
++
++// AC-11 (c): 503 answers are counted as rejected; the accepted ones commit.
++func TestAC11_Rejected(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 100 * time.Millisecond, failEvery: 5})
++	code, r, _ := runLoad(t, "--addr", addrOf(s.Server), "--rate", "20", "--duration", "2s", "--wait", "5s")
++	s.mu.Lock()
++	rej := s.rejected
++	s.mu.Unlock()
++	if code != 0 || rej == 0 || r.rejected != rej || r.submitted != r.accepted+r.rejected || r.committed != r.accepted {
++		t.Errorf("exit %d, counts %+v, server rejected %d", code, r, rej)
++	}
++}
++
++// AC-11 (d): a usage error gives exit 2 and no request.
++func TestAC11_Usage(t *testing.T) {
++	s := newLoadServer(t, &loadServer{})
++	a := addrOf(s.Server)
++	for _, args := range [][]string{
++		{"--rate", "0"}, {"--rate", "1001"}, {"--duration", "0s"}, {"--duration", "11m"},
++		{"--wait", "0s"}, {"--wait", "11m"}, {"--nope"}, {"--rate", "x"}, {"extra"}, {"--addr", ""}, {"--addr", a + ","},
++	} {
++		code, out, errs := exec3(append([]string{"load", "--addr", a}, args...)...)
++		if code != 2 || out != "" || !strings.Contains(errs, "usage: consensusctl") {
++			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, out, errs)
++		}
++	}
++	if code, _, _ := exec3("load", "--addr", "", "--rate", "1"); code != 2 {
++		t.Errorf("empty address: exit %d", code)
++	}
++	if s.requests != 0 {
++		t.Errorf("%d requests, want none", s.requests)
++	}
++}
++
++// AC-11 (f1): a slow server: at most 8 requests in flight and no submission after the duration.
++func TestAC11_HeldAnswers(t *testing.T) {
++	s := newLoadServer(t, &loadServer{hold: 200 * time.Millisecond})
++	code, r, errs := runLoad(t, "--addr", addrOf(s.Server), "--rate", "100", "--duration", "2s", "--wait", "5s")
++	if code != 0 {
++		t.Errorf("exit %d, counts %+v, stderr %q", code, r, errs)
++	}
++	if m := s.maxInflight.Load(); m > 8 {
++		t.Errorf("%d requests in flight", m)
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for _, at := range s.postAt {
++		if at > 2300*time.Millisecond {
++			t.Errorf("a POST arrived %v after the first one", at)
++		}
++	}
++	if r.submitted >= 200 {
++		t.Errorf("submitted %d", r.submitted)
++	}
++}
++
++// AC-11 (f2): no key is read before the height of the node increases.
++func TestAC11_ReadsAfterHeightIncrease(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 300 * time.Millisecond, height: func(since time.Duration, started bool) uint64 {
++		if started && since >= 2*time.Second {
++			return 6
++		}
++		return 5
++	}})
++	code, r, errs := runLoad(t, "--addr", addrOf(s.Server), "--rate", "20", "--duration", "1s", "--wait", "5s")
++	if code != 0 || r.accepted == 0 || r.committed != r.accepted {
++		t.Errorf("exit %d, counts %+v, stderr %q", code, r, errs)
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	if len(s.kvAt) == 0 {
++		t.Fatal("no GET /kv")
++	}
++	for _, at := range s.kvAt {
++		if at < 2*time.Second {
++			t.Errorf("GET /kv arrived %v after the first submission", at)
++		}
++	}
++}
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+index 68ab6b4..0da584a 100644
+--- a/cmd/consensusctl/main.go
++++ b/cmd/consensusctl/main.go
+@@ -2,6 +2,7 @@
+ //
+ //	consensusctl keygen --n <n> --out <dir>
+ //	consensusctl evidence verify --genesis <file> <evidence.json>
++//	consensusctl put|get|status|evidence list|load (client.go, load.go)
+ //
+ // evidence verify checks one Evidence file without a node (see evidence.go).
+ // keygen writes genesis.json and one key file per validator (node<i>.key: the
+@@ -39,12 +40,25 @@ const (
+ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+ 
+ const usage = "usage: consensusctl keygen --n <n> --out <dir>\n" +
+-	"       consensusctl evidence verify --genesis <file> <evidence.json>"
++	"       consensusctl evidence verify --genesis <file> <evidence.json>\n" +
++	"       consensusctl put [--addr <host:port>] <key> <value>\n" +
++	"       consensusctl get [--addr <host:port>] <key>\n" +
++	"       consensusctl status [--addr <host:port>]\n" +
++	"       consensusctl evidence list [--addr <host:port>]\n" +
++	"       consensusctl load [--addr <a>[,<b>...]] [--rate <r>] [--duration <d>] [--wait <w>]"
+ 
+ func run(args []string, stdout, stderr io.Writer) int {
+ 	if len(args) >= 1 && args[0] == "evidence" {
+ 		return evidenceCmd(args[1:], stdout, stderr)
+ 	}
++	if len(args) >= 1 {
++		switch args[0] {
++		case "put", "get", "status":
++			return clientCmd(args[0], args[1:], stdout, stderr)
++		case "load":
++			return loadCmd(args[1:], stdout, stderr)
++		}
++	}
+ 	if len(args) == 0 || args[0] != "keygen" {
+ 		fmt.Fprintln(stderr, usage)
+ 		return 2

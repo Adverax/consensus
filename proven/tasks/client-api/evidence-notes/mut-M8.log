@@ -1,0 +1,8 @@
+--- FAIL: TestCA_AC02_SubmitResults (0.00s)
+    --- FAIL: TestCA_AC02_SubmitResults/a_committed (0.00s)
+        client_test.go:254: committed: status 202, want 409 (body {"tx_hash":"0102030000000000000000000000000000000000000000000000000000000000"}
+            )
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.862s
+FAIL
+exit status: 1 (fail)

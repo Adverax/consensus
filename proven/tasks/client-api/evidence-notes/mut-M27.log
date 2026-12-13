@@ -1,0 +1,11 @@
+--- FAIL: TestCA_AC01_ValidBodies (0.01s)
+    --- FAIL: TestCA_AC01_ValidBodies/c (0.00s)
+        client_test.go:243: answer 400 "application/problem+json" {"detail":"the body has a lone or reversed surrogate escape","status":400,"title":"Bad Request","type":"about:blank"}
+    --- FAIL: TestCA_AC01_ValidBodies/e1_pair (0.00s)
+        client_test.go:243: answer 400 "application/problem+json" {"detail":"the body has a lone or reversed surrogate escape","status":400,"title":"Bad Request","type":"about:blank"}
+    --- FAIL: TestCA_AC01_ValidBodies/e2_escape_fffd (0.00s)
+        client_test.go:243: answer 400 "application/problem+json" {"detail":"the body has a lone or reversed surrogate escape","status":400,"title":"Bad Request","type":"about:blank"}
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	0.289s
+FAIL
+exit status: 1

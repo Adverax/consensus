@@ -1,0 +1,72 @@
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+index 0da584a..8978a7e 100644
+--- a/cmd/consensusctl/main.go
++++ b/cmd/consensusctl/main.go
+@@ -1,8 +1,10 @@
+-// Command consensusctl is the operator tool (contract C7). It has two commands:
++// Command consensusctl is the operator tool (contract C7). It has these commands:
+ //
+ //	consensusctl keygen --n <n> --out <dir>
+ //	consensusctl evidence verify --genesis <file> <evidence.json>
+-//	consensusctl put|get|status|evidence list|load (client.go, load.go)
++//	consensusctl evidence list [--addr <host:port>]
++//	consensusctl put|get|status [--addr <host:port>] ... (client.go)
++//	consensusctl load [--addr <a>[,<b>...]] ... (load.go)
+ //
+ // evidence verify checks one Evidence file without a node (see evidence.go).
+ // keygen writes genesis.json and one key file per validator (node<i>.key: the
+diff --git a/internal/api/client_test.go b/internal/api/client_test.go
+index 6d2e5c5..1472ec5 100644
+--- a/internal/api/client_test.go
++++ b/internal/api/client_test.go
+@@ -546,16 +546,42 @@ func TestCA_AC17_ServerLimits(t *testing.T) {
+ 		defer conn.Close()
+ 		start := time.Now()
+ 		fmt.Fprintf(conn, "POST /tx HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 30\r\n\r\n")
++		// A valid request body, padded with spaces to the declared length.
++		body := []byte(`{"key":"a","value":"1"}`)
++		for len(body) < 30 {
++			body = append(body, ' ')
++		}
++		// The reader notes when the server closes the connection or the read fails.
++		type end struct{ at time.Time }
++		ended := make(chan end, 1)
+ 		go func() {
+-			for range 30 {
+-				time.Sleep(time.Second)
+-				if _, err := conn.Write([]byte(" ")); err != nil {
+-					return
+-				}
+-			}
++			io.Copy(io.Discard, conn)
++			ended <- end{time.Now()}
+ 		}()
+-		if d := closedWithin(t, conn, start); d > 12*time.Second {
+-			t.Errorf("the connection lived %v", d)
++		// Send 1 byte per second until the server closes or all 30 bytes are sent.
++		tick := time.NewTicker(time.Second)
++		defer tick.Stop()
++		var e end
++		done := false
++	send:
++		for i := range body {
++			select {
++			case e = <-ended:
++				done = true
++				break send
++			case <-tick.C:
++			}
++			if _, err := conn.Write(body[i : i+1]); err != nil {
++				break
++			}
++		}
++		if !done {
++			// All bytes sent (or a write error): read the answer for about 5 s.
++			conn.SetReadDeadline(time.Now().Add(5 * time.Second))
++			e = <-ended
++		}
++		if d := e.at.Sub(start); d > 12*time.Second {
++			t.Errorf("the connection was not closed (and no error answer came) within 12 s of the first byte: it lived %v", d)
+ 		}
+ 	})
+ 	t.Run("c silent client", func(t *testing.T) {

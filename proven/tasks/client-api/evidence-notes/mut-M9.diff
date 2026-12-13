@@ -1,0 +1,13 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index 005a1c2..89600e5 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -163,7 +163,7 @@ func (h handler) tx(w http.ResponseWriter, r *http.Request) {
+ 	defer cancel()
+ 	hash, err := h.src.SubmitTx(ctx, tx)
+ 	switch {
+-	case err == nil:
++	case err == nil || errors.Is(err, node.ErrMempoolFull):
+ 		writeJSON(w, http.StatusAccepted, map[string]string{"tx_hash": hex.EncodeToString(hash[:])})
+ 	case errors.Is(err, node.ErrAlreadyCommitted):
+ 		writeProblem(w, http.StatusConflict, "the transaction is already committed within the last 100 heights",

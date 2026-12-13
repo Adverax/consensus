@@ -1,0 +1,13 @@
+diff --git a/internal/runtime/client.go b/internal/runtime/client.go
+index 78d9f6c..090f21f 100644
+--- a/internal/runtime/client.go
++++ b/internal/runtime/client.go
+@@ -39,8 +39,6 @@ func (r *Runtime) call(ctx context.Context, query bool, data []byte) (clientRes,
+ 	case r.reqCh <- q:
+ 	case <-r.stopped:
+ 		return clientRes{}, node.ErrStopped
+-	case <-ctx.Done():
+-		return clientRes{}, ctx.Err()
+ 	}
+ 	select {
+ 	case res := <-q.reply:

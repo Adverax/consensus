@@ -1,0 +1,6 @@
+--- FAIL: TestCA_AC08_Query (0.01s)
+    query_test.go:105: Query after a change of the result = "Z", true, <nil>; want 2
+FAIL
+FAIL	github.com/adverax/consensus/internal/node	0.249s
+FAIL
+exit status: 1

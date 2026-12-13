@@ -1,0 +1,13 @@
+diff --git a/cmd/consensusctl/load.go b/cmd/consensusctl/load.go
+index b64e0fb..ac94191 100644
+--- a/cmd/consensusctl/load.go
++++ b/cmd/consensusctl/load.go
+@@ -188,6 +188,8 @@ func (l *loader) submit(prefix string, rate int, duration, wait time.Duration) {
+ 			case code == http.StatusAccepted:
+ 				k.acceptedAt = at
+ 				l.accepted++
++				l.comm++
++				k.done = true
+ 				l.pending = append(l.pending, k)
+ 			default:
+ 				l.rejected++

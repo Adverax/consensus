@@ -1,0 +1,12 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.51s)
+    --- FAIL: TestCA_AC03_RejectedRequests/c_form (0.02s)
+        client_test.go:342: body "{\"key\":\"a\",\"KEY\":\"b\",\"value\":\"1\"}": status 202, want 400 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+    client_test.go:349: SubmitTx got 2 calls, want exactly one (the 8192-byte body)
+--- FAIL: FuzzTxRequest (0.01s)
+    --- FAIL: FuzzTxRequest/seed#27 (0.00s)
+        client_test.go:587: body "{\"key\":\"a\",\"KEY\":\"b\",\"value\":\"1\"}": not exactly the two members of the transaction (map[KEY:b key:a value:1], <nil>)
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.863s
+FAIL
+exit status: 1 (fail)

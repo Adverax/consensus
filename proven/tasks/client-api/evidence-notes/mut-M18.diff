@@ -1,0 +1,13 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 17d0644..b5e4b26 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -38,7 +38,7 @@ func decodeTxRequest(body []byte) ([]byte, error) {
+ 		}
+ 		var dst *string
+ 		var seen *bool
+-		switch name {
++		switch strings.ToLower(name) {
+ 		case "key":
+ 			dst, seen = &key, &haveKey
+ 		case "value":

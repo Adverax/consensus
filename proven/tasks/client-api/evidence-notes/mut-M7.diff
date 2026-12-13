@@ -1,0 +1,13 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 17d0644..b584ab0 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -60,7 +60,7 @@ func decodeTxRequest(body []byte) ([]byte, error) {
+ 	if t, err := dec.Token(); err != nil || t != json.Delim('}') {
+ 		return nil, errors.New("the body is not valid JSON")
+ 	}
+-	if _, err := dec.Token(); err != io.EOF {
++	if _, err := dec.Token(); false && err != io.EOF {
+ 		return nil, errors.New("the body has data after the object")
+ 	}
+ 	if !haveKey || !haveValue {

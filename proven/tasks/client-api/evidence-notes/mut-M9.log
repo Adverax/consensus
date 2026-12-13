@@ -1,0 +1,9 @@
+--- FAIL: TestCA_AC02_SubmitResults (0.00s)
+    --- FAIL: TestCA_AC02_SubmitResults/c_full (0.00s)
+        client_test.go:263: full: status 202, want 503 (body {"tx_hash":"0000000000000000000000000000000000000000000000000000000000000000"}
+            )
+        client_test.go:265: Retry-After ""
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.870s
+FAIL
+exit status: 1 (fail)

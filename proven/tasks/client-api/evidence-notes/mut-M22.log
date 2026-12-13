@@ -1,0 +1,8 @@
+--- FAIL: TestAC10_Usage (0.00s)
+    client_test.go:211: ["put" "--addr" "127.0.0.1:62156" "a" "\xff"]: exit 0, stdout "{\"tx_hash\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}\n", stderr ""
+    client_test.go:211: ["put" "--addr" "127.0.0.1:62156" "\xff" "1"]: exit 0, stdout "{\"tx_hash\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}\n", stderr ""
+    client_test.go:215: requests ["POST /tx application/json {\"key\":\"a\",\"value\":\"�\"}" "POST /tx application/json {\"key\":\"�\",\"value\":\"1\"}"], want none
+FAIL
+FAIL	github.com/adverax/consensus/cmd/consensusctl	13.776s
+FAIL
+exit status: 1 (fail)

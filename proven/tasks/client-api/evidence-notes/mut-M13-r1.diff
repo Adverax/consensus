@@ -1,0 +1,13 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index babd007..8f9d38b 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -251,7 +251,7 @@ func (t *Transport) Send(to types.ValidatorIndex, frame []byte) {
+ 	}
+ 	if typ, _, err := types.DecodeFrame(frame); err == nil && typ == types.FrameTx {
+ 		select {
+-		case t.txOut[to] <- frame:
++		case q <- frame:
+ 		default:
+ 			t.dropped.Add(1)
+ 			if n := t.txDrop.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... Tx drop

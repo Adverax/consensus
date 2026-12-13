@@ -1,0 +1,6 @@
+--- FAIL: TestCA_AC17_ServerLimits (0.00s)
+    client_test.go:497: server limits 5s 0s 10s 1m0s 8192
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	10.857s
+FAIL
+exit status: 1 (fail)

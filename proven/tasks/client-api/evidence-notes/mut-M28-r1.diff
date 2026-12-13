@@ -1,0 +1,13 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 349a351..f50cfc2 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -165,7 +165,7 @@ func loopbackHost(h string) bool {
+ 		if i := strings.LastIndexByte(h, ':'); i >= 0 {
+ 			host, port = h[:i], h[i:]
+ 		}
+-		if asciiEqualFold(host, "localhost") {
++		if strings.EqualFold(host, "localhost") {
+ 			// ok
+ 		} else {
+ 			ip, err := netip.ParseAddr(host)

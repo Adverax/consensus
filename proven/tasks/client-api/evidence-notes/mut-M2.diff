@@ -1,0 +1,14 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 17d0644..376cb55 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -130,6 +130,9 @@ func surrogatesPaired(b []byte) bool {
+ // a bracketed IPv6 literal without a zone that is ::1; each with an optional port.
+ func loopbackHost(h string) bool {
+ 	host, port := h, ""
++	if strings.HasPrefix(h, "localhost") || strings.HasPrefix(h, "127.") {
++		return true
++	}
+ 	if strings.HasPrefix(h, "[") {
+ 		end := strings.IndexByte(h, ']')
+ 		if end < 0 {

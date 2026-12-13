@@ -1,0 +1,13 @@
+diff --git a/internal/runtime/client.go b/internal/runtime/client.go
+index 78d9f6c..ce6d64b 100644
+--- a/internal/runtime/client.go
++++ b/internal/runtime/client.go
+@@ -34,7 +34,7 @@ type clientRes struct {
+ // the request, it ends with the context error, or with node.ErrStopped after
+ // Run has returned.
+ func (r *Runtime) call(ctx context.Context, query bool, data []byte) (clientRes, error) {
+-	q := clientReq{ctx: ctx, query: query, data: data, reply: make(chan clientRes, 1)}
++	q := clientReq{ctx: ctx, query: query, data: data, reply: make(chan clientRes)}
+ 	select {
+ 	case r.reqCh <- q:
+ 	case <-r.stopped:

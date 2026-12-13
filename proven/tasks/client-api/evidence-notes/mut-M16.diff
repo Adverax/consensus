@@ -1,0 +1,12 @@
+diff --git a/cmd/consensusctl/client.go b/cmd/consensusctl/client.go
+index c3f4a0c..03ae47d 100644
+--- a/cmd/consensusctl/client.go
++++ b/cmd/consensusctl/client.go
+@@ -121,6 +121,6 @@ func clientCmd(cmd string, args []string, stdout, stderr io.Writer) int {
+ 		fmt.Fprintln(stderr, problemLine(code, data))
+ 		return 1
+ 	}
+-	fmt.Fprintln(stdout, strings.TrimRight(string(data), "\r\n"))
++	fmt.Fprintln(stdout, strings.TrimRight(string(data), "\r"))
+ 	return 0
+ }

@@ -1,0 +1,7 @@
+--- FAIL: TestCA_AC05_Kv (5.01s)
+    client_test.go:478: /kv/bin: status 200, want 422 (body {"key":"bin","value":"�\u0000","height":7}
+        )
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.890s
+FAIL
+exit status: 1

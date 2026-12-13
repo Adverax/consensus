@@ -1,0 +1,269 @@
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index 04ea5fa..4bc5a6e 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -32,7 +32,8 @@ import (
+ )
+ 
+ const (
+-	sendQueue = 4096 // frames per peer; a full queue drops
++	sendQueue = 4096 // frames per peer, all types but Tx; a full queue drops
++	txQueue   = 1024 // Tx frames per peer, a separate queue (R-11); a full queue drops
+ 	inboxSize = 4096 // received frames that wait for the runtime
+ 	// replyQueue is the number of BlockResponse frames that wait for each
+ 	// connection; a full queue drops. The answers of one process are bounded by
+@@ -134,10 +135,11 @@ func (b *budget) release(n int) {
+ // Transport is the TCP layer of one node.
+ type Transport struct {
+ 	cfg   Config
+-	hello []byte // the Hello frame that this node sends
+-	out   map[types.ValidatorIndex]chan []byte
+-	inbox chan Inbound // filled by the readers
+-	in    chan Inbound // the runtime takes from here; the pump moves frames from inbox
++	hello []byte                               // the Hello frame that this node sends
++	out   map[types.ValidatorIndex]chan []byte // frames of all types but Tx
++	txOut map[types.ValidatorIndex]chan []byte // Tx frames
++	inbox chan Inbound                         // filled by the readers
++	in    chan Inbound                         // the runtime takes from here; the pump moves frames from inbox
+ 	ready chan struct{}
+ 	limit int // inbound connection limit L = 2 × (n − 1) (A-02)
+ 	recv  budget
+@@ -149,6 +151,7 @@ type Transport struct {
+ 	inbound  int                                  // inbound connections that hold a slot
+ 	up       atomic.Int32                         // peers whose outbound connection is up now
+ 	dropped  atomic.Uint64
++	txDrop   atomic.Uint64 // Tx frames among the dropped
+ 	refused  atomic.Uint64 // inbound peers refused by the Hello check
+ 	overLim  atomic.Uint64 // inbound connections refused by the connection limit
+ 	replyDrp atomic.Uint64 // replies dropped on a full reply queue
+@@ -167,13 +170,14 @@ func New(cfg Config) (*Transport, error) {
+ 		return nil, err
+ 	}
+ 	t := &Transport{
+-		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{},
++		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{}, txOut: map[types.ValidatorIndex]chan []byte{},
+ 		inbox: make(chan Inbound, inboxSize), in: make(chan Inbound), ready: make(chan struct{}),
+ 		limit: 2 * len(cfg.Peers), recv: budget{wake: make(chan struct{})},
+ 		everUp: map[types.ValidatorIndex]bool{}, cur: map[types.ValidatorIndex]node.ConnID{}, conns: map[node.ConnID]*conn{},
+ 	}
+ 	for _, p := range cfg.Peers {
+ 		t.out[p.Index] = make(chan []byte, sendQueue)
++		t.txOut[p.Index] = make(chan []byte, txQueue)
+ 	}
+ 	if len(cfg.Peers) == 0 {
+ 		close(t.ready)
+@@ -224,6 +228,10 @@ func (t *Transport) Up() int { return int(t.up.Load()) }
+ // Dropped is the number of outbound frames dropped on a full queue.
+ func (t *Transport) Dropped() uint64 { return t.dropped.Load() }
+ 
++// TxDropped is the number of Tx frames dropped on a full Tx queue. Dropped
++// counts these frames too.
++func (t *Transport) TxDropped() uint64 { return t.txDrop.Load() }
++
+ // Refused is the number of inbound connections refused by the Hello check.
+ func (t *Transport) Refused() uint64 { return t.refused.Load() }
+ 
+@@ -240,6 +248,17 @@ func (t *Transport) Send(to types.ValidatorIndex, frame []byte) {
+ 	if !ok {
+ 		return // self or unknown
+ 	}
++	if typ, _, err := types.DecodeFrame(frame); err == nil && typ == types.FrameTx {
++		select {
++		case t.txOut[to] <- frame:
++		default:
++			t.dropped.Add(1)
++			if n := t.txDrop.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... Tx drop
++				t.cfg.Log.Warn("tx queue full: frame dropped", "event", "send_dropped", "node", t.cfg.Self, "to", to, "tx_dropped", n)
++			}
++		}
++		return
++	}
+ 	select {
+ 	case q <- frame:
+ 	default:
+@@ -512,11 +531,24 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
+ 	// It ends on its own, and Wait covers it.
+ 
+ 	for {
++		// Frames of other types go before Tx frames.
++		select {
++		case f := <-t.out[p.Index]:
++			if write(c, f) != nil {
++				return
++			}
++			continue
++		default:
++		}
+ 		select {
+ 		case f := <-t.out[p.Index]:
+ 			if write(c, f) != nil {
+ 				return
+ 			}
++		case f := <-t.txOut[p.Index]:
++			if write(c, f) != nil {
++				return
++			}
+ 		case f := <-cn.replies:
+ 			if write(c, f) != nil {
+ 				return
+diff --git a/internal/transport/txqueue_test.go b/internal/transport/txqueue_test.go
+new file mode 100644
+index 0000000..4eba89b
+--- /dev/null
++++ b/internal/transport/txqueue_test.go
+@@ -0,0 +1,155 @@
++package transport
++
++// Tests of the separate Tx queue (client-api R-11, A-07, AC-12 (a), (c)).
++
++import (
++	"bytes"
++	"encoding/binary"
++	"io"
++	"net"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++func txFrame(t *testing.T, size int) []byte {
++	t.Helper()
++	return ttFrame(t, types.FrameTx, bytes.Repeat([]byte{7}, size))
++}
++
++// AC-12 (a): Tx frames do not take the room of other frames, and a Tx frame
++// that finds its queue full is dropped and counted.
++func TestTxQueue_AC12a_OtherFramesKeepFullQueue(t *testing.T) {
++	const txs, votes = 5000, 4096
++	// Reserve an address where nothing listens yet.
++	rl := ttListen(t)
++	addr := rl.Addr().String()
++	rl.Close()
++
++	tr, _ := ttStartN(t, 2, 0, ttListen(t), map[types.ValidatorIndex]string{1: addr}, ttLog(io.Discard))
++	tx := txFrame(t, 100)
++	for i := 0; i < txs; i++ {
++		tr.Broadcast(tx)
++	}
++	want := make([][]byte, votes)
++	for i := range want {
++		want[i] = ttVote(t, i+1)
++		tr.Broadcast(want[i])
++	}
++	if got := tr.TxDropped(); got != txs-txQueue {
++		t.Fatalf("TxDropped %d, want %d", got, txs-txQueue)
++	}
++	if d := tr.Dropped() - tr.TxDropped(); d != 0 {
++		t.Fatalf("%d frames of other types dropped, want 0", d)
++	}
++
++	ln, err := net.Listen("tcp", addr)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln.Close()
++	c, err := ln.Accept()
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer c.Close()
++	c.SetReadDeadline(time.Now().Add(10 * time.Second))
++	if typ, _, err := types.ReadFrame(c); err != nil || typ != types.FrameHello {
++		t.Fatalf("first frame: type %d, err %v; want Hello", typ, err)
++	}
++	var gotVotes, gotTx int
++	for gotVotes+gotTx < votes+txQueue {
++		typ, body, err := types.ReadFrame(c)
++		if err != nil {
++			t.Fatalf("after %d votes and %d tx frames: %v", gotVotes, gotTx, err)
++		}
++		switch typ {
++		case types.FrameVote:
++			f, _ := types.EncodeFrame(typ, body)
++			if gotVotes >= votes || !bytes.Equal(f, want[gotVotes]) {
++				t.Fatalf("vote %d is not in send order", gotVotes)
++			}
++			gotVotes++
++		case types.FrameTx:
++			gotTx++
++		default:
++			t.Fatalf("unexpected frame type %d", typ)
++		}
++	}
++	if gotVotes != votes || gotTx != txQueue {
++		t.Fatalf("received %d votes and %d tx frames, want %d and %d", gotVotes, gotTx, votes, txQueue)
++	}
++}
++
++// AC-12 (c): a peer that reads nothing makes only Tx frames drop.
++func TestTxQueue_AC12c_StalledPeer(t *testing.T) {
++	ln := ttListen(t)
++	defer ln.Close()
++	accepted := make(chan net.Conn, 1)
++	go func() {
++		c, err := ln.Accept()
++		if err != nil {
++			return
++		}
++		if tc, ok := c.(*net.TCPConn); ok {
++			tc.SetReadBuffer(4096)
++		}
++		accepted <- c
++	}()
++	tr, _ := ttStartN(t, 2, 0, ttListen(t), map[types.ValidatorIndex]string{1: ln.Addr().String()}, ttLog(io.Discard))
++	c := <-accepted
++	defer c.Close()
++	if typ, _, err := types.ReadFrame(c); err != nil || typ != types.FrameHello {
++		t.Fatalf("first frame: type %d, err %v; want Hello", typ, err)
++	}
++	// The peer reads nothing from here on.
++	tx := txFrame(t, 1095)
++	for i := 0; i < 5000; i++ {
++		tr.Broadcast(tx)
++	}
++	for i := 0; i < 4096; i++ {
++		tr.Broadcast(ttVote(t, i+1))
++	}
++	if d := tr.Dropped() - tr.TxDropped(); d != 0 {
++		t.Fatalf("%d frames of other types dropped, want 0", d)
++	}
++	if tr.TxDropped() == 0 {
++		t.Fatal("no Tx frame dropped")
++	}
++}
++
++// A frame that is not a valid C4 header goes to the queue of the other frames,
++// and the classification does not panic.
++func TestTxQueue_ClassificationOfBadHeader(t *testing.T) {
++	tr, err := New(Config{Self: 0, ChainID: "c", Peers: []Peer{{Index: 1, Addr: "127.0.0.1:1"}}, Log: ttLog(io.Discard)})
++	if err != nil {
++		t.Fatal(err)
++	}
++	bad := [][]byte{
++		nil,
++		{},
++		{3},
++		{0, 0, 0},
++		{0, 0, 0, 1},                         // header without the type byte
++		{0, 0, 0, 0, 3},                      // length 0
++		{0xff, 0xff, 0xff, 0xff, 3},          // length above the maximum
++		{0, 0, 0, 1, 99},                     // unknown type
++		{0, 0, 0, 1, byte(types.FrameTx), 1}, // trailing byte
++		bytes.Repeat([]byte{0xAB}, 64),
++	}
++	for _, f := range bad {
++		tr.Send(1, f)
++	}
++	if len(tr.out[1]) != len(bad) || len(tr.txOut[1]) != 0 {
++		t.Fatalf("queues: other %d, tx %d; want %d and 0", len(tr.out[1]), len(tr.txOut[1]), len(bad))
++	}
++	if tr.Dropped() != 0 || tr.TxDropped() != 0 {
++		t.Fatalf("dropped %d, tx dropped %d; want 0", tr.Dropped(), tr.TxDropped())
++	}
++	good := binary.BigEndian.AppendUint32(nil, 2)
++	tr.Send(1, append(good, byte(types.FrameTx), 1))
++	if len(tr.txOut[1]) != 1 {
++		t.Fatalf("a valid Tx frame is not in the Tx queue")
++	}
++}

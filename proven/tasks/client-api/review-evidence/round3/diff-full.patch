@@ -1,0 +1,3759 @@
+diff --git a/cmd/consensusctl/client.go b/cmd/consensusctl/client.go
+new file mode 100644
+index 0000000..c3f4a0c
+--- /dev/null
++++ b/cmd/consensusctl/client.go
+@@ -0,0 +1,126 @@
++package main
++
++import (
++	"bytes"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"io"
++	"net/http"
++	"net/url"
++	"strings"
++	"time"
++	"unicode/utf8"
++)
++
++// The client commands put, get, status and evidence list (task client-api,
++// A-08). Each sends one request to one node. A success answer: its JSON body on
++// stdout, exit 0. An error answer: one stderr line "<status> <title>: <detail>",
++// exit 1. A connection error or a timeout: exit 1. A usage error: exit 2 and no
++// request.
++
++const (
++	defaultAddr   = "127.0.0.1:27000" // node 0 of the default genesis
++	clientTimeout = 10 * time.Second
++	maxAnswer     = 16 << 20
++)
++
++// newHTTPClient makes a client that does not follow redirects.
++func newHTTPClient() *http.Client {
++	tr := http.DefaultTransport.(*http.Transport).Clone()
++	tr.MaxIdleConnsPerHost = 8
++	return &http.Client{
++		Timeout:   clientTimeout,
++		Transport: tr,
++		CheckRedirect: func(*http.Request, []*http.Request) error {
++			return http.ErrUseLastResponse
++		},
++	}
++}
++
++// call sends one request to addr and gives the status code and the body.
++func call(hc *http.Client, method, addr, path string, body []byte) (int, []byte, error) {
++	var rd io.Reader
++	if body != nil {
++		rd = bytes.NewReader(body)
++	}
++	req, err := http.NewRequest(method, "http://"+addr+path, rd)
++	if err != nil {
++		return 0, nil, err
++	}
++	if body != nil {
++		req.Header.Set("Content-Type", "application/json")
++	}
++	resp, err := hc.Do(req)
++	if err != nil {
++		return 0, nil, err
++	}
++	defer resp.Body.Close()
++	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
++	if err != nil {
++		return 0, nil, err
++	}
++	return resp.StatusCode, data, nil
++}
++
++// problemLine makes the stderr line of an error answer.
++func problemLine(code int, data []byte) string {
++	var p struct {
++		Title  string `json:"title"`
++		Detail string `json:"detail"`
++	}
++	if json.Unmarshal(data, &p) != nil || p.Title == "" {
++		p.Title, p.Detail = http.StatusText(code), "unexpected answer"
++	}
++	return fmt.Sprintf("%d %s: %s", code, p.Title, p.Detail)
++}
++
++// clientCmd runs one of "put", "get", "status", "evidence list".
++func clientCmd(cmd string, args []string, stdout, stderr io.Writer) int {
++	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
++	fs.SetOutput(stderr)
++	addr := fs.String("addr", defaultAddr, "node HTTP address")
++	if err := fs.Parse(args); err != nil {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++	want := map[string]int{"put": 2, "get": 1, "status": 0, "evidence list": 0}[cmd]
++	if fs.NArg() != want {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++	var method, path string
++	var body []byte
++	switch cmd {
++	case "put":
++		k, v := fs.Arg(0), fs.Arg(1)
++		if !utf8.ValidString(k) || !utf8.ValidString(v) { // json.Marshal would change them (A-01)
++			fmt.Fprintln(stderr, usage)
++			return 2
++		}
++		body, _ = json.Marshal(struct {
++			Key   string `json:"key"`
++			Value string `json:"value"`
++		}{k, v})
++		method, path = http.MethodPost, "/tx"
++	case "get":
++		method, path = http.MethodGet, "/kv/"+url.PathEscape(fs.Arg(0))
++	case "status":
++		method, path = http.MethodGet, "/status"
++	default:
++		method, path = http.MethodGet, "/evidence"
++	}
++	hc := newHTTPClient()
++	defer hc.CloseIdleConnections()
++	code, data, err := call(hc, method, *addr, path, body)
++	if err != nil {
++		fmt.Fprintln(stderr, cmd+":", err)
++		return 1
++	}
++	if code < 200 || code > 299 {
++		fmt.Fprintln(stderr, problemLine(code, data))
++		return 1
++	}
++	fmt.Fprintln(stdout, strings.TrimRight(string(data), "\r\n"))
++	return 0
++}
+diff --git a/cmd/consensusctl/client_test.go b/cmd/consensusctl/client_test.go
+new file mode 100644
+index 0000000..c66861a
+--- /dev/null
++++ b/cmd/consensusctl/client_test.go
+@@ -0,0 +1,277 @@
++package main
++
++// Tests of the client commands put, get, status and evidence list (task
++// client-api, AC-10; R-09, A-08). The servers here give fixed bodies in the C6
++// and C7 forms; the Evidence objects are built from the test keys of the
++// evidence tests in this package.
++
++import (
++	"bytes"
++	"context"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/evidence"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// fixedServer gives fixed bodies and records each request.
++type fixedServer struct {
++	*httptest.Server
++	mu   sync.Mutex
++	reqs []string // "METHOD path content-type body"
++}
++
++func (s *fixedServer) requests() []string {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return append([]string(nil), s.reqs...)
++}
++
++func newFixedServer(tb testing.TB, h http.HandlerFunc) *fixedServer {
++	tb.Helper()
++	s := &fixedServer{}
++	s.Server = httptest.NewUnstartedServer(nil)
++	s.Server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		body, _ := io.ReadAll(r.Body)
++		r.Body = io.NopCloser(bytes.NewReader(body)) // the handler reads the body again
++		s.mu.Lock()
++		s.reqs = append(s.reqs, fmt.Sprintf("%s %s %s %s", r.Method, r.URL.EscapedPath(), r.Header.Get("Content-Type"), body))
++		s.mu.Unlock()
++		h(w, r)
++	})
++	s.Server.Start()
++	tb.Cleanup(s.Server.Close)
++	return s
++}
++
++func addrOf(s *httptest.Server) string { return s.Listener.Addr().String() }
++
++// evidenceBody is a GET /evidence body with two Evidence objects (C7 r19).
++func evidenceBody(tb testing.TB) string {
++	g := good(tb)
++	pv := g
++	pv.kind, pv.a, pv.b = "proposal", propMsg(tb, 2, 7, 3, types.NoRound, "x"), propMsg(tb, 2, 7, 3, types.NoRound, "y")
++	return "[" + g.String() + "," + pv.String() + "]\n"
++}
++
++const statusBody = `{"validator_index":0,"height":7,"last_block_hash":"00","state_hash":"11"}` + "\n"
++
++const txHashBody = `{"tx_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}` + "\n"
++
++// fakeSource is the api.Source behind fixedAnswers: fixed values, no node.
++type fakeSource struct{ ev []evidence.Evidence }
++
++func (f fakeSource) Status(context.Context) (api.Status, error) {
++	return api.Status{ValidatorIndex: 0, Height: 7, LastBlockHash: "00", StateHash: "11"}, nil
++}
++func (f fakeSource) Evidence(context.Context) ([]evidence.Evidence, error) { return f.ev, nil }
++func (f fakeSource) SubmitTx(context.Context, []byte) (types.Hash, error) {
++	var h types.Hash
++	b, _ := hex.DecodeString(strings.TrimSuffix(strings.Split(txHashBody, `"`)[3], "\n"))
++	copy(h[:], b)
++	return h, nil
++}
++func (f fakeSource) Query(_ context.Context, key []byte) ([]byte, bool, types.Height, error) {
++	if string(key) == "a" {
++		return []byte("1"), true, 7, nil
++	}
++	return nil, false, 7, nil
++}
++
++// fixedAnswers is a test server with the real api.Handler over a fake source
++// (AC-10 (a)); it records each request.
++func fixedAnswers(tb testing.TB) *fixedServer {
++	var raw []json.RawMessage
++	if err := json.Unmarshal([]byte(evidenceBody(tb)), &raw); err != nil {
++		tb.Fatal(err)
++	}
++	var list []evidence.Evidence
++	for _, r := range raw {
++		e, err := evidence.Decode(r)
++		if err != nil {
++			tb.Fatal(err)
++		}
++		list = append(list, e)
++	}
++	return newFixedServer(tb, api.Handler(fakeSource{ev: list}).ServeHTTP)
++}
++
++// AC-10 (a): a success answer gives its body on one line, nothing on stderr, exit 0.
++func TestAC10_Success(t *testing.T) {
++	srv := fixedAnswers(t)
++	a := addrOf(srv.Server)
++	for _, c := range []struct {
++		args []string
++		want string
++	}{
++		{[]string{"put", "--addr", a, "a", "1"}, txHashBody},
++		{[]string{"get", "--addr", a, "a"}, `{"key":"a","value":"1","height":7}` + "\n"},
++		{[]string{"status", "--addr", a}, statusBody},
++		{[]string{"evidence", "list", "--addr", a}, evidenceBody(t)},
++	} {
++		code, out, errs := exec3(c.args...)
++		if code != 0 || out != c.want || errs != "" || strings.Count(out, "\n") != 1 {
++			t.Errorf("%v: exit %d, stdout %q, stderr %q", c.args, code, out, errs)
++		}
++	}
++	want := []string{
++		`POST /tx application/json {"key":"a","value":"1"}`,
++		"GET /kv/a  ", "GET /status  ", "GET /evidence  ",
++	}
++	got := srv.requests()
++	if len(got) != len(want) {
++		t.Fatalf("requests %q", got)
++	}
++	for i := range want {
++		if got[i] != want[i] {
++			t.Errorf("request %d: %q, want %q", i, got[i], want[i])
++		}
++	}
++}
++
++// The key is escaped in the path of get (A-08).
++func TestAC10_GetEscapesKey(t *testing.T) {
++	srv := fixedAnswers(t)
++	exec3("get", "--addr", addrOf(srv.Server), "a/b c")
++	if got := srv.requests(); len(got) != 1 || got[0] != "GET /kv/a%2Fb%20c  " {
++		t.Errorf("requests %q", got)
++	}
++}
++
++// AC-10 (b): an error answer gives one stderr line and exit 1.
++func TestAC10_ErrorAnswers(t *testing.T) {
++	for _, c := range []struct {
++		args   []string
++		status int
++		detail string
++	}{
++		{[]string{"put", "a", "1"}, 409, "the transaction is already committed"},
++		{[]string{"put", "a", "1"}, 400, "the key is not valid"},
++		{[]string{"put", "a", "1"}, 503, "the pool is full"},
++		{[]string{"get", "a"}, 404, "the key is not in the state"},
++		{[]string{"get", "a"}, 400, "the key is not valid"},
++		{[]string{"get", "a"}, 422, "the value is not valid UTF-8"},
++		{[]string{"status"}, 503, "status is not available"},
++		{[]string{"evidence", "list"}, 503, "evidence is not available"},
++	} {
++		srv := newFixedServer(t, func(w http.ResponseWriter, r *http.Request) {
++			w.Header().Set("Content-Type", "application/problem+json")
++			w.WriteHeader(c.status)
++			json.NewEncoder(w).Encode(map[string]any{"type": "about:blank", "title": http.StatusText(c.status), "status": c.status, "detail": c.detail})
++		})
++		args := append([]string{c.args[0]}, "--addr", addrOf(srv.Server))
++		args = append(args, c.args[1:]...)
++		if c.args[0] == "evidence" {
++			args = []string{"evidence", "list", "--addr", addrOf(srv.Server)}
++		}
++		code, out, errs := exec3(args...)
++		want := fmt.Sprintf("%d %s: %s\n", c.status, http.StatusText(c.status), c.detail)
++		if code != 1 || out != "" || errs != want {
++			t.Errorf("%v %d: exit %d, stdout %q, stderr %q, want stderr %q", c.args, c.status, code, out, errs, want)
++		}
++	}
++}
++
++// AC-10 (c): a closed port gives exit 1 within 11 s.
++func TestAC10_ConnectionError(t *testing.T) {
++	l, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	addr := l.Addr().String()
++	l.Close()
++	start := time.Now()
++	for _, args := range [][]string{{"put", "--addr", addr, "a", "1"}, {"get", "--addr", addr, "a"}, {"status", "--addr", addr}, {"evidence", "list", "--addr", addr}} {
++		if code, out, errs := exec3(args...); code != 1 || out != "" || errs == "" {
++			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, errs)
++		}
++	}
++	if d := time.Since(start); d > 11*time.Second {
++		t.Errorf("took %v", d)
++	}
++}
++
++// AC-10 (d): a usage error gives exit 2, the usage text and no request.
++func TestAC10_Usage(t *testing.T) {
++	srv := fixedAnswers(t)
++	a := addrOf(srv.Server)
++	for _, args := range [][]string{
++		{"put", "a"},
++		{"get"},
++		{"put", "--addr", a, "a", "1", "extra"},
++		{"status", "--addr", a, "extra"},
++		{"evidence", "list", "--addr", a, "extra"},
++		{"put", "--addr"},
++		{"put", "--addr", a, "a", "\xff"},
++		{"put", "--addr", a, "\xff", "1"},
++		{"get", "--addr", a, "a", "b"},
++		{"status", "--nope"},
++	} {
++		code, out, errs := exec3(args...)
++		if code != 2 || out != "" || !strings.Contains(errs, "usage: consensusctl") {
++			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, out, errs)
++		}
++	}
++	if got := srv.requests(); len(got) != 0 {
++		t.Errorf("requests %q, want none", got)
++	}
++	_, _, errs := exec3()
++	for _, w := range []string{"keygen", "evidence verify", "put", "get", "status", "evidence list", "load"} {
++		if !strings.Contains(errs, "consensusctl "+w) {
++			t.Errorf("usage text has no %q: %q", w, errs)
++		}
++	}
++}
++
++// AC-10 (e): each element of the evidence list, written to a file, passes evidence verify.
++func TestAC10_EvidenceListVerifies(t *testing.T) {
++	srv := fixedAnswers(t)
++	code, out, errs := exec3("evidence", "list", "--addr", addrOf(srv.Server))
++	if code != 0 {
++		t.Fatalf("exit %d: %s", code, errs)
++	}
++	var elems []json.RawMessage
++	if err := json.Unmarshal([]byte(out), &elems); err != nil || len(elems) != 2 {
++		t.Fatalf("output %q: %v", out, err)
++	}
++	dir := t.TempDir()
++	gen := writeGenesis(t, dir)
++	for i, e := range elems {
++		p := filepath.Join(dir, fmt.Sprintf("list%d.json", i))
++		if err := os.WriteFile(p, e, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if code, out, errs := exec3("evidence", "verify", "--genesis", gen, p); code != 0 {
++			t.Errorf("element %d: exit %d, stdout %q, stderr %q", i, code, out, errs)
++		}
++	}
++}
++
++// AC-10 (f): with no --addr the command uses 127.0.0.1:27000.
++func TestAC10_DefaultAddress(t *testing.T) {
++	l, err := net.Listen("tcp", "127.0.0.1:27000")
++	if err != nil {
++		t.Skipf("(f) skipped: port 27000 is busy: %v", err)
++	}
++	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, statusBody) }))
++	srv.Listener.Close()
++	srv.Listener = l
++	srv.Start()
++	defer srv.Close()
++	if code, out, errs := exec3("status"); code != 0 || out != statusBody || errs != "" {
++		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errs)
++	}
++}
+diff --git a/cmd/consensusctl/evidence.go b/cmd/consensusctl/evidence.go
+index 69d7e25..d96bff9 100644
+--- a/cmd/consensusctl/evidence.go
++++ b/cmd/consensusctl/evidence.go
+@@ -11,8 +11,7 @@ import (
+ 	"github.com/adverax/consensus/internal/runtime"
+ )
+ 
+-// evidenceCmd runs "consensusctl evidence ...". Only "verify" exists here (the
+-// list command is the client-api task).
++// evidenceCmd runs "consensusctl evidence ...": "verify" here, "list" in client.go.
+ //
+ // Exit codes of verify (A-02): 0 the Evidence is valid, 1 it is not valid (also
+ // a decode failure and the size limit), 2 a usage error, a file that cannot be
+@@ -20,6 +19,9 @@ import (
+ // line on stdout: "valid: validator <i> kind <k> height <h> round <r>" or
+ // "invalid: <check>[ detail]".
+ func evidenceCmd(args []string, stdout, stderr io.Writer) int {
++	if len(args) > 0 && args[0] == "list" {
++		return clientCmd("evidence list", args[1:], stdout, stderr)
++	}
+ 	if len(args) == 0 || args[0] != "verify" {
+ 		fmt.Fprintln(stderr, usage)
+ 		return 2
+diff --git a/cmd/consensusctl/evidence_test.go b/cmd/consensusctl/evidence_test.go
+index 67a88e4..01e9817 100644
+--- a/cmd/consensusctl/evidence_test.go
++++ b/cmd/consensusctl/evidence_test.go
+@@ -262,7 +262,7 @@ func TestEV_AC08_UsageAndFileErrors(t *testing.T) {
+ 	}
+ 	for name, args := range map[string][]string{
+ 		"no arguments":       {"evidence"},
+-		"unknown subcommand": {"evidence", "list"},
++		"unknown subcommand": {"evidence", "nope"},
+ 		"no genesis":         {"evidence", "verify", ev},
+ 		"no file":            {"evidence", "verify", "--genesis", gen},
+ 		"two files":          {"evidence", "verify", "--genesis", gen, ev, ev},
+diff --git a/cmd/consensusctl/load.go b/cmd/consensusctl/load.go
+new file mode 100644
+index 0000000..b64e0fb
+--- /dev/null
++++ b/cmd/consensusctl/load.go
+@@ -0,0 +1,259 @@
++package main
++
++import (
++	"crypto/rand"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"io"
++	"math"
++	"net/http"
++	"net/url"
++	"strconv"
++	"strings"
++	"sync"
++	"time"
++)
++
++// The load generator (task client-api, A-09, NFR-10). It sends distinct
++// transactions at a set rate to the given nodes, finds the commit of each
++// accepted transaction by reading the key at the accepting node, and prints
++// the counts, the committed transactions per second and the mean time to commit.
++
++const (
++	loadInFlight = 8                      // requests of the generator in flight, submissions included
++	loadRound    = 100 * time.Millisecond // period of the status reads
++	loadMaxTime  = 10 * time.Minute
++)
++
++var defaultLoadAddrs = "127.0.0.1:27000,127.0.0.1:27001,127.0.0.1:27002,127.0.0.1:27003"
++
++// loadKey is an accepted transaction that waits for its commit.
++type loadKey struct {
++	addr       int
++	key, value string
++	acceptedAt time.Time
++	ref        uint64 // the height of the node that the next read must exceed
++	hasRef     bool
++	done       bool
++}
++
++type loader struct {
++	hc    *http.Client
++	addrs []string
++	sem   chan struct{}
++
++	mu                                  sync.Mutex
++	height                              []uint64
++	haveHeight                          []bool
++	pending                             []*loadKey
++	submitted, accepted, rejected, comm int
++	sumCommit                           time.Duration
++	lastCommit                          time.Time
++	submitDone                          bool
++	waitUntil                           time.Time
++	t0                                  time.Time
++	submitSeeded                        []bool // used by the submit loop only
++}
++
++func loadCmd(args []string, stdout, stderr io.Writer) int {
++	fs := flag.NewFlagSet("load", flag.ContinueOnError)
++	fs.SetOutput(stderr)
++	addrList := fs.String("addr", defaultLoadAddrs, "node HTTP addresses, separated by commas")
++	rate := fs.Int("rate", 20, "transactions per second (1..1000)")
++	duration := fs.Duration("duration", 10*time.Second, "time of the submissions")
++	wait := fs.Duration("wait", 30*time.Second, "time to wait for commits after the last submission")
++	if err := fs.Parse(args); err != nil {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++	addrs := strings.Split(*addrList, ",")
++	ok := fs.NArg() == 0 && *rate >= 1 && *rate <= 1000 &&
++		*duration > 0 && *duration <= loadMaxTime && *wait > 0 && *wait <= loadMaxTime
++	for _, a := range addrs {
++		ok = ok && a != ""
++	}
++	if !ok {
++		fmt.Fprintln(stderr, usage)
++		return 2
++	}
++
++	l := &loader{
++		hc: newHTTPClient(), addrs: addrs, sem: make(chan struct{}, loadInFlight),
++		height: make([]uint64, len(addrs)), haveHeight: make([]bool, len(addrs)), submitSeeded: make([]bool, len(addrs)),
++	}
++	defer l.hc.CloseIdleConnections()
++	var prefix [4]byte
++	if _, err := rand.Read(prefix[:]); err != nil {
++		fmt.Fprintln(stderr, "load:", err)
++		return 1
++	}
++
++	go l.submit(fmt.Sprintf("load-%x", prefix), *rate, *duration, *wait)
++	// The poll rounds run until each accepted transaction is committed or the wait ends.
++	for tick := time.NewTicker(loadRound); ; <-tick.C {
++		l.round()
++		l.mu.Lock()
++		fin := l.submitDone && (l.accepted == l.comm || !time.Now().Before(l.waitUntil))
++		l.mu.Unlock()
++		if fin {
++			tick.Stop()
++			break
++		}
++	}
++
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	end := time.Now()
++	if l.comm > 0 {
++		end = l.lastCommit
++	}
++	dur, tps, mean := 0.0, 0.0, 0
++	if !l.t0.IsZero() {
++		dur = end.Sub(l.t0).Seconds()
++	}
++	if dur > 0 {
++		tps = float64(l.comm) / dur
++	}
++	if l.comm > 0 {
++		mean = int(math.Round(float64(l.sumCommit.Milliseconds()) / float64(l.comm)))
++	}
++	fmt.Fprintf(stdout, "load: submitted=%d accepted=%d rejected=%d committed=%d duration_s=%.2f tps=%.2f mean_commit_ms=%d\n",
++		l.submitted, l.accepted, l.rejected, l.comm, dur, tps, mean)
++	if l.accepted == 0 || l.comm != l.accepted {
++		return 1
++	}
++	return 0
++}
++
++// acquire takes one of the request slots; the caller calls release.
++func (l *loader) acquire() { l.sem <- struct{}{} }
++func (l *loader) release() { <-l.sem }
++
++// readHeight reads GET /status of an address and keeps the height.
++func (l *loader) readHeight(a int) {
++	l.acquire()
++	code, data, err := call(l.hc, http.MethodGet, l.addrs[a], "/status", nil)
++	l.release()
++	var st struct {
++		Height uint64 `json:"height"`
++	}
++	if err != nil || code != http.StatusOK || json.Unmarshal(data, &st) != nil {
++		return
++	}
++	l.mu.Lock()
++	l.height[a], l.haveHeight[a] = st.Height, true
++	l.mu.Unlock()
++}
++
++// submit sends the transactions: one every 1/rate s, none after duration.
++func (l *loader) submit(prefix string, rate int, duration, wait time.Duration) {
++	var wg sync.WaitGroup
++	interval := time.Second / time.Duration(rate)
++	for i := 0; ; i++ {
++		a := i % len(l.addrs)
++		if !l.submitSeeded[a] { // a height before the first submission to the address
++			l.submitSeeded[a] = true
++			l.readHeight(a)
++		}
++		if i == 0 {
++			l.mu.Lock()
++			l.t0 = time.Now()
++			l.mu.Unlock()
++		}
++		if d := time.Until(l.t0.Add(time.Duration(i) * interval)); d > 0 {
++			time.Sleep(d)
++		}
++		l.acquire() // a held submission waits here
++		if time.Since(l.t0) >= duration {
++			l.release()
++			break
++		}
++		k := &loadKey{addr: a, key: prefix + "-" + strconv.Itoa(i), value: strconv.Itoa(i)}
++		l.mu.Lock()
++		l.submitted++
++		k.ref, k.hasRef = l.height[a], l.haveHeight[a]
++		l.mu.Unlock()
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			body, _ := json.Marshal(map[string]string{"key": k.key, "value": k.value})
++			code, _, err := call(l.hc, http.MethodPost, l.addrs[k.addr], "/tx", body)
++			at := time.Now()
++			l.release()
++			l.mu.Lock()
++			defer l.mu.Unlock()
++			switch {
++			case err != nil:
++			case code == http.StatusAccepted:
++				k.acceptedAt = at
++				l.accepted++
++				l.pending = append(l.pending, k)
++			default:
++				l.rejected++
++			}
++		}()
++	}
++	wg.Wait()
++	l.mu.Lock()
++	l.submitDone, l.waitUntil = true, time.Now().Add(wait)
++	l.mu.Unlock()
++}
++
++// round reads the status of each address and then, for each pending key whose
++// node has a greater height than at the last look, the key.
++func (l *loader) round() {
++	var wg sync.WaitGroup
++	for a := range l.addrs {
++		wg.Add(1)
++		go func() { defer wg.Done(); l.readHeight(a) }()
++	}
++	wg.Wait()
++	var todo []*loadKey
++	l.mu.Lock()
++	live := l.pending[:0]
++	for _, k := range l.pending {
++		if k.done {
++			continue
++		}
++		live = append(live, k)
++		h := l.height[k.addr]
++		switch {
++		case !l.haveHeight[k.addr]:
++		case !k.hasRef:
++			k.ref, k.hasRef = h, true
++		case h > k.ref:
++			k.ref = h
++			todo = append(todo, k)
++		}
++	}
++	l.pending = live
++	l.mu.Unlock()
++	for _, k := range todo {
++		wg.Add(1)
++		go func() { defer wg.Done(); l.readKey(k) }()
++	}
++	wg.Wait()
++}
++
++// readKey reads a key at its accepting node; the first answer with the value is the commit.
++func (l *loader) readKey(k *loadKey) {
++	l.acquire()
++	code, data, err := call(l.hc, http.MethodGet, l.addrs[k.addr], "/kv/"+url.PathEscape(k.key), nil)
++	l.release()
++	obs := time.Now()
++	var kv struct {
++		Value string `json:"value"`
++	}
++	if err != nil || code != http.StatusOK || json.Unmarshal(data, &kv) != nil || kv.Value != k.value {
++		return
++	}
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	k.done = true
++	l.comm++
++	l.sumCommit += obs.Sub(k.acceptedAt)
++	if obs.After(l.lastCommit) {
++		l.lastCommit = obs
++	}
++}
+diff --git a/cmd/consensusctl/load_test.go b/cmd/consensusctl/load_test.go
+new file mode 100644
+index 0000000..aa0a759
+--- /dev/null
++++ b/cmd/consensusctl/load_test.go
+@@ -0,0 +1,286 @@
++package main
++
++// Tests of "consensusctl load" (task client-api, AC-11 (a)-(d), (f1), (f2);
++// R-10, A-09). The test server accepts each POST /tx and gives a key D after
++// its 202; its height follows a function of the time.
++
++import (
++	"encoding/json"
++	"fmt"
++	"io"
++	"math"
++	"net/http"
++	"net/http/httptest"
++	"regexp"
++	"strconv"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++)
++
++type loadServer struct {
++	*httptest.Server
++	d         time.Duration // a key is readable D after its 202 (404 before)
++	hold      time.Duration // each answer is held this long
++	failEvery int           // each n-th POST /tx gives 503 (0: never)
++	hidden    string        // the key that is never readable ("first": the first accepted key)
++	height    func(sinceFirst time.Duration, started bool) uint64
++
++	inflight, maxInflight atomic.Int32
++
++	mu       sync.Mutex
++	first    time.Time
++	posts    int
++	rejected int
++	keys     []string          // accepted keys in order
++	values   map[string]string // key -> value
++	at       map[string]time.Time
++	postAt   []time.Duration // arrival of each POST since the first one
++	kvAt     []time.Duration // arrival of each GET /kv since the first POST
++	requests int
++}
++
++func newLoadServer(tb testing.TB, ls *loadServer) *loadServer {
++	tb.Helper()
++	ls.values, ls.at = map[string]string{}, map[string]time.Time{}
++	if ls.height == nil {
++		created := time.Now()
++		ls.height = func(time.Duration, bool) uint64 { return uint64(time.Since(created) / (50 * time.Millisecond)) }
++	}
++	ls.Server = httptest.NewServer(http.HandlerFunc(ls.serve))
++	tb.Cleanup(ls.Server.Close)
++	return ls
++}
++
++func (s *loadServer) problem(w http.ResponseWriter, code int) {
++	w.Header().Set("Content-Type", "application/problem+json")
++	w.WriteHeader(code)
++	fmt.Fprintf(w, `{"type":"about:blank","title":%q,"status":%d,"detail":"test"}`, http.StatusText(code), code)
++}
++
++func (s *loadServer) serve(w http.ResponseWriter, r *http.Request) {
++	n := s.inflight.Add(1)
++	defer s.inflight.Add(-1)
++	for {
++		m := s.maxInflight.Load()
++		if n <= m || s.maxInflight.CompareAndSwap(m, n) {
++			break
++		}
++	}
++	now := time.Now()
++	s.mu.Lock()
++	s.requests++
++	var since time.Duration
++	started := !s.first.IsZero()
++	if started {
++		since = now.Sub(s.first)
++	}
++	switch {
++	case r.Method == "POST" && r.URL.Path == "/tx":
++		if !started {
++			s.first, since = now, 0
++		}
++		s.posts++
++		s.postAt = append(s.postAt, since)
++	case strings.HasPrefix(r.URL.Path, "/kv/"):
++		s.kvAt = append(s.kvAt, since)
++	}
++	s.mu.Unlock()
++	if s.hold > 0 {
++		time.Sleep(s.hold)
++	}
++	switch {
++	case r.Method == "POST" && r.URL.Path == "/tx":
++		var body struct{ Key, Value string }
++		data, _ := io.ReadAll(r.Body)
++		if err := json.Unmarshal(data, &body); err != nil {
++			s.problem(w, 400)
++			return
++		}
++		s.mu.Lock()
++		if s.failEvery > 0 && s.posts%s.failEvery == 0 {
++			s.rejected++
++			s.mu.Unlock()
++			s.problem(w, 503)
++			return
++		}
++		s.keys = append(s.keys, body.Key)
++		s.values[body.Key], s.at[body.Key] = body.Value, time.Now()
++		s.mu.Unlock()
++		w.WriteHeader(202)
++		fmt.Fprint(w, txHashBody)
++	case r.URL.Path == "/status":
++		fmt.Fprintf(w, `{"validator_index":0,"height":%d,"last_block_hash":"00","state_hash":"11"}`+"\n", s.height(since, started))
++	case strings.HasPrefix(r.URL.Path, "/kv/"):
++		key := strings.TrimPrefix(r.URL.Path, "/kv/")
++		s.mu.Lock()
++		v, ok := s.values[key]
++		readable := ok && time.Since(s.at[key]) >= s.d && !(s.hidden == "first" && key == s.keys[0])
++		s.mu.Unlock()
++		if !readable {
++			s.problem(w, 404)
++			return
++		}
++		fmt.Fprintf(w, `{"key":%q,"value":%q,"height":%d}`+"\n", key, v, s.height(since, started))
++	default:
++		s.problem(w, 404)
++	}
++}
++
++var summaryRE = regexp.MustCompile(`^load: submitted=(\d+) accepted=(\d+) rejected=(\d+) committed=(\d+) duration_s=(\d+\.\d\d) tps=(\d+\.\d\d) mean_commit_ms=(\d+)$`)
++
++type summary struct {
++	submitted, accepted, rejected, committed int
++	duration, tps                            float64
++	meanMS                                   int
++}
++
++func runLoad(t *testing.T, args ...string) (code int, s summary, stderr string) {
++	t.Helper()
++	code, out, errs := exec3(append([]string{"load"}, args...)...)
++	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
++	m := summaryRE.FindStringSubmatch(lines[len(lines)-1])
++	if m == nil {
++		t.Fatalf("last stdout line %q does not have the A-09 form (stderr %q)", lines[len(lines)-1], errs)
++	}
++	n := func(i int) int { v, _ := strconv.Atoi(m[i]); return v }
++	f := func(i int) float64 { v, _ := strconv.ParseFloat(m[i], 64); return v }
++	return code, summary{n(1), n(2), n(3), n(4), f(5), f(6), n(7)}, errs
++}
++
++var loadKeyRE = regexp.MustCompile(`^load-[0-9a-f]{8}-[0-9]+$`)
++
++func checkKeys(t *testing.T, s *loadServer) {
++	t.Helper()
++	seen := map[string]bool{}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for _, k := range s.keys {
++		if seen[k] || !loadKeyRE.MatchString(k) {
++			t.Errorf("key %q is repeated or not in the form", k)
++		}
++		seen[k] = true
++		if i := k[strings.LastIndex(k, "-")+1:]; s.values[k] != i {
++			t.Errorf("key %q has value %q, want %q", k, s.values[k], i)
++		}
++	}
++}
++
++// AC-11 (a): rate, counts, mean time to commit, duration, tps and the in-flight bound.
++func TestAC11_Rate(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 300 * time.Millisecond})
++	code, r, errs := runLoad(t, "--addr", addrOf(s.Server), "--rate", "20", "--duration", "3s", "--wait", "5s")
++	if code != 0 || errs != "" {
++		t.Fatalf("exit %d, stderr %q", code, errs)
++	}
++	if r.submitted < 55 || r.submitted > 65 || r.accepted != r.submitted || r.committed != r.submitted || r.rejected != 0 {
++		t.Errorf("counts %+v", r)
++	}
++	if r.meanMS < 290 || r.meanMS > 450 {
++		t.Errorf("mean_commit_ms %d", r.meanMS)
++	}
++	if r.duration < 3.0 || r.duration > 4.5 {
++		t.Errorf("duration_s %v", r.duration)
++	}
++	if math.Abs(r.tps-float64(r.committed)/r.duration) > 0.05 {
++		t.Errorf("tps %v, committed %d, duration_s %v", r.tps, r.committed, r.duration)
++	}
++	if m := s.maxInflight.Load(); m > 8 {
++		t.Errorf("%d requests in flight", m)
++	}
++	checkKeys(t, s)
++}
++
++// AC-11 (b): a key that never becomes readable gives exit 1 after the wait.
++func TestAC11_NotCommitted(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 100 * time.Millisecond, hidden: "first"})
++	start := time.Now()
++	code, r, _ := runLoad(t, "--addr", addrOf(s.Server), "--rate", "10", "--duration", "1s", "--wait", "2s")
++	if code != 1 || r.accepted == 0 || r.committed != r.accepted-1 {
++		t.Errorf("exit %d, counts %+v", code, r)
++	}
++	if time.Since(start) < 3*time.Second {
++		t.Errorf("the run ended before the wait: %v", time.Since(start))
++	}
++}
++
++// AC-11 (c): 503 answers are counted as rejected; the accepted ones commit.
++func TestAC11_Rejected(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 100 * time.Millisecond, failEvery: 5})
++	code, r, _ := runLoad(t, "--addr", addrOf(s.Server), "--rate", "20", "--duration", "2s", "--wait", "5s")
++	s.mu.Lock()
++	rej := s.rejected
++	s.mu.Unlock()
++	if code != 0 || rej == 0 || r.rejected != rej || r.submitted != r.accepted+r.rejected || r.committed != r.accepted {
++		t.Errorf("exit %d, counts %+v, server rejected %d", code, r, rej)
++	}
++}
++
++// AC-11 (d): a usage error gives exit 2 and no request.
++func TestAC11_Usage(t *testing.T) {
++	s := newLoadServer(t, &loadServer{})
++	a := addrOf(s.Server)
++	for _, args := range [][]string{
++		{"--rate", "0"}, {"--rate", "1001"}, {"--duration", "0s"}, {"--duration", "11m"},
++		{"--wait", "0s"}, {"--wait", "11m"}, {"--nope"}, {"--rate", "x"}, {"extra"}, {"--addr", ""}, {"--addr", a + ","},
++	} {
++		code, out, errs := exec3(append([]string{"load", "--addr", a}, args...)...)
++		if code != 2 || out != "" || !strings.Contains(errs, "usage: consensusctl") {
++			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, out, errs)
++		}
++	}
++	if code, _, _ := exec3("load", "--addr", "", "--rate", "1"); code != 2 {
++		t.Errorf("empty address: exit %d", code)
++	}
++	if s.requests != 0 {
++		t.Errorf("%d requests, want none", s.requests)
++	}
++}
++
++// AC-11 (f1): a slow server: at most 8 requests in flight and no submission after the duration.
++func TestAC11_HeldAnswers(t *testing.T) {
++	s := newLoadServer(t, &loadServer{hold: 200 * time.Millisecond})
++	code, r, errs := runLoad(t, "--addr", addrOf(s.Server), "--rate", "100", "--duration", "2s", "--wait", "5s")
++	if code != 0 {
++		t.Errorf("exit %d, counts %+v, stderr %q", code, r, errs)
++	}
++	if m := s.maxInflight.Load(); m > 8 {
++		t.Errorf("%d requests in flight", m)
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for _, at := range s.postAt {
++		if at > 2300*time.Millisecond {
++			t.Errorf("a POST arrived %v after the first one", at)
++		}
++	}
++	if r.submitted >= 200 {
++		t.Errorf("submitted %d", r.submitted)
++	}
++}
++
++// AC-11 (f2): no key is read before the height of the node increases.
++func TestAC11_ReadsAfterHeightIncrease(t *testing.T) {
++	s := newLoadServer(t, &loadServer{d: 300 * time.Millisecond, height: func(since time.Duration, started bool) uint64 {
++		if started && since >= 2*time.Second {
++			return 6
++		}
++		return 5
++	}})
++	code, r, errs := runLoad(t, "--addr", addrOf(s.Server), "--rate", "20", "--duration", "1s", "--wait", "5s")
++	if code != 0 || r.accepted == 0 || r.committed != r.accepted {
++		t.Errorf("exit %d, counts %+v, stderr %q", code, r, errs)
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	if len(s.kvAt) == 0 {
++		t.Fatal("no GET /kv")
++	}
++	for _, at := range s.kvAt {
++		if at < 2*time.Second {
++			t.Errorf("GET /kv arrived %v after the first submission", at)
++		}
++	}
++}
+diff --git a/cmd/consensusctl/main.go b/cmd/consensusctl/main.go
+index 68ab6b4..8978a7e 100644
+--- a/cmd/consensusctl/main.go
++++ b/cmd/consensusctl/main.go
+@@ -1,7 +1,10 @@
+-// Command consensusctl is the operator tool (contract C7). It has two commands:
++// Command consensusctl is the operator tool (contract C7). It has these commands:
+ //
+ //	consensusctl keygen --n <n> --out <dir>
+ //	consensusctl evidence verify --genesis <file> <evidence.json>
++//	consensusctl evidence list [--addr <host:port>]
++//	consensusctl put|get|status [--addr <host:port>] ... (client.go)
++//	consensusctl load [--addr <a>[,<b>...]] ... (load.go)
+ //
+ // evidence verify checks one Evidence file without a node (see evidence.go).
+ // keygen writes genesis.json and one key file per validator (node<i>.key: the
+@@ -39,12 +42,25 @@ const (
+ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+ 
+ const usage = "usage: consensusctl keygen --n <n> --out <dir>\n" +
+-	"       consensusctl evidence verify --genesis <file> <evidence.json>"
++	"       consensusctl evidence verify --genesis <file> <evidence.json>\n" +
++	"       consensusctl put [--addr <host:port>] <key> <value>\n" +
++	"       consensusctl get [--addr <host:port>] <key>\n" +
++	"       consensusctl status [--addr <host:port>]\n" +
++	"       consensusctl evidence list [--addr <host:port>]\n" +
++	"       consensusctl load [--addr <a>[,<b>...]] [--rate <r>] [--duration <d>] [--wait <w>]"
+ 
+ func run(args []string, stdout, stderr io.Writer) int {
+ 	if len(args) >= 1 && args[0] == "evidence" {
+ 		return evidenceCmd(args[1:], stdout, stderr)
+ 	}
++	if len(args) >= 1 {
++		switch args[0] {
++		case "put", "get", "status":
++			return clientCmd(args[0], args[1:], stdout, stderr)
++		case "load":
++			return loadCmd(args[1:], stdout, stderr)
++		}
++	}
+ 	if len(args) == 0 || args[0] != "keygen" {
+ 		fmt.Fprintln(stderr, usage)
+ 		return 2
+diff --git a/cmd/node/main.go b/cmd/node/main.go
+index 3aba72f..143bd86 100644
+--- a/cmd/node/main.go
++++ b/cmd/node/main.go
+@@ -100,7 +100,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 
+ 	ctx, cancel := context.WithCancel(ctx)
+ 	defer cancel()
+-	srv := &http.Server{Handler: api.Handler(rt), ReadHeaderTimeout: 5 * time.Second}
++	srv := newHTTPServer(rt)
+ 	go func() {
+ 		if err := srv.Serve(httpLn); !errors.Is(err, http.ErrServerClosed) {
+ 			log.Error("http server stopped", "event", "http_stopped", "err", err)
+@@ -120,6 +120,10 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
+ 	return code
+ }
+ 
++// newHTTPServer builds the HTTP server of the node with the limits of the api
++// package (client-api A-03). It is the only place that builds an http.Server.
++func newHTTPServer(src api.Source) *http.Server { return api.NewServer(api.Handler(src)) }
++
+ // resolveHTTP returns the HTTP listen address: the explicit flag, or the
+ // genesis address when its host is a loopback IP.
+ func resolveHTTP(genesisAddr, flagValue string) (string, error) {
+diff --git a/cmd/node/server_test.go b/cmd/node/server_test.go
+new file mode 100644
+index 0000000..63aebd0
+--- /dev/null
++++ b/cmd/node/server_test.go
+@@ -0,0 +1,28 @@
++package main
++
++import (
++	"os"
++	"strings"
++	"testing"
++	"time"
++)
++
++// client-api AC-17 (e): the server of cmd/node comes from the constructor of
++// the api package (A-03), and cmd/node has no other http.Server literal.
++func TestHTTPServerBuilder(t *testing.T) {
++	srv := newHTTPServer(nil)
++	if srv.Handler == nil || srv.ReadHeaderTimeout != 5*time.Second || srv.ReadTimeout != 10*time.Second ||
++		srv.WriteTimeout != 10*time.Second || srv.IdleTimeout != 60*time.Second || srv.MaxHeaderBytes != 8192 {
++		t.Fatalf("server %+v does not have the A-03 limits", srv)
++	}
++	src, err := os.ReadFile("main.go")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if n := strings.Count(string(src), "http.Server{"); n != 0 {
++		t.Errorf("main.go has %d http.Server literals, want none (use api.NewServer)", n)
++	}
++	if !strings.Contains(string(src), "srv := newHTTPServer(rt)") {
++		t.Error("main.go does not build its server with newHTTPServer")
++	}
++}
+diff --git a/internal/api/api.go b/internal/api/api.go
+index dbf75db..8b3a182 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -1,21 +1,41 @@
+-// Package api serves the HTTP API of a node (contract C6): GET /status and
+-// GET /evidence. The handler reads a source that is safe to call
+-// from any goroutine; it never touches the node directly (ADR-0002).
++// Package api serves the HTTP API of a node (contract C6): GET /status,
++// GET /evidence, POST /tx and GET /kv/{key}. The handler reads a source that is
++// safe to call from any goroutine; it never touches the node directly (ADR-0002).
++//
++// Each request goes through the checks in this order (task client-api, A-04):
++// Host (421), route (404, 405), media type of POST /tx (415), body size (413),
++// body or key form (400), the call of the source. Each error that the handler
++// writes is an RFC 9457 problem. The handler never sets a CORS header.
+ package api
+ 
+ import (
+ 	"context"
+ 	"encoding/hex"
+ 	"encoding/json"
++	"errors"
++	"io"
++	"mime"
+ 	"net/http"
++	"strings"
++	"time"
++	"unicode/utf8"
+ 
++	"github.com/adverax/consensus/internal/app"
+ 	"github.com/adverax/consensus/internal/evidence"
++	"github.com/adverax/consensus/internal/node"
+ 	"github.com/adverax/consensus/internal/types"
+ )
+ 
+ // DefaultHost is the host of a default listen address (threat T-18).
+ const DefaultHost = "127.0.0.1"
+ 
++const (
++	// maxBody is the largest request body (A-03).
++	maxBody = 8192
++	// callTimeout is the time that a call of the source can take (A-03).
++	callTimeout = 5 * time.Second
++)
++
+ // Status is the body of GET /status. Height is the last committed height
+ // (BlockStore.Height()), and LastBlockHash is the hash of the block at that
+ // height. At height 0 there is no block, and the hash is the genesis hash.
+@@ -34,46 +54,187 @@ func NewStatus(self types.ValidatorIndex, h types.Height, last, state types.Hash
+ 	}
+ }
+ 
+-// Source gives the current status and the Evidence list. It must be safe for
+-// concurrent use. Evidence gives the list in detection order; the caller does
+-// not change it.
++// Source gives the current status and the Evidence list, and it passes the
++// client calls to the node. It must be safe for concurrent use. Evidence gives
++// the list in detection order; the caller does not change it. SubmitTx and Query
++// have the results of the node methods of the same names; a call that the node
++// loop does not take or answer before ctx ends gives the context error.
+ type Source interface {
+ 	Status(ctx context.Context) (Status, error)
+ 	Evidence(ctx context.Context) ([]evidence.Evidence, error)
++	SubmitTx(ctx context.Context, tx []byte) (types.Hash, error)
++	Query(ctx context.Context, key []byte) (value []byte, ok bool, height types.Height, err error)
++}
++
++// NewServer returns the HTTP server of a node with the limits of A-03. The
++// caller sets no other field except through this function.
++func NewServer(h http.Handler) *http.Server {
++	return &http.Server{
++		Handler:           h,
++		ReadHeaderTimeout: 5 * time.Second,
++		ReadTimeout:       10 * time.Second,
++		WriteTimeout:      10 * time.Second,
++		IdleTimeout:       60 * time.Second,
++		MaxHeaderBytes:    8192,
++	}
+ }
+ 
+ // Handler returns the HTTP handler of the node.
+ func Handler(src Source) http.Handler {
+-	mux := http.NewServeMux()
+-	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+-		st, err := src.Status(r.Context())
+-		if err != nil {
+-			problem(w, http.StatusServiceUnavailable, "status is not available")
+-			return
+-		}
+-		w.Header().Set("Content-Type", "application/json")
+-		json.NewEncoder(w).Encode(st)
+-	})
+-	mux.HandleFunc("GET /evidence", func(w http.ResponseWriter, r *http.Request) {
+-		list, err := src.Evidence(r.Context())
+-		if err != nil {
+-			problem(w, http.StatusServiceUnavailable, "evidence is not available")
+-			return
++	return handler{src}
++}
++
++type handler struct{ src Source }
++
++func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
++	if !loopbackHost(r.Host) {
++		problem(w, http.StatusMisdirectedRequest, "the Host header is not a loopback name")
++		return
++	}
++	p := r.URL.Path
++	var allow string
++	var serve func(http.ResponseWriter, *http.Request)
++	switch {
++	case p == "/status":
++		allow, serve = http.MethodGet, h.status
++	case p == "/evidence":
++		allow, serve = http.MethodGet, h.evidence
++	case p == "/tx":
++		allow, serve = http.MethodPost, h.tx
++	case strings.HasPrefix(p, "/kv/"):
++		allow, serve = http.MethodGet, h.kv
++	default:
++		problem(w, http.StatusNotFound, "no such path")
++		return
++	}
++	// HEAD is GET without a body (RFC 9110 9.3.2): net/http drops the body.
++	head := allow == http.MethodGet && r.Method == http.MethodHead
++	if r.Method != allow && !head {
++		if allow == http.MethodGet {
++			allow = "GET, HEAD"
+ 		}
+-		body, err := evidence.EncodeList(list) // "[]" for an empty list (C6, A-01)
+-		if err != nil {
+-			problem(w, http.StatusInternalServerError, "evidence cannot be encoded")
+-			return
++		w.Header().Set("Allow", allow)
++		problem(w, http.StatusMethodNotAllowed, "the method is not allowed for this path")
++		return
++	}
++	serve(w, r)
++}
++
++func (h handler) status(w http.ResponseWriter, r *http.Request) {
++	st, err := h.src.Status(r.Context())
++	if err != nil {
++		problem(w, http.StatusServiceUnavailable, "status is not available")
++		return
++	}
++	writeJSON(w, http.StatusOK, st)
++}
++
++func (h handler) evidence(w http.ResponseWriter, r *http.Request) {
++	list, err := h.src.Evidence(r.Context())
++	if err != nil {
++		problem(w, http.StatusServiceUnavailable, "evidence is not available")
++		return
++	}
++	body, err := evidence.EncodeList(list) // "[]" for an empty list (C6, A-01)
++	if err != nil {
++		problem(w, http.StatusInternalServerError, "evidence cannot be encoded")
++		return
++	}
++	w.Header().Set("Content-Type", "application/json")
++	w.Write(append(body, '\n'))
++}
++
++func (h handler) tx(w http.ResponseWriter, r *http.Request) {
++	if !jsonMediaType(r.Header.Get("Content-Type")) {
++		problem(w, http.StatusUnsupportedMediaType, "the content type must be application/json (charset utf-8)")
++		return
++	}
++	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
++	if err != nil {
++		var tooBig *http.MaxBytesError
++		if errors.As(err, &tooBig) {
++			problem(w, http.StatusRequestEntityTooLarge, "the body is larger than 8192 bytes")
++		} else {
++			problem(w, http.StatusBadRequest, "the body cannot be read")
+ 		}
+-		w.Header().Set("Content-Type", "application/json")
+-		w.Write(append(body, '\n'))
+-	})
+-	return mux
++		return
++	}
++	tx, err := decodeTxRequest(body)
++	if err != nil {
++		problem(w, http.StatusBadRequest, err.Error())
++		return
++	}
++	ctx, cancel := context.WithTimeout(r.Context(), callTimeout)
++	defer cancel()
++	hash, err := h.src.SubmitTx(ctx, tx)
++	switch {
++	case err == nil:
++		writeJSON(w, http.StatusAccepted, map[string]string{"tx_hash": hex.EncodeToString(hash[:])})
++	case errors.Is(err, node.ErrAlreadyCommitted):
++		writeProblem(w, http.StatusConflict, "the transaction is already committed within the last 100 heights",
++			map[string]any{"tx_hash": hex.EncodeToString(hash[:])})
++	case errors.Is(err, node.ErrInvalidTx):
++		problem(w, http.StatusBadRequest, "the transaction is not valid")
++	case errors.Is(err, node.ErrMempoolFull):
++		w.Header().Set("Retry-After", "1")
++		problem(w, http.StatusServiceUnavailable, "the transaction pool is full")
++	default: // node stopped, no answer in time, or another source error
++		problem(w, http.StatusServiceUnavailable, "the node cannot take the transaction now")
++	}
++}
++
++func (h handler) kv(w http.ResponseWriter, r *http.Request) {
++	key := strings.TrimPrefix(r.URL.Path, "/kv/")
++	if _, err := (app.Tx{Key: []byte(key)}).Encode(); err != nil {
++		problem(w, http.StatusBadRequest, "the key is not valid")
++		return
++	}
++	ctx, cancel := context.WithTimeout(r.Context(), callTimeout)
++	defer cancel()
++	value, ok, height, err := h.src.Query(ctx, []byte(key))
++	switch {
++	case err != nil:
++		problem(w, http.StatusServiceUnavailable, "the node cannot read the key now")
++	case !ok:
++		problem(w, http.StatusNotFound, "the key is not in the state")
++	case !utf8.Valid(value):
++		problem(w, http.StatusUnprocessableEntity, "the stored value is not valid UTF-8")
++	default:
++		writeJSON(w, http.StatusOK, struct {
++			Key    string `json:"key"`
++			Value  string `json:"value"`
++			Height uint64 `json:"height"`
++		}{key, string(value), uint64(height)})
++	}
++}
++
++// jsonMediaType reports whether the Content-Type value is application/json with
++// no charset parameter or with charset utf-8 (A-02).
++func jsonMediaType(v string) bool {
++	mt, params, err := mime.ParseMediaType(v)
++	if err != nil || mt != "application/json" {
++		return false
++	}
++	cs, has := params["charset"]
++	return !has || strings.EqualFold(cs, "utf-8")
++}
++
++func writeJSON(w http.ResponseWriter, code int, v any) {
++	w.Header().Set("Content-Type", "application/json")
++	w.WriteHeader(code)
++	json.NewEncoder(w).Encode(v)
+ }
+ 
+ // problem writes an RFC 9457 problem details body.
+-func problem(w http.ResponseWriter, code int, detail string) {
++func problem(w http.ResponseWriter, code int, detail string) { writeProblem(w, code, detail, nil) }
++
++// writeProblem writes a problem with the extra members.
++func writeProblem(w http.ResponseWriter, code int, detail string, extra map[string]any) {
++	m := map[string]any{"type": "about:blank", "title": http.StatusText(code), "status": code, "detail": detail}
++	for k, v := range extra {
++		m[k] = v
++	}
+ 	w.Header().Set("Content-Type", "application/problem+json")
+ 	w.WriteHeader(code)
+-	json.NewEncoder(w).Encode(map[string]any{"type": "about:blank", "title": http.StatusText(code), "status": code, "detail": detail})
++	json.NewEncoder(w).Encode(m)
+ }
+diff --git a/internal/api/api_test.go b/internal/api/api_test.go
+index 3cfc2d5..c2fed9b 100644
+--- a/internal/api/api_test.go
++++ b/internal/api/api_test.go
+@@ -27,6 +27,13 @@ func (f fakeSource) Status(context.Context) (Status, error) { return f.st, f.err
+ // Evidence is the method that api.Source got for GET /evidence (C-04 (a)).
+ func (f fakeSource) Evidence(context.Context) ([]evidence.Evidence, error) { return f.ev, f.err }
+ 
++// SubmitTx and Query are the methods that api.Source got for POST /tx and
++// GET /kv/{key} (client-api C-02); these tests do not call them.
++func (f fakeSource) SubmitTx(context.Context, []byte) (types.Hash, error) { return types.Hash{}, f.err }
++func (f fakeSource) Query(context.Context, []byte) ([]byte, bool, types.Height, error) {
++	return nil, false, 0, f.err
++}
++
+ // AC-12: GET /status returns 200 with exactly the four fields of C6.
+ func TestStatusFields(t *testing.T) {
+ 	last, state := types.HashBytes([]byte("block")), types.HashBytes([]byte("state"))
+diff --git a/internal/api/client_test.go b/internal/api/client_test.go
+new file mode 100644
+index 0000000..1472ec5
+--- /dev/null
++++ b/internal/api/client_test.go
+@@ -0,0 +1,712 @@
++package api
++
++// Tests of task client-api for the HTTP API: AC-01 .. AC-06, AC-13 (fuzz) and
++// AC-17. The expected transaction bytes are written by hand (0x01 | u16 keyLen |
++// key | u32 valueLen | value), the expected hashes are SHA-256 of those bytes;
++// neither comes from the code under test.
++
++import (
++	"bufio"
++	"bytes"
++	"context"
++	"crypto/sha256"
++	"encoding/binary"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"reflect"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/evidence"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++func handTx(key, value string) []byte {
++	b := []byte{1}
++	b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++	b = append(b, key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(value)))
++	return append(b, value...)
++}
++
++func hashHex(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
++
++// recSource is a source that records each call of SubmitTx and Query.
++type recSource struct {
++	mu      sync.Mutex
++	submits [][]byte
++	queries []string
++	submit  func(ctx context.Context, tx []byte) (types.Hash, error)
++	query   func(ctx context.Context, key string) ([]byte, bool, types.Height, error)
++}
++
++func (s *recSource) Status(context.Context) (Status, error) { return Status{}, nil }
++func (s *recSource) Evidence(context.Context) ([]evidence.Evidence, error) {
++	return nil, nil
++}
++func (s *recSource) SubmitTx(ctx context.Context, tx []byte) (types.Hash, error) {
++	s.mu.Lock()
++	s.submits = append(s.submits, append([]byte{}, tx...))
++	s.mu.Unlock()
++	if s.submit != nil {
++		return s.submit(ctx, tx)
++	}
++	return types.Hash(sha256.Sum256(tx)), nil
++}
++func (s *recSource) Query(ctx context.Context, key []byte) ([]byte, bool, types.Height, error) {
++	s.mu.Lock()
++	s.queries = append(s.queries, string(key))
++	s.mu.Unlock()
++	if s.query != nil {
++		return s.query(ctx, string(key))
++	}
++	return nil, false, 0, nil
++}
++func (s *recSource) calls() (submits [][]byte, queries []string) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return append([][]byte{}, s.submits...), append([]string{}, s.queries...)
++}
++
++type answer struct {
++	code int
++	hdr  http.Header
++	body []byte
++}
++
++func checkNoCORS(t *testing.T, a answer) {
++	t.Helper()
++	for k := range a.hdr {
++		if strings.HasPrefix(strings.ToLower(k), "access-control-") {
++			t.Errorf("answer has the header %s", k)
++		}
++	}
++}
++
++// raw sends the request bytes over a TCP connection to the server at addr and
++// reads the answer while it writes (the server can close before it reads all).
++func raw(t *testing.T, addr string, req []byte) answer {
++	t.Helper()
++	conn, err := net.Dial("tcp", addr)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++	conn.SetDeadline(time.Now().Add(15 * time.Second))
++	go func() { conn.Write(req) }()
++	br := bufio.NewReader(conn)
++	resp, err := http.ReadResponse(br, nil)
++	for err == nil && resp.StatusCode == http.StatusContinue { // the interim answer to Expect: 100-continue
++		resp, err = http.ReadResponse(br, nil)
++	}
++	if err != nil {
++		t.Fatalf("read answer: %v", err)
++	}
++	defer resp.Body.Close()
++	b, _ := io.ReadAll(resp.Body)
++	a := answer{resp.StatusCode, resp.Header, b}
++	checkNoCORS(t, a)
++	return a
++}
++
++func rawReq(method, path, host string, headers []string, body []byte) []byte {
++	var b bytes.Buffer
++	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n", method, path, host)
++	for _, h := range headers {
++		b.WriteString(h + "\r\n")
++	}
++	if body != nil {
++		fmt.Fprintf(&b, "Content-Length: %d\r\n", len(body))
++	}
++	b.WriteString("\r\n")
++	b.Write(body)
++	return b.Bytes()
++}
++
++func newTestServer(t *testing.T, src Source) (*httptest.Server, string) {
++	t.Helper()
++	srv := httptest.NewServer(Handler(src))
++	t.Cleanup(srv.Close)
++	return srv, srv.Listener.Addr().String()
++}
++
++func send(t *testing.T, method, url, ctype string, body []byte) answer {
++	t.Helper()
++	req, err := http.NewRequest(method, url, bytes.NewReader(body))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if ctype != "" {
++		req.Header.Set("Content-Type", ctype)
++	}
++	resp, err := http.DefaultClient.Do(req)
++	if err != nil {
++		t.Fatalf("%s %s: %v", method, url, err)
++	}
++	defer resp.Body.Close()
++	b, _ := io.ReadAll(resp.Body)
++	a := answer{resp.StatusCode, resp.Header, b}
++	checkNoCORS(t, a)
++	return a
++}
++
++func jsonEqual(t *testing.T, got []byte, want string) bool {
++	t.Helper()
++	dec := json.NewDecoder(bytes.NewReader(got))
++	var g, w any
++	if err := dec.Decode(&g); err != nil {
++		return false
++	}
++	if _, err := dec.Token(); err != io.EOF {
++		return false
++	}
++	if err := json.Unmarshal([]byte(want), &w); err != nil {
++		t.Fatal(err)
++	}
++	return reflect.DeepEqual(g, w)
++}
++
++// wantProblem checks the problem form (A-04): the media type, exactly the A-04
++// members, and the status.
++func wantProblem(t *testing.T, what string, a answer, code int, extra ...string) {
++	t.Helper()
++	if a.code != code {
++		t.Errorf("%s: status %d, want %d (body %s)", what, a.code, code, a.body)
++		return
++	}
++	if a.hdr.Get("Content-Type") != "application/problem+json" {
++		t.Errorf("%s: Content-Type %q", what, a.hdr.Get("Content-Type"))
++	}
++	var m map[string]any
++	if err := json.Unmarshal(a.body, &m); err != nil {
++		t.Errorf("%s: body %q: %v", what, a.body, err)
++		return
++	}
++	want := map[string]bool{"type": true, "title": true, "status": true, "detail": true}
++	for _, e := range extra {
++		want[e] = true
++	}
++	for k := range m {
++		if !want[k] {
++			t.Errorf("%s: unexpected member %q", what, k)
++		}
++		delete(want, k)
++	}
++	if len(want) != 0 {
++		t.Errorf("%s: missing members %v", what, want)
++	}
++	if m["type"] != "about:blank" || m["title"] != http.StatusText(code) || m["status"] != float64(code) {
++		t.Errorf("%s: problem %s", what, a.body)
++	}
++	if d, _ := m["detail"].(string); d == "" {
++		t.Errorf("%s: empty detail", what)
++	}
++}
++
++const okBody = `{"key":"a","value":"1"}`
++
++// bs is one backslash; the bodies below write JSON escapes as bs + "uXXXX", so
++// that the 6-character escape stays in the source and is not turned into a character.
++const bs = `\`
++
++// AC-01 (R-01, A-01, A-06): valid bodies give 202 and one SubmitTx call with the A-01 bytes.
++func TestCA_AC01_ValidBodies(t *testing.T) {
++	cases := []struct {
++		name, ctype, body, key, value string
++	}{
++		{"a", "application/json", okBody, "a", "1"},
++		{"b", "application/json; charset=UTF-8", `{"value":"","key":"k-1._~"}`, "k-1._~", ""},
++		{"c", "application/json", `{"key":"a","value":"` + strings.Repeat(bs+"u00e9", 512) + `"}`, "a", strings.Repeat("\xC3\xA9", 512)}, // 512 six-character escapes
++		{"d", "application/json", `{"key":"` + strings.Repeat("k", 64) + `","value":"` + strings.Repeat("v", 1024) + `"}`, strings.Repeat("k", 64), strings.Repeat("v", 1024)},
++		{"e1 pair", "application/json", `{"key":"a","value":"` + bs + "ud83d" + bs + "ude00" + `"}`, "a", "\xF0\x9F\x98\x80"},
++		{"e2 escape fffd", "application/json", `{"key":"a","value":"` + bs + "ufffd" + `"}`, "a", "\xEF\xBF\xBD"},
++		{"e3 raw fffd", "application/json", "{\"key\":\"a\",\"value\":\"\xEF\xBF\xBD\"}", "a", "\xEF\xBF\xBD"},
++		{"escaped solidus and quote", "application/json", `{"key":"a","value":"x\"\\\/\n"}`, "a", "x\"\\/\n"},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			src := &recSource{}
++			srv, _ := newTestServer(t, src)
++			a := send(t, "POST", srv.URL+"/tx", c.ctype, []byte(c.body))
++			want := handTx(c.key, c.value)
++			if a.code != 202 || a.hdr.Get("Content-Type") != "application/json" || !jsonEqual(t, a.body, `{"tx_hash":"`+hashHex(want)+`"}`) {
++				t.Fatalf("answer %d %q %s", a.code, a.hdr.Get("Content-Type"), a.body)
++			}
++			if s, _ := src.calls(); len(s) != 1 || !bytes.Equal(s[0], want) {
++				t.Fatalf("SubmitTx calls %x, want exactly one with %x", s, want)
++			}
++		})
++	}
++}
++
++// AC-02 (R-02, A-04; RAT-68): each SubmitTx result has its own answer.
++func TestCA_AC02_SubmitResults(t *testing.T) {
++	h := types.Hash{1, 2, 3}
++	cases := []struct {
++		name  string
++		err   error
++		hash  types.Hash
++		check func(t *testing.T, a answer)
++	}{
++		{"a committed", node.ErrAlreadyCommitted, h, func(t *testing.T, a answer) {
++			wantProblem(t, "committed", a, 409, "tx_hash")
++			var m map[string]any
++			json.Unmarshal(a.body, &m)
++			if m["tx_hash"] != hex.EncodeToString(h[:]) {
++				t.Errorf("tx_hash %v", m["tx_hash"])
++			}
++		}},
++		{"b invalid", fmt.Errorf("%w: x", node.ErrInvalidTx), types.Hash{}, func(t *testing.T, a answer) { wantProblem(t, "invalid", a, 400) }},
++		{"c full", node.ErrMempoolFull, types.Hash{}, func(t *testing.T, a answer) {
++			wantProblem(t, "full", a, 503)
++			if a.hdr.Get("Retry-After") != "1" {
++				t.Errorf("Retry-After %q", a.hdr.Get("Retry-After"))
++			}
++		}},
++		{"d stopped", fmt.Errorf("%w: wal", node.ErrStopped), types.Hash{}, func(t *testing.T, a answer) {
++			wantProblem(t, "stopped", a, 503)
++			if a.hdr.Get("Retry-After") != "" {
++				t.Errorf("Retry-After %q on a stopped node", a.hdr.Get("Retry-After"))
++			}
++		}},
++	}
++	for _, c := range cases {
++		t.Run(c.name, func(t *testing.T) {
++			srv, _ := newTestServer(t, &recSource{submit: func(context.Context, []byte) (types.Hash, error) { return c.hash, c.err }})
++			c.check(t, send(t, "POST", srv.URL+"/tx", "application/json", []byte(okBody)))
++		})
++	}
++	t.Run("e blocked", func(t *testing.T) {
++		t.Parallel()
++		srv, _ := newTestServer(t, &recSource{submit: func(ctx context.Context, _ []byte) (types.Hash, error) {
++			<-ctx.Done()
++			return types.Hash{}, ctx.Err()
++		}})
++		start := time.Now()
++		a := send(t, "POST", srv.URL+"/tx", "application/json", []byte(okBody))
++		wantProblem(t, "blocked", a, 503)
++		if d := time.Since(start); d > 6*time.Second || d < 4*time.Second {
++			t.Errorf("answered after %v, want about 5 s", d)
++		}
++	})
++}
++
++// AC-03 (R-05, R-06, R-07; T-19, T-20, T-21): media type, size and form checks.
++func TestCA_AC03_RejectedRequests(t *testing.T) {
++	src := &recSource{}
++	_, addr := newTestServer(t, src)
++	post := func(ctype string, body []byte) answer {
++		var hs []string
++		if ctype != "" {
++			hs = append(hs, "Content-Type: "+ctype)
++		}
++		return raw(t, addr, rawReq("POST", "/tx", "127.0.0.1", hs, body))
++	}
++	t.Run("a media type", func(t *testing.T) {
++		for _, ct := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "application/json; charset=latin1", "application/jsonx", "application/json;;", "application/json; charset=utf-16"} {
++			body := []byte(okBody)
++			if ct == "application/x-www-form-urlencoded" {
++				body = []byte("key=a&value=1")
++			}
++			wantProblem(t, "Content-Type "+ct, post(ct, body), 415)
++		}
++	})
++	pad := func(n int) []byte { return append([]byte(okBody), bytes.Repeat([]byte(" "), n-len(okBody))...) }
++	t.Run("b size", func(t *testing.T) {
++		wantProblem(t, "8193 bytes", post("application/json", pad(8193)), 413)
++		wantProblem(t, "1 MiB", post("application/json", pad(1<<20)), 413)
++		a := post("application/json", pad(8192))
++		if a.code != 202 {
++			t.Errorf("8192 bytes: %d %s", a.code, a.body)
++		}
++	})
++	t.Run("c form", func(t *testing.T) {
++		bodies := []string{
++			``, `{`, `[]`, `"a"`, `null`, `{"key":"a"}`, `{"value":"1"}`,
++			`{"key":"a","value":"1","x":1}`, `{"key":"a","key":"b","value":"1"}`, `{"key":"a","value":null}`,
++			`{"key":"a","value":1}`, `{"key":1,"value":"1"}`, `{"key":"a","value":"1"}{}`, `{"key":"a","value":"1"} x`,
++			`{"key":"a/b","value":"1"}`, `{"key":"` + strings.Repeat("a", 65) + `","value":"1"}`, `{"key":"..","value":"1"}`,
++			`{"key":"é","value":"1"}`, `{"key":"a","value":"` + strings.Repeat("v", 1025) + `"}`,
++			`{"key":"a","value":"` + strings.Repeat("é", 513) + `"}`, "{\"key\":\"a\",\"value\":\"\xFF\"}",
++			`{"KEY":"a","value":"1"}`, `{"key":"a","Value":"1"}`, `{"key":"a","KEY":"b","value":"1"}`,
++			`{"key":"a","value":"\ud800"}`, `{"key":"a","value":"\udc00\ud800"}`,
++			// more cases of the same classes
++			`{"key":"a","value":"\ud800x"}`, `{"key":"a","value":"\udc00"}`, `{"key":"a","value":"\ud800\ud800"}`,
++			`{"key":"a","value":"1",}`, `{"key":"a" "value":"1"}`, `{"key":"a","value":"1"}}`, `{"key":"a","value":["1"]}`,
++			`{"key":"a","value":{"x":"1"}}`, `{"key":"a","value":true}`, `{"key":"","value":"1"}`, `{"key":"a","value":"\u00"}`,
++			`{"key":"a","value":"\x"}`, `{"key":"a","value":"1","value":"2"}`, "\xEF\xBB\xBF" + okBody,
++		}
++		for _, b := range bodies {
++			wantProblem(t, fmt.Sprintf("body %q", b), post("application/json", []byte(b)), 400)
++		}
++	})
++	t.Run("d order", func(t *testing.T) {
++		wantProblem(t, "POST /status", raw(t, addr, rawReq("POST", "/status", "127.0.0.1", nil, []byte("x"))), 405)
++	})
++	t.Run("e chunked body", func(t *testing.T) { // CA-SEC-03: no Content-Length, 1 MiB of spaces
++		var b bytes.Buffer
++		b.WriteString("POST /tx HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n")
++		chunk := bytes.Repeat([]byte(" "), 1<<16)
++		for range 16 {
++			fmt.Fprintf(&b, "%x\r\n", len(chunk))
++			b.Write(chunk)
++			b.WriteString("\r\n")
++		}
++		b.WriteString("0\r\n\r\n")
++		wantProblem(t, "chunked 1 MiB", raw(t, addr, b.Bytes()), 413)
++	})
++	t.Run("f expect continue", func(t *testing.T) { // CA-SEC-03: the answer comes while the client writes
++		req := rawReq("POST", "/tx", "127.0.0.1", []string{"Content-Type: application/json", "Expect: 100-continue"}, bytes.Repeat([]byte(" "), 1<<20))
++		wantProblem(t, "Expect 100-continue, 1 MiB", raw(t, addr, req), 413)
++	})
++	t.Run("g escaped duplicate and charset", func(t *testing.T) { // CA-SEC-03
++		wantProblem(t, "duplicate key", post("application/json", []byte(`{"key":"a","key":"b","value":"1"}`)), 400)
++		wantProblem(t, "duplicate key by escape", post("application/json", []byte(`{"key":"a","k`+bs+`u0065y":"b","value":"1"}`)), 400)
++		wantProblem(t, "duplicate charset", post("application/json;charset=utf-8;charset=latin1", []byte(okBody)), 415)
++	})
++	if s, _ := src.calls(); len(s) != 1 || !bytes.Equal(s[0], handTx("a", "1")) {
++		t.Fatalf("SubmitTx got %d calls, want exactly one (the 8192-byte body)", len(s))
++	}
++}
++
++// AC-04 (R-05, A-05; T-19): the Host rule on each endpoint, and no CORS header.
++func TestCA_AC04_Host(t *testing.T) {
++	src := &recSource{
++		query: func(_ context.Context, key string) ([]byte, bool, types.Height, error) {
++			return []byte("1"), key == "a", 7, nil
++		},
++	}
++	_, addr := newTestServer(t, src)
++	type ep struct {
++		method, path string
++		ctype        string
++		body         []byte
++		ok           int
++	}
++	eps := []ep{
++		{"GET", "/status", "", nil, 200}, {"GET", "/evidence", "", nil, 200}, {"GET", "/kv/a", "", nil, 200},
++		{"POST", "/tx", "application/json", []byte(okBody), 202}, {"GET", "/nothing", "", nil, 404},
++	}
++	do := func(e ep, host string, nohost bool) answer {
++		var hs []string
++		if e.ctype != "" {
++			hs = append(hs, "Content-Type: "+e.ctype)
++		}
++		if nohost {
++			var b bytes.Buffer
++			fmt.Fprintf(&b, "%s %s HTTP/1.0\r\n", e.method, e.path)
++			for _, h := range hs {
++				b.WriteString(h + "\r\n")
++			}
++			if e.body != nil {
++				fmt.Fprintf(&b, "Content-Length: %d\r\n", len(e.body))
++			}
++			b.WriteString("\r\n")
++			b.Write(e.body)
++			return raw(t, addr, b.Bytes())
++		}
++		return raw(t, addr, rawReq(e.method, e.path, host, hs, e.body))
++	}
++	foreign := []string{"evil.example", "127.0.0.1.evil.example", "localhost.evil.example", "10.0.0.1:27000", "0.0.0.0:27000",
++		"[::2]:27000", "[::ffff:127.0.0.1]", "127.1", "2130706433", "127.000.000.001", "[::1%25lo0]"}
++	for _, e := range eps {
++		for _, h := range foreign {
++			wantProblem(t, e.method+" "+e.path+" Host "+h, do(e, h, false), 421)
++		}
++		wantProblem(t, e.method+" "+e.path+" HTTP/1.0 no Host", do(e, "", true), 421)
++		for _, h := range []string{"127.0.0.1:27000", "127.5.6.7", "localhost", "LOCALHOST:27000", "[::1]:27000", "[0:0:0:0:0:0:0:1]"} {
++			if a := do(e, h, false); a.code != e.ok {
++				t.Errorf("%s %s Host %s: %d, want %d", e.method, e.path, h, a.code, e.ok)
++			}
++		}
++	}
++	// (d) a foreign Host and a wrong content type: 421, not 415.
++	wantProblem(t, "foreign Host and text/plain", raw(t, addr, rawReq("POST", "/tx", "evil.example", []string{"Content-Type: text/plain"}, []byte(okBody))), 421)
++	// (e) a preflight is a 405 with Allow: POST.
++	a := raw(t, addr, rawReq("OPTIONS", "/tx", "127.0.0.1", []string{"Origin: http://evil.example", "Access-Control-Request-Method: POST"}, nil))
++	wantProblem(t, "OPTIONS /tx", a, 405)
++	if a.hdr.Get("Allow") != "POST" {
++		t.Errorf("Allow %q, want POST", a.hdr.Get("Allow"))
++	}
++	// The source got calls only for the (c) requests, never for a foreign Host.
++	s, q := src.calls()
++	if len(s) != 6 { // POST /tx with each of the six loopback Hosts
++		t.Errorf("%d SubmitTx calls, want 6", len(s))
++	}
++	if len(q) != 6 { // GET /kv/a with each of them
++		t.Errorf("%d Query calls, want 6", len(q))
++	}
++}
++
++// AC-05 (R-03, A-01, A-04, A-06): GET /kv/{key}.
++func TestCA_AC05_Kv(t *testing.T) {
++	src := &recSource{query: func(ctx context.Context, key string) ([]byte, bool, types.Height, error) {
++		switch key {
++		case "a":
++			return []byte("1"), true, 7, nil
++		case "b":
++			return nil, false, 7, nil
++		case "bin":
++			return []byte{0xFF, 0}, true, 7, nil
++		case "err":
++			return nil, false, 0, fmt.Errorf("%w: x", node.ErrStopped)
++		case "slow":
++			<-ctx.Done()
++			return nil, false, 0, ctx.Err()
++		}
++		t.Errorf("Query(%q)", key)
++		return nil, false, 0, nil
++	}}
++	_, addr := newTestServer(t, src)
++	get := func(path string) answer { return raw(t, addr, rawReq("GET", path, "127.0.0.1", nil, nil)) }
++
++	a := get("/kv/a")
++	if a.code != 200 || a.hdr.Get("Content-Type") != "application/json" || !jsonEqual(t, a.body, `{"key":"a","value":"1","height":7}`) {
++		t.Errorf("/kv/a: %d %q %s", a.code, a.hdr.Get("Content-Type"), a.body)
++	}
++	wantProblem(t, "/kv/b", get("/kv/b"), 404)
++	wantProblem(t, "/kv/bin", get("/kv/bin"), 422)
++	wantProblem(t, "/kv/err", get("/kv/err"), 503)
++	for _, p := range []string{"/kv/a%2Fb", "/kv/" + strings.Repeat("a", 65), "/kv/%C3%A9", "/kv/", "/kv/.", "/kv/..", "/kv/%2E%2E", "/kv/a%00", "/kv/a%20b"} {
++		wantProblem(t, p, get(p), 400) // the handler gives 400; the node is never called (checked below)
++	}
++	t.Run("slow", func(t *testing.T) {
++		start := time.Now()
++		wantProblem(t, "/kv/slow", get("/kv/slow"), 503)
++		if d := time.Since(start); d > 6*time.Second {
++			t.Errorf("answered after %v", d)
++		}
++	})
++	if _, q := src.calls(); !reflect.DeepEqual(q, []string{"a", "b", "bin", "err", "slow"}) {
++		t.Errorf("Query calls %v", q)
++	}
++}
++
++// AC-06 (R-08, A-04): each error is a problem; 404, 405 with Allow, source errors.
++func TestCA_AC06_Problems(t *testing.T) {
++	_, addr := newTestServer(t, &recSource{})
++	wantProblem(t, "GET /nothing", raw(t, addr, rawReq("GET", "/nothing", "127.0.0.1", nil, nil)), 404)
++	for _, c := range []struct{ method, path, allow string }{
++		{"POST", "/status", "GET, HEAD"}, {"GET", "/tx", "POST"}, {"DELETE", "/kv/a", "GET, HEAD"}, {"PUT", "/evidence", "GET, HEAD"},
++		{"POST", "/kv/a", "GET, HEAD"}, {"GET", "/tx/", ""},
++	} {
++		a := raw(t, addr, rawReq(c.method, c.path, "127.0.0.1", nil, nil))
++		if c.allow == "" {
++			wantProblem(t, c.method+" "+c.path, a, 404)
++			continue
++		}
++		wantProblem(t, c.method+" "+c.path, a, 405)
++		if a.hdr.Get("Allow") != c.allow {
++			t.Errorf("%s %s: Allow %q, want %q", c.method, c.path, a.hdr.Get("Allow"), c.allow)
++		}
++	}
++	srv := httptest.NewServer(Handler(fakeSource{err: errors.New("down")}))
++	defer srv.Close()
++	for _, p := range []string{"/status", "/evidence"} {
++		wantProblem(t, p, raw(t, srv.Listener.Addr().String(), rawReq("GET", p, "127.0.0.1", nil, nil)), 503)
++	}
++}
++
++// AC-17 (R-07, A-03; T-20): the server limits.
++func TestCA_AC17_ServerLimits(t *testing.T) {
++	src := &recSource{}
++	srv := NewServer(Handler(src))
++	if srv.ReadHeaderTimeout != 5*time.Second || srv.ReadTimeout != 10*time.Second || srv.WriteTimeout != 10*time.Second ||
++		srv.IdleTimeout != 60*time.Second || srv.MaxHeaderBytes != 8192 {
++		t.Fatalf("server limits %v %v %v %v %d", srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout, srv.IdleTimeout, srv.MaxHeaderBytes)
++	}
++	ln, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	go srv.Serve(ln)
++	t.Cleanup(func() { srv.Close() })
++	addr := ln.Addr().String()
++	closedWithin := func(t *testing.T, conn net.Conn, from time.Time) time.Duration {
++		conn.SetReadDeadline(time.Now().Add(15 * time.Second))
++		io.Copy(io.Discard, conn) // until the server closes
++		return time.Since(from)
++	}
++	t.Run("b slow body", func(t *testing.T) {
++		t.Parallel()
++		conn, err := net.Dial("tcp", addr)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer conn.Close()
++		start := time.Now()
++		fmt.Fprintf(conn, "POST /tx HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 30\r\n\r\n")
++		// A valid request body, padded with spaces to the declared length.
++		body := []byte(`{"key":"a","value":"1"}`)
++		for len(body) < 30 {
++			body = append(body, ' ')
++		}
++		// The reader notes when the server closes the connection or the read fails.
++		type end struct{ at time.Time }
++		ended := make(chan end, 1)
++		go func() {
++			io.Copy(io.Discard, conn)
++			ended <- end{time.Now()}
++		}()
++		// Send 1 byte per second until the server closes or all 30 bytes are sent.
++		tick := time.NewTicker(time.Second)
++		defer tick.Stop()
++		var e end
++		done := false
++	send:
++		for i := range body {
++			select {
++			case e = <-ended:
++				done = true
++				break send
++			case <-tick.C:
++			}
++			if _, err := conn.Write(body[i : i+1]); err != nil {
++				break
++			}
++		}
++		if !done {
++			// All bytes sent (or a write error): read the answer for about 5 s.
++			conn.SetReadDeadline(time.Now().Add(5 * time.Second))
++			e = <-ended
++		}
++		if d := e.at.Sub(start); d > 12*time.Second {
++			t.Errorf("the connection was not closed (and no error answer came) within 12 s of the first byte: it lived %v", d)
++		}
++	})
++	t.Run("c silent client", func(t *testing.T) {
++		t.Parallel()
++		conn, err := net.Dial("tcp", addr)
++		if err != nil {
++			t.Fatal(err)
++		}
++		defer conn.Close()
++		if d := closedWithin(t, conn, time.Now()); d > 7*time.Second {
++			t.Errorf("the connection lived %v", d)
++		}
++	})
++	t.Run("d big header", func(t *testing.T) {
++		a := raw(t, addr, rawReq("GET", "/status", "127.0.0.1", []string{"X-Big: " + strings.Repeat("a", 20000)}, nil))
++		if a.code != 431 {
++			t.Errorf("answer %d, want 431", a.code)
++		}
++	})
++	t.Cleanup(func() {
++		if s, _ := src.calls(); len(s) != 0 {
++			t.Errorf("SubmitTx got %d calls, want none", len(s))
++		}
++	})
++}
++
++// FuzzTxRequest (AC-13, R-06, T-21): the body decoder never panics, and an
++// accepted body gives a transaction that app.DecodeTx accepts and that
++// re-encodes to the same bytes.
++func FuzzTxRequest(f *testing.F) {
++	for _, s := range []string{
++		okBody, `{"value":"","key":"k-1._~"}`, `{"key":"a","value":"` + strings.Repeat(`é`, 512) + `"}`,
++		`{"key":"a","value":"` + strings.Repeat(bs+"u00e9", 512) + `"}`,
++		`{"key":"a","value":"` + bs + "ud83d" + bs + "ude00" + `"}`, `{"key":"a","value":"` + bs + "ufffd" + `"}`,
++		`{"key":"` + strings.Repeat("k", 64) + `","value":"` + strings.Repeat("v", 1024) + `"}`,
++		`{"key":"a","value":"😀"}`, `{"key":"a","value":"�"}`, "{\"key\":\"a\",\"value\":\"\xEF\xBF\xBD\"}",
++		``, `{`, `[]`, `"a"`, `null`, `{"key":"a"}`, `{"value":"1"}`, `{"key":"a","value":"1","x":1}`,
++		`{"key":"a","key":"b","value":"1"}`, `{"key":"a","value":null}`, `{"key":"a","value":1}`, `{"key":1,"value":"1"}`,
++		`{"key":"a","value":"1"}{}`, `{"key":"a","value":"1"} x`, `{"key":"a/b","value":"1"}`, `{"key":"..","value":"1"}`,
++		`{"key":"é","value":"1"}`, "{\"key\":\"a\",\"value\":\"\xFF\"}", `{"KEY":"a","value":"1"}`, `{"key":"a","Value":"1"}`,
++		`{"key":"a","KEY":"b","value":"1"}`, `{"key":"a","value":"\ud800"}`, `{"key":"a","value":"\udc00\ud800"}`,
++	} {
++		f.Add([]byte(s))
++	}
++	f.Fuzz(func(t *testing.T, body []byte) {
++		tx, err := decodeTxRequest(body)
++		if err != nil {
++			return
++		}
++		d, err := app.DecodeTx(tx)
++		if err != nil {
++			t.Fatalf("body %q gave %x that app.DecodeTx rejects: %v", body, tx, err)
++		}
++		again, err := d.Encode()
++		if err != nil || !bytes.Equal(again, tx) {
++			t.Fatalf("body %q: re-encode %x, %v; want %x", body, again, err, tx)
++		}
++		var m map[string]string
++		if err := json.Unmarshal(body, &m); err != nil || len(m) != 2 || m["key"] != string(d.Key) || m["value"] != string(d.Value) {
++			t.Fatalf("body %q: not exactly the two members of the transaction (%v, %v)", body, m, err)
++		}
++	})
++}
++
++// A-05 (CA-SEC-04): the "localhost" compare is ASCII-only and not case-sensitive.
++func TestCA_LoopbackHostLocalhostASCII(t *testing.T) {
++	for h, want := range map[string]bool{
++		"localhost":        true,
++		"LocalHost":        true,
++		"LOCALHOST:27000":  true,
++		"localhost.":       false,
++		"localhost.:27000": false,
++		"localhoſt":        false, // U+017F LATIN SMALL LETTER LONG S folds to "s"
++		"LOCALHOſT":        false,
++		"localhos":         false,
++		"xlocalhost":       false,
++	} {
++		if got := loopbackHost(h); got != want {
++			t.Errorf("loopbackHost(%q) = %v, want %v", h, got, want)
++		}
++	}
++}
++
++// HEAD (CA-CODE-06, RFC 9110 9.3.2): on the GET endpoints HEAD is GET without a
++// body, with the same status and headers; the common rules (Host) come first.
++func TestCA_HeadIsGetWithoutBody(t *testing.T) {
++	src := &recSource{query: func(_ context.Context, key string) ([]byte, bool, types.Height, error) {
++		return []byte("1"), key == "a", 7, nil
++	}}
++	srv, _ := newTestServer(t, src)
++	do := func(method, path, host string) *http.Response {
++		req, err := http.NewRequest(method, srv.URL+path, nil)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if host != "" {
++			req.Host = host
++		}
++		resp, err := http.DefaultClient.Do(req)
++		if err != nil {
++			t.Fatal(err)
++		}
++		t.Cleanup(func() { resp.Body.Close() })
++		return resp
++	}
++	for _, p := range []string{"/status", "/evidence", "/kv/a", "/kv/b", "/kv/a%2Fb"} {
++		g, h := do("GET", p, ""), do("HEAD", p, "")
++		body, _ := io.ReadAll(h.Body)
++		if h.StatusCode != g.StatusCode || len(body) != 0 {
++			t.Errorf("HEAD %s: status %d (GET %d), body %q", p, h.StatusCode, g.StatusCode, body)
++		}
++		if h.Header.Get("Content-Type") != g.Header.Get("Content-Type") || h.Header.Get("Content-Length") != g.Header.Get("Content-Length") {
++			t.Errorf("HEAD %s: headers %v, GET %v", p, h.Header, g.Header)
++		}
++	}
++	if h := do("HEAD", "/status", ""); h.StatusCode != 200 {
++		t.Errorf("HEAD /status: %d, want 200", h.StatusCode)
++	}
++	for _, p := range []string{"/status", "/evidence", "/kv/a", "/nothing"} {
++		resp := do("HEAD", p, "evil.example")
++		if resp.StatusCode != 421 {
++			t.Errorf("HEAD %s with a foreign Host: %d, want 421", p, resp.StatusCode)
++		}
++	}
++	if resp := do("HEAD", "/tx", ""); resp.StatusCode != 405 || resp.Header.Get("Allow") != "POST" {
++		t.Errorf("HEAD /tx: %d Allow %q, want 405 and POST", resp.StatusCode, resp.Header.Get("Allow"))
++	}
++}
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+new file mode 100644
+index 0000000..349a351
+--- /dev/null
++++ b/internal/api/decode.go
+@@ -0,0 +1,190 @@
++package api
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"io"
++	"net/netip"
++	"strings"
++	"unicode/utf8"
++
++	"github.com/adverax/consensus/internal/app"
++)
++
++// decodeTxRequest decodes the body of POST /tx (A-01, A-02) into the bytes of
++// the transaction "set key to value". The body is exactly one JSON object with
++// the members "key" and "value" (exact names, each once), each a JSON string,
++// valid UTF-8, with no lone or reversed surrogate escape, and no data after the
++// object except white space. The key and the value are in the kv-app A-01 limits.
++func decodeTxRequest(body []byte) ([]byte, error) {
++	if !utf8.Valid(body) {
++		return nil, errors.New("the body is not valid UTF-8")
++	}
++	if !surrogatesPaired(body) {
++		return nil, errors.New("the body has a lone or reversed surrogate escape")
++	}
++	dec := json.NewDecoder(bytes.NewReader(body))
++	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
++		return nil, errors.New("the body must be one JSON object")
++	}
++	var key, value string
++	var haveKey, haveValue bool
++	for dec.More() {
++		t, err := dec.Token()
++		name, isStr := t.(string)
++		if err != nil || !isStr {
++			return nil, errors.New("the body is not valid JSON")
++		}
++		var dst *string
++		var seen *bool
++		switch name {
++		case "key":
++			dst, seen = &key, &haveKey
++		case "value":
++			dst, seen = &value, &haveValue
++		default:
++			return nil, errors.New("the body has an unknown member")
++		}
++		if *seen {
++			return nil, errors.New("the body has a duplicate member")
++		}
++		*seen = true
++		v, err := dec.Token()
++		s, isStr := v.(string)
++		if err != nil || !isStr {
++			return nil, errors.New("the members key and value must be JSON strings")
++		}
++		*dst = s
++	}
++	if t, err := dec.Token(); err != nil || t != json.Delim('}') {
++		return nil, errors.New("the body is not valid JSON")
++	}
++	if _, err := dec.Token(); err != io.EOF {
++		return nil, errors.New("the body has data after the object")
++	}
++	if !haveKey || !haveValue {
++		return nil, errors.New("the body needs the members key and value")
++	}
++	tx, err := app.Tx{Key: []byte(key), Value: []byte(value)}.Encode()
++	if err != nil {
++		return nil, errors.New("the key or the value is out of the limits")
++	}
++	return tx, nil
++}
++
++// surrogatesPaired reports whether each \uD800..\uDBFF escape in b is followed
++// at once by a \uDC00..\uDFFF escape, and no other \uDC00..\uDFFF escape stands
++// alone. (encoding/json would change such an escape to U+FFFD.) A backslash
++// outside a JSON string is a syntax error that the decoder finds later.
++func surrogatesPaired(b []byte) bool {
++	hex4 := func(i int) (rune, bool) { // the escape \uXXXX at b[i:]
++		if i+6 > len(b) || b[i] != '\\' || b[i+1] != 'u' {
++			return 0, false
++		}
++		var r rune
++		for _, c := range b[i+2 : i+6] {
++			switch {
++			case c >= '0' && c <= '9':
++				c -= '0'
++			case c >= 'a' && c <= 'f':
++				c = c - 'a' + 10
++			case c >= 'A' && c <= 'F':
++				c = c - 'A' + 10
++			default:
++				return 0, false
++			}
++			r = r<<4 | rune(c)
++		}
++		return r, true
++	}
++	for i := 0; i < len(b); i++ {
++		if b[i] != '\\' {
++			continue
++		}
++		if i+1 < len(b) && b[i+1] != 'u' {
++			i++ // another escape, such as \\ or \"
++			continue
++		}
++		r, ok := hex4(i)
++		switch {
++		case !ok: // not a valid escape: the decoder rejects it
++			return true
++		case r >= 0xDC00 && r <= 0xDFFF:
++			return false
++		case r >= 0xD800 && r <= 0xDBFF:
++			lo, ok := hex4(i + 6)
++			if !ok || lo < 0xDC00 || lo > 0xDFFF {
++				return false
++			}
++			i += 11
++		default:
++			i += 5
++		}
++	}
++	return true
++}
++
++// asciiEqualFold reports whether s equals the lower-case ASCII word w when only
++// the ASCII letters A-Z are folded (strings.EqualFold also folds U+017F to "s").
++func asciiEqualFold(s, w string) bool {
++	if len(s) != len(w) {
++		return false
++	}
++	for i := 0; i < len(s); i++ {
++		c := s[i]
++		if c >= 'A' && c <= 'Z' {
++			c += 'a' - 'A'
++		}
++		if c != w[i] {
++			return false
++		}
++	}
++	return true
++}
++
++// loopbackHost reports whether h, the value of r.Host, is a loopback name (A-05):
++// "localhost" in any letter case, a dotted-decimal IPv4 literal in 127.0.0.0/8, or
++// a bracketed IPv6 literal without a zone that is ::1; each with an optional port.
++func loopbackHost(h string) bool {
++	host, port := h, ""
++	if strings.HasPrefix(h, "[") {
++		end := strings.IndexByte(h, ']')
++		if end < 0 {
++			return false
++		}
++		host, port = h[1:end], h[end+1:]
++		if port != "" && port[0] != ':' {
++			return false
++		}
++		ip, err := netip.ParseAddr(host)
++		if err != nil || ip.Zone() != "" || !ip.Is6() || ip.Is4In6() || ip != netip.IPv6Loopback() {
++			return false
++		}
++	} else {
++		if i := strings.LastIndexByte(h, ':'); i >= 0 {
++			host, port = h[:i], h[i:]
++		}
++		if asciiEqualFold(host, "localhost") {
++			// ok
++		} else {
++			ip, err := netip.ParseAddr(host)
++			if err != nil || !ip.Is4() || ip.As4()[0] != 127 {
++				return false
++			}
++		}
++	}
++	if port == "" {
++		return true
++	}
++	port = port[1:]
++	if len(port) < 1 || len(port) > 5 {
++		return false
++	}
++	for _, c := range port {
++		if c < '0' || c > '9' {
++			return false
++		}
++	}
++	return true
++}
+diff --git a/internal/node/node.go b/internal/node/node.go
+index 14756c1..a32b444 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -315,6 +315,26 @@ func (n *Node) SubmitTx(tx []byte) (types.Hash, error) {
+ 	return h, nil
+ }
+ 
++// Query reads a key of the committed state (C2 node method Query, task
++// client-api). value is a copy; ok is false if the state has no such key;
++// height is BlockStore.Height() at the read. It changes no state and sends no
++// frame. A block store error in the height read stops the node. After a
++// fail-stop, err matches ErrStopped.
++func (n *Node) Query(key []byte) (value []byte, ok bool, height types.Height, err error) {
++	if n.err != nil {
++		return nil, false, 0, n.err
++	}
++	height = n.Height()
++	if n.err != nil {
++		return nil, false, 0, n.err
++	}
++	v, ok := n.d.App.Get(key)
++	if !ok {
++		return nil, false, height, nil
++	}
++	return append([]byte{}, v...), true, height, nil
++}
++
+ // admit applies the application rules (ErrInvalidTx) and then the pool to one
+ // transaction. A relayed transaction (ingress) uses it too.
+ func (n *Node) admit(tx []byte) (types.Hash, mempool.Result, error) {
+diff --git a/internal/node/query_test.go b/internal/node/query_test.go
+new file mode 100644
+index 0000000..35e645f
+--- /dev/null
++++ b/internal/node/query_test.go
+@@ -0,0 +1,159 @@
++package node
++
++// Test of task client-api for the node: AC-08 (Query). The transactions are
++// written with kvSet (A-01 layout); the expected state hash comes from kvRef.
++
++import (
++	"errors"
++	"testing"
++
++	"github.com/adverax/consensus/internal/app"
++	"github.com/adverax/consensus/internal/types"
++	"github.com/adverax/consensus/internal/wal"
++)
++
++// aliasApp is a key-value application whose Get gives the same slice for the
++// same value on each call (a stored slice, not a copy), so a node that does not
++// copy the result of Get lets the caller change the application state.
++type aliasApp struct {
++	*app.KV
++	cache map[string][]byte
++}
++
++func (a *aliasApp) Get(key []byte) ([]byte, bool) {
++	if c, have := a.cache[string(key)]; have {
++		return c, true
++	}
++	v, ok := a.KV.Get(key)
++	if !ok {
++		return nil, false
++	}
++	a.cache[string(key)] = v
++	return v, true
++}
++
++// Apply drops the cache, so a stored slice never outlives its state.
++func (a *aliasApp) Apply(b types.Block) error {
++	clear(a.cache)
++	return a.KV.Apply(b)
++}
++
++// toggleWAL fails each Persist after fail is set.
++type toggleWAL struct {
++	*wal.Mem
++	fail bool
++}
++
++func (w *toggleWAL) Persist(in wal.Intent) error {
++	if w.fail {
++		return errors.New("disk full")
++	}
++	return w.Mem.Persist(in)
++}
++
++// AC-08 (R-12, A-06): Query gives a copy of the value and the committed height,
++// changes no state and sends no frame; after a fail-stop it gives ErrStopped.
++func TestCA_AC08_Query(t *testing.T) {
++	w := &toggleWAL{Mem: wal.NewMem()}
++	ap := &aliasApp{KV: app.NewKV(), cache: map[string][]byte{}}
++	r := newMP(t, mpOpts{self: 1, app: ap, wal: w})
++	r.start(t)
++
++	// Block 1 (proposer 0) has [set a=1]. Validator 1 is the proposer of height 2:
++	// its pool holds [set a=2, set b=x], so its own proposal is block 2.
++	t1, m1 := kvTxs(nil, "a", "1")
++	t2, m2 := kvTxs(m1, "a", "2", "b", "x")
++	for _, tx := range t2 {
++		if _, err := r.n.SubmitTx(tx); err != nil {
++			t.Fatal(err)
++		}
++	}
++	r.commit(t, r.blockNext(t, t1, m1), 0, 0)
++	b2 := r.blockNext(t, t2, m2)
++	if ps := r.net.proposals(t); len(ps) == 0 || ps[len(ps)-1].Block.Hash() != b2.Hash() {
++		t.Fatal("the proposal of height 2 is not the expected block")
++	}
++	r.commit(t, b2, 1, 0)
++	if r.n.Height() != 2 {
++		t.Fatalf("height %d, want 2", r.n.Height())
++	}
++
++	frames, state, height := r.net.total(), ap.StateHash(), r.n.Height()
++	if state != kvRef(m2) {
++		t.Fatalf("state hash %x, want the reference %x", state, kvRef(m2))
++	}
++	type res struct {
++		v  string
++		ok bool
++	}
++	for _, c := range []struct {
++		key  string
++		want res
++	}{{"a", res{"2", true}}, {"b", res{"x", true}}, {"c", res{"", false}}} {
++		v, ok, h, err := r.n.Query([]byte(c.key))
++		if err != nil || h != 2 || ok != c.want.ok || string(v) != c.want.v {
++			t.Fatalf("Query(%q) = %q, %v, %d, %v; want %q, %v, 2, nil", c.key, v, ok, h, err, c.want.v, c.want.ok)
++		}
++		if !ok && len(v) != 0 {
++			t.Fatalf("Query(%q) gave a value for an absent key", c.key)
++		}
++	}
++	// The caller changes the returned slice: a later Query does not see it.
++	v, _, _, _ := r.n.Query([]byte("a"))
++	v[0] = 'Z'
++	if v2, ok, _, err := r.n.Query([]byte("a")); err != nil || !ok || string(v2) != "2" {
++		t.Fatalf("Query after a change of the result = %q, %v, %v; want 2", v2, ok, err)
++	}
++	if got, _ := ap.KV.Get([]byte("a")); string(got) != "2" {
++		t.Fatalf("the application state changed to %q", got)
++	}
++	if r.net.total() != frames || ap.StateHash() != state || r.n.Height() != height {
++		t.Fatalf("Query changed frames (%d, was %d), state hash or height", r.net.total(), frames)
++	}
++
++	// A fail-stop: the next Persist fails (a proposal of height 3 from validator 2).
++	w.fail = true
++	b3 := r.blockNext(t, nil, m2)
++	sp, err := types.SignProposal(key(2), chainID, types.Proposal{Height: 3, Round: 0, ValidRound: types.NoRound, Value: b3.Hash(), Validator: 2})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := r.n.OnMessage(Unknown, 1, frame(t, types.FrameProposal, types.ProposalMsg{ChainID: chainID, Proposal: sp, Block: b3})); !errors.Is(err, ErrStopped) {
++		t.Fatalf("OnMessage = %v, want ErrStopped (the test WAL error)", err)
++	}
++	before := r.net.total()
++	if v, ok, h, err := r.n.Query([]byte("a")); !errors.Is(err, ErrStopped) || ok || v != nil || h != 0 {
++		t.Fatalf("Query after the fail-stop = %q, %v, %d, %v; want ErrStopped", v, ok, h, err)
++	}
++	if r.net.total() != before {
++		t.Fatal("Query after the fail-stop sent a frame")
++	}
++}
++
++// failHeightStore is a block store whose Height fails after fail is set.
++type failHeightStore struct {
++	*wal.MemBlocks
++	fail bool
++}
++
++func (s *failHeightStore) Height() (types.Height, error) {
++	if s.fail {
++		return 0, errors.New("height: i/o error")
++	}
++	return s.MemBlocks.Height()
++}
++
++// AC-08 (C2 fail-stop): a block store error in the height read stops the node.
++func TestCA_AC08_QueryHeightErrorStopsTheNode(t *testing.T) {
++	r := newMP(t, mpOpts{self: 1})
++	st := &failHeightStore{MemBlocks: r.n.d.Store.(*wal.MemBlocks)}
++	r.start(t)
++	r.n.d.Store = st
++	st.fail = true
++	if _, ok, _, err := r.n.Query([]byte("a")); !errors.Is(err, ErrStopped) || ok {
++		t.Fatalf("Query = %v, %v; want ErrStopped", ok, err)
++	}
++	if !errors.Is(r.n.Err(), ErrStopped) {
++		t.Fatalf("Err = %v, want ErrStopped (the node stopped)", r.n.Err())
++	}
++}
+diff --git a/internal/runtime/client.go b/internal/runtime/client.go
+new file mode 100644
+index 0000000..78d9f6c
+--- /dev/null
++++ b/internal/runtime/client.go
+@@ -0,0 +1,82 @@
++package runtime
++
++// The client calls of the API (task client-api, R-12): SubmitTx and Query reach
++// the node only through the loop goroutine. A caller sends a request value on
++// an unbuffered channel and waits for the answer; both waits end with the
++// context (M23). The loop answers into a channel with room for the answer, so a
++// caller that has gone cannot block the loop (M24). The loop takes requests
++// also during the block-interval pause: the pause stops only the frame reads.
++
++import (
++	"context"
++
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++// clientReq is one call to the node. reply has room for one answer.
++type clientReq struct {
++	ctx   context.Context
++	query bool   // true: Query(data); false: SubmitTx(data)
++	data  []byte // the transaction or the key
++	reply chan clientRes
++}
++
++type clientRes struct {
++	hash   types.Hash
++	value  []byte
++	ok     bool
++	height types.Height
++	err    error
++}
++
++// call gives q to the loop and waits for the answer. Without a loop that takes
++// the request, it ends with the context error, or with node.ErrStopped after
++// Run has returned.
++func (r *Runtime) call(ctx context.Context, query bool, data []byte) (clientRes, error) {
++	q := clientReq{ctx: ctx, query: query, data: data, reply: make(chan clientRes, 1)}
++	select {
++	case r.reqCh <- q:
++	case <-r.stopped:
++		return clientRes{}, node.ErrStopped
++	case <-ctx.Done():
++		return clientRes{}, ctx.Err()
++	}
++	select {
++	case res := <-q.reply:
++		return res, res.err
++	case <-ctx.Done():
++		return clientRes{}, ctx.Err()
++	}
++}
++
++// SubmitTx implements api.Source. It is safe for concurrent use.
++func (r *Runtime) SubmitTx(ctx context.Context, tx []byte) (types.Hash, error) {
++	res, err := r.call(ctx, false, tx)
++	return res.hash, err
++}
++
++// Query implements api.Source. It is safe for concurrent use.
++func (r *Runtime) Query(ctx context.Context, key []byte) (value []byte, ok bool, height types.Height, err error) {
++	res, err := r.call(ctx, true, key)
++	return res.value, res.ok, res.height, err
++}
++
++// serve runs one request on the loop goroutine and gives the answer to its
++// channel (capacity 1, so the send never blocks). A request whose context has
++// ended is not run. It returns the fail-stop error of the node, if any.
++func (r *Runtime) serve(q clientReq) error {
++	if r.afterTake != nil {
++		r.afterTake(q.query)
++	}
++	var res clientRes
++	if err := q.ctx.Err(); err != nil {
++		res.err = err
++	} else if q.query {
++		res.value, res.ok, res.height, res.err = r.node.Query(q.data)
++	} else {
++		res.hash, res.err = r.node.SubmitTx(q.data)
++	}
++	q.reply <- res
++	return r.node.Err()
++}
+diff --git a/internal/runtime/client_test.go b/internal/runtime/client_test.go
+new file mode 100644
+index 0000000..6ab6bcf
+--- /dev/null
++++ b/internal/runtime/client_test.go
+@@ -0,0 +1,761 @@
++package runtime
++
++// Tests of task client-api for the runtime: AC-07 (fixed answer members, no key
++// material), AC-09 (the HTTP path to the four nodes), AC-18 (calls and contexts).
++// Transactions are written by hand (0x01 | u16 keyLen | key | u32 valueLen | value),
++// hashes are SHA-256 of those bytes, and the state hash is written by hand from
++// the kv-app A-02 layout (kvStateRef); none of them comes from the code under test.
++
++import (
++	"bytes"
++	"context"
++	"crypto/sha256"
++	"encoding/base64"
++	"encoding/binary"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"log/slog"
++	"maps"
++	"net"
++	"net/http"
++	"os/exec"
++	"path/filepath"
++	"runtime"
++	"slices"
++	"strconv"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/api"
++	"github.com/adverax/consensus/internal/node"
++	"github.com/adverax/consensus/internal/types"
++)
++
++func kvTx(key, value string) []byte {
++	b := []byte{1}
++	b = binary.BigEndian.AppendUint16(b, uint16(len(key)))
++	b = append(b, key...)
++	b = binary.BigEndian.AppendUint32(b, uint32(len(value)))
++	return append(b, value...)
++}
++
++func sha256Hex(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
++
++// kvStateRef is the kv-app A-02 state hash of the pairs: SHA-256 of the domain,
++// u32 count and, in ascending key order, u16 keyLen | key | u32 valueLen | value.
++func kvStateRef(m map[string]string) string {
++	b := binary.BigEndian.AppendUint32([]byte("consensus.kvs.v1"), uint32(len(m)))
++	for _, k := range slices.Sorted(maps.Keys(m)) {
++		b = binary.BigEndian.AppendUint16(b, uint16(len(k)))
++		b = append(b, k...)
++		b = binary.BigEndian.AppendUint32(b, uint32(len(m[k])))
++		b = append(b, m[k]...)
++	}
++	return sha256Hex(b)
++}
++
++type answer struct {
++	code int
++	hdr  http.Header
++	body []byte
++}
++
++// do sends one request. host and ctype are set when not empty.
++func do(t *testing.T, method, url, host, ctype string, body []byte) answer {
++	t.Helper()
++	req, err := http.NewRequest(method, url, bytes.NewReader(body))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if host != "" {
++		req.Host = host
++	}
++	if ctype != "" {
++		req.Header.Set("Content-Type", ctype)
++	}
++	resp, err := http.DefaultClient.Do(req)
++	if err != nil {
++		t.Fatalf("%s %s: %v", method, url, err)
++	}
++	defer resp.Body.Close()
++	b, err := io.ReadAll(resp.Body)
++	if err != nil {
++		t.Fatalf("%s %s: %v", method, url, err)
++	}
++	return answer{resp.StatusCode, resp.Header, b}
++}
++
++func postTx(t *testing.T, base, key, value string) answer {
++	t.Helper()
++	body, _ := json.Marshal(map[string]string{"key": key, "value": value})
++	return do(t, "POST", base+"/tx", "", "application/json", body)
++}
++
++// members returns the sorted member names of the JSON object in body.
++func members(t *testing.T, body []byte) []string {
++	t.Helper()
++	var m map[string]json.RawMessage
++	if err := json.Unmarshal(body, &m); err != nil {
++		t.Fatalf("body %q is not a JSON object: %v", body, err)
++	}
++	return slices.Sorted(maps.Keys(m))
++}
++
++func wantMembers(t *testing.T, what string, body []byte, want ...string) {
++	t.Helper()
++	slices.Sort(want)
++	if got := members(t, body); !slices.Equal(got, want) {
++		t.Errorf("%s: members %v, want %v (body %s)", what, got, want, body)
++	}
++}
++
++func wantProblem(t *testing.T, what string, a answer, code int, extra ...string) {
++	t.Helper()
++	if a.code != code || !strings.HasPrefix(a.hdr.Get("Content-Type"), "application/problem+json") {
++		t.Errorf("%s: %d %q, want a %d problem (body %s)", what, a.code, a.hdr.Get("Content-Type"), code, a.body)
++		return
++	}
++	wantMembers(t, what, a.body, append([]string{"type", "title", "status", "detail"}, extra...)...)
++	var p struct {
++		Type, Title string
++		Status      int
++	}
++	json.Unmarshal(a.body, &p)
++	if p.Type != "about:blank" || p.Title != http.StatusText(code) || p.Status != code {
++		t.Errorf("%s: problem %s", what, a.body)
++	}
++}
++
++func startCluster(t *testing.T, interval time.Duration, only ...int) *cluster {
++	t.Helper()
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	c := newCluster(t, addrs)
++	c.interval = interval
++	for i := range lns {
++		if len(only) == 0 || slices.Contains(only, i) {
++			c.start(i, lns[i], nil)
++		} else {
++			lns[i].Close()
++		}
++	}
++	return c
++}
++
++// AC-07 (a) (R-04, R-08, T-22): the members of each answer of node 0 are fixed,
++// and no answer has key material. Node 0 has Evidence (the setup of the evidence tests).
++func TestCA_AC07a_FixedMembersAndNoKeyMaterial(t *testing.T) {
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := 0; i < nodes-1; i++ {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	spy := newSpyPeer(t)
++	addrs[3] = spy.ln.Addr().String()
++	c := newCluster(t, addrs)
++	c.interval = 400 * time.Millisecond
++	for i := 0; i < nodes-1; i++ {
++		c.start(i, lns[i], nil)
++	}
++	c.waitFor("node 0 at height 1", func() bool { return c.nodes[0].rt.Diag().Height >= 1 })
++	peer := dialPeer(t, c, addrs[0])
++	var list []json.RawMessage
++	for attempt := 0; attempt < 3 && len(list) == 0; attempt++ {
++		base := c.status(0).Height
++		h := types.Height(base + 2)
++		peer.prevote(h, "x")
++		peer.prevote(h, "y")
++		deadline := time.Now().Add(10 * time.Second)
++		for len(list) == 0 && time.Now().Before(deadline) {
++			list = c.evidenceOf(0)
++			time.Sleep(10 * time.Millisecond)
++		}
++	}
++	if len(list) == 0 {
++		t.Fatal("node 0 has no Evidence")
++	}
++
++	base := c.nodes[0].http.URL
++	var all []answer
++	get := func(path string) answer {
++		a := do(t, "GET", base+path, "", "", nil)
++		all = append(all, a)
++		return a
++	}
++	keep := func(a answer) answer { all = append(all, a); return a }
++
++	a := get("/status")
++	if a.code != 200 {
++		t.Fatalf("GET /status: %d", a.code)
++	}
++	wantMembers(t, "status", a.body, "validator_index", "height", "last_block_hash", "state_hash")
++	a = get("/evidence")
++	if a.code != 200 {
++		t.Fatalf("GET /evidence: %d", a.code)
++	}
++	var objs []map[string]json.RawMessage
++	if err := json.Unmarshal(a.body, &objs); err != nil || len(objs) == 0 {
++		t.Fatalf("GET /evidence body %s: %v", a.body, err)
++	}
++	for _, o := range objs {
++		ob, _ := json.Marshal(o)
++		wantMembers(t, "evidence object", ob, "chain_id", "validator_index", "kind", "height", "round", "a", "b")
++		for _, side := range []string{"a", "b"} {
++			wantMembers(t, "evidence "+side, o[side], "sign_bytes_hex", "signature_hex")
++		}
++	}
++
++	// A new transaction: 202, then it commits, then the same bytes give 409.
++	tx := kvTx("ac07", "v")
++	a = keep(postTx(t, base, "ac07", "v"))
++	if a.code != 202 || a.hdr.Get("Content-Type") != "application/json" {
++		t.Fatalf("POST /tx: %d %q %s", a.code, a.hdr.Get("Content-Type"), a.body)
++	}
++	wantMembers(t, "tx", a.body, "tx_hash")
++	if !bytes.Contains(a.body, []byte(sha256Hex(tx))) {
++		t.Errorf("POST /tx body %s, want hash %s", a.body, sha256Hex(tx))
++	}
++	c.waitFor("ac07 committed on node 0", func() bool { return do(t, "GET", base+"/kv/ac07", "", "", nil).code == 200 })
++	a = get("/kv/ac07")
++	wantMembers(t, "kv", a.body, "key", "value", "height")
++	a = keep(postTx(t, base, "ac07", "v"))
++	wantProblem(t, "committed duplicate", a, 409, "tx_hash")
++	if !bytes.Contains(a.body, []byte(sha256Hex(tx))) {
++		t.Errorf("409 body %s, want hash %s", a.body, sha256Hex(tx))
++	}
++
++	wantProblem(t, "absent key", get("/kv/absent"), 404)
++	wantProblem(t, "key a/b", get("/kv/a%2Fb"), 400)
++	wantProblem(t, "tx key ..", keep(postTx(t, base, "..", "v")), 400)
++	wantProblem(t, "text/plain", keep(do(t, "POST", base+"/tx", "", "text/plain", []byte(`{"key":"a","value":"1"}`))), 415)
++	wantProblem(t, "8193 bytes", keep(do(t, "POST", base+"/tx", "", "application/json",
++		append([]byte(`{"key":"a","value":"1"}`), bytes.Repeat([]byte(" "), 8193-len(`{"key":"a","value":"1"}`))...))), 413)
++	wantProblem(t, "foreign Host", keep(do(t, "GET", base+"/status", "evil.example", "", nil)), 421)
++	wantProblem(t, "POST /status", keep(do(t, "POST", base+"/status", "", "", nil)), 405)
++	wantProblem(t, "GET /nothing", get("/nothing"), 404)
++
++	// No body and no header has the key material of any node.
++	for _, a := range all {
++		var text bytes.Buffer
++		text.Write(a.body)
++		for k, vs := range a.hdr {
++			text.WriteString(k + ": " + strings.Join(vs, ",") + "\n")
++		}
++		s := text.String()
++		for v, key := range c.keys {
++			for _, secret := range [][]byte{key.Seed(), key} {
++				hx := hex.EncodeToString(secret)
++				for _, needle := range []string{hx, strings.ToUpper(hx), base64.StdEncoding.EncodeToString(secret)} {
++					if strings.Contains(s, needle) {
++						t.Errorf("an answer contains key material of validator %d", v)
++					}
++				}
++			}
++		}
++	}
++}
++
++// AC-07 (b) (T-31, mempool A-01): on a node with no quorum, 5000 distinct valid
++// transactions get 202, and the next gets a 503 problem with Retry-After: 1.
++func TestCA_AC07b_FullPoolGives503(t *testing.T) {
++	c := startCluster(t, time.Second, 0)
++	base := c.nodes[0].http.URL
++	const total = 5000
++	var wg sync.WaitGroup
++	var next, bad atomic.Int64
++	var first atomic.Value
++	for range 8 {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			for {
++				i := int(next.Add(1)) - 1
++				if i >= total {
++					return
++				}
++				a := postTx(t, base, fmt.Sprintf("p%05d", i), "v")
++				if a.code != 202 {
++					bad.Add(1)
++					first.CompareAndSwap(nil, fmt.Sprintf("POST %d: %d %s", i, a.code, a.body))
++				}
++			}
++		}()
++	}
++	wg.Wait()
++	if bad.Load() != 0 {
++		t.Fatalf("%d of %d answers are not 202; first: %v", bad.Load(), total, first.Load())
++	}
++	a := postTx(t, base, "overflow", "v")
++	wantProblem(t, "5001st transaction", a, 503)
++	if a.hdr.Get("Retry-After") != "1" {
++		t.Errorf("Retry-After %q, want 1", a.hdr.Get("Retry-After"))
++	}
++}
++
++// buildCtl builds the consensusctl binary (package main; a runtime test cannot
++// import it) and gives a function that runs it: stdout, stderr and exit code.
++func buildCtl(t *testing.T) func(args ...string) (string, string, int) {
++	t.Helper()
++	bin := filepath.Join(t.TempDir(), "consensusctl")
++	if out, err := exec.Command("go", "build", "-o", bin, "github.com/adverax/consensus/cmd/consensusctl").CombinedOutput(); err != nil {
++		t.Fatalf("go build consensusctl: %v\n%s", err, out)
++	}
++	return func(args ...string) (string, string, int) {
++		var so, se bytes.Buffer
++		cmd := exec.Command(bin, args...)
++		cmd.Stdout, cmd.Stderr = &so, &se
++		err := cmd.Run()
++		code := 0
++		if ee, ok := err.(*exec.ExitError); ok {
++			code = ee.ExitCode()
++		} else if err != nil {
++			t.Fatalf("consensusctl %v: %v", args, err)
++		}
++		return so.String(), se.String(), code
++	}
++}
++
++// hostPort is the host:port of the URL of a test HTTP server.
++func hostPort(url string) string { return strings.TrimPrefix(url, "http://") }
++
++// AC-09 (R-01, R-02, R-03, R-09, R-12; S-05): transactions sent by HTTP to node 2
++// and by `consensusctl put` to node 1 commit on all four nodes in order, and the
++// state hashes agree; `consensusctl get` reads k1 at node 0.
++func TestCA_AC09_TransactionCommitsOnAllNodes(t *testing.T) {
++	ctl := buildCtl(t)
++	c := startCluster(t, time.Second)
++	url := func(i int) string { return c.nodes[i].http.URL }
++
++	hashes := map[string]string{}
++	for _, s := range []struct {
++		node int
++		k, v string
++	}{{2, "k1", "v1"}, {2, "k2", "v2"}, {2, "k1", "v4"}, {1, "k3", "v3"}} { // the last goes by the CLI
++		var body []byte
++		if s.k == "k3" {
++			out, errOut, code := ctl("put", "--addr", hostPort(url(s.node)), s.k, s.v)
++			if code != 0 {
++				t.Fatalf("put %s=%s at node %d: exit %d, stderr %q", s.k, s.v, s.node, code, errOut)
++			}
++			body = []byte(out)
++		} else {
++			a := postTx(t, url(s.node), s.k, s.v)
++			if a.code != 202 {
++				t.Fatalf("POST %s=%s to node %d: %d %s", s.k, s.v, s.node, a.code, a.body)
++			}
++			body = a.body
++		}
++		var r struct {
++			TxHash string `json:"tx_hash"`
++		}
++		wantMembers(t, "tx", body, "tx_hash")
++		json.Unmarshal(body, &r)
++		if want := sha256Hex(kvTx(s.k, s.v)); r.TxHash != want {
++			t.Fatalf("tx_hash %s, want %s", r.TxHash, want)
++		}
++		hashes[s.k+"="+s.v] = r.TxHash
++	}
++
++	want := map[string]string{"k1": "v4", "k2": "v2", "k3": "v3"}
++	type kvAnswer struct {
++		Key, Value string
++		Height     uint64
++	}
++	readAll := func(i int) (map[string]string, map[string]uint64) {
++		vals, hs := map[string]string{}, map[string]uint64{}
++		for k := range want {
++			a := do(t, "GET", url(i)+"/kv/"+k, "", "", nil)
++			if a.code != 200 {
++				continue
++			}
++			var r kvAnswer
++			if err := json.Unmarshal(a.body, &r); err != nil {
++				t.Fatalf("GET /kv/%s: %s", k, a.body)
++			}
++			vals[k], hs[k] = r.Value, r.Height
++		}
++		return vals, hs
++	}
++	deadline := time.Now().Add(60 * time.Second)
++	for {
++		ok := true
++		for i := range nodes {
++			vals, hs := readAll(i)
++			if !maps.Equal(vals, want) {
++				ok = false
++				continue
++			}
++			st := c.status(i)
++			for k, h := range hs {
++				if h > st.Height {
++					t.Errorf("node %d: GET /kv/%s height %d is above the later status height %d", i, k, h, st.Height)
++				}
++			}
++			if ref := kvStateRef(want); st.StateHash != ref {
++				ok = false // a status read after the poll; wait for the same state
++			}
++		}
++		if ok {
++			break
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("the four nodes did not reach the state %v within 60 s%s", want, c.diag())
++		}
++		time.Sleep(100 * time.Millisecond)
++	}
++
++	// (c) the same bytes again, to node 3: committed window, 409 with the same hash.
++	a := postTx(t, url(3), "k2", "v2")
++	wantProblem(t, "repeat of k2=v2", a, 409, "tx_hash")
++	var p struct {
++		TxHash string `json:"tx_hash"`
++	}
++	json.Unmarshal(a.body, &p)
++	if p.TxHash != hashes["k2=v2"] {
++		t.Errorf("409 tx_hash %s, want %s", p.TxHash, hashes["k2=v2"])
++	}
++	out, errOut, code := ctl("get", "--addr", hostPort(url(0)), "k1")
++	var r kvAnswer
++	if code != 0 || json.Unmarshal([]byte(out), &r) != nil || r.Key != "k1" || r.Value != "v4" || r.Height < 1 {
++		t.Errorf("get k1 at node 0: exit %d, stdout %q, stderr %q", code, out, errOut)
++	}
++	wantMembers(t, "get", []byte(out), "key", "value", "height")
++}
++
++// waitStateHashesEqual waits up to 60 s until the four nodes have the same
++// state hash at the same height.
++func waitStateHashesEqual(t *testing.T, c *cluster) {
++	t.Helper()
++	deadline := time.Now().Add(60 * time.Second)
++	for {
++		st := make([]api.Status, nodes)
++		same := true
++		for i := range nodes {
++			st[i] = c.status(i)
++			same = same && st[i].Height == st[0].Height && st[i].StateHash == st[0].StateHash
++		}
++		if same {
++			return
++		}
++		if time.Now().After(deadline) {
++			t.Fatalf("the four nodes have no equal state hash within 60 s: %+v", st)
++		}
++		time.Sleep(100 * time.Millisecond)
++	}
++}
++
++// AC-11 (e) (R-10, A-09, NFR-10): `consensusctl load` on the four nodes of a real
++// cluster commits what it accepts, and the nodes agree after the run.
++func TestCA_AC11e_LoadOnFourNodes(t *testing.T) {
++	ctl := buildCtl(t)
++	c := startCluster(t, time.Second)
++	var addrs []string
++	for i := range nodes {
++		addrs = append(addrs, hostPort(c.nodes[i].http.URL))
++	}
++	out, errOut, code := ctl("load", "--addr", strings.Join(addrs, ","), "--rate", "20", "--duration", "5s", "--wait", "60s")
++	if code != 0 {
++		t.Fatalf("load: exit %d\nstdout %s\nstderr %s%s", code, out, errOut, c.diag())
++	}
++	lines := strings.Split(strings.TrimSpace(out), "\n")
++	last := lines[len(lines)-1]
++	f := map[string]string{}
++	for _, kv := range strings.Fields(strings.TrimPrefix(last, "load: ")) {
++		k, v, _ := strings.Cut(kv, "=")
++		f[k] = v
++	}
++	num := func(k string) float64 {
++		v, err := strconv.ParseFloat(f[k], 64)
++		if err != nil {
++			t.Fatalf("last line %q: member %s: %v", last, k, err)
++		}
++		return v
++	}
++	if num("accepted") <= 0 || num("committed") != num("accepted") || num("tps") <= 0 || num("mean_commit_ms") <= 0 {
++		t.Errorf("last line %q: want committed = accepted > 0, tps > 0, mean_commit_ms > 0", last)
++	}
++	waitStateHashesEqual(t, c)
++}
++
++// AC-12 (b) (R-11, A-07, RISK-28, NFR-02): node 3 is down while 6000 transactions
++// go to node 0; consensus frames are not dropped at node 0, and node 3 catches up.
++func TestCA_AC12b_BurstWithOneNodeDown(t *testing.T) {
++	begin := time.Now()
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	c := newCluster(t, addrs)
++	c.interval = time.Second
++	for i := range nodes - 1 {
++		c.start(i, lns[i], nil)
++	}
++	lns[nodes-1].Close()
++	base := c.nodes[0].http.URL
++
++	const total = 6000
++	var next, ok202 atomic.Int64
++	var mu sync.Mutex
++	var accepted []string
++	var bad atomic.Value
++	var wg sync.WaitGroup
++	sendEnd := time.Now().Add(30 * time.Second)
++	for range 16 {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			for {
++				i := int(next.Add(1)) - 1
++				if i >= total || time.Now().After(sendEnd) {
++					return
++				}
++				key := fmt.Sprintf("q%05d", i)
++				a := postTx(t, base, key, "v")
++				switch a.code {
++				case 202:
++					ok202.Add(1)
++					mu.Lock()
++					accepted = append(accepted, key)
++					mu.Unlock()
++				case 503:
++				default:
++					bad.CompareAndSwap(nil, fmt.Sprintf("POST %s: %d %s", key, a.code, a.body))
++				}
++			}
++		}()
++	}
++	wg.Wait()
++	if v := bad.Load(); v != nil {
++		t.Fatalf("an answer is neither 202 nor 503: %v", v)
++	}
++	if next.Load() < total {
++		t.Fatalf("the run is not valid: %d of %d transactions sent within 30 s", next.Load(), total)
++	}
++	if n := ok202.Load(); n < 4500 {
++		t.Fatalf("the run is not valid: %d answers are 202, want 4500 or more", n)
++	}
++
++	// Node 3 stays down until node 0 has committed 2 more heights after the burst:
++	// the consensus frames for node 3 of these heights meet the queue that the
++	// burst has filled, so a shared queue would drop them (CA-CODE-02).
++	tr := c.nodes[0].rt.tr
++	hBurst := c.nodes[0].rt.Diag().Height
++	growEnd := time.Now().Add(30 * time.Second)
++	for c.nodes[0].rt.Diag().Height < hBurst+2 {
++		if time.Now().After(growEnd) {
++			t.Fatalf("node 0 stays below height %d within 30 s after the burst%s", hBurst+2, c.diag())
++		}
++		time.Sleep(50 * time.Millisecond)
++	}
++	if n := tr.Dropped() - tr.TxDropped(); n != 0 {
++		t.Errorf("node 0 dropped %d frames that are not Tx frames", n)
++	}
++	if d := time.Since(begin); d > 60*time.Second {
++		t.Fatalf("the run is not valid: node 3 would start %v after the start of the cluster, limit 60 s", d)
++	}
++	h0 := c.nodes[0].rt.Diag().Height
++	c.start(nodes-1, listen(t, addrs[nodes-1]), nil)
++
++	deadline := time.Now().Add(120 * time.Second)
++	for i := range nodes {
++		for c.nodes[i].rt.Diag().Height < h0+2 {
++			if time.Now().After(deadline) {
++				t.Fatalf("node %d is below height %d within 120 s%s", i, h0+2, c.diag())
++			}
++			time.Sleep(50 * time.Millisecond)
++		}
++	}
++	missing := accepted
++	url3 := c.nodes[nodes-1].http.URL
++	for len(missing) > 0 {
++		var still []string
++		for _, k := range missing {
++			if a := do(t, "GET", url3+"/kv/"+k, "", "", nil); a.code != 200 || !bytes.Contains(a.body, []byte(`"value":"v"`)) {
++				still = append(still, k)
++			}
++		}
++		missing = still
++		if len(missing) > 0 {
++			if time.Now().After(deadline) {
++				t.Fatalf("node 3 lacks %d of %d accepted keys within 120 s (for example %s)%s", len(missing), len(accepted), missing[0], c.diag())
++			}
++			time.Sleep(200 * time.Millisecond)
++		}
++	}
++}
++
++// goroutinesSettle waits up to 2 s for the goroutine count to fall to want or below.
++func goroutinesSettle(want int) int {
++	n := runtime.NumGoroutine()
++	for end := time.Now().Add(2 * time.Second); n > want && time.Now().Before(end); n = runtime.NumGoroutine() {
++		time.Sleep(20 * time.Millisecond)
++	}
++	return n
++}
++
++// callsAll makes 1000 concurrent SubmitTx and Query calls with a 200 ms context
++// each and returns their errors.
++func callsAll(t *testing.T, rt *Runtime) []error {
++	const calls = 1000 // more than the capacity of the request channel (0: unbuffered)
++	errs := make([]error, calls)
++	var wg sync.WaitGroup
++	for i := range calls {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
++			defer cancel()
++			if i%2 == 0 {
++				_, errs[i] = rt.SubmitTx(ctx, kvTx(fmt.Sprintf("c%d", i), "v"))
++			} else {
++				_, _, _, errs[i] = rt.Query(ctx, []byte("a"))
++			}
++		}()
++	}
++	done := make(chan struct{})
++	go func() { wg.Wait(); close(done) }()
++	select {
++	case <-done:
++	case <-time.After(10 * time.Second): // a call that ignores its context
++		t.Fatal("the calls did not return within 10 s")
++	}
++	return errs
++}
++
++func idleRuntime(t *testing.T) *Runtime {
++	t.Helper()
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++		if i > 0 {
++			lns[i].Close()
++		}
++	}
++	t.Cleanup(func() { lns[0].Close() })
++	c := newCluster(t, addrs)
++	rt, err := New(Config{Genesis: c.g, Self: 0, Key: c.keys[0], Listener: lns[0], DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
++	if err != nil {
++		t.Fatal(err)
++	}
++	return rt
++}
++
++// AC-18 (a): a runtime that was built and not run: each call ends with the context error.
++func TestCA_AC18a_NotRunYet(t *testing.T) {
++	rt := idleRuntime(t)
++	before := runtime.NumGoroutine()
++	start := time.Now()
++	for i, err := range callsAll(t, rt) {
++		if !errors.Is(err, context.DeadlineExceeded) {
++			t.Fatalf("call %d: %v, want a deadline error", i, err)
++		}
++	}
++	if d := time.Since(start); d > time.Second {
++		t.Errorf("the calls took %v, want not more than 1 s", d)
++	}
++	if n := goroutinesSettle(before); n > before {
++		t.Errorf("%d goroutines after the calls, %d before", n, before)
++	}
++}
++
++// AC-18 (b): after Run returned: each call ends with the context error or ErrStopped.
++func TestCA_AC18b_AfterRun(t *testing.T) {
++	rt := idleRuntime(t)
++	ctx, cancel := context.WithCancel(context.Background())
++	done := make(chan error, 1)
++	go func() { done <- rt.Run(ctx) }()
++	time.Sleep(200 * time.Millisecond)
++	cancel()
++	if err := <-done; err != nil {
++		t.Fatal(err)
++	}
++	before := goroutinesSettle(0)
++	start := time.Now()
++	for i, err := range callsAll(t, rt) {
++		if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, node.ErrStopped) {
++			t.Fatalf("call %d: %v, want a deadline error or ErrStopped", i, err)
++		}
++	}
++	if d := time.Since(start); d > time.Second {
++		t.Errorf("the calls took %v, want not more than 1 s", d)
++	}
++	if n := goroutinesSettle(before); n > before {
++		t.Errorf("%d goroutines after the calls, %d before", n, before)
++	}
++}
++
++// AC-18 (c): the loop holds a request after it took it; the caller leaves; the
++// loop does not block on the answer, and the node goes on (M24).
++func TestCA_AC18c_GoneCallerDoesNotBlockTheLoop(t *testing.T) {
++	var lns [nodes]net.Listener
++	var addrs [nodes]string
++	for i := range lns {
++		lns[i] = listen(t, "127.0.0.1:0")
++		addrs[i] = lns[i].Addr().String()
++	}
++	c := newCluster(t, addrs)
++	c.interval = time.Second
++	var armed atomic.Bool
++	taken, release := make(chan struct{}), make(chan struct{})
++	for i := range lns {
++		c.start(i, lns[i], func(rt *Runtime) {
++			if rt.cfg.Self != 0 {
++				return
++			}
++			rt.afterTake = func(bool) { // on the loop goroutine
++				if armed.CompareAndSwap(true, false) {
++					taken <- struct{}{}
++					<-release
++				}
++			}
++		})
++	}
++	c.waitFor("every node at height 1", func() bool { return c.allAtLeast(1) })
++	rt := c.nodes[0].rt
++
++	armed.Store(true)
++	ctx, cancel := context.WithCancel(context.Background())
++	res := make(chan error, 1)
++	go func() { _, _, _, err := rt.Query(ctx, []byte("a")); res <- err }()
++	select {
++	case <-taken:
++	case <-time.After(10 * time.Second):
++		t.Fatal("the loop did not take the request")
++	}
++	cancel()
++	select {
++	case err := <-res:
++		if !errors.Is(err, context.Canceled) {
++			t.Errorf("the cancelled call gave %v, want the context error", err)
++		}
++	case <-time.After(time.Second):
++		t.Fatal("the cancelled call did not return")
++	}
++	h0 := c.status(0).Height
++	close(release)
++	ctx2, cancel2 := context.WithTimeout(context.Background(), time.Second)
++	defer cancel2()
++	start := time.Now()
++	if _, ok, _, err := rt.Query(ctx2, []byte("a")); err != nil || ok {
++		t.Fatalf("the new Query = %v, %v; want (absent, no error) within 1 s", ok, err)
++	}
++	if d := time.Since(start); d > time.Second {
++		t.Errorf("the new Query took %v", d)
++	}
++	c.waitFor("the height of node 0 above its value at the release", func() bool { return c.status(0).Height > h0 })
++}
+diff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go
+index 8c44fd2..6f5b56b 100644
+--- a/internal/runtime/runtime.go
++++ b/internal/runtime/runtime.go
+@@ -95,6 +95,13 @@ type Runtime struct {
+ 	// the loop a received frame. A test sets both before Run.
+ 	connView func(node.Peer) (node.ConnID, bool)
+ 	inject   chan transport.Inbound
++
++	// reqCh carries the client calls of the API to the loop (client.go); stopped
++	// is closed when Run returns. afterTake (test only; nil in the product) runs on
++	// the loop after it took a request and before it answers.
++	reqCh     chan clientReq
++	stopped   chan struct{}
++	afterTake func(query bool)
+ }
+ 
+ type snapshot struct{ status api.Status }
+@@ -140,7 +147,8 @@ func New(cfg Config) (*Runtime, error) {
+ 		disk = cfg.wrapDisk(disk)
+ 	}
+ 	// The stores read nothing here: node.Start reads them, after restart step 1 (R-04, A-09).
+-	r := &Runtime{cfg: cfg, gh: gh, blocks: wal.NewFileBlocks(disk, gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024)}
++	r := &Runtime{cfg: cfg, gh: gh, blocks: wal.NewFileBlocks(disk, gh), app: app.NewKV(), timerCh: make(chan node.TimerEvent, 1024),
++		reqCh: make(chan clientReq), stopped: make(chan struct{})}
+ 	if r.tr, err = transport.New(transport.Config{
+ 		Self: cfg.Self, ChainID: g.ChainID, GenesisHash: gh, Peers: peers, Listener: cfg.Listener, Log: cfg.Log,
+ 	}); err != nil {
+@@ -165,6 +173,7 @@ func (r *Runtime) Run(ctx context.Context) error {
+ 	ctx, cancel := context.WithCancel(ctx)
+ 	r.done = ctx.Done()
+ 	r.tr.Start(ctx)
++	defer close(r.stopped)
+ 	defer r.tr.Wait()
+ 	defer cancel()
+ 
+@@ -188,6 +197,11 @@ func (r *Runtime) Run(ctx context.Context) error {
+ 				err = r.deliver(m)
+ 			case ev := <-r.timerCh:
+ 				err = r.node.OnTimer(ev)
++			case q := <-r.reqCh: // a client call; also during the pause (client.go)
++				if err := r.serve(q); err != nil {
++					return err
++				}
++				continue
+ 			case <-resume:
+ 				resume, in = nil, r.tr.In()
+ 			case <-ctx.Done():
+diff --git a/internal/runtime/ws_test.go b/internal/runtime/ws_test.go
+index b882cde..da509f2 100644
+--- a/internal/runtime/ws_test.go
++++ b/internal/runtime/ws_test.go
+@@ -512,7 +512,9 @@ func TestWS_AC23_NoStoreReadBeforeRestartStep1(t *testing.T) {
+ 		beforeStart = log.snapshot()
+ 		statusBefore, _ = rt.Status(context.Background())
+ 		w := httptest.NewRecorder()
+-		api.Handler(rt).ServeHTTP(w, httptest.NewRequest("GET", "/status", nil))
++		req := httptest.NewRequest("GET", "/status", nil)
++		req.Host = "127.0.0.1" // client-api C-02: a loopback Host (the default is example.com)
++		api.Handler(rt).ServeHTTP(w, req)
+ 		_ = json.Unmarshal(w.Body.Bytes(), &statusHTTP)
+ 	})
+ 	c.waitFor("the published status height 2", func() bool { return c.nodes[0].rt.Diag().Height >= 2 })
+diff --git a/internal/transport/transport.go b/internal/transport/transport.go
+index 04ea5fa..babd007 100644
+--- a/internal/transport/transport.go
++++ b/internal/transport/transport.go
+@@ -32,7 +32,8 @@ import (
+ )
+ 
+ const (
+-	sendQueue = 4096 // frames per peer; a full queue drops
++	sendQueue = 4096 // frames per peer, all types but Tx; a full queue drops
++	txQueue   = 1024 // Tx frames per peer, a separate queue (R-11); a full queue drops
+ 	inboxSize = 4096 // received frames that wait for the runtime
+ 	// replyQueue is the number of BlockResponse frames that wait for each
+ 	// connection; a full queue drops. The answers of one process are bounded by
+@@ -134,26 +135,29 @@ func (b *budget) release(n int) {
+ // Transport is the TCP layer of one node.
+ type Transport struct {
+ 	cfg   Config
+-	hello []byte // the Hello frame that this node sends
+-	out   map[types.ValidatorIndex]chan []byte
+-	inbox chan Inbound // filled by the readers
+-	in    chan Inbound // the runtime takes from here; the pump moves frames from inbox
++	hello []byte                               // the Hello frame that this node sends
++	out   map[types.ValidatorIndex]chan []byte // frames of all types but Tx
++	txOut map[types.ValidatorIndex]chan []byte // Tx frames
++	inbox chan Inbound                         // filled by the readers
++	in    chan Inbound                         // the runtime takes from here; the pump moves frames from inbox
+ 	ready chan struct{}
+ 	limit int // inbound connection limit L = 2 × (n − 1) (A-02)
+ 	recv  budget
+ 
+-	mu       sync.Mutex
+-	everUp   map[types.ValidatorIndex]bool
+-	cur      map[types.ValidatorIndex]node.ConnID // the current outbound connection to each peer
+-	conns    map[node.ConnID]*conn                // open connections that Reply can reach
+-	inbound  int                                  // inbound connections that hold a slot
+-	up       atomic.Int32                         // peers whose outbound connection is up now
+-	dropped  atomic.Uint64
+-	refused  atomic.Uint64 // inbound peers refused by the Hello check
+-	overLim  atomic.Uint64 // inbound connections refused by the connection limit
+-	replyDrp atomic.Uint64 // replies dropped on a full reply queue
+-	nextConn atomic.Uint64
+-	wg       sync.WaitGroup
++	mu        sync.Mutex
++	everUp    map[types.ValidatorIndex]bool
++	cur       map[types.ValidatorIndex]node.ConnID // the current outbound connection to each peer
++	conns     map[node.ConnID]*conn                // open connections that Reply can reach
++	inbound   int                                  // inbound connections that hold a slot
++	up        atomic.Int32                         // peers whose outbound connection is up now
++	dropped   atomic.Uint64
++	txDrop    atomic.Uint64 // Tx frames among the dropped
++	otherDrop atomic.Uint64 // other frames among the dropped (the steps of their log line)
++	refused   atomic.Uint64 // inbound peers refused by the Hello check
++	overLim   atomic.Uint64 // inbound connections refused by the connection limit
++	replyDrp  atomic.Uint64 // replies dropped on a full reply queue
++	nextConn  atomic.Uint64
++	wg        sync.WaitGroup
+ }
+ 
+ // New builds a transport. Call Start to run it.
+@@ -167,13 +171,14 @@ func New(cfg Config) (*Transport, error) {
+ 		return nil, err
+ 	}
+ 	t := &Transport{
+-		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{},
++		cfg: cfg, hello: hello, out: map[types.ValidatorIndex]chan []byte{}, txOut: map[types.ValidatorIndex]chan []byte{},
+ 		inbox: make(chan Inbound, inboxSize), in: make(chan Inbound), ready: make(chan struct{}),
+ 		limit: 2 * len(cfg.Peers), recv: budget{wake: make(chan struct{})},
+ 		everUp: map[types.ValidatorIndex]bool{}, cur: map[types.ValidatorIndex]node.ConnID{}, conns: map[node.ConnID]*conn{},
+ 	}
+ 	for _, p := range cfg.Peers {
+ 		t.out[p.Index] = make(chan []byte, sendQueue)
++		t.txOut[p.Index] = make(chan []byte, txQueue)
+ 	}
+ 	if len(cfg.Peers) == 0 {
+ 		close(t.ready)
+@@ -224,6 +229,10 @@ func (t *Transport) Up() int { return int(t.up.Load()) }
+ // Dropped is the number of outbound frames dropped on a full queue.
+ func (t *Transport) Dropped() uint64 { return t.dropped.Load() }
+ 
++// TxDropped is the number of Tx frames dropped on a full Tx queue. Dropped
++// counts these frames too.
++func (t *Transport) TxDropped() uint64 { return t.txDrop.Load() }
++
+ // Refused is the number of inbound connections refused by the Hello check.
+ func (t *Transport) Refused() uint64 { return t.refused.Load() }
+ 
+@@ -240,10 +249,22 @@ func (t *Transport) Send(to types.ValidatorIndex, frame []byte) {
+ 	if !ok {
+ 		return // self or unknown
+ 	}
++	if typ, _, err := types.DecodeFrame(frame); err == nil && typ == types.FrameTx {
++		select {
++		case t.txOut[to] <- frame:
++		default:
++			t.dropped.Add(1)
++			if n := t.txDrop.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... Tx drop
++				t.cfg.Log.Warn("tx queue full: frame dropped", "event", "send_dropped", "node", t.cfg.Self, "to", to, "tx_dropped", n)
++			}
++		}
++		return
++	}
+ 	select {
+ 	case q <- frame:
+ 	default:
+-		if n := t.dropped.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... drop
++		t.dropped.Add(1)
++		if n := t.otherDrop.Add(1); n&(n-1) == 0 { // log the 1st, 2nd, 4th, 8th, ... drop of another frame
+ 			t.cfg.Log.Warn("outbound queue full: frame dropped", "event", "send_dropped", "node", t.cfg.Self, "to", to, "dropped", n)
+ 		}
+ 	}
+@@ -512,11 +533,24 @@ func (t *Transport) session(ctx context.Context, p Peer, c net.Conn) {
+ 	// It ends on its own, and Wait covers it.
+ 
+ 	for {
++		// The choice among the other frames, the replies, a broken connection and
++		// the end is the base choice. Only between the queue of the other frames
++		// and the Tx queue is there a priority: a Tx frame waits for the other
++		// frames that are queued now.
+ 		select {
+ 		case f := <-t.out[p.Index]:
+ 			if write(c, f) != nil {
+ 				return
+ 			}
++		case f := <-t.txOut[p.Index]:
++			for len(t.out[p.Index]) > 0 {
++				if write(c, <-t.out[p.Index]) != nil {
++					return
++				}
++			}
++			if write(c, f) != nil {
++				return
++			}
+ 		case f := <-cn.replies:
+ 			if write(c, f) != nil {
+ 				return
+diff --git a/internal/transport/txqueue_test.go b/internal/transport/txqueue_test.go
+new file mode 100644
+index 0000000..7adecee
+--- /dev/null
++++ b/internal/transport/txqueue_test.go
+@@ -0,0 +1,196 @@
++package transport
++
++// Tests of the separate Tx queue (client-api R-11, A-07, AC-12 (a), (c)).
++
++import (
++	"bytes"
++	"encoding/binary"
++	"io"
++	"net"
++	"slices"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/adverax/consensus/internal/types"
++)
++
++func txFrame(t *testing.T, size int) []byte {
++	t.Helper()
++	return ttFrame(t, types.FrameTx, bytes.Repeat([]byte{7}, size))
++}
++
++// AC-12 (a): Tx frames do not take the room of other frames, and a Tx frame
++// that finds its queue full is dropped and counted.
++func TestTxQueue_AC12a_OtherFramesKeepFullQueue(t *testing.T) {
++	const txs, votes = 5000, 4096
++	// Reserve an address where nothing listens yet.
++	rl := ttListen(t)
++	addr := rl.Addr().String()
++	rl.Close()
++
++	tr, _ := ttStartN(t, 2, 0, ttListen(t), map[types.ValidatorIndex]string{1: addr}, ttLog(io.Discard))
++	tx := txFrame(t, 100)
++	for i := 0; i < txs; i++ {
++		tr.Broadcast(tx)
++	}
++	want := make([][]byte, votes)
++	for i := range want {
++		want[i] = ttVote(t, i+1)
++		tr.Broadcast(want[i])
++	}
++	if got := tr.TxDropped(); got != txs-txQueue {
++		t.Fatalf("TxDropped %d, want %d", got, txs-txQueue)
++	}
++	if d := tr.Dropped() - tr.TxDropped(); d != 0 {
++		t.Fatalf("%d frames of other types dropped, want 0", d)
++	}
++
++	ln, err := net.Listen("tcp", addr)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer ln.Close()
++	c, err := ln.Accept()
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer c.Close()
++	c.SetReadDeadline(time.Now().Add(10 * time.Second))
++	if typ, _, err := types.ReadFrame(c); err != nil || typ != types.FrameHello {
++		t.Fatalf("first frame: type %d, err %v; want Hello", typ, err)
++	}
++	var gotVotes, gotTx int
++	for gotVotes+gotTx < votes+txQueue {
++		typ, body, err := types.ReadFrame(c)
++		if err != nil {
++			t.Fatalf("after %d votes and %d tx frames: %v", gotVotes, gotTx, err)
++		}
++		switch typ {
++		case types.FrameVote:
++			f, _ := types.EncodeFrame(typ, body)
++			if gotVotes >= votes || !bytes.Equal(f, want[gotVotes]) {
++				t.Fatalf("vote %d is not in send order", gotVotes)
++			}
++			gotVotes++
++		case types.FrameTx:
++			gotTx++
++		default:
++			t.Fatalf("unexpected frame type %d", typ)
++		}
++	}
++	if gotVotes != votes || gotTx != txQueue {
++		t.Fatalf("received %d votes and %d tx frames, want %d and %d", gotVotes, gotTx, votes, txQueue)
++	}
++}
++
++// AC-12 (c): a peer that reads nothing makes only Tx frames drop.
++func TestTxQueue_AC12c_StalledPeer(t *testing.T) {
++	ln := ttListen(t)
++	defer ln.Close()
++	accepted := make(chan net.Conn, 1)
++	go func() {
++		c, err := ln.Accept()
++		if err != nil {
++			return
++		}
++		if tc, ok := c.(*net.TCPConn); ok {
++			tc.SetReadBuffer(4096)
++		}
++		accepted <- c
++	}()
++	tr, _ := ttStartN(t, 2, 0, ttListen(t), map[types.ValidatorIndex]string{1: ln.Addr().String()}, ttLog(io.Discard))
++	c := <-accepted
++	defer c.Close()
++	if typ, _, err := types.ReadFrame(c); err != nil || typ != types.FrameHello {
++		t.Fatalf("first frame: type %d, err %v; want Hello", typ, err)
++	}
++	// The peer reads nothing from here on.
++	tx := txFrame(t, 1095)
++	for i := 0; i < 5000; i++ {
++		tr.Broadcast(tx)
++	}
++	for i := 0; i < 4096; i++ {
++		tr.Broadcast(ttVote(t, i+1))
++	}
++	if d := tr.Dropped() - tr.TxDropped(); d != 0 {
++		t.Fatalf("%d frames of other types dropped, want 0", d)
++	}
++	if tr.TxDropped() == 0 {
++		t.Fatal("no Tx frame dropped")
++	}
++}
++
++// A frame that is not a valid C4 header goes to the queue of the other frames,
++// and the classification does not panic.
++func TestTxQueue_ClassificationOfBadHeader(t *testing.T) {
++	tr, err := New(Config{Self: 0, ChainID: "c", Peers: []Peer{{Index: 1, Addr: "127.0.0.1:1"}}, Log: ttLog(io.Discard)})
++	if err != nil {
++		t.Fatal(err)
++	}
++	bad := [][]byte{
++		nil,
++		{},
++		{3},
++		{0, 0, 0},
++		{0, 0, 0, 1},                         // header without the type byte
++		{0, 0, 0, 0, 3},                      // length 0
++		{0xff, 0xff, 0xff, 0xff, 3},          // length above the maximum
++		{0, 0, 0, 1, 99},                     // unknown type
++		{0, 0, 0, 1, byte(types.FrameTx), 1}, // trailing byte
++		bytes.Repeat([]byte{0xAB}, 64),
++	}
++	for _, f := range bad {
++		tr.Send(1, f)
++	}
++	if len(tr.out[1]) != len(bad) || len(tr.txOut[1]) != 0 {
++		t.Fatalf("queues: other %d, tx %d; want %d and 0", len(tr.out[1]), len(tr.txOut[1]), len(bad))
++	}
++	if tr.Dropped() != 0 || tr.TxDropped() != 0 {
++		t.Fatalf("dropped %d, tx dropped %d; want 0", tr.Dropped(), tr.TxDropped())
++	}
++	good := binary.BigEndian.AppendUint32(nil, 2)
++	tr.Send(1, append(good, byte(types.FrameTx), 1))
++	if len(tr.txOut[1]) != 1 {
++		t.Fatalf("a valid Tx frame is not in the Tx queue")
++	}
++}
++
++// The log steps of the drops of other frames count only those drops (1st, 2nd,
++// 4th, ...), as at the base; Tx drops have their own steps (CA-CODE-03).
++func TestTxQueue_OtherDropLogStepsIgnoreTxDrops(t *testing.T) {
++	var buf bytes.Buffer
++	tr, err := New(Config{Self: 0, ChainID: "c", Peers: []Peer{{Index: 1, Addr: "127.0.0.1:1"}}, Log: ttLog(&buf)})
++	if err != nil {
++		t.Fatal(err)
++	}
++	tx := txFrame(t, 10)
++	for i := 0; i < txQueue+4; i++ { // 4 Tx drops: the next total of drops is 5, not a power of 2
++		tr.Send(1, tx)
++	}
++	if tr.TxDropped() != 4 {
++		t.Fatalf("TxDropped %d, want 4", tr.TxDropped())
++	}
++	for i := 0; i < cap(tr.out[1]); i++ {
++		tr.Send(1, ttVote(t, i+1))
++	}
++	if tr.Dropped() != 4 {
++		t.Fatalf("Dropped %d after filling the queue, want 4", tr.Dropped())
++	}
++	buf.Reset()
++	for i := 0; i < 4; i++ { // the 1st, 2nd, 3rd and 4th drop of other frames
++		tr.Send(1, ttVote(t, 9000+i))
++	}
++	if got := tr.Dropped() - tr.TxDropped(); got != 4 {
++		t.Fatalf("drops of other frames %d, want 4", got)
++	}
++	var steps []string
++	for _, line := range strings.Split(buf.String(), "\n") {
++		if i := strings.Index(line, " dropped="); i >= 0 && strings.Contains(line, "outbound queue full") {
++			steps = append(steps, strings.Fields(line[i+1:])[0])
++		}
++	}
++	if want := []string{"dropped=1", "dropped=2", "dropped=4"}; !slices.Equal(steps, want) {
++		t.Fatalf("logged steps %v, want %v\n%s", steps, want, buf.String())
++	}
++}

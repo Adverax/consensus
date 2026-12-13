@@ -73,3 +73,51 @@ Trace check: AC-05 (C6 `contracts.md:245`, F-21), AC-11 (NFR-10 `project.md:131`
 | CA-CR-39 | note | A-12 | Per-test ceilings can sum to more than the `go test` default 10 min. | A-12: typical sum of the new runtime tests ≤ 360 s; the package stays inside 10 min. |
 
 Contract status after round 4: r5 (= r4 plus the round 4 minor remedies and notes only) `ready` under the mandate (input contract §5.4 item 6).
+
+## Code review (delivery)
+
+### Round 1 — candidate 8f29322 — CHANGES_REQUIRED (general and security reviews)
+Two new `proven:reviewer` agents (Opus), independent, read-only tools: a general code review and a security review of TB-4 (delivery policy §4: a change across a trust boundary). Inputs: goal r5, contracts.md r21, ADR-0001..0003, threat model, `review-evidence/` (base 100c7bc, candidate 8f29322, 21 paths), evidence of `state.md`. Both verdicts: CHANGES_REQUIRED (1 major each, the same defect). No contract violation and no way around the TB-4 protections found.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| CA-CODE-01 = CA-SEC-01 | major | AC-01 (c), (e); R-01, A-01, T-21 | The AC-01 (c), (e) bodies use raw UTF-8, not the `é`, `😀`, `�` escapes that the AC sets; no valid body with a `\u` escape is tested; a decoder that rejects each escape passes all tests. | Accepted. Repair: the AC bodies exactly as written, fuzz seeds, mutant M27 (reject valid escapes) must be killed. |
+| CA-CODE-02 | minor | AC-12 (b), A-12, RISK-28 | AC-12 (b) passes with M13 (shared queue): the counters are read before a consensus frame for node 3 meets the full queue. | Accepted. Repair: keep node 3 down until node 0 height grows by ≥ 2 after the burst, then read the counters; M13 must fail AC-12 (b). |
+| CA-CODE-03 | minor | R-11, A-07 log | The non-`Tx` drop log steps use the total `dropped`; after `Tx` drops the first vote drop is not logged. | Accepted. Repair: log steps of non-`Tx` drops from their own count. |
+| CA-CODE-04 | minor | evidence | `state.md` said I1-test-race was uncached; 11 of 18 packages were cached. The runtime tests build `cmd/consensusctl` inside the test (not in the cache key). | Accepted. `state.md` corrected; the final full suite runs with `-count=1` (`test-linux`, and an uncached `go test -race -count=1 ./...` record on the new candidate); AC-10 run with `-v` to show no skip. |
+| CA-CODE-05 | minor | AC-10 (a) | The CLI tests use a fixed handler, not `api.Handler` with a fake source as AC-10 (a) sets. | Accepted. Repair: AC-10 (a) against `httptest.NewServer(api.Handler(fake))`. |
+| CA-CODE-06 | note | RFC 9110 §9.1; base behavior | `HEAD` on the GET endpoints changed from 200 (base `ServeMux`) to 405. | Coordinator decision: repair. `HEAD` is the GET method without a body (RFC 9110), not a wrong method under A-04; keep the base behavior; `Allow` lists `GET, HEAD`. No contract text change (C6 r21 "wrong method" stays true). |
+| CA-CODE-07 = CA-SEC-02 | note / minor | AC-13, T-21 | `FuzzTxRequest` execs stop after about 3 s (input minimization). | Accepted. Record a run with `-fuzzminimizetime 0` and a fixed exec count. |
+| CA-CODE-08 | note | C-02 | The first writer `select` also prefers other frames over replies and cancel. | Accepted (smaller form): the priority only between the other-frames queue and the `Tx` queue. |
+| CA-SEC-03 | minor | T-20, T-21 | No test of a chunked or `Expect: 100-continue` large body, an escaped duplicate member name, or a duplicate `charset` parameter. | Accepted. Add the four tests. |
+| CA-SEC-04 | note | A-05 | `strings.EqualFold` accepts `localhoſt` (U+017F); reachable only by a local process. | Accepted. ASCII-only compare; unit cases `localhoſt`, `localhost.` → false. |
+
+### Round 2 — candidate 36924ed — PASS (general and security reviews)
+Two new `proven:reviewer` agents (Opus), independent, read-only tools (delivery session 2). Inputs: goal r5, contracts.md r21, ADRs, threat model, backend conventions, `review-evidence/round2/` (base 100c7bc, candidate 36924ed, 21 paths, `diff-r1.patch`), `evidence.json` with the full regression on 36924ed (all REG steps exit 0), round 1 findings. Both verdicts PASS: 0 blocker, 0 major. Each round 1 finding checked in the code and closed. No way around the TB-4 protections; no peer path that drops a non-`Tx` frame; no unnecessary code.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| CA-R2-01 | minor | AC-17 (b) | The slow body is 30 spaces (always 400), so the "fake source gets no call" check cannot fail. | Accepted. Repair R2: the slow body is a valid `POST /tx` body padded to 30 bytes; the mutant M20 (no `ReadTimeout`) must fail the no-call check. |
+| CA-R2-02 | minor | AC-14, AC-15 | 18 mutants and the AC-15 digest compare ran on candidate 1 only. | Accepted. All mutants M1–M29 and the AC-15 compare run again on the repair candidate. |
+| CA-R2-03 | note | A-09 | `load`: a transport error or timeout on `POST /tx` counts as neither accepted nor rejected. | Recorded; A-09 is silent; the output fields are as A-09 defines; no change. |
+| CA-R2-04 | note | A-09 | The `--wait` period starts after the answer of the last submission; a held answer extends the run up to the 10 s client timeout. | Recorded; never a wrong exit 0; no change. |
+| CA-R2-05 | note | — | `cmd/consensusctl/main.go` package comment says "two commands". | Accepted. Repair R2: correct the comment. |
+| CA-R2-06 | note | C6 r21 | `HEAD` on the GET endpoints is not named in C6. | Recorded; kept as the round 1 decision CA-CODE-06: `HEAD` is the GET method without a body (RFC 9110), so C6 r21 stays true; no contract change. |
+| CA-R2-07 | note | baseline | `BASE-test-race` ran on f66c320 (code = base 100c7bc) with cached packages. | Recorded; the uncached Linux suite and the `-count=1` runs cover the candidate; no effect. |
+| CA-R2S-01 | minor | T-18..T-22, T-31 | The threat model T-21 names `DisallowUnknownFields` (not used); no text for the local loop flood or the `Tx` queue protection. | Accepted. Threat model r13 (T-20, T-21, T-31), RAT-169. Status column kept `open` as for all rows (project convention). |
+| CA-R2S-02 | note | Q-022 | The CLI writes a server `detail` to stderr without a control-character filter; only a local impostor on the API port can use it. | Recorded; accepted residual of no authentication (Q-022); no change. |
+| CA-R2S-03 | note | AC-13 | The fuzz oracle (`json.Unmarshal` to a map) cannot see accepted duplicates or lone surrogates. | Recorded; AC-13 asks only the round-trip property; the AC-03 table tests and mutants M6, M19 cover these cases. |
+| CA-R2S-04 | note | A-05 | An absolute-form request target sets `r.Host` from the URL; a browser never sends it. | Recorded; A-05 design; not a T-19 bypass; no change. |
+
+Repair round R2 (commits 1ae87e1, cebecbe): CA-R2-01, CA-R2-05 repaired; CA-R2-02: all mutants M1–M29 and the AC-15 compare ran again on cebecbe (29 of 29 killed; digests equal). First repair form could not fail the no-call check (the client stopped at 15 s before the body completed); coordinator decision: AC-17 (b) unchanged, the test sends to the end; M20 then fails both assertions.
+
+### Round 3 — candidate cebecbe (repair R2 delta and candidate 3 evidence) — PASS
+One new `proven:reviewer` (Opus), independent, read-only tools. Inputs: goal r5 (AC-14..AC-17), `review-evidence/round3/` (identity, `diff-r2.patch` 2 files, `diff-full.patch` 21 paths), `evidence.json`, logs, mutant and digest notes. Verdict PASS: 0 blocker, 0 major, 0 minor. Round 2 coverage of the unchanged 19 paths stands (the code of those paths is equal at 36924ed and cebecbe).
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| CA-R3-01 | note | AC-17 (b) | The failure message says "no error answer came", but the test times only the close; a server that answers 4xx and keeps the connection open fails the test (stricter than the AC). | Recorded; stricter than the AC and `net/http` closes; no change. |
+| CA-R3-02 | note | AC-17 (b), RISK-39 | Margin about 2 s (server closes at about 10 s, bound 12 s, clock starts before the headers). | Recorded in RISK-39; all recorded runs pass. |
+| CA-R3-03 | note | minimality | Test helper `end` struct and `done` flag can be simpler. | Recorded; test code only; no change. |
+| CA-R3-04 | note | AC-14 | M21 is killed by the field check, so the 431 part never runs against it. | Recorded; AC-14 needs one failing AC test. |
+| CA-R3-05 | note | identity | The reviewer could not run Git for the code equality of the recorded commits. | Checked by the coordinator: `git diff --stat cebecbe <rev> -- . ':!proven'` empty for bac45f6, 03e9a47 and HEAD. |

@@ -1,0 +1,16 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.54s)
+    --- FAIL: TestCA_AC03_RejectedRequests/c_form (0.02s)
+        client_test.go:350: body "{\"key\":\"a\",\"key\":\"b\",\"value\":\"1\"}": status 202, want 400 (body {"tx_hash":"70648c73c44260c33e42cc13f2e0bb4b5f9d74f2099a53f578e12ee4e9feace9"}
+            )
+        client_test.go:350: body "{\"key\":\"a\",\"value\":\"1\",\"value\":\"2\"}": status 202, want 400 (body {"tx_hash":"19607cb75017ba72eb3f341e87541aea77e2e9c09779aa1280f6f0718655cd18"}
+            )
+    --- FAIL: TestCA_AC03_RejectedRequests/g_escaped_duplicate_and_charset (0.00s)
+        client_test.go:373: duplicate key: status 202, want 400 (body {"tx_hash":"70648c73c44260c33e42cc13f2e0bb4b5f9d74f2099a53f578e12ee4e9feace9"}
+            )
+        client_test.go:374: duplicate key by escape: status 202, want 400 (body {"tx_hash":"70648c73c44260c33e42cc13f2e0bb4b5f9d74f2099a53f578e12ee4e9feace9"}
+            )
+    client_test.go:378: SubmitTx got 5 calls, want exactly one (the 8192-byte body)
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.926s
+FAIL
+exit status: 1

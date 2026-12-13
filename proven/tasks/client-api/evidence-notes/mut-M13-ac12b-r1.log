@@ -1,0 +1,6 @@
+--- FAIL: TestCA_AC12b_BurstWithOneNodeDown (8.98s)
+    client_test.go:564: node 0 dropped 4 frames that are not Tx frames
+FAIL
+FAIL	github.com/adverax/consensus/internal/runtime	9.324s
+FAIL
+exit status: 1

@@ -11,8 +11,7 @@ import (
 	"github.com/adverax/consensus/internal/runtime"
 )
 
-// evidenceCmd runs "consensusctl evidence ...". Only "verify" exists here (the
-// list command is the client-api task).
+// evidenceCmd runs "consensusctl evidence ...": "verify" here, "list" in client.go.
 //
 // Exit codes of verify (A-02): 0 the Evidence is valid, 1 it is not valid (also
 // a decode failure and the size limit), 2 a usage error, a file that cannot be
@@ -20,6 +19,9 @@ import (
 // line on stdout: "valid: validator <i> kind <k> height <h> round <r>" or
 // "invalid: <check>[ detail]".
 func evidenceCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "list" {
+		return clientCmd("evidence list", args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "verify" {
 		fmt.Fprintln(stderr, usage)
 		return 2

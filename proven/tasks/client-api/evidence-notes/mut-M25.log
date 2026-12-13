@@ -1,0 +1,7 @@
+--- FAIL: TestAC11_HeldAnswers (2.65s)
+    load_test.go:250: 62 requests in flight
+    load_test.go:260: submitted 200
+FAIL
+FAIL	github.com/adverax/consensus/cmd/consensusctl	13.294s
+FAIL
+exit status: 1 (fail)

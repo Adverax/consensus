@@ -1,0 +1,16 @@
+--- FAIL: TestCA_HeadIsGetWithoutBody (0.01s)
+    client_test.go:668: HEAD /status: status 405 (GET 200), body ""
+    client_test.go:671: HEAD /status: headers map[Allow:[GET, HEAD] Content-Length:[116] Content-Type:[application/problem+json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]], GET map[Content-Length:[70] Content-Type:[application/json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]]
+    client_test.go:668: HEAD /evidence: status 405 (GET 200), body ""
+    client_test.go:671: HEAD /evidence: headers map[Allow:[GET, HEAD] Content-Length:[116] Content-Type:[application/problem+json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]], GET map[Content-Length:[3] Content-Type:[application/json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]]
+    client_test.go:668: HEAD /kv/a: status 405 (GET 200), body ""
+    client_test.go:671: HEAD /kv/a: headers map[Allow:[GET, HEAD] Content-Length:[116] Content-Type:[application/problem+json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]], GET map[Content-Length:[35] Content-Type:[application/json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]]
+    client_test.go:668: HEAD /kv/b: status 405 (GET 404), body ""
+    client_test.go:671: HEAD /kv/b: headers map[Allow:[GET, HEAD] Content-Length:[116] Content-Type:[application/problem+json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]], GET map[Content-Length:[95] Content-Type:[application/problem+json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]]
+    client_test.go:668: HEAD /kv/a%2Fb: status 405 (GET 400), body ""
+    client_test.go:671: HEAD /kv/a%2Fb: headers map[Allow:[GET, HEAD] Content-Length:[116] Content-Type:[application/problem+json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]], GET map[Content-Length:[90] Content-Type:[application/problem+json] Date:[Sun, 13 Dec 2026 04:51:35 GMT]]
+    client_test.go:675: HEAD /status: 405, want 200
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.971s
+FAIL
+exit status: 1

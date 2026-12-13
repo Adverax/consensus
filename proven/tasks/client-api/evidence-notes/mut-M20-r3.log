@@ -1,0 +1,9 @@
+--- FAIL: TestCA_AC17_ServerLimits (0.00s)
+    client_test.go:526: server limits 5s 0s 10s 1m0s 8192
+    --- FAIL: TestCA_AC17_ServerLimits/b_slow_body (30.00s)
+        client_test.go:584: the connection was not closed (and no error answer came) within 12 s of the first byte: it lived 30.002757959s
+    client_test.go:606: SubmitTx got 1 calls, want none
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	40.882s
+FAIL
+exit status: 1

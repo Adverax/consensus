@@ -1,0 +1,13 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index 8b3a182..17cd680 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -108,7 +108,7 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+ 		return
+ 	}
+ 	// HEAD is GET without a body (RFC 9110 9.3.2): net/http drops the body.
+-	head := allow == http.MethodGet && r.Method == http.MethodHead
++	head := false && allow == http.MethodGet && r.Method == http.MethodHead
+ 	if r.Method != allow && !head {
+ 		if allow == http.MethodGet {
+ 			allow = "GET, HEAD"

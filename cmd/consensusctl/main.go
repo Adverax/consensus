@@ -1,7 +1,10 @@
-// Command consensusctl is the operator tool (contract C7). It has two commands:
+// Command consensusctl is the operator tool (contract C7). It has these commands:
 //
 //	consensusctl keygen --n <n> --out <dir>
 //	consensusctl evidence verify --genesis <file> <evidence.json>
+//	consensusctl evidence list [--addr <host:port>]
+//	consensusctl put|get|status [--addr <host:port>] ... (client.go)
+//	consensusctl load [--addr <a>[,<b>...]] ... (load.go)
 //
 // evidence verify checks one Evidence file without a node (see evidence.go).
 // keygen writes genesis.json and one key file per validator (node<i>.key: the
@@ -39,11 +42,24 @@ const (
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 const usage = "usage: consensusctl keygen --n <n> --out <dir>\n" +
-	"       consensusctl evidence verify --genesis <file> <evidence.json>"
+	"       consensusctl evidence verify --genesis <file> <evidence.json>\n" +
+	"       consensusctl put [--addr <host:port>] <key> <value>\n" +
+	"       consensusctl get [--addr <host:port>] <key>\n" +
+	"       consensusctl status [--addr <host:port>]\n" +
+	"       consensusctl evidence list [--addr <host:port>]\n" +
+	"       consensusctl load [--addr <a>[,<b>...]] [--rate <r>] [--duration <d>] [--wait <w>]"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) >= 1 && args[0] == "evidence" {
 		return evidenceCmd(args[1:], stdout, stderr)
+	}
+	if len(args) >= 1 {
+		switch args[0] {
+		case "put", "get", "status":
+			return clientCmd(args[0], args[1:], stdout, stderr)
+		case "load":
+			return loadCmd(args[1:], stdout, stderr)
+		}
 	}
 	if len(args) == 0 || args[0] != "keygen" {
 		fmt.Fprintln(stderr, usage)
