@@ -1,43 +1,51 @@
 # Task state: demo
 
-Status: ready
+Status: in-progress
+Previous status: ready (issue session, contract r3)
 Previous status: planned (plan; no contract)
-Last updated: 2026-12-13 (factory issue session, `/proven:elicit demo --factory`)
+Last updated: 2026-12-13 (factory delivery session 1, `/proven:deliver demo --factory`)
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
 Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract review round 2 (PASS on r2; r3 = r2 plus the round 2 minor remedies and notes only; `review.md`). The owner approved the mandate, not this contract.
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
-Normative input identities: contracts.md r21 (C2 §Sync, C6, C7 and C7 note r21, C9; the delivery adds a C7 note r22, A-06); ADR-0001, ADR-0002 r4, ADR-0003 r2, ADR-0008 r2 (no change); threat model (T-05, T-06, T-17, T-18, T-27; the delivery updates T-17, T-18, T-27 text); byzantine-nodes goal r6 (A-07); client-api goal r5 (A-05, A-08, A-09); block-sync goal r5 (A-01, A-06)
-Base commit: 40882306b688e6eff1820408449b01a538aea0db (`main`; code outside `proven/` = client-api candidate cebecbe)
-Candidate: none (no delivery yet)
-Machine record: `evidence.json` (not made; the delivery writes it with `proven-check set` and `proven-check run`)
+Normative input identities: contracts.md r21 (C2 §Sync, C6, C7 and C7 note r21, C9; the delivery adds a C7 note r22, A-06); ADR-0001, ADR-0002 r4, ADR-0003 r2, ADR-0008 r2 (no change); threat model r14 (T-17, T-18, T-27 text written before the code, RAT-178, Q-131)
+Base commit: 7e35dbb20464dd26badc0f3c6c0ecf8cb3218636 (`main` at the start of delivery; code outside `proven/` equals 4088230 and the client-api candidate cebecbe)
+Candidate: none (no candidate yet)
+Machine record: `evidence.json` (base and contract recorded with `proven-check set`)
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`; the delivery makes `factory/demo` from `main`
+Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` from `main` 7e35dbb
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task)
-Linked risks: RISK-35 (open; response AC-06 + park rule; decide-by this contract), RISK-36 (open, monitor; AC-06 (e)), RISK-39 (open), RISK-40 (new, open; reduce), RISK-11 (open; closes with this task's evidence), RISK-33 (open; owner at the release gate; data from AC-01)
+Linked risks: RISK-35, RISK-36, RISK-39, RISK-40, RISK-11, RISK-33 (see goal r3 §Risks)
 
 ## Model confirmation
 | Role | Expected | Actual/confirmed | Verification source |
 |---|---|---|---|
-| Coordinator (issue session) | Opus | claude-opus-5-5 (session model) | driver record `proven/factory/sessions/` (driver) |
-| `proven:reviewer` contract review round 1 (a03b6e7c1d2f976a9), round 2 (af8fb2111ca9fc3a6) | Opus | pending (driver) | driver record |
+| Coordinator and contract reviewers (issue session eb104da2) | Opus | confirmed (coordinatorOk true; no subagent with ok false) | driver record `proven/factory/sessions/eb104da2-57bc-4802-9308-ca0d96c0744a.json` |
+| Coordinator (delivery session 1, this one) | Opus | pending (driver) | driver record |
+| Workers and reviewers of delivery session 1 | per profile | pending (driver) | driver record |
 
 ## Current design and decisions
-No new ADR: `cmd/byznode` is already a named binary in ADR-0003 r2; compose keeps ADR-0008 r2 (one named volume per node). Mandate decisions A-01..A-08 (RAT-170..RAT-177), pending ratification.
+No new ADR: `cmd/byznode` is a named binary in ADR-0003 r2; compose keeps ADR-0008 r2 (one named volume per node). No architect session: the goal r3 interface contracts (accepted under the mandate with the contract) fix each new boundary; the remaining choices are delegated implementation choices (goal §Delegated choices).
 
 ## Interface contracts
-`goal.md` §Interface contracts (accepted with the contract under the mandate): `cmd/byznode` flags, HTTP rule and start line; exported runtime network-wrap option; compose key service, file names and rerun rule; two images; `make demo` output. No change of C1..C6, C8..C11 text.
+`goal.md` r3 §Interface contracts (accepted with the contract under the mandate). Threat model r14 written before the code. The C7 note r22 in `contracts.md` is written by the coordinator after the code shows the final `keygen` option (A-06).
+
+## Work assignment
+| Worker | Agent | Checkout | Owned paths | ACs | Base |
+|---|---|---|---|---|---|
+| W1 (sequential) | `proven:integrator` | `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` | `cmd/byznode/`, `cmd/node/`, `cmd/consensusctl/`, `internal/runtime/` (wrap option only), `internal/archtest/`, `e2e/`, `Makefile`, `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `proven/tasks/demo/evidence*`, `proven/tasks/demo/evidence-notes/` | AC-01..AC-11; AC-06 first | 7e35dbb |
+
+Sequential work: the slices share `e2e/` helpers, the `Makefile` and the Dockerfile; parallel workers give no benefit.
 
 ## Evidence
-None yet (issue session). Contract reviews: `review.md` rounds 1–2.
+Baseline run: assigned to W1 (`proven-check run demo --id BASE --kind baseline -- go test -race ./...`). The "Without CI" rule: the last `make vuln` and full e2e runs are in the client-api full regression run of 2026-12-13 (`proven/tasks/client-api/evidence.json`, less than one day old).
 
 ## Review and minimality
-Contract review round 1 FAIL (3 major, 8 minor, 4 notes), round 2 PASS (12 minor, 5 notes; remedied in r3).
+Contract review round 1 FAIL (3 major), round 2 PASS (12 minor, 5 notes; remedied in r3). No code review yet.
 
 ## Checkpoints and recovery
-Issue session records committed on `main`.
+Issue session records committed on `main`. Delivery branch `factory/demo` made from 7e35dbb.
 
 ## Blockers and next action
-No blocker. Note for the delivery: run AC-06 first (RISK-35: a park with measured numbers is probable, review note DM-C2-16).
-Next: `/proven:deliver demo --factory` (the driver starts it).
+No blocker. Next: W1 does AC-06 first (RISK-35), then the other slices.
 Resume: `/proven:deliver demo` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.

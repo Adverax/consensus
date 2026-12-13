@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "demo",
+  "evidence": [],
+  "base": {
+    "commit": "7e35dbb20464dd26badc0f3c6c0ecf8cb3218636"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "mandate r10"
+  }
+}
