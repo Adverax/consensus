@@ -97,3 +97,11 @@ Reviewer: new `proven:reviewer` agent a353a2a9bcebfb85c (model pending (driver))
 | DD-R2-02 | minor | R-02 (d), T-10 | Lines 116-117 "the locks and the quorums do this" reads as "stop the proposer from sending"; they prevent the commit of two blocks. | accepted: repair. |
 | DD-R2-03 | note | records | Owner queue header still says OQ-84 open; no ratification queue row for RAT-193..RAT-201 yet. | accepted: header and OQ-84 status corrected; the ratification row is added when the task parks. |
 | DD-R2-04 | note | STE | "keeps sending slowly" (line 110); short source line at 192-194; "within n rounds" correct but weak. | accepted for line 110 and the line wrap; "within n rounds" kept (correct). |
+
+## Code review round 3 (delivery, final candidate)
+Reviewer: new `proven:reviewer` agent a807b73380f62f9e6 (model pending (driver)). Candidate c2dec26 (tree d608df060b20b8c9ba5d414df060811e84e1f804; document blob e98089c550236e3c3a24421f3934e0176fd923fb). Handoff `review-evidence/code-review-3.md`. Scope: the wording diff 30e1c34..c2dec26 (one file), each changed paragraph in full, the evidence on c2dec26. Verdict: PASS (0 blocker, 0 major, 0 minor, 2 note). DD-R2-01, DD-R2-02 and DD-R2-04 (line 110 and the wrap) repaired. Minimality: minimal. Coordinator identity check after the review: tree and blob as above; code at HEAD equals c2dec26.
+
+| ID | Severity | Related | Finding | Disposition |
+|---|---|---|---|---|
+| DD-R3-01 | note | DD-R2-02, NFR-01 | "prevent the commit of two different blocks" does not say "at one height"; the context (one height; line 38 gives Agreement) makes it clear. | no change (the owner can ask for it in the approval; a change is a new blob). |
+| DD-R3-02 | note | DD-R2-04 | Two source lines are longer than 80 characters (110, 195); the rendered text is the same. | no change. |

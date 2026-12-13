@@ -1,6 +1,8 @@
 # Task state: design-doc
 
-Status: in-progress
+Status: parked
+Parked by: OQ-85 (owner approval of `docs/cft-vs-bft.md` at commit c2dec26, blob e98089c550236e3c3a24421f3934e0176fd923fb; A-08, AC-10)
+Previous status: in-progress (delivery session, 2026-12-13)
 Previous status: ready (issue session, goal r5)
 Previous status: planned (plan; no contract)
 Last updated: 2026-12-13 (factory delivery session, `/proven:deliver design-doc --factory`)
@@ -18,7 +20,7 @@ Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc` (fast-forward to `main` 38f179c at session start)
 Protected pre-existing changes: none (clean tree at session start)
 Linked risks: RISK-43 (new; reduce and monitor), RISK-44 (new; reduce), RISK-05 (residual accepted, Q-088, Q-138), RISK-16 (accepted), RISK-31 (open), RISK-32 (open)
-Owner items: OQ-84 withdrawn (resolved by the line repair, commit 38f179c). The delivery adds the AC-10 approval row and the A-07 README-link decision row (A-08).
+Owner items: OQ-85 (approval of the document, open; parks the task); OQ-86 (README link, A-07, open); OQ-87 (ratification RAT-193..RAT-201, open; answers wait for the release, Q-088); OQ-88 (worktrees `bin/dd-base`, `bin/dd-mut`, open); OQ-84 withdrawn (line repair, commit 38f179c; RAT-201, Q-141).
 
 ## Model confirmation
 | Role | Expected | Actual/confirmed | Verification source |
@@ -57,5 +59,28 @@ Worker: `proven:integrator` agent a216bf7182d19f7a3 (model pending (driver)). Wo
 - Repairs by `proven:integrator` agent a6cdc151abdba71cd (model pending (driver)): candidate c2dec26; `git diff --name-only 30e1c34 c2dec26` outside `proven/` = `docs/cft-vs-bft.md` only (the check did not change). Coordinator check: `git diff --name-only b87e5fc c2dec26` outside `proven/` = the two task files (the worker's note about `README.md` was wrong; SCOPE.log agrees).
 - Evidence on c2dec26 (each exit 0): DOCS, TESTALL, LINKS, SCOPE; control C1 and mutants D6, D7, D9, D26 (only text near them moved; `evidence-notes/mutants-r3/`); full regression run 9/9 exit 0: static 2 s, vuln 2 s, secrets 21 s, test-race 3 s, test-linux 373 s, sim-full 21 s, fuzz 590 s, demo-smoke 175 s, compose-smoke 100 s. Words: 2573.
 
-## Next
-Review gate, then code review round 3 (the wording diff 30e1c34..c2dec26 only) by a new `proven:reviewer`; then park for the owner approval (A-08, AC-10).
+## Review round 3 (final candidate)
+- Code review round 3 on c2dec26: PASS, 0 blocker, 0 major, 0 minor, 2 note (DD-R3-01, DD-R3-02; no change). Reviewer `proven:reviewer` agent a807b73380f62f9e6 (model pending (driver)). Identity checked again after the review: tree d608df060b20b8c9ba5d414df060811e84e1f804, blob e98089c5…; code at HEAD equals c2dec26.
+
+## Acceptance status on c2dec26
+| AC | Result | Evidence |
+|---|---|---|
+| AC-01..AC-04 | pass | DOCS (`go test -race -count=1 ./docs/...`, A-05 check `docs/designdoc_test.go`) |
+| AC-05 (a)–(g) | pass | DOCS |
+| AC-05 (h) | pass | regression steps REG.* 9/9 exit 0 |
+| AC-05 (i) | pass | LINKS |
+| AC-06 | pass | SCOPE (only the two task files outside `proven/`) |
+| AC-07 | pass | mutants D1..D46 46/46 on 30e1c34 (check code unchanged at c2dec26), control C1 and D6, D7, D9, D26 on c2dec26 (`evidence-notes/`) |
+| AC-08 | pass | DOCS, TESTALL |
+| AC-09 | pass | code review rounds 1–3 (`review.md`), round 3 PASS |
+| AC-10 | not done | owner approval OQ-85; (b) is checked on the merge result in the next session |
+
+Security: no new asset, trust boundary or untrusted input (goal §Security); the public-text rules (no secret, key, URL, local path, TZ text) are in the A-05 check, and the secrets step (gitleaks) passed. Not applicable: injection, authorization, SSRF, data exposure beyond the public-text rules (the task adds a document and a test that reads repository files).
+Risks examined: RISK-43 and RISK-44 stay open with their responses (RISK-44: the owner reading for OQ-85 is a part of the response); RISK-05, RISK-16, RISK-31, RISK-32 no change. No new risk.
+Contracts: no interface contract change (the document structure of goal r5 §Interface contracts is kept; C1..C11 no change). ADR: none (no architecture decision).
+Not necessary code removed in review: the double white-space join and the duplicate banned-word function (DD-R1-07).
+
+## Next (A-08)
+1. The owner answers OQ-85 in a `/proven:elicit factory` session; that session records the answer, and the task becomes `ready`.
+2. The next `/proven:deliver design-doc --factory`: check that the blob of `docs/cft-vs-bft.md` on `factory/design-doc` equals the approved blob. If `main` moved after c2dec26, merge `main` into `factory/design-doc` and repeat AC-08 and the regression run on the merge result (and AC-03, AC-09 for packages changed on `main`). Then the integrator merges into `main`, checks AC-10 (b) on `main`, runs the smoke set, and the task becomes `done`.
+3. If the owner asks for changes: a new candidate repeats AC-01..AC-09 and a new approval row names the new blob (AC-10 (c)).
