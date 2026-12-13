@@ -1,0 +1,5 @@
+=== RUN   TestCA_AC12b_BurstWithOneNodeDown
+--- PASS: TestCA_AC12b_BurstWithOneNodeDown (7.26s)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	8.552s
+exit status: 0 (pass)

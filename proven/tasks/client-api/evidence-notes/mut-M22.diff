@@ -1,0 +1,13 @@
+diff --git a/cmd/consensusctl/client.go b/cmd/consensusctl/client.go
+index c3f4a0c..44f989a 100644
+--- a/cmd/consensusctl/client.go
++++ b/cmd/consensusctl/client.go
+@@ -94,7 +94,7 @@ func clientCmd(cmd string, args []string, stdout, stderr io.Writer) int {
+ 	switch cmd {
+ 	case "put":
+ 		k, v := fs.Arg(0), fs.Arg(1)
+-		if !utf8.ValidString(k) || !utf8.ValidString(v) { // json.Marshal would change them (A-01)
++		if false && (!utf8.ValidString(k) || !utf8.ValidString(v)) { // json.Marshal would change them (A-01)
+ 			fmt.Fprintln(stderr, usage)
+ 			return 2
+ 		}

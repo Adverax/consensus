@@ -1,0 +1,10 @@
+--- FAIL: TestTxQueue_AC12a_OtherFramesKeepFullQueue (0.02s)
+    txqueue_test.go:41: TxDropped 904, want 3976
+--- FAIL: TestTxQueue_AC12c_StalledPeer (0.01s)
+    txqueue_test.go:115: 3829 frames of other types dropped, want 0
+--- FAIL: TestTxQueue_ClassificationOfBadHeader (0.00s)
+    txqueue_test.go:153: a valid Tx frame is not in the Tx queue
+FAIL
+FAIL	github.com/adverax/consensus/internal/transport	0.332s
+FAIL
+exit status: 1 (fail)

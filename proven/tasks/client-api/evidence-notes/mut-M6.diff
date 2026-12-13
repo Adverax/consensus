@@ -1,0 +1,13 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 17d0644..c0372b8 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -46,7 +46,7 @@ func decodeTxRequest(body []byte) ([]byte, error) {
+ 		default:
+ 			return nil, errors.New("the body has an unknown member")
+ 		}
+-		if *seen {
++		if false && *seen {
+ 			return nil, errors.New("the body has a duplicate member")
+ 		}
+ 		*seen = true

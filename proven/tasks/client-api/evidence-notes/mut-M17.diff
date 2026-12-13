@@ -1,0 +1,22 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index 005a1c2..56b21f6 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -29,6 +29,8 @@ import (
+ // DefaultHost is the host of a default listen address (threat T-18).
+ const DefaultHost = "127.0.0.1"
+ 
++var _ = utf8.Valid
++
+ const (
+ 	// maxBody is the largest request body (A-03).
+ 	maxBody = 8192
+@@ -192,8 +194,6 @@ func (h handler) kv(w http.ResponseWriter, r *http.Request) {
+ 		problem(w, http.StatusServiceUnavailable, "the node cannot read the key now")
+ 	case !ok:
+ 		problem(w, http.StatusNotFound, "the key is not in the state")
+-	case !utf8.Valid(value):
+-		problem(w, http.StatusUnprocessableEntity, "the stored value is not valid UTF-8")
+ 	default:
+ 		writeJSON(w, http.StatusOK, struct {
+ 			Key    string `json:"key"`

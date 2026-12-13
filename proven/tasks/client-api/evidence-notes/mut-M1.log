@@ -1,0 +1,129 @@
+--- FAIL: TestCA_AC04_Host (0.03s)
+    client_test.go:395: GET /status Host evil.example: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host 127.0.0.1.evil.example: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host localhost.evil.example: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host 10.0.0.1:27000: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host 0.0.0.0:27000: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host [::2]:27000: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host [::ffff:127.0.0.1]: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host 127.1: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host 2130706433: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host 127.000.000.001: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /status Host [::1%25lo0]: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:397: GET /status HTTP/1.0 no Host: status 200, want 421 (body {"validator_index":0,"height":0,"last_block_hash":"","state_hash":""}
+        )
+    client_test.go:395: GET /evidence Host evil.example: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host 127.0.0.1.evil.example: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host localhost.evil.example: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host 10.0.0.1:27000: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host 0.0.0.0:27000: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host [::2]:27000: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host [::ffff:127.0.0.1]: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host 127.1: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host 2130706433: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host 127.000.000.001: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /evidence Host [::1%25lo0]: status 200, want 421 (body []
+        )
+    client_test.go:397: GET /evidence HTTP/1.0 no Host: status 200, want 421 (body []
+        )
+    client_test.go:395: GET /kv/a Host evil.example: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host 127.0.0.1.evil.example: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host localhost.evil.example: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host 10.0.0.1:27000: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host 0.0.0.0:27000: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host [::2]:27000: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host [::ffff:127.0.0.1]: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host 127.1: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host 2130706433: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host 127.000.000.001: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: GET /kv/a Host [::1%25lo0]: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:397: GET /kv/a HTTP/1.0 no Host: status 200, want 421 (body {"key":"a","value":"1","height":7}
+        )
+    client_test.go:395: POST /tx Host evil.example: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host 127.0.0.1.evil.example: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host localhost.evil.example: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host 10.0.0.1:27000: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host 0.0.0.0:27000: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host [::2]:27000: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host [::ffff:127.0.0.1]: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host 127.1: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host 2130706433: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host 127.000.000.001: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: POST /tx Host [::1%25lo0]: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:397: POST /tx HTTP/1.0 no Host: status 202, want 421 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+        )
+    client_test.go:395: GET /nothing Host evil.example: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host 127.0.0.1.evil.example: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host localhost.evil.example: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host 10.0.0.1:27000: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host 0.0.0.0:27000: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host [::2]:27000: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host [::ffff:127.0.0.1]: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host 127.1: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host 2130706433: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host 127.000.000.001: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:395: GET /nothing Host [::1%25lo0]: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:397: GET /nothing HTTP/1.0 no Host: status 404, want 421 (body {"detail":"no such path","status":404,"title":"Not Found","type":"about:blank"}
+        )
+    client_test.go:405: foreign Host and text/plain: status 415, want 421 (body {"detail":"the content type must be application/json (charset utf-8)","status":415,"title":"Unsupported Media Type","type":"about:blank"}
+        )
+    client_test.go:415: 18 SubmitTx calls, want 6
+    client_test.go:418: 18 Query calls, want 6
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.846s
+FAIL
+exit status: 1 (fail)

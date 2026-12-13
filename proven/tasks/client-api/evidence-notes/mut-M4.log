@@ -1,0 +1,11 @@
+--- FAIL: TestCA_AC03_RejectedRequests (0.06s)
+    --- FAIL: TestCA_AC03_RejectedRequests/b_size (0.04s)
+        client_test.go:318: 8193 bytes: status 202, want 413 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+        client_test.go:319: 1 MiB: status 202, want 413 (body {"tx_hash":"b9330d7eafdf6c0e024f1b6918c2c033a6b9fe807a9523780b7259702d5b1782"}
+            )
+    client_test.go:349: SubmitTx got 3 calls, want exactly one (the 8192-byte body)
+FAIL
+FAIL	github.com/adverax/consensus/internal/api	20.456s
+FAIL
+exit status: 1 (fail)

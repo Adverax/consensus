@@ -1,0 +1,47 @@
+# Mutants of A-10 (AC-14), integrated candidate 8f29322
+
+Each mutant was applied alone in the detached worktree `.claude/worktrees/client-api-mut` (8f29322), its diff was saved as `mut-<ID>.diff`, the tests ran once with `-race -count=1 -timeout 300s` (output in `mut-<ID>.log`, last line `exit status: ...`), and the change was reverted. `git diff` was empty after the last revert and `git status --short` of the worktree is empty. No mutant is committed. Go: see `go version` of the host.
+
+Control run (no mutant, same commands, same worktree): `unmutated-api.log`, `unmutated-node.log`, `unmutated-cli.log`, `unmutated-transport.log`, `unmutated-runtime.log` — all `ok`.
+
+Commands (A = api, N = node, T = transport, R = runtime, C = CLI):
+- A: `go test -race -count=1 -timeout 300s -run 'TestCA_|FuzzTxRequest' ./internal/api/`
+- N: `go test -race -count=1 -timeout 300s -run 'TestCA_' ./internal/node/`
+- T: `go test -race -count=1 -timeout 300s -run 'TestTxQueue_' ./internal/transport/`
+- R: `go test -race -count=1 -timeout 300s -run 'TestCA_AC(07|09|18)' ./internal/runtime/`
+- C: `go test -race -count=1 -timeout 300s -run 'TestAC10_|TestAC11_' ./cmd/consensusctl/`
+
+| ID | Change (one line) | Cmd | Exit | Failing tests | Killed |
+|---|---|---|---|---|---|
+| M1 | `internal/api/api.go`: `if false && !loopbackHost(r.Host)` (no Host check) | A | 1 | TestCA_AC04_Host | yes |
+| M2 | `internal/api/decode.go` `loopbackHost`: returns true for any name that starts with `localhost` or `127.` | A | 1 | TestCA_AC04_Host | yes |
+| M3 | `api.go` `tx`: `if false && !jsonMediaType(...)` (no content-type check) | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M4 | `api.go` `tx`: `io.ReadAll(r.Body)` (no `MaxBytesReader`) | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M5 | `decode.go`: an unknown member is skipped, not rejected (the token decoder has no `DisallowUnknownFields`; this is its equivalent) | A | 1 | TestCA_AC03_RejectedRequests, FuzzTxRequest (seeds) | yes |
+| M6 | `decode.go`: `if false && *seen` (duplicate member accepted) | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M7 | `decode.go`: trailing-data check disabled (`false && err != io.EOF`) | A | 1 | TestCA_AC03_RejectedRequests, FuzzTxRequest (seeds) | yes |
+| M8 | `api.go`: `case err == nil \|\| errors.Is(err, node.ErrAlreadyCommitted)` gives 202 | A | 1 | TestCA_AC02_SubmitResults | yes |
+| M9 | `api.go`: `case err == nil \|\| errors.Is(err, node.ErrMempoolFull)` gives 202 | A | 1 | TestCA_AC02_SubmitResults | yes |
+| M10 | `api.go`: the 405 answer uses `http.Error` (plain text) in place of `problem` (404 variant not run) | A | 1 | TestCA_AC03_RejectedRequests, TestCA_AC04_Host, TestCA_AC06_Problems | yes |
+| M11 | `internal/runtime/client.go`: `Query` calls `r.node.Query(key)` on the caller goroutine (no loop) | R | 1 | TestCA_AC07a_FixedMembersAndNoKeyMaterial, TestCA_AC18a_NotRunYet, TestCA_AC18b_AfterRun, TestCA_AC18c_GoneCallerDoesNotBlockTheLoop; 19 `DATA RACE` reports | yes |
+| M12 | `internal/node/node.go` `Query`: `return v, true, height, nil` (no copy) | N | 1 | TestCA_AC08_Query | yes |
+| M13 | `internal/transport/transport.go` `Send`: Tx frames go to the shared queue `q` | T | 1 | TestTxQueue_AC12a_OtherFramesKeepFullQueue, TestTxQueue_AC12c_StalledPeer, TestTxQueue_ClassificationOfBadHeader | yes |
+| M13 info | same mutant, `go test -race -count=1 -timeout 500s -run 'TestCA_AC12b_BurstWithOneNodeDown' -v ./internal/runtime/` (`mut-M13-ac12b.log`) | R | 0 | none: AC-12 (b) passes with M13 (information only; AC-12 (a), (c) kill M13) | n/a |
+| M14 | `transport.go` `Send`, Tx branch: a full queue starts `go func() { t.txOut[to] <- frame }()` and counts no drop (no bound) | T | 1 | TestTxQueue_AC12a_OtherFramesKeepFullQueue, TestTxQueue_AC12c_StalledPeer | yes |
+| M15 | `cmd/consensusctl/load.go`: an accepted transaction is also counted as committed (`l.comm++`, `k.done = true`) | C | 1 | TestAC11_HeldAnswers, TestAC11_NotCommitted, TestAC11_Rate, TestAC11_ReadsAfterHeightIncrease, TestAC11_Rejected | yes |
+| M16 | `cmd/consensusctl/client.go`: output keeps the final newline (`TrimRight(..., "\r")`), so `evidence list` prints an extra empty line | C | 1 | TestAC10_DefaultAddress, TestAC10_Success | yes |
+| M17 | `api.go` `kv`: the `!utf8.Valid(value)` case removed (value written with U+FFFD, status 200) | A | 1 | TestCA_AC05_Kv (`/kv/bin: status 200, want 422`) | yes |
+| M18 | `decode.go`: `switch strings.ToLower(name)` (member names case-insensitive) | A | 1 | TestCA_AC03_RejectedRequests, FuzzTxRequest (seeds) | yes |
+| M19 | `decode.go`: `if false && !surrogatesPaired(body)` (lone surrogate accepted) | A | 1 | TestCA_AC03_RejectedRequests | yes |
+| M20 | `api.go` `NewServer`: `ReadTimeout` line removed | A | 1 | TestCA_AC17_ServerLimits | yes |
+| M21 | `api.go` `NewServer`: `MaxHeaderBytes` line removed (default) | A | 1 | TestCA_AC17_ServerLimits | yes |
+| M22 | `client.go` `put`: `if false && (!utf8.ValidString(k) \|\| ...)` (no UTF-8 check of the arguments) | C | 1 | TestAC10_Usage | yes |
+| M23 | `runtime/client.go` `call`: the first `select` has no `<-ctx.Done()` case | R | 1 | TestCA_AC18a_NotRunYet (10.01 s) | yes |
+| M24 | `runtime/client.go` `call`: `reply: make(chan clientRes)` (no room for the answer; blocking send in the loop) | R | 1 | `panic: test timed out after 5m0s`, running test TestCA_AC18c_GoneCallerDoesNotBlockTheLoop (killed by the deadlock; no `--- FAIL` line) | yes |
+| M25 | `load.go`: `acquire` and `release` do nothing (no limit of requests in flight) | C | 1 | TestAC11_HeldAnswers | yes |
+| M26 | `load.go` `round`: `case h >= k.ref:` (a read without a height increase) | C | 1 | TestAC11_ReadsAfterHeightIncrease | yes |
+
+Notes:
+- Two first drafts did not compile (M14 with `txQueue = 1 << 22`: the test uses the constant and overflows; M16 with `Fprintln(stdout, string(data))`: unused import `strings`). They are not counted: the mutants above replace them, and `mut-M14.diff` and `mut-M16.diff` hold the final form. The M17 diff also has the line `var _ = utf8.Valid`, which keeps the import in use (the mutant would not compile without it).
+- M24 is killed by the 300 s test time limit, which is a hang of TestCA_AC18c, not by an assertion.
+- Count: 26 of 26 killed, 0 survivors.

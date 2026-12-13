@@ -1,0 +1,13 @@
+diff --git a/internal/api/decode.go b/internal/api/decode.go
+index 17d0644..bad1f0e 100644
+--- a/internal/api/decode.go
++++ b/internal/api/decode.go
+@@ -21,7 +21,7 @@ func decodeTxRequest(body []byte) ([]byte, error) {
+ 	if !utf8.Valid(body) {
+ 		return nil, errors.New("the body is not valid UTF-8")
+ 	}
+-	if !surrogatesPaired(body) {
++	if false && !surrogatesPaired(body) {
+ 		return nil, errors.New("the body has a lone or reversed surrogate escape")
+ 	}
+ 	dec := json.NewDecoder(bytes.NewReader(body))

@@ -1,0 +1,13 @@
+diff --git a/internal/node/node.go b/internal/node/node.go
+index a32b444..5665ca8 100644
+--- a/internal/node/node.go
++++ b/internal/node/node.go
+@@ -332,7 +332,7 @@ func (n *Node) Query(key []byte) (value []byte, ok bool, height types.Height, er
+ 	if !ok {
+ 		return nil, false, height, nil
+ 	}
+-	return append([]byte{}, v...), true, height, nil
++	return v, true, height, nil
+ }
+ 
+ // admit applies the application rules (ErrInvalidTx) and then the pool to one

@@ -1,0 +1,13 @@
+diff --git a/internal/api/api.go b/internal/api/api.go
+index 005a1c2..3a7127a 100644
+--- a/internal/api/api.go
++++ b/internal/api/api.go
+@@ -140,7 +140,7 @@ func (h handler) evidence(w http.ResponseWriter, r *http.Request) {
+ }
+ 
+ func (h handler) tx(w http.ResponseWriter, r *http.Request) {
+-	if !jsonMediaType(r.Header.Get("Content-Type")) {
++	if false && !jsonMediaType(r.Header.Get("Content-Type")) {
+ 		problem(w, http.StatusUnsupportedMediaType, "the content type must be application/json (charset utf-8)")
+ 		return
+ 	}

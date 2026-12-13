@@ -1,0 +1,14 @@
+diff --git a/internal/runtime/client.go b/internal/runtime/client.go
+index 78d9f6c..f58a063 100644
+--- a/internal/runtime/client.go
++++ b/internal/runtime/client.go
+@@ -58,8 +58,7 @@ func (r *Runtime) SubmitTx(ctx context.Context, tx []byte) (types.Hash, error) {
+ 
+ // Query implements api.Source. It is safe for concurrent use.
+ func (r *Runtime) Query(ctx context.Context, key []byte) (value []byte, ok bool, height types.Height, err error) {
+-	res, err := r.call(ctx, true, key)
+-	return res.value, res.ok, res.height, err
++	return r.node.Query(key)
+ }
+ 
+ // serve runs one request on the loop goroutine and gives the answer to its

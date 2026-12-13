@@ -1,0 +1,15 @@
+diff --git a/cmd/consensusctl/load.go b/cmd/consensusctl/load.go
+index b64e0fb..9135e0c 100644
+--- a/cmd/consensusctl/load.go
++++ b/cmd/consensusctl/load.go
+@@ -127,8 +127,8 @@ func loadCmd(args []string, stdout, stderr io.Writer) int {
+ }
+ 
+ // acquire takes one of the request slots; the caller calls release.
+-func (l *loader) acquire() { l.sem <- struct{}{} }
+-func (l *loader) release() { <-l.sem }
++func (l *loader) acquire() {}
++func (l *loader) release() {}
+ 
+ // readHeight reads GET /status of an address and keeps the height.
+ func (l *loader) readHeight(a int) {
