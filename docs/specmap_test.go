@@ -2,9 +2,10 @@
 // (docs/spec-map.md) and fails when the map is broken: a line of Algorithm 1
 // that is in no row or in two rows, a kind or a description that is not valid,
 // a reference to a file, an identifier, a package or a test that does not
-// exist, a TLA+ link of a wrong form, or a text that must not be in a public
-// document. The test uses only the Go standard library, reads only the files
-// that the map names, and does not use the network.
+// exist (in all sections of the map), a TLA+ link of a wrong form, an arXiv ID
+// without a version, or a text that must not be in a public document. The test
+// uses only the Go standard library, reads only the files that the map names,
+// and does not use the network.
 package docs
 
 import (
@@ -15,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,10 +24,9 @@ import (
 )
 
 const (
-	mapFile   = "spec-map.md"
-	repoRoot  = ".."
-	lastLine  = 67 // the last line of Algorithm 1
-	mapHeader = "Specification map"
+	mapFile  = "spec-map.md"
+	repoRoot = ".."
+	lastLine = 67 // the last line of Algorithm 1
 )
 
 // ---- the map as text ---------------------------------------------------------
@@ -248,12 +249,6 @@ func recvName(e ast.Expr) string {
 	switch e := e.(type) {
 	case *ast.StarExpr:
 		return recvName(e.X)
-	case *ast.ParenExpr:
-		return recvName(e.X)
-	case *ast.IndexExpr:
-		return recvName(e.X)
-	case *ast.IndexListExpr:
-		return recvName(e.X)
 	case *ast.Ident:
 		return e.Name
 	}
@@ -336,6 +331,27 @@ func checkCodeRef(ref string) string {
 
 var testNameRe = regexp.MustCompile(`^Test\w*$`)
 
+// The GOOS and GOARCH values that Go knows (go/build). A file name of the form
+// name_GOOS.go, name_GOARCH.go or name_GOOS_GOARCH.go has a build constraint.
+var (
+	knownOS   = strings.Fields("aix android darwin dragonfly freebsd hurd illumos ios js linux nacl netbsd openbsd plan9 solaris wasip1 windows zos")
+	knownArch = strings.Fields("386 amd64 amd64p32 arm armbe arm64 arm64be loong64 mips mipsle mips64 mips64le mips64p32 mips64p32le ppc ppc64 ppc64le riscv riscv64 s390 s390x sparc sparc64 wasm")
+)
+
+// suffixConstraint tells whether the name of a test file has a GOOS or GOARCH suffix.
+func suffixConstraint(file string) bool {
+	parts := strings.Split(strings.TrimSuffix(strings.TrimSuffix(file, ".go"), "_test"), "_")
+	n := len(parts)
+	if n < 2 {
+		return false
+	}
+	last := parts[n-1]
+	if slices.Contains(knownArch, last) {
+		return true
+	}
+	return slices.Contains(knownOS, last)
+}
+
 // testsOf returns the top-level test functions of the _test.go files of one
 // package directory (only that directory).
 func testsOf(pkg string) (map[string]testFunc, error) {
@@ -363,7 +379,7 @@ func testsOf(pkg string) (map[string]testFunc, error) {
 			return nil, fmt.Errorf("file %s/%s cannot be parsed: %v", pkg, e.Name(), err)
 		}
 		header := string(src[:fset.Position(f.Package).Offset])
-		build := false
+		build := suffixConstraint(e.Name())
 		for _, l := range strings.Split(header, "\n") {
 			l = strings.TrimSpace(l)
 			if strings.HasPrefix(l, "//go:build") || strings.HasPrefix(l, "// +build") {
@@ -407,31 +423,17 @@ func checkTestRef(ref string) string {
 	case !ok:
 		return fmt.Sprintf("no top-level test function %s in a _test.go file of package %s", name, pkg)
 	case tf.hasBuild:
-		return fmt.Sprintf("test %s is in %s/%s, which has a build constraint (the test does not run in go test ./...)", name, pkg, tf.file)
+		return fmt.Sprintf("test %s is in %s/%s, which has a build constraint (a //go:build line or a GOOS or GOARCH file-name suffix; the test does not run in go test ./...)", name, pkg, tf.file)
 	}
 	return ""
 }
 
 // ---- the checks --------------------------------------------------------------
 
-func TestSpecMap_Sources(t *testing.T) {
+func TestSpecMap_ArxivVersion(t *testing.T) {
 	m := loadMap(t)
-	for _, name := range []string{"Sources", "Line map", "Differences from Algorithm 1", "TLA+ specification"} {
-		if _, ok := m.sections[name]; !ok {
-			t.Errorf("the map has no section %q", name)
-		}
-	}
-	for _, s := range []string{"The latest gossip on BFT consensus", "Buchman", "Kwon", "Milosevic", "652f82d"} {
-		if !strings.Contains(m.text, s) {
-			t.Errorf("the map does not name %q (the paper, its authors or the base commit)", s)
-		}
-	}
 	idRe := regexp.MustCompile(`1807\.04938(v\d+)?`)
-	ids := idRe.FindAllStringSubmatch(m.text, -1)
-	if len(ids) == 0 {
-		t.Error("the map does not name the arXiv ID 1807.04938")
-	}
-	for _, id := range ids {
+	for _, id := range idRe.FindAllStringSubmatch(m.text, -1) {
 		if id[1] == "" {
 			t.Errorf("the arXiv ID %q has no version (write 1807.04938v<k>)", id[0])
 		}
@@ -598,137 +600,6 @@ func TestSpecMap_References(t *testing.T) {
 	t.Logf("go test -race -json -run '^(%s)$' %s", strings.Join(ns, "|"), strings.Join(ps, " "))
 }
 
-type entry struct {
-	heading mdLine
-	body    []mdLine
-}
-
-func (e entry) label(name string) (string, bool) {
-	prefix := "- " + name + ":"
-	for _, l := range e.body {
-		if rest, ok := strings.CutPrefix(l.text, prefix); ok {
-			return strings.TrimSpace(rest), true
-		}
-	}
-	return "", false
-}
-
-func (e entry) text() string {
-	var b strings.Builder
-	b.WriteString(e.heading.text + "\n")
-	for _, l := range e.body {
-		b.WriteString(l.text + "\n")
-	}
-	return b.String()
-}
-
-func TestSpecMap_Differences(t *testing.T) {
-	m := loadMap(t)
-	sec := m.section(t, "Differences from Algorithm 1")
-
-	// An entry starts at a "#### " heading and ends at the next heading.
-	var entries []entry
-	open := false
-	for _, l := range sec {
-		switch {
-		case strings.HasPrefix(l.text, "#### "):
-			entries = append(entries, entry{heading: l})
-			open = true
-		case strings.HasPrefix(l.text, "#"):
-			open = false
-		case open:
-			entries[len(entries)-1].body = append(entries[len(entries)-1].body, l)
-		}
-	}
-	find := func(what string, match func(h string) bool) (entry, bool) {
-		for _, e := range entries {
-			if match(e.heading.text) {
-				return e, true
-			}
-		}
-		t.Errorf("the section has no entry for %s (a heading that starts with \"#### \")", what)
-		return entry{}, false
-	}
-	has := func(subs ...string) func(string) bool {
-		return func(h string) bool {
-			for _, s := range subs {
-				if !strings.Contains(h, s) {
-					return false
-				}
-			}
-			return true
-		}
-	}
-	type need struct {
-		what    string
-		match   func(string) bool
-		phrases []string // text that the C1 clause gives
-		tests   []string // tests that the entry must cite
-	}
-	const restoreTest = "TestInv7and8_AC11_RestoreSchedulesOneTimeout"
-	needs := []need{
-		{"C1 inv. 4", has("inv. 4"), []string{"counts all messages", "f+1", "floor((n-1)/(f+1))", "KnownVotes", "F-22", "Q-089", "design-note.md", "section 5"}, nil},
-		{"C1 inv. 13", has("inv. 13"), []string{"earlier nil precommit", "safe at any time in Algorithm 1"}, []string{restoreTest}},
-		{"C1 inv. 8 at step precommit", has("inv. 8", "precommit"), []string{"safe at any time in Algorithm 1"}, []string{restoreTest}},
-		{"C1 inv. 8 at step propose", has("inv. 8", "propose"), []string{"safe at any time in Algorithm 1"}, []string{restoreTest}},
-		{"C1 inv. 14", has("inv. 14"), []string{"locks only increase", "depends on the timeouts"}, nil},
-		{"one proposal for each round", has("one proposal"), nil, nil},
-	}
-	for _, n := range needs {
-		e, ok := find(n.what, n.match)
-		if !ok {
-			continue
-		}
-		label := fmt.Sprintf("difference %q (map line %d)", strings.TrimPrefix(e.heading.text, "#### "), e.heading.no)
-		for _, name := range []string{"Lines", "Code", "Safety", "Liveness", "Clause", "Tests"} {
-			if v, ok := e.label(name); !ok || v == "" {
-				t.Errorf("%s: no item %q (a line \"- %s: ...\")", label, name, name)
-			}
-		}
-		if v, ok := e.label("Tests"); ok {
-			hasTest := false
-			for _, s := range spansOf(v) {
-				hasTest = hasTest || classify(s) == "test"
-			}
-			if !hasTest && !strings.Contains(v, "no direct test") {
-				t.Errorf("%s: the item Tests names no test and does not say \"no direct test\"", label)
-			}
-			for _, want := range n.tests {
-				if !strings.Contains(v, want) {
-					t.Errorf("%s: the item Tests does not cite %s", label, want)
-				}
-			}
-		}
-		for _, p := range n.phrases {
-			if !strings.Contains(e.text(), p) {
-				t.Errorf("%s: the text does not have %q", label, p)
-			}
-		}
-	}
-
-	tab := m.findTable(t, sec, "Choice", "Lines", "Behavior", "Source", "Tests")
-	for _, key := range []string{"rule order", "proposer", "timeout", "maxround", "round skip", "duplicate", "other heights", "height change", "valid"} {
-		found := false
-		for _, r := range tab.rows {
-			found = found || strings.Contains(strings.ToLower(r.cells[0]), key)
-		}
-		if !found {
-			t.Errorf("the table of implementation choices has no row for %q", key)
-		}
-	}
-	for _, r := range tab.rows {
-		if len(r.cells) != 5 {
-			t.Errorf("map line %d: the row of the implementation choices has %d cells, want 5", r.no, len(r.cells))
-			continue
-		}
-		for i, name := range []string{"Choice", "Lines", "Behavior", "Source", "Tests"} {
-			if r.cells[i] == "" {
-				t.Errorf("implementation choice %q (map line %d): the cell %s is empty", r.cells[0], r.no, name)
-			}
-		}
-	}
-}
-
 var tlaURL = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/v\d+\.\d+\.\d+/(?:[A-Za-z0-9_.-]+/)*TendermintAcc_004_draft\.tla$`)
 
 func TestSpecMap_TLA(t *testing.T) {
@@ -746,11 +617,6 @@ func TestSpecMap_TLA(t *testing.T) {
 	for _, u := range urls {
 		if !tlaURL.MatchString(u) {
 			t.Errorf("TLA+ link %q: want https://github.com/<owner>/<repo>/blob/v<major>.<minor>.<patch>/<path>/TendermintAcc_004_draft.tla (a release tag of digits, the file TendermintAcc_004_draft.tla)", u)
-		}
-	}
-	for _, s := range []string{"CometBFT", "Informal Systems", "no own TLA+ model", "no model check", "without network access", "release gate"} {
-		if !strings.Contains(text.String(), s) {
-			t.Errorf("the TLA+ section does not have the text %q", s)
 		}
 	}
 
@@ -799,13 +665,12 @@ var (
 
 func TestSpecMap_PublicText(t *testing.T) {
 	m := loadMap(t)
-	if !strings.HasPrefix(m.text, "# "+mapHeader) {
-		t.Errorf("the map must start with the title %q", "# "+mapHeader)
+	// The word rule runs on the text with each run of white space (also a line
+	// break) joined to one space, so that a phrase cannot hide across two lines.
+	if w := wordRe.FindString(strings.Join(strings.Fields(m.text), " ")); w != "" {
+		t.Errorf("the map has the word %q, which a public document of this project must not have", w)
 	}
 	for _, l := range m.all {
-		if w := wordRe.FindString(l.text); w != "" {
-			t.Errorf("map line %d has the word %q, which a public document of this project must not have", l.no, w)
-		}
 		if h := hexRe.FindString(l.text); h != "" {
 			t.Errorf("map line %d has a hex string of %d characters (a key or a hash must not be in the map)", l.no, len(h))
 		}

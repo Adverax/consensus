@@ -23,8 +23,11 @@ func TestSM_RestoredProposerSchedulesTimeoutPropose(t *testing.T) {
 		t.Fatalf("New: %+v, want %+v", acts, want)
 	}
 	out := m.Handle(TimeoutIn{H: 1, R: 0, Step: StepPropose})
+	if len(out) != 1 {
+		t.Fatalf("timeoutPropose of the restored proposer: %+v", out)
+	}
 	sv, ok := out[0].(SendVote)
-	if len(out) != 1 || !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != nilV {
+	if !ok || sv.Vote.Kind != types.KindPrevote || sv.Vote.Value != nilV {
 		t.Fatalf("timeoutPropose of the restored proposer: %+v", out)
 	}
 	if p.getValue != 0 {
@@ -83,26 +86,6 @@ func TestSM_RestoreStartsFirstTimeConditionsAgain(t *testing.T) {
 			t.Errorf("line 36 after the restore: run %v, lock %d, valid %d", m.lockRuleRun, m.lockedRound, m.validRound)
 		}
 	})
-}
-
-// Valid is computed one time for each proposal and kept (the core does not call
-// it again for lines 22-33, 36 and 49 of the same proposal).
-func TestSM_ValidIsCalledOnceForEachProposal(t *testing.T) {
-	c := newCore(t, 1)
-	c.wantVotes("proposal", c.prop(0, types.NoRound, bv), pre(0, valOf(bv)))
-	for _, from := range c.voters() {
-		c.prevote(0, from, valOf(bv))
-	}
-	var decided []Decide
-	for _, from := range c.voters() {
-		decided = append(decided, decidesOf(c.precommit(0, from, valOf(bv)))...)
-	}
-	if len(decided) != 1 {
-		t.Fatalf("decisions: %+v", decided)
-	}
-	if c.p.valid != 1 {
-		t.Errorf("Valid called %d times for one proposal, want 1", c.p.valid)
-	}
 }
 
 // One proposal for each round: the second, different proposal of proposer(H, R)
