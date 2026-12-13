@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "task": "readme-link",
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "d6718e621bd1a37abce54381195dcb92707b45b5",
+      "exit": 1,
+      "log": "proven/tasks/readme-link/evidence/BASE.log",
+      "at": "2026-12-13T18:14:27.446Z",
+      "duration_ms": 600593,
+      "recorder": "proven-check",
+      "log_sha256": "dbabfc0472ca5e03c20981fe406dbb920f1308dfe93bc935a76ccbbc684c27b7"
+    },
+    {
+      "id": "DOCS",
+      "kind": "check",
+      "command": "go test -race -count=1 ./docs/...",
+      "commit": "d034b0e7f359d5e76987acaf42270e041a1edda6",
+      "exit": 0,
+      "log": "proven/tasks/readme-link/evidence/DOCS.log",
+      "at": "2026-12-13T18:25:35.462Z",
+      "duration_ms": 2022,
+      "recorder": "proven-check",
+      "log_sha256": "aa335dfdfe4bbb28d50708fa3518c8d0828810716a93383f0ed2ebef77e1e06a"
+    },
+    {
+      "id": "LSTREE",
+      "kind": "check",
+      "command": "git ls-tree d034b0e7f359d5e76987acaf42270e041a1edda6 -- docs/cft-vs-bft.md",
+      "commit": "d034b0e7f359d5e76987acaf42270e041a1edda6",
+      "exit": 0,
+      "log": "proven/tasks/readme-link/evidence/LSTREE.log",
+      "at": "2026-12-13T18:25:42.160Z",
+      "duration_ms": 17,
+      "recorder": "proven-check",
+      "log_sha256": "852bea7a86ab43c5bd72ba21da4a889fb6dce98a5bd9c3c583c98e4d6ae28833"
+    },
+    {
+      "id": "BLOB",
+      "kind": "check",
+      "command": "git rev-parse d034b0e7f359d5e76987acaf42270e041a1edda6:docs/cft-vs-bft.md",
+      "commit": "d034b0e7f359d5e76987acaf42270e041a1edda6",
+      "exit": 0,
+      "log": "proven/tasks/readme-link/evidence/BLOB.log",
+      "at": "2026-12-13T18:25:42.569Z",
+      "duration_ms": 13,
+      "recorder": "proven-check",
+      "log_sha256": "aaaa9f43f0450097a1ab3fa667f98fb8323bd465f25803fbec402b30d5af550d"
+    },
+    {
+      "id": "SCOPE",
+      "kind": "check",
+      "command": "git diff --name-status --no-renames d6718e6 d034b0e7f359d5e76987acaf42270e041a1edda6",
+      "commit": "d034b0e7f359d5e76987acaf42270e041a1edda6",
+      "exit": 0,
+      "log": "proven/tasks/readme-link/evidence/SCOPE.log",
+      "at": "2026-12-13T18:25:42.950Z",
+      "duration_ms": 18,
+      "recorder": "proven-check",
+      "log_sha256": "88e513724d2079ff5a0e563ede2fe29b3332912be0daf19f1079688716203725"
+    },
+    {
+      "id": "RDIFF",
+      "kind": "check",
+      "command": "git diff --unified=0 d6718e6 d034b0e7f359d5e76987acaf42270e041a1edda6 -- README.md",
+      "commit": "d034b0e7f359d5e76987acaf42270e041a1edda6",
+      "exit": 0,
+      "log": "proven/tasks/readme-link/evidence/RDIFF.log",
+      "at": "2026-12-13T18:25:43.322Z",
+      "duration_ms": 18,
+      "recorder": "proven-check",
+      "log_sha256": "12518b0dd8002bcdd8b82a29b14d6dfbed5b595aa595d8d4a91602e15df6c051"
+    }
+  ],
+  "base": {
+    "commit": "d6718e621bd1a37abce54381195dcb92707b45b5"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "Q-146"
+  }
+}

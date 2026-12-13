@@ -1,0 +1,9 @@
+diff --git a/README.md b/README.md
+index d1da024..a3ee79a 100644
+--- a/README.md
++++ b/README.md
+@@ -108,0 +109,4 @@ and to the tests. The decisions and the contracts are in
++[CFT vs BFT: what changes when nodes cannot be trusted](docs/cft-vs-bft.md)
++compares this implementation with a crash fault tolerant (CFT) protocol of the
++Raft type. It tells what changes when nodes cannot be trusted.
++
