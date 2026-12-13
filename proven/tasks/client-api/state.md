@@ -22,8 +22,9 @@ Linked risks: RISK-28 (open; response R-11, A-07, AC-12), RISK-39 (open; reduce,
 |---|---|---|---|
 | Coordinator (issue session d8ce314c) | Opus | claude-opus-5-5 | driver record `proven/factory/sessions/d8ce314c-18d4-4517-899f-5dde2409ecf1.json` (coordinatorOk, modelsOk true) |
 | `proven:reviewer` contract review rounds 1–4 (ad1cf2b7510b8e4f0, ada298b8d741589aa, a05197b318c4eb789, ac568c52adfecad47) | Opus | claude-opus-5-5 (each) | same driver record |
-| Coordinator (this delivery session) | Opus | pending (driver) | driver record |
-| Workers and reviewers of this session | per profile | pending (driver) | driver record |
+| Coordinator, workers and reviewers (delivery session 1, 013ee974) | Opus / per profile | confirmed (coordinatorOk, modelsOk true) | driver record `main:proven/factory/sessions/013ee974-2883-4d0a-b7d3-087bc2520fe0.json` (commit 378e90a on `main`) |
+| Coordinator (delivery session 2, this one) | Opus | pending (driver) | driver record |
+| Workers and reviewers of delivery session 2 | per profile | pending (driver) | driver record |
 
 ## Current design and decisions
 No ADR and no architect session: `goal.md` r5 fixes the Go forms, status codes, problem members, CLI arguments, the `Tx` queue form (A-07) and the loop request rule; the delegated choices (goal §Delegated choices) are implementation details. The changes stay in `internal/api`, `internal/runtime`, `internal/node` (`Query`), `internal/transport` (`Tx` queue), `cmd/node` (server constructor) and `cmd/consensusctl`; no new package, no dependency; ADR-0001, ADR-0002 r4 and ADR-0003 r2 are sufficient. Mandate decisions A-01..A-12 (RAT-156..RAT-167) and the carried check to demo (RAT-168), pending ratification.
@@ -81,5 +82,7 @@ Contract review rounds 1–3 FAIL (4, 2, 1 major), round 4 PASS (3 minor, 2 note
 Issue session records committed on `main` (100c7bc). Delivery branch `factory/client-api`.
 
 ## Blockers and next action
-No blocker. Next: W1, W2, W3 start.
+Delivery session 1 stopped (driver: no run outcome) during the full regression run on candidate 2: REG static, vuln, secrets, test-race, test-linux, sim-full done on 36924ed (records commit 8f03b3f); REG.fuzz interrupted (log changed after record), REG.demo-smoke, REG.compose-smoke and CAND-seed42 stale (candidate 1). Review package round 2 prepared (`review-evidence/round2/`).
+Session 2 (resume): verified refs (`factory/client-api` a31d046, candidate code 36924ed; `main` 378e90a = 100c7bc + driver records only). Next: `proven:integrator` finishes the regression (`proven-check regress client-api` resume: fuzz, demo-smoke, compose-smoke) and CAND-seed42 in the foreground; then the code review round 2 (new Opus reviewer) on candidate 2.
+No blocker.
 Resume: `/proven:deliver client-api` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
