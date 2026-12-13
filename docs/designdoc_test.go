@@ -51,8 +51,22 @@ type ddDoc struct {
 	headings []string    // the text of each heading of any level outside fenced blocks
 }
 
+// ddFenceRe is a fence line: 0 to 3 leading spaces, then three or more backticks
+// or tildes (CommonMark). A line with 4 or more leading spaces is not a fence.
+var ddFenceRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+
+// ddFenceOf returns the fence run of a line and the text after it. A fence of
+// backticks has no backtick in the text after it.
+func ddFenceOf(s string) (run, rest string, ok bool) {
+	m := ddFenceRe.FindStringSubmatch(s)
+	if m == nil || (m[1][0] == '`' && strings.Contains(m[2], "`")) {
+		return "", "", false
+	}
+	return m[1], m[2], true
+}
+
 // loadDesignDoc reads the document and cuts it into lines and sections. The
-// fence rules are those of rdFenceOf (the README check).
+// fence rule is ddFenceOf.
 func loadDesignDoc(t *testing.T) *ddDoc {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash("docs/cft-vs-bft.md")))
@@ -64,7 +78,7 @@ func loadDesignDoc(t *testing.T) *ddDoc {
 	cur := -1
 	for i, s := range strings.Split(d.text, "\n") {
 		l := rdLine{no: i + 1, text: strings.TrimRight(s, "\r")}
-		run, rest, isFence := rdFenceOf(l.text)
+		run, rest, isFence := ddFenceOf(l.text)
 		switch {
 		case open == "" && isFence:
 			open, l.fence = run, true
@@ -135,11 +149,6 @@ func ddHas(flat string, n ddNeed) bool {
 		return regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])` + regexp.QuoteMeta(n.s)).MatchString(flat)
 	}
 	return strings.Contains(strings.ToLower(flat), strings.ToLower(n.s))
-}
-
-// ddBannedWord finds a whole word (a letter before or after it makes no match).
-func ddBannedWord(flat, word string) bool {
-	return regexp.MustCompile(`(?i)(?:^|[^\p{L}])` + regexp.QuoteMeta(word) + `(?:[^\p{L}]|$)`).MatchString(flat)
 }
 
 func ddPlainNeeds(words ...string) []ddNeed {
@@ -314,7 +323,7 @@ func TestDesignDoc_Structure(t *testing.T) {
 		if !ok {
 			continue
 		}
-		if strings.TrimSpace(ddFlat(s.flat())) == "" {
+		if strings.TrimSpace(s.flat()) == "" {
 			t.Errorf("design doc section %q: the body is empty", name)
 		}
 	}
@@ -409,12 +418,13 @@ var (
 func TestDesignDoc_PublicText(t *testing.T) {
 	d := loadDesignDoc(t)
 	flat := ddFlat(d.text)
+	low := strings.ToLower(flat) // the banned words are lower case; ddWord is case-sensitive
 	for _, w := range []string{"teaching", "training", "educational"} {
-		if ddBannedWord(flat, w) {
+		if ddHas(low, ddNeed{w, ddWord}) {
 			t.Errorf("design doc: the word %q, which a public document of this project must not have", w)
 		}
 	}
-	if ddBannedWord(flat, "study project") {
+	if ddHas(low, ddNeed{"study project", ddWord}) {
 		t.Error(`design doc: the words "study project", which a public document of this project must not have`)
 	}
 	for _, l := range d.lines {

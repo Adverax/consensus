@@ -28,12 +28,12 @@ safety does not depend on timing.
 
 BFT. A crashed node stops and does not lie. A Byzantine node can send any
 message, or no message, but it cannot sign with the key of another validator
-(threat model T-01). The fault model is n = 3f+1 fixed validators, with up to f Byzantine. The
-default is n = 4 and f = 1. The network is partially synchronous: before an
-unknown time GST, delays have no bound; after GST, a message between honest
-validators that arrives, arrives within a bound. With not more than f Byzantine
-validators, these safety guarantees hold under any delays, losses, reorders and
-partitions:
+(threat model T-01). The fault model is n = 3f+1 fixed validators, with up to f
+Byzantine. The default is n = 4 and f = 1. The network is partially
+synchronous: before an unknown time GST, delays have no bound; after GST, a
+message between honest validators that arrives, arrives within a bound. With not
+more than f Byzantine validators, these safety guarantees hold under any
+delays, losses, reorders and partitions:
 
 - Agreement: honest validators never commit different blocks at one height.
 - Validity: each committed block obeys the rules of the application.
@@ -58,19 +58,20 @@ CFT. A quorum is a majority. Two majorities share one node or more, and that
 node does not lie. With the vote rule of an election (see "Proposer rotation and
 locks"), two quorums cannot decide different values.
 
-BFT. A quorum is 2f+1 of 3f+1 validators, which is not the same as a majority of
-n. Two quorums of 2f+1 share f+1 or more validators. At most f of them are
-Byzantine, so the two quorums share one or more honest validators. An honest
-validator votes once for one value in a round. A shared validator that can vote
-for two values breaks the majority argument. One failure: take three nodes and
-the majority of two. If the one shared node is Byzantine, it says A to one side
-and B to the other side, and both sides get a majority. With four validators and
-a quorum of three, the two quorums share two validators, and one of them is
-honest.
+BFT. A quorum is 2f+1 of 3f+1 validators. For n = 4, a quorum is 3, and this is
+also a majority. For n = 7 (f = 2), a majority is 4 and a quorum is 5. Two
+quorums of 2f+1 share f+1 or more validators. At most f of them are Byzantine,
+so the two quorums share one or more honest validators. An honest validator
+votes once in each step of a round. A shared validator that is Byzantine can
+vote for two values, and this breaks the majority argument. One failure: take
+three nodes and the majority of two. If the one shared node is Byzantine, it
+says A to one side and B to the other side, and both sides get a majority. With
+four validators and a quorum of three, the two quorums share two validators, and
+one or more of them is honest.
 
 In this implementation, `types.ValidatorSet.Quorum` in `internal/types` gives
-2f+1. The core in `internal/consensus` counts each validator once for each value
-in a round (contract C1, invariant 4).
+2f+1. The core in `internal/consensus` counts a validator not more than once in
+each count: for each round, kind and value (contract C1, invariant 4 (e)).
 
 ## Signed messages
 
@@ -79,8 +80,9 @@ signature on each message. A follower checks the term and the log position of
 the leader, but it trusts the content of its messages.
 
 BFT. A message can come from a liar, so each proposal, prevote and precommit is
-signed with ed25519, and the signature covers the height, round, kind, value and
-validator index, with a domain string and the chain ID. The node discards a
+signed with ed25519. The signature covers the height, round, kind, value and
+validator index. It also covers a domain string and the chain ID. The signature
+of a proposal also covers its valid round. The node discards a
 message with a bad signature or a sender outside the validator set. It discards
 a message of a past height. It keeps a message of the next height in a bounded
 buffer. A message of a later height is a trigger for block sync. The core keeps
@@ -104,12 +106,17 @@ votes in an election only for a candidate whose log is at least as up to date as
 its own. With the majority rule, each new leader then has each committed entry.
 This vote rule does a job like the lock of BFT.
 
-BFT. A stable leader that lies could stay forever and send different blocks to
-different validators. So the proposer changes by height and round. The timeout of each
-step is base + round × delta, and the default genesis sets delta above zero, so
-the timeouts increase with the round. A slow or silent proposer then costs one
-round. The validators also keep two pairs of values. The lock is
-lockedValue/lockedRound. The valid value is validValue/validRound. One failure
+BFT. A stable leader as in CFT is replaced only when the others stop hearing
+from it. A faulty proposer that keeps sending slowly, or keeps sending invalid
+or conflicting proposals, would then never be replaced, and progress could stop
+forever. So the proposer changes by height and round. Each validator gets
+turns, and an honest proposer comes within n rounds. The timeout of each step
+is base + round × delta, and the default genesis sets delta above zero, so the
+timeouts increase with the round. A slow or silent proposer then costs one
+round. Rotation does not stop a proposer that sends different blocks to
+different validators: the locks and the quorums do this (threat model T-10).
+The validators keep two pairs of values. The lock is lockedValue/lockedRound.
+The valid value is validValue/validRound. One failure
 that the lock prevents: a value v is decided in round r, which means 2f+1
 precommits for v. Then f+1 or more honest validators are locked on v. A later
 round of the same height cannot get 2f+1 prevotes for a different value, so it
@@ -117,8 +124,7 @@ cannot decide it. When no value was decided, a lock can move to the value of a
 higher round that has 2f+1 prevotes. This can be the same value or a different
 value. The proposer of a new round proposes validValue with validRound, so that
 the validators that are locked can accept it (Algorithm 1 line 28). This helps
-liveness. The document does not claim more than the lock lemma that
-`proven/tasks/lock-properties/explanation.md` states and tests.
+liveness.
 
 In this implementation, `consensus.Proposer` in `internal/consensus` selects the
 proposer from the height and the round, and `consensus.Config` in the same
@@ -133,7 +139,7 @@ stored on a majority. The followers learn the commit position from the leader an
 trust it. The nodes replicate a log of commands for a deterministic state
 machine.
 
-BFT. A follower cannot trust a claim "this block is committed". A block carries
+BFT. A node cannot trust a claim "this block is committed". A block carries
 the commit certificate of the previous block: 2f+1 or more signed precommits of
 different validators for that block, in the same height and round. A lagging
 node gets missed blocks by block sync. It accepts a block only after it checks
@@ -178,12 +184,13 @@ is in `cmd/consensusctl`. Evidence is not kept after a restart.
 CFT. A node stores its term, its vote and its log durably before it answers, so
 that it does not vote twice after a restart.
 
-BFT. The same rule is stronger here, because a second, different vote of a
-restarted honest validator is signed. It is then a provable equivocation, and
-the Evidence names that honest validator. The safety argument counts that
-validator against the limit f. So the validator writes its intent to a write-ahead
-log (WAL) durably before it signs. The order is fixed: a sign guard checks the
-intent, the WAL writes it and returns only after the file and the directory are
+BFT. The rule is the same, but a violation is more serious. A second, different
+vote of a restarted honest validator is signed, so it is a provable
+equivocation, and the Evidence names that honest validator. The safety argument
+counts that validator against the limit f. So the validator writes its intent to
+a write-ahead log (WAL) durably before it signs. The order is fixed: a sign
+guard checks the intent, the WAL writes it and returns only after the file and
+the directory are
 synced, then the node signs, then it sends the message. A write error stops the
 node. After a restart, the node loads the intents of the open height and signs
 the same bytes again, so the new signature is identical. One failure that this
@@ -235,7 +242,11 @@ CFT. A cluster of 2c+1 nodes tolerates c stopped nodes. The protocol does not
 need a signature on each message. It also needs a timing bound for liveness.
 
 BFT. The same number of faults needs more validators: with f = c, a CFT cluster
-needs 2f+1 nodes, and this implementation needs 3f+1. Each validator does
+needs 2f+1 nodes, and this implementation needs 3f+1. The extra f validators
+prevent this failure: with majorities of a CFT cluster and one Byzantine node in
+the overlap of two majorities, the two majorities can decide different values
+(see "Quorums"). With 3f+1 validators, the overlap of two quorums is f+1 or
+more, so one or more of the validators in it is honest. Each validator does
 signature work on each vote and checks the signatures of the votes that it
 receives. Votes go to each validator by direct broadcast, with retransmission of
 the own messages and the known votes of the current height. There is no gossip
