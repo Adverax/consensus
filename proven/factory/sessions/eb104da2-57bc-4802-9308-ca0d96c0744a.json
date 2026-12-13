@@ -1,0 +1,39 @@
+{
+  "prompt": "/proven:elicit demo --factory",
+  "startedAt": 1797142915375,
+  "endedAt": 1797144581307,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a03b6e7c1d2f976a9",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "af8fb2111ca9fc3a6",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 9.782913800000001,
+  "denials": [
+    {
+      "at": "2026-12-13T06:22:44.410Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -rn -o -E '\\\"(equivocation_detected|decided|committed|restart_done|node_stopped|sync_[a-z_]+|[a-z]+_[a-z_]+)\\\"' cmd/node internal/runtime --include=*.go | grep -v _test | awk -F: '{print $NF}' | sort | uniq -c | sort -rn | head -40; sed -n 39,140p e2e/compose_test.go | grep -n -E 'w",
+      "reason": "command not in the mandate: awk -F: {print $NF} (use grep, sed -n or the Read tool)"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "eb104da2-57bc-4802-9308-ca0d96c0744a"
+}

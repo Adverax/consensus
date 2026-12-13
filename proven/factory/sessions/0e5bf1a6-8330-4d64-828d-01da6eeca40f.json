@@ -1,0 +1,269 @@
+{
+  "prompt": "/proven:deliver demo --factory",
+  "startedAt": 1797144581353,
+  "endedAt": 1797153268880,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a9b068606ed3c1e5d",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a103d97532e131ad2",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aa9d30c82511fb5d9",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a73bf36fdfc70e190",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a3254942af9770e41",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ae73be051fb63b2ac",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aeaee1d8204337b14",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ae11626cec2a21869",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a0235f1e222d06a77",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a492ff4dbd6a2ceed",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aa9bdcfb0881fa380",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a81383f0f2193b80b",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 16.0678354,
+  "denials": [
+    {
+      "at": "2026-12-13T06:50:28.486Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project 2>&1 | grep -v -E \\\"WARN (worktree|task (message-validation|sim-faults|walking-skeleton))\\\" | head -30; echo \\\"exit=${PIPESTATUS[0]}\\\"\",\"description\":\"Show project check fails and summary\"}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-13T06:58:34.148Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; python3 - 2>/dev/null; grep -n \\\"TestDemoSmoke\\\" -r e2e Makefile | head; sed -n 1,73p e2e/threeofour_test.go | head -40; ls bin 2>/dev/null\"}",
+      "reason": "command not in the mandate: python3 -"
+    },
+    {
+      "at": "2026-12-13T07:03:14.219Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; gofmt -l e2e; go vet -tags e2e ./e2e && echo ok; docker version --format '{{.Server.Version}}'\"}",
+      "reason": "command not in the mandate: docker version --format"
+    },
+    {
+      "at": "2026-12-13T07:03:30.661Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; date; time make compose-smoke 2>&1 | tail -60; date\",\"timeout\":600000}",
+      "reason": "command not in the mandate: time make compose-smoke"
+    },
+    {
+      "at": "2026-12-13T07:06:14.552Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; gofmt -l cmd internal e2e; go vet ./... && echo vet-ok; make check 2>&1 | tail -15; echo \\\"check exit ${PIPESTATUS[0]}\\\"\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-13T07:32:14.473Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"docker info --format '{{.ServerVersion}}' ; docker compose ls -a; sed -n 140,200p e2e/compose_test.go\"}",
+      "reason": "command not in the mandate: docker info --format"
+    },
+    {
+      "at": "2026-12-13T07:52:16.084Z",
+      "agent": "proven:clerk",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0e5bf1a6-8330-4d64-828d-01da6eeca40f/tasks/bhmaup5dw.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0e5bf1a6-8330-4d64-828d-01da6eeca40f/tasks/bhmaup5dw.output"
+    },
+    {
+      "at": "2026-12-13T07:52:33.855Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -r -l zzzzqqxx /Users/romanmiakotin/go/src/github.com/adverax /Users/romanmiakotin/factory/consensus/proven | head -n 3; tail -n 1 /Users/romanmiakotin/factory/consensus/proven/tasks/demo/runs.jsonl | cut -c1-80; date\"}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/romanmiakotin/go/src/github.com/adverax"
+    },
+    {
+      "at": "2026-12-13T08:10:06.456Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; gofmt -w e2e/compose_test.go; gofmt -l .; echo done; time make check 2>&1 | tail -8\",\"timeout\":600000}",
+      "reason": "command not in the mandate: time make check"
+    },
+    {
+      "at": "2026-12-13T08:10:13.488Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; date +%s; go test -race ./... 2>&1 | grep -v \\\"^ok\\\\|no test files\\\"; echo exit=${PIPESTATUS[0]}; date +%s\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-13T08:25:12.640Z",
+      "agent": "proven:clerk",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0e5bf1a6-8330-4d64-828d-01da6eeca40f/tasks/bbysnestg.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0e5bf1a6-8330-4d64-828d-01da6eeca40f/tasks/bbysnestg.output"
+    },
+    {
+      "at": "2026-12-13T08:25:43.938Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"timeout 120 tail -f /Users/romanmiakotin/factory/consensus/proven/tasks/demo/evidence/REG.fuzz.log | grep --line-buffered \\\"^ok\\\\|FAIL\\\"\",\"timeout\":200000}",
+      "reason": "command not in the mandate: timeout 120 tail"
+    },
+    {
+      "at": "2026-12-13T08:31:40.218Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"ps -axo pid,etime,command | grep -i \\\"proven-check\\\\|make \\\\|consensus\\\" | grep -v grep | cut -c1-200\"}",
+      "reason": "command not in the mandate: ps -axo pid,etime,command"
+    },
+    {
+      "at": "2026-12-13T08:39:53.904Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time go test -race -count=1 ./cmd/... ./internal/archtest/ 2>&1 | tail -15\",\"timeout\":600000}",
+      "reason": "command not in the mandate: time go test"
+    },
+    {
+      "at": "2026-12-13T08:56:39.052Z",
+      "agent": "proven:clerk",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0e5bf1a6-8330-4d64-828d-01da6eeca40f/tasks/bpdzobtza.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0e5bf1a6-8330-4d64-828d-01da6eeca40f/tasks/bpdzobtza.output"
+    },
+    {
+      "at": "2026-12-13T08:56:48.123Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"ping -c 240 -i 1 -q 127.0.0.1\",\"timeout\":300000,\"description\":\"Wait about four minutes using loopback ping\"}",
+      "reason": "command not in the mandate: ping -c 240"
+    },
+    {
+      "at": "2026-12-13T09:08:20.343Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^| RISK-11 \\\\|^| RISK-33 \\\" proven/risks.md | grep -o \\\"| [^|]*| [^|]*|$\\\"; tail -3 proven/risks.md | cut -c1-200\",\"description\":\"Show last columns of RISK-11 and RISK-33 and history tail\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T09:08:22.074Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^| RISK-11 \\\\|^| RISK-33 \\\" proven/risks.md | grep -o \\\"[^|]*|[^|]*|$\\\"; tail -2 proven/risks.md | cut -c1-250\",\"description\":\"Show last columns of RISK-11 and RISK-33 and history tail\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T09:10:41.152Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"mkdir -p proven/tasks/demo/evidence-notes/smoke-main; time go build ./... > proven/tasks/demo/evidence-notes/smoke-main/build.log 2>&1 && echo BUILD_OK; time go vet ./... > proven/tasks/demo/evidence-notes/smoke-main/vet.log 2>&1 && echo VET_OK\"}",
+      "reason": "command not in the mandate: time go build"
+    },
+    {
+      "at": "2026-12-13T09:10:42.320Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time go run ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer > proven/tasks/demo/evidence-notes/smoke-main/sf1.log 2>&1 && echo OK1; time go run ./cmd/sim -seed 42 -scenario sf2-double-vote > proven/tasks/demo/evidence-notes/smoke-main/sf2.log 2>&1 && echo OK2; time go run ./cmd/si",
+      "reason": "command not in the mandate: time go run"
+    },
+    {
+      "at": "2026-12-13T09:10:43.998Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time go run ./cmd/sim -seed 42 -scenario sf4-bad-signatures > proven/tasks/demo/evidence-notes/smoke-main/sf4.log 2>&1 && echo OK4; time go run ./cmd/sim -seed 42 -scenario sf5-partition > proven/tasks/demo/evidence-notes/smoke-main/sf5.log 2>&1 && echo OK5; time go run ./cmd/sim -seed 4",
+      "reason": "command not in the mandate: time go run"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "0e5bf1a6-8330-4d64-828d-01da6eeca40f"
+}

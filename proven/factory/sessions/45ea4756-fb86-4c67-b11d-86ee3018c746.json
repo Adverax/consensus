@@ -1,0 +1,31 @@
+{
+  "prompt": "/proven:elicit spec-map --factory",
+  "startedAt": 1797153269658,
+  "endedAt": 1797154185883,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "aee00fc6207ff1913",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aaef18fddf4e7fab7",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 6.002106999999998,
+  "denials": [],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "45ea4756-fb86-4c67-b11d-86ee3018c746"
+}

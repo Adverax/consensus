@@ -1,0 +1,250 @@
+{
+  "prompt": "/proven:deliver spec-map --factory",
+  "startedAt": 1797154185926,
+  "endedAt": 1797161237370,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "aebe0cedb9d184a90",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad13ec5680a2e72ed",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ae1a4d1088e6ea76e",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a83da9cd12a4507b1",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ae2a6f8e9a72f28ac",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "acf7092e6af44d282",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a2fda07d64b60e048",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a48806a34fbf59635",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "abc9d4971dff7dbab",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "acb51669b1e501377",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a22abe05956b63fe3",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a23ccef4fe5f88a5b",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a93f56fa5f724f7a4",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 16.41837090000001,
+  "denials": [
+    {
+      "at": "2026-12-13T09:30:45.121Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls -t proven/factory/sessions | head -4 | while read f; do echo \\\"== $f\\\"; head -c 900 proven/factory/sessions/$f; echo; done; git diff --stat proven/factory/denials.md\",\"description\":\"Read latest driver session records for model confirmation\"}",
+      "reason": "command not in the mandate: while read f"
+    },
+    {
+      "at": "2026-12-13T09:30:53.470Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git diff --stat 652f82d bc43bef -- . ':!proven' ; git diff --stat e4e0789 652f82d -- . ':!proven'; grep -o '\\\"id\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"kind\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"exit\\\": *[0-9]*\\\\|\\\"started[^,]*\\\\|\\\"commit\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"step\\\": *\\\"[^\\\"]*\\\"' proven/tasks/demo/evidence.json | paste - - - - ",
+      "reason": "command not in the mandate: paste - -"
+    },
+    {
+      "at": "2026-12-13T09:48:02.144Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^| OQ-7[67]\\\\|^$\\\\|^## \\\" proven/owner-queue.md | sed -n 1,20p\",\"description\":\"Locate owner queue row positions\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T09:58:53.596Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls -la proven/tasks/spec-map/evidence/ | tail; cat /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output; pgrep -fl proven-check\"}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output"
+    },
+    {
+      "at": "2026-12-13T09:58:54.979Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls -la proven/tasks/spec-map/evidence/ && pgrep -fl proven-check\"}",
+      "reason": "command not in the mandate: pgrep -fl proven-check"
+    },
+    {
+      "at": "2026-12-13T09:58:58.713Z",
+      "agent": "proven:integrator",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output"
+    },
+    {
+      "at": "2026-12-13T09:59:07.977Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n 84,92p Makefile; grep -rhc \\\"^func Fuzz\\\" --include=*_test.go . | paste -sd+ | bc\"}",
+      "reason": "command not in the mandate: paste -sd+"
+    },
+    {
+      "at": "2026-12-13T09:59:22.877Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"timeout 240 tail -n 1 -f proven/tasks/spec-map/evidence/REG.fuzz.log | grep -m1 \\\"fuzz internal/wal\\\\|FAIL\\\"; date; grep -c \\\"^== fuzz\\\" proven/tasks/spec-map/evidence/REG.fuzz.log\",\"timeout\":300000}",
+      "reason": "command not in the mandate: timeout 240 tail"
+    },
+    {
+      "at": "2026-12-13T10:08:25.047Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep REG proven/tasks/spec-map/runs.jsonl | grep -oE '\\\"(id|duration[a-z_]*|seconds)\\\":[^,]*' | paste -s -d' ' - | head; git add proven/tasks/spec-map/evidence.json proven/tasks/spec-map/evidence proven/tasks/spec-map/runs.jsonl && git commit -q -m \\\"proven: spec-map full regression run ",
+      "reason": "command not in the mandate: paste -s -d "
+    },
+    {
+      "at": "2026-12-13T10:09:01.940Z",
+      "agent": "proven:clerk",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tool-results/bwx1d53tf.txt\",\"allow_large\":true}",
+      "reason": "read outside the project: /Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tool-results/bwx1d53tf.txt"
+    },
+    {
+      "at": "2026-12-13T10:20:10.556Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; awk 'NR>=295 && NR<=345 && /^func Test/ {print NR\\\": \\\"$0}' internal/node/ingress_test.go; grep -n \\\"^func Test\\\" internal/node/ingress_test.go | awk -F: '$1<345' | tail -2; find . -path ./bin -prune -o -name \\\"*_linux*_test.go\\\" -print -o -name",
+      "reason": "command not in the mandate: awk NR>=295 && NR<=345 && /^func Test/ {print NR\": \"$0} internal/node/ingress_test.go (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-13T10:21:12.087Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; cat > /tmp/x 2>/dev/null; true\"}",
+      "reason": "redirect outside the project: /tmp/x"
+    },
+    {
+      "at": "2026-12-13T10:23:44.674Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; go -C bin/sm-mut test -count=1 ./docs/ 2>&1 | grep -E \\\"^(--- FAIL|FAIL|ok)|specmap_test\\\" | cut -c1-200 | head -6; git -C bin/sm-mut checkout -- docs/spec-map.md; git -C bin/sm-mut status -s | head -3\",\"timeout\":600000}",
+      "reason": "command not in the mandate: go -C bin/sm-mut"
+    },
+    {
+      "at": "2026-12-13T10:23:49.108Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/sm-mut && git checkout -- docs/spec-map.md && git status -s | head -3; echo done\"}",
+      "reason": "git checkout: only switch or create a branch"
+    },
+    {
+      "at": "2026-12-13T11:22:34.496Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"mkdir -p /tmp/sm && s(){ :; }; \\nt0=$(date +%s); go build ./... >/tmp/sm/build.log 2>&1; echo build $? $(( $(date +%s)-t0 ))s\\nt0=$(date +%s); go vet ./... >/tmp/sm/vet.log 2>&1; echo vet $? $(( $(date +%s)-t0 ))s\\nfor n in 1:equivocating-proposer 2:double-vote 3:silent 4:bad-signatures ",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-13T11:22:37.169Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time go build ./... ; echo exit $?; time go vet ./... ; echo exit $?\",\"timeout\":600000}",
+      "reason": "command not in the mandate: time go build"
+    },
+    {
+      "at": "2026-12-13T11:22:41.595Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer | tail -2; echo exit ${PIPESTATUS[0]}\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "dd1ddb19-9ecb-48d1-ae5d-65de7fc25525"
+}

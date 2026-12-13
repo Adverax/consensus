@@ -1,0 +1,175 @@
+{
+  "prompt": "/proven:deliver readme --factory",
+  "startedAt": 1797163358121,
+  "endedAt": 1797168480069,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a205e384add18d130",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a765882b97afd0d91",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a149146ed29707eb3",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad885290cc7ba18e3",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a9811ec8202848784",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ab3bb256fef6ddf3b",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a39a92416c4dfa430",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 17.1074477,
+  "denials": [
+    {
+      "at": "2026-12-13T12:02:59.640Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls -t proven/factory/sessions | head -4; f=$(ls -t proven/factory/sessions | head -1); echo; cat proven/factory/sessions/$(ls -t proven/factory/sessions | head -1) | head -c 2500; echo; git diff proven/factory/denials.md | head -30\",\"description\":\"Read the newest driver session record an",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-13T12:06:12.389Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"for s in sf1-equivocating-proposer sf2-double-vote sf3-silent sf4-bad-signatures sf5-partition sf6-crash-restart; do :; done; go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer; echo \\\"exit $?\\\"\"}",
+      "reason": "command not in the mandate: for s in"
+    },
+    {
+      "at": "2026-12-13T12:12:59.559Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees; for w in 1; do :; done 2>/dev/null; echo; \"}",
+      "reason": "command not in the mandate: for w in"
+    },
+    {
+      "at": "2026-12-13T12:13:02.128Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees && F='^\\\\s*(--- FAIL|readme_test)'; (cd readme-mut && echo K6 && go test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E \\\"$F\\\" | cut -c1-200 | head -5); (cd readme-mut2 && echo K7 && go test -count=1 -run TestReadme ./docs/ 2>&",
+      "reason": "command not readable (subshell)"
+    },
+    {
+      "at": "2026-12-13T12:13:06.239Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees; echo K6; go -C readme-mut test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E '^\\\\s*(--- FAIL|readme_test)' | cut -c1-200 | head -5; echo K7; go -C readme-mut2 test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E '^\\\\s*(--- FA",
+      "reason": "command not in the mandate: go -C readme-mut"
+    },
+    {
+      "at": "2026-12-13T12:16:58.108Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run readme --kind check --id SIM-2 -- go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf2-double-vote 2>&1 | head -1; $P run readme --kind check --id SIM-3 -- go run -buildvcs=true ./cmd/sim -seed 42 -",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-13T12:38:56.034Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks/readme && grep -H \\\"^PASS seed\\\" evidence/SIM-*.log; grep -c \\\"ab41b4a\\\" evidence-notes/mutants.md; grep -E \\\"^\\\\| K16 \\\" evidence-notes/mutants.md | cut -c1-260; sed -n 1,30p /dev/null; tail -n 3 evidence-notes/mutants.md | cut -c1-",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
+    },
+    {
+      "at": "2026-12-13T12:40:03.882Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"Carried checks\\\" proven/plan.md | head -1 && sed -i.bak 's/| not located by the clerk |/| 37 (section start) |/' proven/tasks/readme/review-evidence/round1/contracts.md && rm proven/tasks/readme/review-evidence/round1/contracts.md.bak; ls proven/tasks/readme/review-evidence/rou",
+      "reason": "sed that edits files or reads a script file: use the Edit tool"
+    },
+    {
+      "at": "2026-12-13T12:50:21.147Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"for w in readme-mut readme-mut2 readme-mut3 readme-mut4; do :; done; git -C .claude/worktrees/readme-mut switch --detach 3363afa 2>&1 | tail -1; git -C .claude/worktrees/readme-mut2 switch --detach 3363afa 2>&1 | tail -1; git -C .claude/worktrees/readme-mut3 switch --detach 3363afa 2>&1 ",
+      "reason": "command not in the mandate: for w in"
+    },
+    {
+      "at": "2026-12-13T12:54:48.877Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"PC=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $PC run readme --kind check --id SIM-1 -- go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer; echo \\\"exit=$?\\\"\",\"timeout\":600000}",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-13T13:14:51.725Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"R=proven/tasks/readme/review-evidence/round2; git rev-parse 3363afa 3363afa^{tree} HEAD 1d7e553; echo ---; git diff --stat 3363afa HEAD -- . ':!proven'; echo ---; git diff --name-status 1d7e553 3363afa -- . ':!proven'; echo ---; git status --short; echo ---; shasum -a 256 $R/diff-full.pa",
+      "reason": "variable or ~ in the arguments of shasum"
+    },
+    {
+      "at": "2026-12-13T13:14:56.448Z",
+      "agent": "proven:clerk",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n -i -E \\\"detected|48\\\" proven/tasks/readme/evidence-notes/mutants.md | tail -8; grep -c -E \\\"^\\\\| K[0-9]+ .*\\\\| 3363afa \\\\|$\\\" proven/tasks/readme/evidence-notes/mutants.md; grep -c -E \\\"^\\\\| K[0-9]+ \\\" proven/tasks/readme/evidence-notes/mutants.md; ls -l proven/tasks/readme/evide",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-13T13:23:22.259Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"go run -buildvcs=true ./cmd/sim -seed 7 > proven/tasks/readme/evidence-notes/det-a.txt; echo a=$?; go run -buildvcs=true ./cmd/sim -seed 7 > proven/tasks/readme/evidence-notes/det-b.txt; echo b=$?; cmp proven/tasks/readme/evidence-notes/det-a.txt proven/tasks/readme/evidence-notes/det-b.",
+      "reason": "command not in the mandate: cmp proven/tasks/readme/evidence-notes/det-a.txt proven/tasks/readme/evidence-notes/det-b.txt"
+    },
+    {
+      "at": "2026-12-13T13:23:22.792Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"make demo-smoke 2>&1 | tail -15; echo exit=${pipestatus[1]}\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "e07ee0d6-60ef-40b0-8c4c-f6368892e266"
+}
