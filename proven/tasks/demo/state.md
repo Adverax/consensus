@@ -1,58 +1,60 @@
 # Task state: demo
 
-Status: in-progress
+Status: done
+Previous status: in-progress (factory delivery session 1)
 Previous status: ready (issue session, contract r3)
 Previous status: planned (plan; no contract)
 Last updated: 2026-12-13 (factory delivery session 1, `/proven:deliver demo --factory`)
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
-Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract review round 2 (PASS on r2; r3 = r2 plus the round 2 minor remedies and notes only; `review.md`). The owner approved the mandate, not this contract.
+Contract: `goal.md` revision 3; approval: mandate r10, issue rule, contract review round 2 (PASS on r2; r3 = r2 plus the round 2 minor remedies and notes only; `review.md`). The owner approved the mandate, not this contract. No change of the contract during delivery.
 Project profile revision / architecture baseline: r10 / accepted (Q-050..Q-053)
-Normative input identities: contracts.md r21 (C2 §Sync, C6, C7 and C7 note r21, C9; the delivery adds a C7 note r22, A-06); ADR-0001, ADR-0002 r4, ADR-0003 r2, ADR-0008 r2 (no change); threat model r14 (T-17, T-18, T-27 text written before the code, RAT-178, Q-131)
-Base commit: 7e35dbb20464dd26badc0f3c6c0ecf8cb3218636 (`main` at the start of delivery; code outside `proven/` equals 4088230 and the client-api candidate cebecbe)
-Candidate: e4e0789 (code commit 9728af8 = review round 2 test remedies on dec73fd; later commits change only `proven/`)
-Previous candidate: 452b7b0 (code dec73fd; review round 2 PASS, full regression run pass; superseded by the round 2 remedies)
-Previous candidate: 36735d7 (code cfac8b8; review round 1 PASS/PASS, full regression run pass; superseded by the round 1 remedies)
-Machine record: `evidence.json` (base and contract recorded with `proven-check set`)
+Normative input identities: contracts.md r22 (C7 note r22 added by this task, RAT-175, Q-132; C1..C6, C8..C11 text unchanged); ADR-0001, ADR-0002 r4, ADR-0003 r2, ADR-0008 r2 (no change); threat model r14 (T-17, T-18, T-27 text written before the code, RAT-178, Q-131)
+Base commit: 7e35dbb20464dd26badc0f3c6c0ecf8cb3218636 (`main` at the start of delivery)
+Candidate: e4e0789 (code commit 9728af8; later commits change only `proven/`)
+Previous candidate: 452b7b0 (code dec73fd; review round 2 PASS; superseded by the round 2 test remedies)
+Previous candidate: 36735d7 (code cfac8b8; review round 1 PASS/PASS; superseded by the round 1 test remedies)
+Machine record: `evidence.json` (BASE baseline run; REG.* full regression steps on the candidate; review PASS round 3); `proven-check task demo --gate done` exit 0
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` from `main` 7e35dbb
-Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task)
-Linked risks: RISK-35, RISK-36, RISK-39, RISK-40, RISK-11, RISK-33 (see goal r3 §Risks)
+Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` from `main` 7e35dbb; merge into `main` by `proven:integrator` after this record
+Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not staged by this task); untracked scratch file `proven/tasks/demo/evidence-notes/e2e_head.tmp` (not a task record; agents cannot delete files; the owner removes it)
 
 ## Model confirmation
 | Role | Expected | Actual/confirmed | Verification source |
 |---|---|---|---|
 | Coordinator and contract reviewers (issue session eb104da2) | Opus | confirmed (coordinatorOk true; no subagent with ok false) | driver record `proven/factory/sessions/eb104da2-57bc-4802-9308-ca0d96c0744a.json` |
 | Coordinator (delivery session 1, this one) | Opus | pending (driver) | driver record |
-| Workers and reviewers of delivery session 1 | per profile | pending (driver) | driver record |
+| Workers (integrator ×4, clerk ×3) and reviewers (×4) of delivery session 1 | Sonnet / Opus per profile | pending (driver) | driver record |
 
 ## Current design and decisions
-No new ADR: `cmd/byznode` is a named binary in ADR-0003 r2; compose keeps ADR-0008 r2 (one named volume per node). No architect session: the goal r3 interface contracts (accepted under the mandate with the contract) fix each new boundary; the remaining choices are delegated implementation choices (goal §Delegated choices).
+No new ADR and no architect session: `cmd/byznode` is a named binary in ADR-0003 r2; compose keeps ADR-0008 r2 (one named volume per node); the goal r3 interface contracts fix each new boundary. Delivery decisions: Q-131 (threat model r14), Q-132 (contracts r22; AC-06 D = 15 s inside A-05).
 
 ## Interface contracts
-`goal.md` r3 §Interface contracts (accepted with the contract under the mandate). Threat model r14 written before the code. The C7 note r22 in `contracts.md` is written by the coordinator after the code shows the final `keygen` option (A-06).
+- `goal.md` r3 §Interface contracts (accepted with the contract under the mandate).
+- `proven/architecture/contracts.md` revision 22, "C7 note (revision 22)": `byznode` flags, HTTP rule, start line; `keygen --host-prefix`, `--volumes` and the rerun rule; compose key service; two images (RAT-175). The candidate agrees (reviews rounds 1–3).
+- Threat model revision 14: T-17, T-18, T-27 (RAT-178).
 
-## Work assignment
-| Worker | Agent | Checkout | Owned paths | ACs | Base |
-|---|---|---|---|---|---|
-| W1 (sequential) | `proven:integrator` | `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` | `cmd/byznode/`, `cmd/node/`, `cmd/consensusctl/`, `internal/runtime/` (wrap option only), `internal/archtest/`, `e2e/`, `Makefile`, `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `proven/tasks/demo/evidence*`, `proven/tasks/demo/evidence-notes/` | AC-01..AC-11; AC-06 first | 7e35dbb |
-
-Sequential work: the slices share `e2e/` helpers, the `Makefile` and the Dockerfile; parallel workers give no benefit.
-
-## Evidence
-Baseline run: assigned to W1 (`proven-check run demo --id BASE --kind baseline -- go test -race ./...`). The "Without CI" rule: the last `make vuln` and full e2e runs are in the client-api full regression run of 2026-12-13 (`proven/tasks/client-api/evidence.json`, less than one day old).
-
-W1 results (code commit cfac8b8): baseline `proven-check run demo --id BASE --kind baseline -- go test -race ./...` exit 0 on 7ea9d77. AC-06 passed twice with the 1 s default (H_k 3/4, H_r 9/10, D 10 s, (c) 7.6 s/5.6 s, (d) 10.2 s/6.2 s, 5 `source=sync` lines each; `evidence-notes/ac06.md`): RISK-35 has measured evidence, no park. Development runs: `go test -race ./...` exit 0 (47 s), `make demo-smoke` pass (142 s), `make compose-smoke` pass (72 s, 78 s, warm Docker cache). RISK-33 data: 18–20 Evidence items per honest node after about 16 s; honest logs 20–22 KB (`evidence-notes/demo-run.md`).
-AC-10 mutants M1..M13: all killed (`evidence-notes/mutants.md`, commit 36735d7). Mutant worktrees `.claude/worktrees/demo-mut-1` (holds the uncommitted M6 file `internal/runtime/mut6.go`) and `.claude/worktrees/demo-mut-2` (clean), both detached at cfac8b8; the owner removes them (deletion is denied to agents).
-Full regression run on candidate 36735d7 (recorded at 9f67797, code = cfac8b8): `proven-check regress demo`, all 9 steps exit 0 — static 1.5 s, vuln 1.7 s, secrets 5.9 s, test-race 2.3 s (Go test cache), test-linux 271 s, sim-full 11.6 s, fuzz 588 s, demo-smoke 146 s, compose-smoke 76 s; macOS host, Docker Desktop, Go 1.27.5. C-08 sum (demo-smoke + compose-smoke + sim-full) 233.6 s ≤ 15 min. Note: the clerk ran an extra `go test -race ./...` in the same checkout during fuzz and demo-smoke; the steps still passed (durations can include that load). Review gate `proven-check task demo --gate review` exit 0. Evidence package `review-evidence/round1/` (commit 8b9fed5).
-Contracts r22: C7 note (revision 22) written by the coordinator from the delivered flags and messages (RAT-175).
+## Acceptance evidence (candidate e4e0789; full regression run recorded at 279c875 = code 9728af8; macOS, Docker Desktop, Go 1.27.5)
+| AC | Test / evidence | Result |
+|---|---|---|
+| AC-01 | `TestDemo_AC01_MakeDemo` in `make demo-smoke` (real `make demo`, default ports) | pass (REG.demo-smoke) |
+| AC-02..AC-05 | `TestDemoSmoke` (byznode at index 3; detection, Evidence verify, progress, put/get/load, agreement and state hash) | pass (REG.demo-smoke) |
+| AC-06 | `TestDemoAC06_KillRestartCatchUp`, default 1 s pause, D = 15 s | pass; H_k 4, H_r 14, (c) 9.9 s, (d) 12.2 s after (c), 9 `source=sync` (REG.demo-smoke; `evidence-notes/ac06.md`) |
+| AC-07 | `TestComposeSmoke` in `make compose-smoke` (Docker only on the host) | pass (REG.compose-smoke) |
+| AC-08 | `internal/archtest` (`cmd/node`, `cmd/byznode`, `cmd/consensusctl`, `internal/runtime` rows) | pass (REG.test-race, REG.test-linux) |
+| AC-09 | `proven-check regress demo`: static, vuln, secrets, test-race, test-linux, sim-full, fuzz, demo-smoke, compose-smoke | all 9 steps exit 0; C-08 sum 241.9 s ≤ 15 min |
+| AC-10 | Mutants M1..M14 and M4 r3 | all killed (`evidence-notes/mutants.md`) |
+| AC-11 | `cmd/byznode` and `cmd/node` HTTP rule tests | pass (REG.test-race, REG.test-linux) |
+Known gap (goal r3): the A-03 client-step failure path of `make demo` has no automated test; review round 1 read the recipe and found the A-03 behavior.
+Security: T-17, T-18, T-27 negative tests (AC-01 (a)(h), AC-07 (d)(e)(f)(j), AC-08, AC-11) kill the security mutants M4, M5, M6, M9, M11, M13, M14; security tooling (staticcheck, vet, govulncheck, gitleaks) clean in each regression run. Not applicable: TB-2, TB-5 code (no change); ASVS (Q-022); hosting and rollout (no staging).
+Baseline: `proven-check run demo --id BASE --kind baseline -- go test -race ./...` exit 0 on 7ea9d77 (= base 7e35dbb outside `proven/`). No failure came from the baseline.
 
 ## Review and minimality
-Contract review round 1 FAIL (3 major), round 2 PASS (12 minor, 5 notes; remedied in r3). No code review yet.
+Contract review: round 1 FAIL, round 2 PASS. Code review: round 1 general PASS and security PASS (7 minor), round 2 PASS (3 minor), round 3 PASS (1 note), all on the full candidate chain; minor findings remedied in test code; kept notes in `review.md`. Reviewers found the diff minimal; one small generalization kept and documented (`--host-prefix` without `--volumes`, DM-R1-09).
 
 ## Checkpoints and recovery
-Issue session records committed on `main`. Delivery branch `factory/demo` made from 7e35dbb.
+All records committed on `factory/demo`. Worktrees left for the owner to remove (deletion denied to agents): `.claude/worktrees/demo-mut-1` (uncommitted M6 file), `demo-mut-2` (clean), `demo-mut-3` (uncommitted M14 import), `demo-mut-4` (uncommitted M4 change); all detached; no product work in them.
 
 ## Blockers and next action
-No blocker. Next: W1 does AC-06 first (RISK-35), then the other slices.
+No blocker. Next: `proven:integrator` merges `factory/demo` into `main` and runs the smoke set.
 Resume: `/proven:deliver demo` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
