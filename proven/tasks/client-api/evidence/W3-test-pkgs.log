@@ -1,0 +1,5 @@
+ok  	github.com/adverax/consensus/internal/api	21.819s
+ok  	github.com/adverax/consensus/internal/runtime	26.384s
+ok  	github.com/adverax/consensus/internal/node	23.735s
+ok  	github.com/adverax/consensus/cmd/node	1.240s
+ok  	github.com/adverax/consensus/internal/archtest	1.520s

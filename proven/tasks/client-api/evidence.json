@@ -1,12 +1,41 @@
 {
   "schema": 1,
   "task": "client-api",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE-test-race",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "f66c320249657d4010c6e6149d87b83d25cf2b87",
+      "exit": 0,
+      "log": "proven/tasks/client-api/evidence/BASE-test-race.log",
+      "at": "2026-12-13T03:28:18.839Z",
+      "duration_ms": 2179,
+      "recorder": "proven-check",
+      "log_sha256": "497ba9150ad421e4b3f6dba59a88b784b2e1ac8795742803c2b7f1b50af31fce"
+    },
+    {
+      "id": "I1-test-race",
+      "kind": "check",
+      "command": "go test -race ./...",
+      "commit": "8f29322ef4a4b2c5e6c037530023b1ba78669fcc",
+      "exit": 0,
+      "log": "proven/tasks/client-api/evidence/I1-test-race.log",
+      "at": "2026-12-13T03:50:56.806Z",
+      "duration_ms": 251272,
+      "recorder": "proven-check",
+      "log_sha256": "6b90fcc9d66138c82a31599e38050d348c1825394c1ccb0e52f0e7d630360f2e"
+    }
+  ],
   "base": {
     "commit": "100c7bc0aaaa5b8b8c1cb202dedf2176be4fab96"
   },
   "contract": {
     "revision": 5,
     "approval": "mandate r10"
+  },
+  "candidate": {
+    "commit": "8f29322ef4a4b2c5e6c037530023b1ba78669fcc",
+    "tree": "73612ebfb74a2fb11cb9172e036d5141f475405f"
   }
 }
