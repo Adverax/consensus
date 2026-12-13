@@ -1,7 +1,7 @@
 # Task state: design-doc
 
-Status: parked
-Parked by: OQ-85 (owner approval of `docs/cft-vs-bft.md` at commit c2dec26, blob e98089c550236e3c3a24421f3934e0176fd923fb; A-08, AC-10)
+Status: ready
+Previous status: parked (OQ-85; answered: the owner approved `docs/cft-vs-bft.md` at commit c2dec26, blob e98089c550236e3c3a24421f3934e0176fd923fb, Q-142; A-08: the next delivery session checks the blob, merges into `main` and sets `done`)
 Previous status: in-progress (delivery session, 2026-12-13)
 Previous status: ready (issue session, goal r5)
 Previous status: planned (plan; no contract)
