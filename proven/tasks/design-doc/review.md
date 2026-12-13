@@ -39,3 +39,17 @@ Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 7 minor, 5 notes).
 | DD-C2-11 | note | header; AC-09 | Source lists incomplete. | fixed r3: header and AC-09 lists. |
 | DD-C2-12 | note | AC-07 | Mutants missing for the README link, the empty introduction, `http://`, `www.`, `/home/`, `C:\`. | fixed r3: D35..D40. |
 | DD-C2-13 | note | §Baseline; OQ-84 | The contradiction handling is correct; no park necessary. | no change. |
+
+### Round 3 — contract r3 (2026-12-13; commit 23add29)
+Reviewer: new `proven:reviewer` (Opus), independent; check of the round 2 dispositions (all done, DD-C2-02 partly) and a full trace check of r3 (profile r11, answers, registers, plan, RAT-193..RAT-200, RISK-05, RISK-16, RISK-31, RISK-32, RISK-43, RISK-44, OQ-84, TZ line 84, contracts C1 inv. 9–12, C2 ingress and §Sync, ADR-0006, threat model A1, A7, T-01, T-09, T-12, `.gitignore`, `docs/readme_test.go`, readme mutant evidence, the code). Code facts of R-02 confirmed again. Trace, scope, assumptions and the approval flow agree with 5.3, 5.4, 5.7, 5.8. Limit: read tools only; no Git.
+Verdict: CHANGES_REQUIRED (0 blocker, 1 major, 2 minor, 4 notes).
+
+| ID | Severity | Location | Finding | Disposition |
+|---|---|---|---|---|
+| DD-C3-01 | major | A-03 (3), (4); R-02 (d) | No CFT item for how a decided value survives a leader change (the Raft election vote rule); item (3) made overlap alone the cause; a derived "CFT needs no lock" would pass review. | fixed r4: A-03 item (12) (vote rule; a job like the BFT lock; the document must not say that CFT needs no such rule); item (3) tied to item (12); RAT-195 updated. |
+| DD-C3-02 | minor | AC-07 D23 | `.demo/` does not exist in the clone, so D23 fails on "file exists" before the ignore rule. | fixed r4: D23 creates the ignored file in a temporary worktree first. |
+| DD-C3-03 | minor | R-02 (c) | "height or round that is not valid" invites a false statement; C2 ingress discards only past heights, buffers h+1, starts block sync for later heights, keeps future rounds. | fixed r4: R-02 (c) states the ingress rule (C2 ingress, C1 inv. 12, T-09). |
+| DD-C3-04 | note | registers | F-17 row said r2; RAT-195 wording of the CFT count. | fixed r4. |
+| DD-C3-05 | note | R-02 (i); AC-02 (i) | `2f+1` for CFT needs the second branch of A-03 (2). | fixed r4: R-02 (i) says that f counts the same number of faults on both sides. |
+| DD-C3-06 | note | A-08 | Where the merge result is. | fixed r4: merge `main` into the task branch and check there; `main` advances only after the checks pass. |
+| DD-C3-07 | note | matching rules | Anchor rule for `#` links not defined. | fixed r4: GitHub-style anchor as `rdAnchor`. |
