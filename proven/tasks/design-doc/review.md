@@ -87,3 +87,13 @@ Reviewer: new `proven:reviewer` agent a67663e7abd7cb7f9 (model pending (driver))
 | DD-R1-08 | note | R-04, STE | Long lines and a 36-word sentence; "the same rule is stronger here"; process text at lines 120-121; "follower" in a BFT paragraph. | accepted; repair with DD-R1-01. |
 | DD-R1-09 | major | goal §Baseline; input contract §2 | The r11 mandate reserved line was changed (commit 38f179c) and OQ-84 withdrawn without an owner answer or a ratification row; X-01 still open. Not in the code candidate. | accepted: RAT-201 (revision without material change, pending), Q-141 (coordinator), X-01 resolved. Fixed in records. |
 | DD-R1-10 | note | AC-07 evidence | No raw mutant logs; D11 count (4 occurrences on 3 lines); test-race used the cache. | accepted: rerun D11 with all occurrences and keep raw mutant output; test-linux ran fresh. |
+
+## Code review round 2 (delivery)
+Reviewer: new `proven:reviewer` agent a353a2a9bcebfb85c (model pending (driver)). Candidate 30e1c34 (tree a6e2af258cfe310f3ec28a59deb003a42ad92b1e; document blob c446b7157f1c4e56b85fc734a23287644ac21658). Handoff `review-evidence/code-review-2.md`. Scope: each round 1 repair; each added or changed sentence; a new read of the whole document against the code; the check changes. Verdict: PASS (0 blocker, 0 major, 2 minor, 2 note). Round 1: DD-R1-01..05, 07..10 closed; DD-R1-06 stays a note. Minimality: minimal (the repair removed code).
+
+| ID | Severity | Related | Finding | Disposition |
+|---|---|---|---|---|
+| DD-R2-01 | minor | C-05, R-02 (b) | Lines 73-74 give one C1 inv. 4 (e) count ("for each round, kind and value"); C1 has three counts (value, any value, round skip; `consensus.go:416-424`). | accepted: repair before the owner approval request (the owner approves the exact blob). |
+| DD-R2-02 | minor | R-02 (d), T-10 | Lines 116-117 "the locks and the quorums do this" reads as "stop the proposer from sending"; they prevent the commit of two blocks. | accepted: repair. |
+| DD-R2-03 | note | records | Owner queue header still says OQ-84 open; no ratification queue row for RAT-193..RAT-201 yet. | accepted: header and OQ-84 status corrected; the ratification row is added when the task parks. |
+| DD-R2-04 | note | STE | "keeps sending slowly" (line 110); short source line at 192-194; "within n rounds" correct but weak. | accepted for line 110 and the line wrap; "within n rounds" kept (correct). |
