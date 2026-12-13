@@ -320,7 +320,7 @@ Scope and milestones:
 Stop after named tasks: none (after M2 the factory continues without milestone stops; owner Q-088)
 Issue rule: on
 Delegated technical authority: the default classes of input contract section 5.2 — ADRs that are easy to change back and change no requirement, budget or accepted decision; interface contracts that change no approved requirement; plus the standing delegation of the working boundaries (versions, pins and thresholds in the limits of the approved NFRs and the security baseline; SAAM weights and scenarios). Screens: not applicable (no user interface).
-Reserved for the owner: stack and hosting ADRs, risk acceptance, threshold deviations, waivers, spend, new requirements, changes of scope, personal data and legal obligations; new third-party dependencies (PC-13); a change of a frozen contract (C1, C2, C3, C4, C10) that changes behavior; F-17 design doc (the owner writes it, outside the factory); a push or any publication.
+Reserved for the owner: stack and hosting ADRs, risk acceptance, threshold deviations, waivers, spend, new requirements, changes of scope, personal data and legal obligations; new third-party dependencies (PC-13); a change of a frozen contract (C1, C2, C3, C4, C10) that changes behavior; the approval of the F-17 design doc (the agents write it, Q-138); a push or any publication.
 Permitted actions:
 | Tool | Permitted | Source |
 |---|---|---|
@@ -344,7 +344,7 @@ None. Stages 1 and 2 are complete; stage 3 is not applicable; the walking skelet
 Owner actions outside the profile: approve the redacted TZ before the first public push (OQ-23).
 Risk register: `proven/risks.md`. Open high-impact risks with agreed reduce responses: RISK-01, RISK-09, RISK-10, RISK-13, RISK-14, RISK-15 (RISK-18 closed by the walking skeleton). RISK-16 residual accepted by the owner (Q-053).
 ## Change history
-- r11 — F-17: the agents write the design doc, the owner approves it (Q-138); design-doc task in M7 of the mandate and the plan. r10 sha256 before this change: cf8d5c110f6e633397fd6bef7ecb50e03d4b0b3207d1e8ca37aed7dd3eeb7f1e.
+- r11 — F-17 (also the "Reserved for the owner" line of the mandate, corrected by the coordinator after OQ-84: it now reserves only the approval): the agents write the design doc, the owner approves it (Q-138); design-doc task in M7 of the mandate and the plan. r10 sha256 before this change: cf8d5c110f6e633397fd6bef7ecb50e03d4b0b3207d1e8ca37aed7dd3eeb7f1e.
 - r10 — after checkpoint M2: milestones M3..M7 continue without stops; the owner core review is cancelled and residual RISK-05 accepted (Q-088); RISK-24 response = C1 revision, new task `vote-conflicts` in M4 before retransmission (Q-089). r9 sha256 before this change: 24de42c14cb95fdeb833cfe0688ecacaa2f9fff412ccc388822ef3f062a3932b.
 - r9 — fuzzing: 30 s per target in task regression runs (step `fuzz` replaces `fuzz-long`); 5 min per target at each factory checkpoint outside the factory (owner Q-083). Reason: a factory session cannot wait for a run of more than 10 minutes (Claude Code blocks foreground `sleep`; the driver denies `Monitor`); 13 targets × 5 min = 65 min. Practice line: run checks in the foreground (no background waits). Check baseline set to the last commit before r9 (c2cf62e69f). r8 sha256 before this change: b7f3ee8e88e5834100ce35ff4b21001ee9e37453e42902bd84666a4bab6278e1.
 - r8 — factory mandate budget: run 1000 USD (was 400), session 40 USD unchanged (owner Q-081). r7 sha256 before this change: 5abf4895be23f7556f8fab329544daa2d8f5cd3388b449879a2893ee791f2ee5.
