@@ -50,7 +50,7 @@ Shared resources: test ports are `127.0.0.1:0` (ephemeral); AC-10 (f) uses port 
 | ID | Command | Exit | Result |
 |---|---|---|---|
 | BASE-test-race (baseline) | `go test -race ./...` on f66c320 (code = base 100c7bc) | 0 | no baseline failures |
-| I1-test-race | `go test -race ./...` | 0 | full suite, uncached; `internal/runtime` 44–47 s |
+| I1-test-race | `go test -race ./...` | 0 | full suite; 11 of 18 packages replayed from the Go test cache (correction after review CA-CODE-04; the earlier text said "uncached"); `internal/runtime` 44–47 s |
 | REG steps (`proven-check regress client-api`, r10 table) | static, vuln, secrets, test-race, test-linux, sim-full, fuzz, demo-smoke, compose-smoke | 0 each | durations 1, 2, 5, 0 (cached), 265, 10, 587, 25, 8 s. The `test-race` step replayed the Go test cache of the identical uncached I1-test-race run on the same code (`go clean -testcache` is denied by the driver); `test-linux` ran the full suite uncached in the golang container (`-count=1`). `fuzz` includes `FuzzTxRequest` (AC-13), 19 targets. |
 | CAND-seed42 | `go run ./cmd/sim -seed 42` | 0 | PASS, digest bb372b41…8a89 |
 | CAND-ac15-digests | `git diff --no-index --exit-code` of `evidence-notes/digests-base.txt` and `digests-cand.txt` | 0 | AC-15: 1001 lines each (seed 42 + full-mode seeds 1..1000), equal; SHA-256 84e96e82…5d86a each (`evidence-notes/ac15.md`); coordinator ran the compare because the driver denied `cmp` |
@@ -65,7 +65,7 @@ Threat model entries covered and updates: T-18 (C-05), T-19 (AC-03, AC-04), T-20
 Security tooling results vs thresholds and exceptions: delivery
 
 ## Review and minimality
-Contract review rounds 1–3 FAIL (4, 2, 1 major), round 4 PASS (3 minor, 2 notes; remedied in r5). Code review: not yet.
+Contract review rounds 1–3 FAIL (4, 2, 1 major), round 4 PASS (3 minor, 2 notes; remedied in r5). Code review round 1 on 8f29322 (general + security, two new Opus reviewers): CHANGES_REQUIRED, 0 blocker, 1 major (CA-CODE-01 = CA-SEC-01), minors and notes; all accepted, repair round R1 (`review.md`).
 
 ## Checkpoints and recovery
 Issue session records committed on `main` (100c7bc). Delivery branch `factory/client-api`.

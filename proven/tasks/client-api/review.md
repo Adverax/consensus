@@ -73,3 +73,21 @@ Trace check: AC-05 (C6 `contracts.md:245`, F-21), AC-11 (NFR-10 `project.md:131`
 | CA-CR-39 | note | A-12 | Per-test ceilings can sum to more than the `go test` default 10 min. | A-12: typical sum of the new runtime tests ≤ 360 s; the package stays inside 10 min. |
 
 Contract status after round 4: r5 (= r4 plus the round 4 minor remedies and notes only) `ready` under the mandate (input contract §5.4 item 6).
+
+## Code review (delivery)
+
+### Round 1 — candidate 8f29322 — CHANGES_REQUIRED (general and security reviews)
+Two new `proven:reviewer` agents (Opus), independent, read-only tools: a general code review and a security review of TB-4 (delivery policy §4: a change across a trust boundary). Inputs: goal r5, contracts.md r21, ADR-0001..0003, threat model, `review-evidence/` (base 100c7bc, candidate 8f29322, 21 paths), evidence of `state.md`. Both verdicts: CHANGES_REQUIRED (1 major each, the same defect). No contract violation and no way around the TB-4 protections found.
+
+| ID | Severity | Ref | Finding | Disposition |
+|---|---|---|---|---|
+| CA-CODE-01 = CA-SEC-01 | major | AC-01 (c), (e); R-01, A-01, T-21 | The AC-01 (c), (e) bodies use raw UTF-8, not the `é`, `😀`, `�` escapes that the AC sets; no valid body with a `\u` escape is tested; a decoder that rejects each escape passes all tests. | Accepted. Repair: the AC bodies exactly as written, fuzz seeds, mutant M27 (reject valid escapes) must be killed. |
+| CA-CODE-02 | minor | AC-12 (b), A-12, RISK-28 | AC-12 (b) passes with M13 (shared queue): the counters are read before a consensus frame for node 3 meets the full queue. | Accepted. Repair: keep node 3 down until node 0 height grows by ≥ 2 after the burst, then read the counters; M13 must fail AC-12 (b). |
+| CA-CODE-03 | minor | R-11, A-07 log | The non-`Tx` drop log steps use the total `dropped`; after `Tx` drops the first vote drop is not logged. | Accepted. Repair: log steps of non-`Tx` drops from their own count. |
+| CA-CODE-04 | minor | evidence | `state.md` said I1-test-race was uncached; 11 of 18 packages were cached. The runtime tests build `cmd/consensusctl` inside the test (not in the cache key). | Accepted. `state.md` corrected; the final full suite runs with `-count=1` (`test-linux`, and an uncached `go test -race -count=1 ./...` record on the new candidate); AC-10 run with `-v` to show no skip. |
+| CA-CODE-05 | minor | AC-10 (a) | The CLI tests use a fixed handler, not `api.Handler` with a fake source as AC-10 (a) sets. | Accepted. Repair: AC-10 (a) against `httptest.NewServer(api.Handler(fake))`. |
+| CA-CODE-06 | note | RFC 9110 §9.1; base behavior | `HEAD` on the GET endpoints changed from 200 (base `ServeMux`) to 405. | Coordinator decision: repair. `HEAD` is the GET method without a body (RFC 9110), not a wrong method under A-04; keep the base behavior; `Allow` lists `GET, HEAD`. No contract text change (C6 r21 "wrong method" stays true). |
+| CA-CODE-07 = CA-SEC-02 | note / minor | AC-13, T-21 | `FuzzTxRequest` execs stop after about 3 s (input minimization). | Accepted. Record a run with `-fuzzminimizetime 0` and a fixed exec count. |
+| CA-CODE-08 | note | C-02 | The first writer `select` also prefers other frames over replies and cancel. | Accepted (smaller form): the priority only between the other-frames queue and the `Tx` queue. |
+| CA-SEC-03 | minor | T-20, T-21 | No test of a chunked or `Expect: 100-continue` large body, an escaped duplicate member name, or a duplicate `charset` parameter. | Accepted. Add the four tests. |
+| CA-SEC-04 | note | A-05 | `strings.EqualFold` accepts `localhoſt` (U+017F); reachable only by a local process. | Accepted. ASCII-only compare; unit cases `localhoſt`, `localhost.` → false. |
