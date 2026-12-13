@@ -80,6 +80,11 @@ Risks examined: RISK-43 and RISK-44 stay open with their responses (RISK-44: the
 Contracts: no interface contract change (the document structure of goal r5 §Interface contracts is kept; C1..C11 no change). ADR: none (no architecture decision).
 Not necessary code removed in review: the double white-space join and the duplicate banned-word function (DD-R1-07).
 
+## Branches and records
+- `factory/design-doc` holds the candidate c2dec26 (the document and the check) and the records; it contains `main`.
+- `main` holds the task records only (commit eb3d9a8, copied from the branch tip 96b7043 through the worktree `bin/dd-rec`; `git diff main factory/design-doc` outside `proven/` = the two task files). The document is not in `main` (A-08).
+- Worktrees of this task: `bin/dd-base` (b87e5fc), `bin/dd-mut` (c2dec26 plus the ignored `.demo/genesis.json`), `bin/dd-rec` (96b7043); removal in OQ-88.
+
 ## Next (A-08)
 1. The owner answers OQ-85 in a `/proven:elicit factory` session; that session records the answer, and the task becomes `ready`.
 2. The next `/proven:deliver design-doc --factory`: check that the blob of `docs/cft-vs-bft.md` on `factory/design-doc` equals the approved blob. If `main` moved after c2dec26, merge `main` into `factory/design-doc` and repeat AC-08 and the regression run on the merge result (and AC-03, AC-09 for packages changed on `main`). Then the integrator merges into `main`, checks AC-10 (b) on `main`, runs the smoke set, and the task becomes `done`.
