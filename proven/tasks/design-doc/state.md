@@ -10,7 +10,8 @@ Contract: `goal.md` revision 5; approval: mandate r11, issue rule, contract revi
 Project profile revision / architecture baseline: r11 / accepted (Q-050..Q-053)
 Normative input identities: contracts.md (C1 inv. 9 and 12, C2, C3, C4; no change by this task); ADR-0002, ADR-0005, ADR-0006, ADR-0007 (no change); threat model (T-01, asset A1, T-09, T-12; no change); RISK-05, RISK-16, RISK-31, RISK-32, RISK-43, RISK-44
 Base commit: b87e5fc (contract baseline). `main` is at 38f179c; `git diff --name-only b87e5fc 38f179c` has only `proven/` paths, so the code is the same.
-Candidate: 734378b (`docs/cft-vs-bft.md` blob efa5b39eebff5121e8626ad0d8cc2132372f769d; records commit 705db0f)
+Candidate: 30e1c34 (`docs/cft-vs-bft.md` blob c446b7157f1c4e56b85fc734a23287644ac21658; records commit 11cc0e5)
+Previous candidate: 734378b (blob efa5b39eebff5121e8626ad0d8cc2132372f769d; code review round 1 CHANGES_REQUIRED)
 Machine record: `evidence.json` (base b87e5fc, contract r5, approval "mandate r11" as the earlier factory tasks; answers log Q-140)
 Candidate identity exclusions: none
 Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc` (fast-forward to `main` 38f179c at session start)
@@ -45,5 +46,10 @@ Worker: `proven:integrator` agent a216bf7182d19f7a3 (model pending (driver)). Wo
 - Document: 2426 words (`wc -w`; the check counts words outside fenced blocks).
 - Not run: none of the automated items. AC-09 (review) and AC-10 (owner approval) follow.
 
+## Review round 1 and repairs
+- Code review round 1 on 734378b: CHANGES_REQUIRED, 0 blocker, 1 major (DD-R1-09, records only: RAT-201, Q-141, X-01 resolved), 5 minor, 4 note (`review.md`).
+- Repairs by `proven:integrator` agent a298229ae04992765 (model pending (driver)): candidate 30e1c34; `git diff --name-only 734378b 30e1c34` outside `proven/` = the two task files only.
+- Evidence on 30e1c34 (each exit 0): DOCS, TESTALL, LINKS (same three targets), SCOPE (two task files and `proven/` only); mutants D1..D46 46/46 detected, control C1 passes, raw output `evidence-notes/mutants-r2/`; full regression run 9/9 exit 0: static 3 s, vuln 2 s, secrets 24 s, test-race 3 s (cache except `docs`), test-linux 471 s (fresh), sim-full 23 s, fuzz 589 s, demo-smoke 155 s, compose-smoke 77 s. BASE stays on b87e5fc. Words: 2573.
+
 ## Next
-Pre-review gate, then the AC-09 code review by a new `proven:reviewer`.
+Review gate, then code review round 2 (the repairs, and a new read of the full document) by a new `proven:reviewer`.
