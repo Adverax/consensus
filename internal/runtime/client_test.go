@@ -484,7 +484,7 @@ func TestCA_AC18b_AfterRun(t *testing.T) {
 	before := goroutinesSettle(0)
 	start := time.Now()
 	for i, err := range callsAll(t, rt) {
-		if !errors.Is(err, context.DeadlineExceeded) &&!errors.Is(err, node.ErrStopped) {
+		if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, node.ErrStopped) {
 			t.Fatalf("call %d: %v, want a deadline error or ErrStopped", i, err)
 		}
 	}
