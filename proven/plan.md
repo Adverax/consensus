@@ -35,6 +35,7 @@ Parked by: `OQ-` IDs, or `-`.
 | readme-link | M7 | F-16; F-17 | design-doc | done | - |
 | pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | done | - |
 | spec-map-tla-fix | M7 | F-19; S-07 (OQ-77, Q-160) | spec-map | done | - |
+| demo-smoke-wait | M7 | F-15; NFR-07 (OQ-107, Q-170; test only) | demo | planned | - |
 
 `design-doc` (F-17): the agents write it, the owner approves it (Q-138; approved Q-142). `readme-link` (F-16): a link from `README.md` to the design doc (Q-143).
 
@@ -81,6 +82,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | Release steps for the OS user name: as the last step before the go decision, replace the user name in any form (home path with the markers of pre-push-maint/A-04, or the name alone) in the driver records `proven/factory/denials.md` and `proven/factory/sessions/*.json`; check with the name itself (a pattern file in the ignored `bin/`), not only with `[/-]Users[/-]`; carry out the OQ-108 answer (option (2): replace the line of the 25th log under the owner's waiver); update the T-35 residuals and check column after the OQ-108 answer (the owner check before the push must use the name, not only the generic form; review PPM-R1-04); do the NFR-08 threat model check on revision 15 | pre-push-maint (goal r2, R-06 (2), (3), A-06, §Verification) | release v1.0.0 | Q-156, Q-164, OQ-108; RAT-220; RISK-45; NFR-08 |
 
 ## Change history
+- 2026-12-14 — new task `demo-smoke-wait` (Q-170); RAT-207..RAT-222 ratified (Q-169); OQ-108 (1) (Q-171); temporary worktrees removed (Q-172). Then the release session repeats on the final `main`.
 - 2026-12-14 — pre-push-maint `ready` → `in-progress` → `done` (candidate 97aaeb5; code review round 2 PASS; full regression on the candidate; RAT-221, RAT-222; OQ-110). The carried release row gets the T-35 check-column update (PPM-R1-04). No sequence or dependency change.
 - 2026-12-14 — pre-push-maint `planned` → `ready`: contract r2 under mandate r11 and the issue rule (contract review round 3 PASS; rounds 1, 2 CHANGES_REQUIRED); RAT-215..RAT-220, OQ-108, OQ-109; new carried check pre-push-maint → release v1.0.0 (user name in driver records, OQ-108, T-35, NFR-08 check). No sequence or dependency change.
 - 2026-12-14 — pre-push-maint `parked` → `planned` (OQ-103 answered Q-164: (1)+(a)); the issue session writes the contract again with this answer. Carried check for the release session: replace the home path in the driver records as the last step before the go decision (Q-164).
