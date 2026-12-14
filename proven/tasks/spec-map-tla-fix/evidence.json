@@ -51,18 +51,6 @@
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "id": "AC-02",
-      "kind": "check",
-      "command": "git grep -c MessageProcessing HEAD -- docs/spec-map.md",
-      "commit": "e85e727bf3ffb75a6724b019b40c9da63e79ace5",
-      "exit": 1,
-      "log": "proven/tasks/spec-map-tla-fix/evidence/AC-02.log",
-      "at": "2026-12-14T09:12:23.427Z",
-      "duration_ms": 13,
-      "recorder": "proven-check",
-      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
       "id": "AC-08a",
       "kind": "check",
       "command": "git diff --name-only 2f0021e HEAD -- . ':!proven'",
@@ -190,6 +178,18 @@
       "duration_ms": 81446,
       "recorder": "proven-check",
       "log_sha256": "35931a4d28545edebcd311262d4e187acd27b707e261050292fe5c0fa398c035"
+    },
+    {
+      "id": "AC-02",
+      "kind": "check",
+      "command": "git grep -L MessageProcessing HEAD -- docs/spec-map.md",
+      "commit": "ff88bb0d44c0b608300e206475dd762a1615d359",
+      "exit": 0,
+      "log": "proven/tasks/spec-map-tla-fix/evidence/AC-02.log",
+      "at": "2026-12-14T09:35:07.942Z",
+      "duration_ms": 14,
+      "recorder": "proven-check",
+      "log_sha256": "e4390f36d7e5bf335c74613db05c212925908468ff2bb19d9fb1e4ebf5548163"
     }
   ],
   "base": {
@@ -197,7 +197,7 @@
   },
   "contract": {
     "revision": 3,
-    "approval": "Q-161"
+    "approval": "mandate r11"
   },
   "candidate": {
     "commit": "2e52cac5ad06e120d40e2a3d9b8a3f40c17d38c8",
