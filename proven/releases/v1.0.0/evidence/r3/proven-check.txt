@@ -1,0 +1,23 @@
+Note (clerk): the home-directory prefix in the output of line 4 is shortened to "~" so that the file holds no user name; nothing else is changed. The tool was /Users/<home>/go/src/github.com/adverax/proven/checks/bin/proven-check, run in the repository root on main (HEAD).
+$ proven-check project
+proven-check project: PASS (0 fail, 5 warn)
+  WARN worktree.nested: the worktree bin/rel3/wt is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/rel3/wt]
+  WARN worktree.stale: the worktree ~/factory/consensus/bin/rel3/wt is merged into the trunk and has no changes; the owner can remove it: git worktree remove ~/factory/consensus/bin/rel3/wt
+  WARN task message-validation: done before the check baseline; its records are not checked again [proven/tasks/message-validation/state.md]
+  WARN task sim-faults: done before the check baseline; its records are not checked again [proven/tasks/sim-faults/state.md]
+  WARN task walking-skeleton: done before the check baseline; its records are not checked again [proven/tasks/walking-skeleton/state.md]
+exit=0
+$ proven-check task demo-smoke-wait --gate done
+proven-check task demo-smoke-wait --gate done: PASS (0 fail, 0 warn)
+exit=0
+$ proven-check task pre-push-maint --gate done
+proven-check task pre-push-maint --gate done: FAIL (1 fail, 1 warn)
+  FAIL candidate.current: HEAD differs from the candidate 97aaeb55d2 outside proven/: e2e/demo_test.go
+  WARN done.domain: the contract has no section "Domain changes" (a contract before 3.20.0); write it in the next contract revision [proven/tasks/pre-push-maint/goal.md]
+exit=1
+$ proven-check task spec-map-tla-fix --gate done
+proven-check task spec-map-tla-fix --gate done: FAIL (1 fail, 2 warn)
+  FAIL candidate.current: HEAD differs from the candidate f95c7a47d4 outside proven/: CLAUDE.md, Makefile, README.md, e2e/demo_test.go
+  WARN done.architecture: the contract has no section "Architecture changes" (a contract before 3.19.0); write it in the next contract revision [proven/tasks/spec-map-tla-fix/goal.md]
+  WARN done.domain: the contract has no section "Domain changes" (a contract before 3.20.0); write it in the next contract revision [proven/tasks/spec-map-tla-fix/goal.md]
+exit=1

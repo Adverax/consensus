@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "plugin_version": "3.22.0",
+  "plugin_version": "3.24.0",
   "session": "release",
   "task": "v1.0.0",
   "status": "parked",
-  "candidate": "9a9c961c89131bb80913e47abfdccf9592cdd179",
-  "owner_queue": ["OQ-102", "OQ-113", "OQ-114", "OQ-112"],
-  "ratification": ["RAT-223", "RAT-224", "RAT-225", "RAT-226"],
-  "reason": "All 26 tasks are done and the full regression run passed on 9a9c961; the release review passed in round 4; the owner must ratify RAT-223..RAT-226, decide on the home path in the demo-smoke-wait records, and give the go or no-go decision; nothing was deployed, tagged or pushed."
+  "candidate": "ec7bed577566ca1af9b0f86dd2da55ff9e12f4a5",
+  "owner_queue": ["OQ-102", "OQ-116", "OQ-115"],
+  "ratification": ["RAT-227"],
+  "reason": "After the identity rewrite, the full regression run passed again on the same code and the release review passed in round 7; the owner must ratify the new threat row for commit identities and give the go or no-go decision; nothing was deployed, tagged or pushed."
 }

@@ -1,0 +1,175 @@
+# Name checks, release session v1.0.0 (third run), clerk, 2026-12-14, on main HEAD (committed tree) and the working tree. The pattern files bin/ppm/user.pat (user name) and bin/relchk/short.pat (short form) are ignored and not published; no output holds the name.
+## 1a. git grep -l -i -f bin/ppm/user.pat HEAD  (file list, prefix HEAD: is the git output)
+HEAD:proven/factory/denials.md
+HEAD:proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json
+HEAD:proven/tasks/block-sync/evidence/REG.test-linux.log
+HEAD:proven/tasks/byzantine-nodes/evidence/REG.test-linux.log
+HEAD:proven/tasks/chain-commit/evidence/REG.test-linux.log
+HEAD:proven/tasks/client-api/evidence/REG.test-linux.log
+HEAD:proven/tasks/consensus-core/evidence/REG.test-linux.log
+HEAD:proven/tasks/demo-smoke-wait/evidence.json
+HEAD:proven/tasks/demo-smoke-wait/runs.jsonl
+HEAD:proven/tasks/demo/evidence/REG.test-linux.log
+HEAD:proven/tasks/design-doc/evidence/REG.test-linux.log
+HEAD:proven/tasks/evidence/evidence/REG.test-linux.log
+HEAD:proven/tasks/invariants/evidence/REG.test-linux.log
+HEAD:proven/tasks/kv-app/evidence/REG.test-linux.log
+HEAD:proven/tasks/lock-properties/evidence/REG.test-linux.log
+HEAD:proven/tasks/mass-runner/evidence/REG.test-linux.log
+HEAD:proven/tasks/mempool/evidence/REG.test-linux.log
+HEAD:proven/tasks/message-validation/evidence/LINUX.log
+HEAD:proven/tasks/message-validation/evidence/REG.test-linux.log
+HEAD:proven/tasks/readme-link/evidence/REG.test-linux.log
+HEAD:proven/tasks/readme/evidence/REG.test-linux.log
+HEAD:proven/tasks/retransmission/evidence/REG.test-linux.log
+HEAD:proven/tasks/sim-faults/evidence/REG.test-linux.log
+HEAD:proven/tasks/spec-map-tla-fix/evidence/REG.test-linux.log
+HEAD:proven/tasks/spec-map/evidence/REG.test-linux.log
+HEAD:proven/tasks/tcp-transport/evidence/REG.test-linux.log
+HEAD:proven/tasks/vote-conflicts/evidence/REG.test-linux.log
+HEAD:proven/tasks/wal-signguard/evidence/REG.test-linux.log
+HEAD:proven/tasks/walking-skeleton/evidence/REG.test-linux.log
+count:
+      29
+## 1b. git grep -l -i -f bin/ppm/user.pat  (working tree, tracked files): count; then the number of its lines that occur in the list of 1a (same count = same list)
+      29
+29
+## 1c. files of 1a outside the expected set (REG.test-linux.log or LINUX.log in proven/tasks/*/evidence/, and demo-smoke-wait evidence.json and runs.jsonl); empty = none
+HEAD:proven/factory/denials.md
+HEAD:proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json
+## 1d. working-tree list: files outside the same expected set; empty = none
+proven/factory/denials.md
+proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json
+## 1e. counts in 1a: REG.test-linux.log files; LINUX.log files; demo-smoke-wait evidence.json plus runs.jsonl
+24
+1
+2
+## 1f. counts of matching lines in the two files outside the expected set: git grep -c -i -f bin/ppm/user.pat HEAD -- proven/factory/denials.md proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json
+HEAD:proven/factory/denials.md:2
+HEAD:proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json:2
+## 1g. the commit that added each of the two files: git log --format=%h --diff-filter=A -- <path>
+6555339 factory: records of the run (release v1.0.0 is prepared up to the gate (parked); the owne)
+f706434 proven: factory driver records of run 1 (stop: checkout left on the task branch)
+6555339 factory: records of the run (release v1.0.0 is prepared up to the gate (parked); the owne)
+4f8cf5f proven: release v1.0.0 gate, second factory session: release run on 9a9c961, release review rounds 2-4, user-name step in the driver records, threat model r16, owner rows OQ-102, OQ-113, OQ-114
+ec7bed5 factory: records of the run (the factory run is complete)
+## 2a. git grep -c -i -E '[/-]Users[/-]' HEAD : files and counts, only files outside the expected 27 (of check 1) are listed here; total file count after
+HEAD:docs/designdoc_test.go:1
+HEAD:docs/readme_test.go:1
+HEAD:proven/factory/denials.md:5
+HEAD:proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json:3
+HEAD:proven/factory/sessions/a74fff7c-2626-4f41-a834-3d37b0c9a44f.json:1
+HEAD:proven/factory/sessions/cf55ebf3-2693-41d4-866e-3c45fd38fd16.json:2
+HEAD:proven/releases/v1.0.0.md:1
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt:7
+HEAD:proven/releases/v1.0.0/review.md:2
+HEAD:proven/tasks/design-doc/evidence-notes/mutants-r2/D24.txt:1
+HEAD:proven/tasks/design-doc/evidence-notes/mutants.md:1
+HEAD:proven/tasks/design-doc/goal.md:2
+HEAD:proven/tasks/design-doc/review-evidence/code-review-1.md:1
+HEAD:proven/tasks/readme/evidence-notes/mutants.md:1
+HEAD:proven/tasks/readme/goal.md:2
+HEAD:proven/tasks/readme/review-evidence/round1/diff.patch:1
+HEAD:proven/tasks/readme/review-evidence/round2/diff-full.patch:1
+total files with the form (all):
+      44
+## 3a. git grep -l -i -f bin/relchk/short.pat HEAD : files outside the expected 27
+HEAD:internal/node/ingress_test.go
+HEAD:proven/factory/denials.md
+HEAD:proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json
+HEAD:proven/history/identity-rewrite.md
+HEAD:proven/owner-queue.md
+HEAD:proven/releases/v1.0.0.md
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt
+HEAD:proven/releases/v1.0.0/review.md
+HEAD:proven/tasks/message-validation/review-package/diff.patch
+HEAD:proven/tasks/message-validation/review-package/manifest.md
+total files matching short.pat (all):
+      37
+## 3b. Matches of short.pat in the files outside the expected 27 (git grep -n -o -i -f bin/relchk/short.pat HEAD -- <file>; the matched text is shown only when it is not the user name)
+internal/node/ingress_test.go:921; proven/tasks/message-validation/review-package/diff.patch:924; proven/tasks/message-validation/review-package/manifest.md:109: inside the word FromANon of the test name TestAC10_ProposalFromANonProposerReachesTheCoreAndGivesNoAction (same as r2)
+proven/owner-queue.md:114; proven/releases/v1.0.0.md:55; proven/releases/v1.0.0/review.md:64: inside the word FromANon of the same test name (the 5 letters are part of an ordinary word; not the user name)
+proven/releases/v1.0.0/evidence/r2/name-checks.txt (4 lines, 82-85): the same test name and the text that quotes it (not the user name)
+proven/history/identity-rewrite.md:3: the first name of the public GitHub noreply identity that the rewrite record names (not the full user name; user.pat has 0 lines in this file)
+proven/factory/denials.md (lines 532, 533) and proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json: these hold the user name itself (listed in check 1c with counts in 1f); they are not shown here
+## 2b. Files with the generic [/-]Users[/-] form but not in check 1 (listed in 2a): of them the full user name occurs only in proven/factory/denials.md and proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json; the others are fixtures or text that name the form (/Users/x) or the placeholder, listed below for the shortened forms
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt:72:/Users/x
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt:73:/Users/x
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt:74:/Users/x
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt:75:/Users/x
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt:76:/Users/x
+HEAD:proven/releases/v1.0.0/evidence/r2/name-checks.txt:77:/Users/x
+HEAD:proven/tasks/design-doc/evidence-notes/mutants.md:41:/Users/x
+HEAD:proven/tasks/design-doc/goal.md:78:/Users/x
+HEAD:proven/tasks/readme/evidence-notes/mutants.md:36:/Users/x
+HEAD:proven/tasks/readme/goal.md:93:/Users/x
+Note 2b: every shortened form in these files is /Users/x (fixture path of the README and design-doc mutant tests, and the r2 record that quotes it); no user name.
+## 4. Commit messages on main: git log --format=%B main | grep -c -i -f <pattern> (count of matching lines)
+user.pat:
+0
+short.pat:
+0
+[/-]Users[/-]:
+0
+## 5a. git log --format='%an %ae %cn %ce' main | sort | uniq -c
+   1 Roman 48096131+Adverax@users.noreply.github.com GitHub noreply@github.com
+ 583 Roman Miakotin 48096131+Adverax@users.noreply.github.com Roman Miakotin 48096131+Adverax@users.noreply.github.com
+## 5b. git log --all --format='%an %ae %cn %ce' | sort | uniq -c   (the non-noreply identity is shown as a count only, so that the file holds no name or private email)
+   1 Roman 48096131+Adverax@users.noreply.github.com GitHub noreply@github.com
+ 713 Roman Miakotin 48096131+Adverax@users.noreply.github.com Roman Miakotin 48096131+Adverax@users.noreply.github.com
+commit lines whose author or committer email is not a noreply address (git log --all --format='%ae %ce' | grep -c -v -E '^[^ ]*noreply[^ ]* [^ ]*noreply'):
+452
+## 5c. Refs that reach commits with a non-noreply author or committer email: git log <refs> --format='%ae %ce' | grep -c -v -E '^[^ ]*noreply[^ ]* [^ ]*noreply' (count of commit lines; 55 refs in all)
+refs/archive/pre-rewrite/* (--glob; 26 refs: heads/main and heads/factory/* x25): 452
+refs/archive/pre-rewrite/heads/main alone: 452; refs/archive/pre-rewrite/heads/factory/* (--glob): 452
+refs/heads/main: 0; refs/heads/factory/* (--branches=factory/*): 0; refs/remotes/origin/* (origin/HEAD, origin/main, origin/task/walking-skeleton; --remotes): 0; refs/tags/*: 0 (no tags exist; for-each-ref shows none)
+So only the prefix refs/archive/pre-rewrite/ reaches the non-public identity (452 of the 1165 commits reachable from --all). Other ref prefixes in git for-each-ref: refs/heads/, refs/remotes/origin/, refs/archive/.
+## 5d. Remotes (git remote is denied; grep -n -E '^\[remote|url|fetch' .git/config; the url value is a local file path under the home directory and is not printed here)
+[remote "origin"]: url = local file path (not printed); fetch = +refs/heads/*:refs/remotes/origin/*; pushurl = DISABLED-no-push. No other remote.
+1
+## 6. refs/heads/factory/*: git for-each-ref refs/heads/factory = 25 branches. git branch --merged main --list 'factory/*' = 25 (all are ancestors of main); git branch --no-merged main --list 'factory/*' = 0. Non-public identity on the branches (git log --branches='factory/*' ...) = 0 commits. The branch refs/heads/factory/walking-skeleton does not exist (the task is on origin/task/walking-skeleton: ancestor of main, 0 non-public).
+Branch list: git for-each-ref --format='%(refname:short)' refs/heads/factory
+factory/block-sync
+factory/byzantine-nodes
+factory/chain-commit
+factory/client-api
+factory/consensus-core
+factory/demo
+factory/demo-smoke-wait
+factory/design-doc
+factory/evidence
+factory/invariants
+factory/kv-app
+factory/lock-properties
+factory/mass-runner
+factory/mempool
+factory/message-validation
+factory/pre-push-maint
+factory/readme
+factory/readme-link
+factory/retransmission
+factory/sim-faults
+factory/spec-map
+factory/spec-map-tla-fix
+factory/tcp-transport
+factory/vote-conflicts
+factory/wal-signguard
+Correction to 5c: the number of commits reachable from --all is 1166 (git rev-list --all | wc -l), not 1165; 452 of 1166 have the non-public identity. The 6 lines of this file that match short.pat are the public noreply identity lines (5a, 5b) and the test-name lines of 3b; user.pat matches 0 lines in this file.
+
+## 7. Release name step (coordinator, after the checks above, working tree before the records commit)
+Files: proven/factory/denials.md, proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json (driver records of the second release session, commit 6555339; carried step of Q-164, Q-171, pre-push-maint/A-06 = RAT-220).
+cd bin/relname && go run . apply <the 2 files>
+mode=apply files_with_name=2 slash=6 dash=0 alone=0 files_still_with_name=0
+cd bin/relname && go run . check <the 2 files>
+mode=check files_with_name=0 slash=0 dash=0 alone=0 files_still_with_name=0
+Shortened form `/Users/` + the first 2 letters of the name (a command that the driver cut; same type as REL-R2-02): 1 in denials.md line 537, 1 in the session file line 115; replaced with `~` by hand.
+cd bin/jsoncheck && go run . <the session file>  ->  files=1 invalid=0
+git grep -l -i -f bin/ppm/user.pat | wc -l  ->  27 (the expected set of §1)
+git grep -l -i -f bin/relchk/short.pat -- proven/factory | wc -l  ->  0
+git grep -n -E '[/]Users[/][A-Za-z]' -- proven/factory | wc -l  ->  0
+
+## 8. Search with the last 5 letters of the user name (coordinator; release review REL-R5-06; pattern file bin/relchk/tail.pat)
+git grep -l -i -f bin/relchk/tail.pat HEAD | wc -l  ->  30 (HEAD still has the 2 driver records of §7 before the records commit)
+git grep -l -i -f bin/relchk/tail.pat (working tree)  ->  28 files: the 27 files of §1 and proven/history/identity-rewrite.md (match on the public noreply name of the owner identity, not the OS user name)
+git log --format=%B main | grep -c -i -f bin/relchk/tail.pat  ->  0
+Note on §5c: the clone's refs/remotes/origin/* were rewritten with the other refs; they do not show the state of the owner repository (release review REL-R5-01).

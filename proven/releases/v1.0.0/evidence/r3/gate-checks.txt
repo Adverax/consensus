@@ -1,0 +1,167 @@
+# Gate checks, release session v1.0.0 (third run), clerk, 2026-12-14. Release code commit R = ec7bed577566ca1af9b0f86dd2da55ff9e12f4a5 (old 9a9c961). Run on main (HEAD) after the identity rewrite (Q-179).
+## 1. git rev-parse HEAD 'HEAD^{tree}' 'ec7bed5^{tree}'
+6183c150b0bd9ed2659f98540b93d5cba4622436
+0b2e615b239d4270bd174b13aeffd98ceee544c1
+b04300e43f1e4094f4d81278c20a652e0d4dac5e
+(expected release tree b04300e43f1e4094f4d81278c20a652e0d4dac5e)
+## 1b. git diff --stat ec7bed5 HEAD -- . ':!proven' (empty output = no change outside proven/)
+(end of output)
+## 2. Task candidates: Candidate line of each proven/tasks/*/state.md (26 tasks), old ID -> new ID from proven/history/commit-map.txt; 'git merge-base --is-ancestor <new> ec7bed5'; 'git rev-parse <old>^{tree} <new>^{tree} | sort | uniq -c' (count 2 = equal trees)
+### Status lines: grep -E '^Status:' proven/tasks/*/state.md
+proven/tasks/block-sync/state.md:Status: done
+proven/tasks/chain-commit/state.md:Status: done
+proven/tasks/byzantine-nodes/state.md:Status: done
+proven/tasks/consensus-core/state.md:Status: done
+proven/tasks/demo-smoke-wait/state.md:Status: done
+proven/tasks/client-api/state.md:Status: done
+proven/tasks/evidence/state.md:Status: done
+proven/tasks/invariants/state.md:Status: done
+proven/tasks/demo/state.md:Status: done
+proven/tasks/mempool/state.md:Status: done
+proven/tasks/mass-runner/state.md:Status: done
+proven/tasks/design-doc/state.md:Status: done
+proven/tasks/kv-app/state.md:Status: done
+proven/tasks/spec-map-tla-fix/state.md:Status: done
+proven/tasks/readme-link/state.md:Status: done
+proven/tasks/message-validation/state.md:Status: done
+proven/tasks/wal-signguard/state.md:Status: done
+proven/tasks/sim-faults/state.md:Status: done
+proven/tasks/lock-properties/state.md:Status: done
+proven/tasks/readme/state.md:Status: done
+proven/tasks/pre-push-maint/state.md:Status: done
+proven/tasks/vote-conflicts/state.md:Status: done
+proven/tasks/retransmission/state.md:Status: done
+proven/tasks/spec-map/state.md:Status: done
+proven/tasks/tcp-transport/state.md:Status: done
+proven/tasks/walking-skeleton/state.md:Status: done
+### Candidates (task: old -> new)
+chain-commit: a4fd09b -> dd3bbeea4d41
+  ancestor: yes
+   2 419e0ce4fb33df812068d6efd2394bc48678b18d
+byzantine-nodes: dc82786 -> f49a8c813d5a
+  ancestor: yes
+   2 10af61630459f814094acf28942ed96222d5234f
+block-sync: 051b84a -> 775726e13669
+  ancestor: yes
+   2 732e647d16171cf75837007bb843ffc875eb8ec0
+client-api: 03e9a47 -> 7b48c9b6ec2c
+  ancestor: yes
+   2 49ff9b965901b3e17278016c9844942e8c748ecb
+demo: e4e0789 -> 0d54d6d48e96
+  ancestor: yes
+   2 290b09af4d22b81769a3b12b02fa3e1917bfc3b4
+demo-smoke-wait: 883df33 -> 801af2c1c16d
+  ancestor: yes
+   2 6d7466aba2473be3ab8f4125659e1b6e8a6c0ac5
+consensus-core: ddc37bd -> e90f78c01953
+  ancestor: yes
+   2 4f4ebc66ca3f5cf31c7ac800b4b673fe5834ca21
+design-doc: c2dec26 -> f5ada0c9b8dd
+  ancestor: yes
+   2 d608df060b20b8c9ba5d414df060811e84e1f804
+kv-app: d5f34fb -> f3be4ffb8d15
+  ancestor: yes
+   2 264de924142c9ba682b04b44b6e975ecf2b97b02
+invariants: 1af7cf3 -> 11a6644b0575
+  ancestor: yes
+   2 def4c48dc672357e9ff7b8bd2c64d3ae6cdcb48c
+evidence: 9983be4 -> 55e77fd04bb5
+  ancestor: yes
+   2 5119ba76ad4bdd6b43d973b84ec5358051fb0e90
+lock-properties: 6ca5207 -> f010fd07d5d5
+  ancestor: yes
+   2 d8d0735a472ee04ac97387ddf3b8f25795ad9689
+message-validation: 943ee54 -> 252df420f6bf
+  ancestor: yes
+   2 2f901f89b77b764805265bf4dabc3c6fd913e00e
+message-validation (second candidate commit in state.md): a4e890f -> 18619383a709
+  ancestor: yes
+   2 649e71f684c1a7f18791a895c43f94097a0ad3d8
+mempool: f7f91f3 -> b146e2487354
+  ancestor: yes
+   2 559b82a218acc0c7195e004bf07f188159fd30d6
+mass-runner: fdae441 -> 590736a72ff6
+  ancestor: yes
+   2 e4867c13787c8b4ffd92bbc9805119fb90bc9e3c
+pre-push-maint: 97aaeb5 -> a4bbf83d52fa
+  ancestor: yes
+   2 343950b863d5a43742eb02f92f4f9019425218c6
+retransmission: da81dd6 -> 140c2a6fdaee
+  ancestor: yes
+   2 f7fe309686374574a10c206c0e98df8b69202bcc
+readme: 3363afa -> 44bfd064220b
+  ancestor: yes
+   2 d1bc557b9c5b2abf3062c68ea97834531e91c53a
+readme-link: d034b0e -> 18161b5e995d
+  ancestor: yes
+   2 cffaf97fd1c1e367a4760878ba1dea665c90666e
+sim-faults: 4fdff55 -> d994e219fcdd
+  ancestor: yes
+   2 04ff0021bbe68a256b6c1df6a671db10bec8a3e7
+tcp-transport: f28541a -> d554e0768685
+  ancestor: yes
+   2 ad93d9faa8725d31d19be3a84829ddc95dd46138
+spec-map: 56599c9 -> f0b8a3fea055
+  ancestor: yes
+   2 8097fc7969422560b92ea2433817763868ce8be8
+spec-map-tla-fix: f95c7a4 -> b0d63ada46a7
+  ancestor: yes
+   2 94d2298cb1c4894da51709a9bf989ded9f96cc3a
+vote-conflicts: 7300076 -> d2dcbb110681
+  ancestor: yes
+   2 a6bccbffb532a0719d6bcc433382802c414cba72
+walking-skeleton: 533e4d1 -> 4bc8e10f95a2
+  ancestor: yes
+   2 129a6ade391b12d88bba119c507eba9dcee62ab5
+wal-signguard: f577141 -> f79d3ff1adc7
+  ancestor: yes
+   2 a062c8f79bca0fabae4cb23ee6a63285c2fb2f19
+first-run commit 448c367 -> 7bf1eb4decfe (scope-evidence.md, 23 earlier candidates)
+  ancestor: yes
+   2 ea5ec89fffcc3a361126853f7928333e05d62b99
+release commit 9a9c961 -> ec7bed5
+   2 b04300e43f1e4094f4d81278c20a652e0d4dac5e
+## 2c. counts: 'ancestor: yes' / 'ancestor: NO' / trees with count 2 in this section
+Result (counted before this header line was written, one match of each word is the header itself): ancestor yes = 28 (26 tasks + second message-validation commit + 448c367), ancestor NO = 0; equal old/new trees = 29 of 29 (28 above + release commit); old objects missing = 0 (every git rev-parse above printed a tree).
+## 3. git rev-parse ec7bed5:README.md ec7bed5:docs/source/tz-bft-consensus.public.md ec7bed5:docs/cft-vs-bft.md (expected prefixes c62ee3a2, 79c570a0, e98089c5)
+c62ee3a250db231988743aefe9355efcf62f20fa
+79c570a0bdd01c3c12f66f1103ccc4168b2091e1
+e98089c550236e3c3a24421f3934e0176fd923fb
+## 4a. git log --all --oneline -- docs/source/tz-bft-consensus.md docs/description.md (empty = pass)
+(end of output)
+## 4b. git log main --oneline -- docs/source/tz-bft-consensus.md docs/description.md (empty = pass)
+(end of output)
+## 5. Old 5-min fuzz commit 62a410d -> f0a5406259b5 (commit-map.txt). git diff --stat f0a5406259b5 ec7bed5 -- internal cmd (empty = no change)
+(end of output)
+## 5b. git diff --name-only f0a5406259b5 ec7bed5 | grep -v '^proven/' (paths outside proven/, 9 paths)
+CLAUDE.md
+Makefile
+README.md
+docs/cft-vs-bft.md
+docs/designdoc_test.go
+docs/readmelink_test.go
+docs/spec-map.md
+docs/specmap_test.go
+e2e/demo_test.go
+## 5c. git rev-parse 62a410d^{tree} f0a5406259b5^{tree} | sort | uniq -c (count 2 = equal trees)
+   2 e54e6ad4e9c6192f6400d474b22060ea91a5e504
+## 5d. git grep -h '^func Fuzz' <commit> -- internal cmd | wc -l at f0a5406259b5, then at ec7bed5; then git grep -c '^func Fuzz' ec7bed5 -- docs e2e (no output = no match)
+      19
+      19
+Facts: no path under internal/ or cmd/ differs between f0a5406259b5 and ec7bed5 (empty stat). Changed *_test.go files: docs/designdoc_test.go, docs/readmelink_test.go, docs/specmap_test.go, e2e/demo_test.go; none declares a fuzz target. 19 fuzz targets at both commits.
+## 6. proven-check (full output in r3/proven-check.txt; run on main HEAD; the checker is /Users/<home>/go/src/github.com/adverax/proven/checks/bin/proven-check)
+proven-check project: PASS (0 fail, 5 warn)
+  WARN worktree.nested: the worktree bin/rel3/wt is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/rel3/wt]
+  WARN task message-validation: done before the check baseline; its records are not checked again [proven/tasks/message-validation/state.md]
+  WARN task sim-faults: done before the check baseline; its records are not checked again [proven/tasks/sim-faults/state.md]
+  WARN task walking-skeleton: done before the check baseline; its records are not checked again [proven/tasks/walking-skeleton/state.md]
+proven-check task demo-smoke-wait --gate done: PASS (0 fail, 0 warn)
+proven-check task pre-push-maint --gate done: FAIL (1 fail, 1 warn)
+  FAIL candidate.current: HEAD differs from the candidate 97aaeb55d2 outside proven/: e2e/demo_test.go
+  WARN done.domain: the contract has no section "Domain changes" (a contract before 3.20.0); write it in the next contract revision [proven/tasks/pre-push-maint/goal.md]
+proven-check task spec-map-tla-fix --gate done: FAIL (1 fail, 2 warn)
+  FAIL candidate.current: HEAD differs from the candidate f95c7a47d4 outside proven/: CLAUDE.md, Makefile, README.md, e2e/demo_test.go
+  WARN done.architecture: the contract has no section "Architecture changes" (a contract before 3.19.0); write it in the next contract revision [proven/tasks/spec-map-tla-fix/goal.md]
+  WARN done.domain: the contract has no section "Domain changes" (a contract before 3.20.0); write it in the next contract revision [proven/tasks/spec-map-tla-fix/goal.md]
+  WARN worktree.stale: the worktree <home>/factory/consensus/bin/rel3/wt is merged into the trunk and has no changes; the owner can remove it (path shortened)
+Facts: docs.stale warnings: 0 in the four runs. Both FAIL lines are candidate.current: the evidence.json of the task holds its old candidate ID (97aaeb55d2, f95c7a47d4) and HEAD differs from it outside proven/ in the listed paths.

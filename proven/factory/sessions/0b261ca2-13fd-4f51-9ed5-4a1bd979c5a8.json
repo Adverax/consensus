@@ -76,14 +76,14 @@
       "at": "2026-12-14T13:40:46.530Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P task demo-smoke-wait --gate done 2>&1 | grep -E 'PASS|FAIL' | head -5; $P task pre-push-maint --gate done 2>&1 | grep -E 'PASS|FAIL' | head -5; $P task spec-map-tla-fix --gate done 2>&1 | grep -E 'PASS|FA",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P task demo-smoke-wait --gate done 2>&1 | grep -E 'PASS|FAIL' | head -5; $P task pre-push-maint --gate done 2>&1 | grep -E 'PASS|FAIL' | head -5; $P task spec-map-tla-fix --gate done 2>&1 | grep -E 'PASS|FA",
       "reason": "command not readable (variable in a command position)"
     },
     {
       "at": "2026-12-14T14:04:26.497Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/relname && go run . apply ../../proven/factory/denials.md ../../proven/factory/sessions/*.json ../../proven/tasks/demo-smoke-wait/evidence/review-package.md; cd /Users/romanmiakotin/factory/consensus && git grep -l -i -f bin/ppm/user.pat; ech",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/relname && go run . apply ../../proven/factory/denials.md ../../proven/factory/sessions/*.json ../../proven/tasks/demo-smoke-wait/evidence/review-package.md; cd ~/factory/consensus && git grep -l -i -f bin/ppm/user.pat; ech",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
     },
     {
@@ -112,7 +112,7 @@
       "agent": "coordinator",
       "tool": "Bash",
       "input": "{\"command\":\"F=x; echo \\\"# Name checks, release session v1.0.0 (second run), coordinator, 2026-12-14, working tree of the clone before the records commit (tracked files)\\\" > proven/releases/v1.0.0/evidence/r2/name-checks.txt && echo \\\"## 1. git grep -l -i -f bin/ppm/user.pat (the full user name; the ",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/ro"
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): ~"
     }
   ],
   "coordinatorModel": "claude-opus-5-5",

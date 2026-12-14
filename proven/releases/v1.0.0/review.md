@@ -64,3 +64,46 @@ The round-3 repairs went to a narrow round 4 (below).
 | REL-R4-02 | note | The 5-letter search also matches the records that quote the test name `TestAC10_ProposalFromANonProposer…`. | Stated in OQ-102. |
 | REL-R4-03 | note | `name-checks.txt` covers tracked files; the new untracked records were checked by the reviewer by hand. | The owner check before the push runs on the committed tree (OQ-102). |
 | REL-R4-04 | note | Commit messages are not searched. | Coordinator check: `git log --format=%B main` gives 0 matches for the full name, the first 5 and the last 5 letters; OQ-102 adds this search. |
+
+## Third release session (2026-12-14), release code commit `main` ec7bed5 (old 9a9c961, same tree; identity rewrite Q-179)
+
+### Round 5 (new `proven:reviewer`, Opus: identity rewrite, r3 evidence, release record) — verdict CHANGES_REQUIRED (0 blocker, 2 major, 5 minor, 2 notes)
+
+| ID | Severity | Finding (short) | Disposition (coordinator) |
+|---|---|---|---|
+| REL-R5-01 | major | The push plan does not say how the rewritten `main` gets into the owner repository; its `main` still has the old commits (Q-172 fast-forward before the rewrite); a pull or merge publishes 452 old commits; a correction commit there can use the global non-public identity. | Fixed: record §Production step 0 (noreply identity in the owner repository; replace `main` with `git fetch` + `git reset --hard FETCH_HEAD`, no merge), step 3 stop on any other identity, step 4 no `--force`, stop on a rejected fast-forward; same in OQ-102; `name-checks.txt` §8 note on §5c. |
+| REL-R5-02 | major | The threat model has no threat for commit author and committer metadata; the NFR-08 check on r16 is older than Q-179. | Fixed: threat model r17 adds T-36 (RAT-227, pending; OQ-116); NFR-08 check on r17 in round 6. |
+| REL-R5-03 | minor | `identity-rewrite.md` says `git log --all` shows only public identities; the archive refs reach 452 old commits. | Fixed: correction paragraph added (the original text stays). |
+| REL-R5-04 | minor | The coordinator's post-run rollback check looked at the project `consensus`, not the test project `consensus-smoke-<n>`. | Fixed: the record cites step (h) of `TestComposeSmoke` (`e2e/compose_test.go:503-507`); new check `docker volume ls -q --filter name=consensus-smoke` → 0. |
+| REL-R5-05 | minor | The step logs have no commit, status or exit header (as REL-R1-05). | Recorded as a known gap in the record and `summary.md` (driver denials); the link rests on the clean worktree and the binary stamps. |
+| REL-R5-06 | minor | No search with the last 5 letters in the r3 evidence. | Fixed: `name-checks.txt` §8 (27 files + the public name in `identity-rewrite.md`; commit messages 0). |
+| REL-R5-07 | minor | RISK-45 and RISK-46 rows are stale. | Fixed: both rows updated (Q-177, Q-179, T-36, r3 run). |
+| REL-R5-08 | note | gitleaks 1096 commits vs 1166 in `--all`. | `git rev-list --all --no-merges` = 1098; difference of 2 not explained; stated in the record. |
+| REL-R5-09 | note | The rollback plan does not cover a wrong push (GitHub keeps pushed commits). | Fixed: rollback plan item 4. |
+
+### Round 6 (new `proven:reviewer`, Opus: round-5 dispositions and the NFR-08 check on threat model r17) — verdict CHANGES_REQUIRED (0 blocker, 1 major, 4 minor, 2 notes)
+
+| ID | Severity | Finding (short) | Disposition (coordinator) |
+|---|---|---|---|
+| REL-R6-01 | major | The name correction (`bin/relname`, ignored) cannot run in the owner repository; a correction there is lost at a later reset; the order of fetch and driver commit is not stated. | Fixed: record §Production split into A (all checks and corrections in the clone, after the driver commit) and B (owner repository: check and push only; a finding goes back to A); OQ-102 the same. |
+| REL-R6-02 | minor | Step 0 has no safe order (status, branch, backup, FETCH_HEAD check, lost work, remote state). | Fixed: steps B.1–B.8 (clean status, `git switch main`, backup branch `pre-v1-backup`, old commits only from `commit-map.txt`, FETCH_HEAD = clone `main`, reset, noreply config, `git ls-remote origin`, tag, push); optional GitHub e-mail push block. |
+| REL-R6-03 | minor | T-36 checks commit metadata only, not file content, for the old e-mail. | Fixed: T-36 check column, step A.2 and OQ-102 add the old e-mail search; coordinator check: 0 tracked files and 0 commit messages hold its domain. |
+| REL-R6-04 | minor | Q-180 item (4) contradicts item (6). | Fixed: item (4) corrected (new entries are append-only; Q-180 is an entry of this session, not yet committed). |
+| REL-R6-05 | minor | T-35 sentence fragment. | Fixed in r17. |
+| REL-R6-06 | note | A7 text does not name identities or the user name. | Fixed in r17 (text only; same asset). |
+| REL-R6-07 | note | `commit-map.txt` publishes the old commit IDs (no identity unless pushed). | Accepted: the rollback plan item 4 covers a wrong push. |
+
+Reviewer limit: the driver denied a read of the owner repository; the state of the owner repository and of GitHub is not in the evidence. Steps B.3 and B.7 make the owner check it.
+
+### Round 7 (new `proven:reviewer`, Opus, narrow: publication steps A and B, OQ-102, threat model r17, round-6 dispositions) — verdict PASS (0 blocker, 0 major, 3 minor, 3 notes)
+
+| ID | Severity | Finding (short) | Disposition (coordinator) |
+|---|---|---|---|
+| REL-R7-01 | minor | `cd bin/relname && go run . apply <files>` fails: the tool opens paths relative to its own folder. | Fixed: `(cd bin/relname && go run . apply ../../<file> ...)` in the record A.2 and OQ-102. |
+| REL-R7-02 | minor | OQ-102 does not agree with B.3 and B.6 (no map path, no root exception; no "correct in the clone" rule). | Fixed: OQ-102 copies the B.3 and B.6 rules. |
+| REL-R7-03 | minor | B.3 has no command; B.7 forgets the `HEAD` line of `git ls-remote`; "another commit of this history" is not clear. | Fixed: B.3 command (`cut` of the map, `git rev-list pre-v1-backup | grep -v -x -F -f`), expected one line (root); B.7 allows `HEAD` and uses `git merge-base --is-ancestor`. |
+| REL-R7-04 | note | No check rule for later pushes. | Fixed: record step B and OQ-102 say to repeat the checks of A before each later push. |
+| REL-R7-05 | note | T-36 abuse cases do not name the backup branch `pre-v1-backup`. | Fixed in r17 (text; same threat). |
+| REL-R7-06 | note | Q-180 names threat model r16. | Fixed: r17 (entry of this session, not yet committed). |
+
+NFR-08 (round 7): threat model r17 agrees with RAT-227, OQ-116 and the record; satisfied for the first public push when the owner ratifies RAT-227.
