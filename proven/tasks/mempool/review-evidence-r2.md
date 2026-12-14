@@ -82,5 +82,5 @@ The `.out` files hold raw `go test` output only: 0 lines with f7f91f3 in each of
 Mutants with 0 FAIL lines: none.
 
 ## Gate
-`/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task mempool --gate review`:
+`~/go/src/github.com/adverax/proven/checks/bin/proven-check task mempool --gate review`:
 `proven-check task mempool --gate review: PASS (0 fail, 0 warn)`

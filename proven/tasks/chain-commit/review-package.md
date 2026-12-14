@@ -73,7 +73,7 @@ For each seed k, the log hash of BASE.sim<k> equals the log hash of C.sim<k> in 
 
 ## Gate result
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task chain-commit --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task chain-commit --gate review`
 
 Output: `proven-check task chain-commit --gate review: PASS (0 fail, 0 warn)`. Exit code 0.
 

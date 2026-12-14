@@ -4,7 +4,7 @@ This file is an evidence package. It is not a review verdict.
 
 ## 1. Identity
 
-- Checkout: `/Users/romanmiakotin/factory/consensus`, branch `factory/readme-link`.
+- Checkout: `~/factory/consensus`, branch `factory/readme-link`.
 - Base: `d6718e6`.
 - Candidate: `d034b0e7f359d5e76987acaf42270e041a1edda6`.
 - `git rev-parse HEAD`: `c574ea77df6039e1b48d848df6cc992255c26b55`
@@ -179,7 +179,7 @@ Logs: `proven/tasks/readme-link/evidence/<id>.log` (the `log` field of each item
 
 Mutant notes: `proven/tasks/readme-link/evidence-notes/mutants.md`, 24 lines. Its result line (line 24): `Result: 13 of 13 found; A is among the failed tests for each mutant. No gap.`
 
-Review gate. Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task readme-link --gate review`
+Review gate. Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task readme-link --gate review`
 
 ```
 proven-check task readme-link --gate review: PASS (0 fail, 0 warn)

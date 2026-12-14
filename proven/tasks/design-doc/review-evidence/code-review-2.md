@@ -1,7 +1,7 @@
 # design-doc: code review round 2, evidence package
 
 Prepared by the clerk. Facts only. This is not a review verdict.
-Checkout `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc`, HEAD 920edca.
+Checkout `~/factory/consensus`, branch `factory/design-doc`, HEAD 920edca.
 Base b87e5fc, previous candidate 734378b, new candidate 30e1c34.
 
 ## 1. Identity

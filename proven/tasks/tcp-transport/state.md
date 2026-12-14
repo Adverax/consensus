@@ -31,7 +31,7 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
 - Plan: BASE-test-race `go test -race -count=1 ./...` in the checkout at 8621673 before the first code change (`proven-check run --kind baseline`). The vulnerability scan and the full end-to-end suite (demo-smoke, compose-smoke) ran today on code 9983be4 (evidence task regression run, `proven/tasks/evidence/evidence.json` REG.*), so the "Without CI" rule needs no extra run.
 
 ## Work assignments
-- W1 `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus` on `factory/tcp-transport`, sole writer of `internal/transport`, `internal/types/frame.go` (+ tests), `internal/runtime` tests (C-02). Acceptance AC-01..AC-09. Worktrees: `bin/tt-base` (9983be4, base digests), `bin/tt-mut` (candidate, AC-08 mutants, never committed).
+- W1 `proven:integrator` (Sonnet), checkout `~/factory/consensus` on `factory/tcp-transport`, sole writer of `internal/transport`, `internal/types/frame.go` (+ tests), `internal/runtime` tests (C-02). Acceptance AC-01..AC-09. Worktrees: `bin/tt-base` (9983be4, base digests), `bin/tt-mut` (candidate, AC-08 mutants, never committed).
 
 ## Candidate 6ef2295 (W1 result)
 - Changed code paths (`git diff --stat 9983be4 6ef2295 -- . ':!proven'`): `internal/transport/transport.go`, `internal/types/frame.go` (MaxFrameSize 2 MiB), new tests `internal/transport/tt_test.go`, `internal/types/tt_frame_test.go`. Only C-02 paths. No existing test changed (C-04).
@@ -62,7 +62,7 @@ No new trust boundary, asset or untrusted input: TB-1, T-08, T-23, T-29 of threa
 ## Delivery session 2 (resume, 2026-12-12)
 - Reconcile: checkout switched to `factory/tcp-transport` (HEAD 9b48064, code = f28541a, clean); `proven-check project` PASS (19 warn: nested and stale worktrees, old tasks); `proven-check task --gate review` PASS on f28541a.
 - Decision (coordinator): session 1 has no model confirmation, so its evidence and its review round 1 are not confirmed. The code f28541a stays the candidate input, but this session does again all work that depends on a model: every recorded run (baseline, CAND-*, AC-08 mutants, AC-09 digests and time, the full regression run with `--fresh`) by a new `proven:integrator` (W4), the review package by a new `proven:clerk`, and a full independent code review of the whole diff 9983be4..f28541a by new `proven:reviewer` agents (general and security). The authorship of the code by session 1 stays unconfirmed; the full review of the whole diff in this session is the control. Round 1 findings stay in `review.md` as history; the new reviewers check them again.
-- W4 `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus` on `factory/tcp-transport`, no code change; worktrees: new `bin/tt-base2` at 8621673 (baseline run), `bin/tt-base` (9983be4) and `bin/tt-cand` (f28541a) for digests, `bin/tt-mut` (f28541a) for mutants, never committed. Acceptance AC-01..AC-09.
+- W4 `proven:integrator` (Sonnet), checkout `~/factory/consensus` on `factory/tcp-transport`, no code change; worktrees: new `bin/tt-base2` at 8621673 (baseline run), `bin/tt-base` (9983be4) and `bin/tt-cand` (f28541a) for digests, `bin/tt-mut` (f28541a) for mutants, never committed. Acceptance AC-01..AC-09.
 
 - W4 result (this session, on code f28541a; evidence commit 757ab17, then merge of `main` ebd6196, which changes only `proven/`):
   - BASE-test-race `go test -race -count=1 ./...` in `bin/tt-base2` (8621673), exit 0, 214 s.

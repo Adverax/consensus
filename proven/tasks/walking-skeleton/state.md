@@ -13,7 +13,7 @@ Base commit: c59b3f9be5 (branch `main`)
 Candidate: 533e4d15059603ea1ce2651db8c19e586bd1bf53 (round 2 repairs and CLAUDE.md on top of c1401fd; earlier candidates bb20abf, c1401fd)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/` (profile: none added)
-Integration checkout/branch: /Users/romanmiakotin/go/src/github.com/adverax/consensus, branch `task/walking-skeleton` (the round 2 worktree is removed)
+Integration checkout/branch: ~/go/src/github.com/adverax/consensus, branch `task/walking-skeleton` (the round 2 worktree is removed)
 Protected pre-existing changes: `docs/description.md` (owner file, ignored by `.gitignore`, Q-061) — do not touch
 Linked risks: RISK-01 open (determinism evidence in place: AC-08, TEST-RACE determinism pair; closes at the sim-faults task with faults), RISK-08 reduced, RISK-11 open (AC-11, AC-13, AC-17 pass), RISK-12 open (baseline 267 events per seed at 10 heights), RISK-17 reduced (barrier; AC-17(b) non-vacuous), RISK-18 closed (AC14-FSCHECK on 533e4d1)
 

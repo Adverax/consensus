@@ -50,7 +50,7 @@ d646b76 block-sync: node sync (R-01..R-05, R-11)
 
 ## Gate
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task block-sync --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task block-sync --gate review`
 
 Output (word for word):
 

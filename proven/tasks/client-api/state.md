@@ -14,7 +14,7 @@ Base commit: 100c7bc0aaaa5b8b8c1cb202dedf2176be4fab96 (`main`; the code outside 
 Candidate: 03e9a47111 (`factory/client-api`; candidate 3, code = cebecbe = candidate 2 36924ed plus repair round R2: commits 1ae87e1, cebecbe, test file `internal/api/client_test.go` and the `cmd/consensusctl/main.go` comment only; earlier: candidate 2 36924ed, candidate 1 8f29322)
 Machine record: `evidence.json` (base 100c7bc, contract 5, approval "mandate r10")
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/client-api` from `main` 100c7bc
+Integration checkout/branch: `~/factory/consensus`, branch `factory/client-api` from `main` 100c7bc
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task)
 Linked risks: RISK-28 (open; response R-11, A-07, AC-12), RISK-39 (open; reduce, A-12), RISK-11 (open; real-TCP ACs), RISK-33 (open; owner at the release gate), RISK-23, RISK-30
 
@@ -39,7 +39,7 @@ No ADR and no architect session: `goal.md` r5 fixes the Go forms, status codes, 
 | W1 transport | `proven:integrator` | `.claude/worktrees/client-api-w1`, branch `client-api-w1` from f66c320 | `internal/transport/**` | AC-12 (a), (c); R-11 | none |
 | W2 CLI | `proven:integrator` | `.claude/worktrees/client-api-w2`, branch `client-api-w2` from f66c320 | `cmd/consensusctl/**` | AC-10, AC-11 (a)–(d), (f1), (f2); R-09, R-10 | C6/C7 r21 only (no Go dependency on W3) |
 Routing note: the first `proven:implementer` starts (4 agents) stopped before any edit: the native `isolation: worktree` of the implementer profile made worktrees from 2dbfbfc (an old commit, not `main`), as delivery policy section 5 warns. They left four clean worktrees `.claude/worktrees/agent-*` (no changes; removal needs the owner, because the driver denies worktree deletion). W1 and W2 run as `proven:integrator` (Sonnet, the same family) in worktrees that the coordinator made with `git worktree add` from f66c320.
-| W3 integration | `proven:integrator` | `/Users/romanmiakotin/factory/consensus`, `factory/client-api` | `internal/api/**`, `internal/runtime/**`, `internal/node/**`, `cmd/node/**`, `Makefile`, the C-02 setup-only test changes; then merges W1 and W2 | baseline run; AC-01..AC-09, AC-13, AC-17, AC-18; then AC-11 (e), AC-12 (b) | W1, W2 for the merge |
+| W3 integration | `proven:integrator` | `~/factory/consensus`, `factory/client-api` | `internal/api/**`, `internal/runtime/**`, `internal/node/**`, `cmd/node/**`, `Makefile`, the C-02 setup-only test changes; then merges W1 and W2 | baseline run; AC-01..AC-09, AC-13, AC-17, AC-18; then AC-11 (e), AC-12 (b) | W1, W2 for the merge |
 Shared resources: test ports are `127.0.0.1:0` (ephemeral); AC-10 (f) uses port 27000 only when free. The coordinator owns `proven/`.
 
 ## Worker results
@@ -73,7 +73,7 @@ Without CI: the last full regression run (vuln, e2e: demo-smoke, compose-smoke) 
 Baseline run: W3 runs `go test -race ./...` on the base before code changes (kind baseline).
 
 ### Candidate 3 (cebecbe; records commit b59759d) — final evidence
-Environment: macOS (darwin) checkout `/Users/romanmiakotin/factory/consensus`, Go of the project toolchain; `test-linux` in the pinned golang container; Docker for compose-smoke. Code of cebecbe = code of 03e9a47, bac45f6, b59759d (`git diff --stat cebecbe <rev> -- . ':!proven'` empty, checked by the coordinator).
+Environment: macOS (darwin) checkout `~/factory/consensus`, Go of the project toolchain; `test-linux` in the pinned golang container; Docker for compose-smoke. Code of cebecbe = code of 03e9a47, bac45f6, b59759d (`git diff --stat cebecbe <rev> -- . ':!proven'` empty, checked by the coordinator).
 | ID | Command | Exit | Result |
 |---|---|---|---|
 | R2-test-race | `go test -race -count=1 ./...` | 0 | 252.7 s, uncached, 18 of 18 packages ok |
@@ -104,4 +104,4 @@ Session 2: full regression on 36924ed complete (REG fuzz 585 s, demo-smoke 29 s,
 Repair round R2 done: 1ae87e1 (AC-17 (b) valid slow body; package comment), cebecbe (AC-17 (b) sends to the end, so the no-call check can fail; M20 now fails it: `SubmitTx got 1 calls, want none`, `evidence-notes/mut-M20-r2.log`; correct code 10.0 s). Candidate 3 recorded; R1-* records dropped (logs stay). Next: `proven:integrator` on candidate 3: mutants M1–M29 (AC-14), AC-15 digest compare, `-count=1` suite, `FuzzTxRequest` 60 s, full regression `--fresh`, seed 42.
 Candidate 3 verified and reviewed (above). Done gate `proven-check task client-api --gate done` PASS (0 fail, 0 warn). Owner queue: OQ-73 (ratification RAT-156..RAT-169), OQ-74 (worktree removal). Next: `proven:integrator` merges `factory/client-api` into `main` and runs the smoke set.
 No blocker.
-Resume: `/proven:deliver client-api` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
+Resume: `/proven:deliver client-api` from a new Opus session in `~/factory/consensus`.

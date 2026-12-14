@@ -16,7 +16,7 @@ Base commit: f6cdeec (`main` at delivery start; code outside `proven/` = chain-c
 Candidate: d5f34fb9d6 (code = fca660a; d5f34fb adds only `proven/` evidence; recorded with `proven-check set --candidate current`). Previous candidate: cd066c76cd (code ad77bca), review round 1 CHANGES_REQUIRED.
 Machine record: `evidence.json` (base f6cdeec, contract 4, approval "mandate r10"; stray item `tmp.demo` of an uncommitted tree dropped, its log stays)
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/kv-app` from `main` f6cdeec
+Integration checkout/branch: `~/factory/consensus`, branch `factory/kv-app` from `main` f6cdeec
 Protected pre-existing changes: `proven/factory/` driver records (not task paths; untracked `proven/factory/sessions/8f5bf947-….json` belongs to the driver)
 Linked risks: RISK-26 (occurred; owner response Q-094 applied in contracts.md r16), RISK-23 (open; test time, A-05)
 

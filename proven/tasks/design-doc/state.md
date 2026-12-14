@@ -19,7 +19,7 @@ Previous candidate: 30e1c34 (blob c446b7157f1c4e56b85fc734a23287644ac21658; code
 Previous candidate: 734378b (blob efa5b39eebff5121e8626ad0d8cc2132372f769d; code review round 1 CHANGES_REQUIRED)
 Machine record: `evidence.json` (base b87e5fc, contract r5, approval "mandate r11" as the earlier factory tasks; answers log Q-140)
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc` (fast-forward to `main` 38f179c at session start)
+Integration checkout/branch: `~/factory/consensus`, branch `factory/design-doc` (fast-forward to `main` 38f179c at session start)
 Protected pre-existing changes: none (clean tree at session start)
 Linked risks: RISK-43 (new; reduce and monitor), RISK-44 (new; reduce), RISK-05 (residual accepted, Q-088, Q-138), RISK-16 (accepted), RISK-31 (open), RISK-32 (open)
 Owner items: OQ-85 answered Q-142 (approval of blob e98089c5); OQ-86 answered Q-143 (task `readme-link`); OQ-87, OQ-89 answered Q-145 (RAT-28..RAT-201 ratified); OQ-88 answered Q-144 (remove the worktrees after `done`; the factory cannot delete worktrees, so the removal stays with a person); OQ-84 withdrawn (line repair, commit 38f179c; RAT-201, Q-141).
@@ -40,7 +40,7 @@ No architect session: the contract fixes the sections, the check rules and the s
 
 ## Work plan
 Sequential, one writer (parallel work gives no benefit: the check depends on the document).
-- Worker `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc`. Owned paths: `docs/cft-vs-bft.md`, `docs/designdoc_test.go` (or a similar new test file in package `docs`), `proven/tasks/design-doc/evidence/`, `proven/tasks/design-doc/evidence-notes/`. ACs: AC-01..AC-08. Mutant worktrees outside the tracked tree under `bin/` (ignored path, as earlier tasks).
+- Worker `proven:integrator` (Sonnet), checkout `~/factory/consensus`, branch `factory/design-doc`. Owned paths: `docs/cft-vs-bft.md`, `docs/designdoc_test.go` (or a similar new test file in package `docs`), `proven/tasks/design-doc/evidence/`, `proven/tasks/design-doc/evidence-notes/`. ACs: AC-01..AC-08. Mutant worktrees outside the tracked tree under `bin/` (ignored path, as earlier tasks).
 - Baseline: the task records its own run `BASE` (`go test -race ./...` on b87e5fc). "Without CI": the readme full regression run on 3363afa (2026-12-13, 9/9 exit 0, includes `make vuln` and the end-to-end steps) is less than one day old; the code outside `proven/` at b87e5fc equals 3363afa (`git diff --name-only 3363afa b87e5fc` has only `proven/` paths).
 
 ## Evidence (candidate 734378b, macOS host, Go 1.27.5; Linux step in the pinned golang container)
@@ -97,7 +97,7 @@ Not necessary code removed in review: the double white-space join and the duplic
 3. If the owner asks for changes: a new candidate repeats AC-01..AC-09 and a new approval row names the new blob (AC-10 (c)).
 
 ## Session 2 work plan (after Q-142)
-One writer: `proven:integrator` (Sonnet) in `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc` (tip ac487ee before the session records).
+One writer: `proven:integrator` (Sonnet) in `~/factory/consensus`, branch `factory/design-doc` (tip ac487ee before the session records).
 1. Merge `main` (62a410d) into `factory/design-doc` (records only; conflicts only in `proven/`).
 2. On the merge result: AC-08 again (`DOCS2`: `go test -race -count=1 ./docs/...`; `TESTALL2`: `go test -count=1 ./...`), AC-10 (b) (`BLOB`: `git rev-parse HEAD:docs/cft-vs-bft.md`), and the full regression run `proven-check regress design-doc --fresh` (all nine steps again, A-08).
 3. After the done gate: merge `factory/design-doc` into `main`, AC-10 (b) on `main` (`BLOBMAIN`), and the smoke set of the profile on `main`.

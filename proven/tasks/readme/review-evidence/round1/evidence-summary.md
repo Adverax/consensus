@@ -1,6 +1,6 @@
 # Evidence summary (task readme, review round 1)
 
-Draft by the clerk. Source: `proven/tasks/readme/evidence.json` (schema 1, recorder `proven-check` for each item). No check was run again. Environment of each run: the checkout `/Users/romanmiakotin/factory/consensus`, as recorded by `proven-check`; `evidence.json` has no more environment fields. Log paths are relative to the checkout. Candidate in the record: commit ab41b4a9ea3471818ed088ed9dd745904ff49424, tree 2fa7305e5b66e11dc93997173218c7019de75efb. Base: 1d7e553bfd030d48f0054f4f99d971e5cc2a3c98.
+Draft by the clerk. Source: `proven/tasks/readme/evidence.json` (schema 1, recorder `proven-check` for each item). No check was run again. Environment of each run: the checkout `~/factory/consensus`, as recorded by `proven-check`; `evidence.json` has no more environment fields. Log paths are relative to the checkout. Candidate in the record: commit ab41b4a9ea3471818ed088ed9dd745904ff49424, tree 2fa7305e5b66e11dc93997173218c7019de75efb. Base: 1d7e553bfd030d48f0054f4f99d971e5cc2a3c98.
 
 "Code = ab41b4a" means: the item commit is ab41b4a, or `git diff --stat <commit> ab41b4a -- . ':!proven'` is empty.
 

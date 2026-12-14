@@ -14,7 +14,7 @@ Base commit: 233aef7 (`main` at delivery start; code outside `proven/` = kv-app 
 Candidate: f7f91f38ea (round 1 repairs on 9a22b28; recorded with `proven-check set --candidate f7f91f3`). Previous candidate: 1641944e78 (tree daacd067d4), review round 1 INSUFFICIENT_EVIDENCE.
 Machine record: `evidence.json` (base 233aef7, contract 4, approval "mandate r10")
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/mempool` from `main` 233aef7
+Integration checkout/branch: `~/factory/consensus`, branch `factory/mempool` from `main` 233aef7
 Protected pre-existing changes: `proven/factory/` driver records (`denials.md` modified, untracked `proven/factory/sessions/*.json`); not task paths, not committed by this task. Nested worktrees `bin/c04-base`, `bin/c04-cand` (kv-app, ignored `bin/`) stay.
 Linked risks: RISK-21 (open; AC-10 replacement rule, AC-13 pause), RISK-23 (open; test time, A-07), RISK-11 (open; AC-13)
 

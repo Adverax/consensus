@@ -17,7 +17,7 @@ This file lists facts. It is not a review verdict and not an approval.
 
 ## 1. Gate
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task sim-faults --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task sim-faults --gate review`
 
 Exit status: 0. Output, word for word: `proven-check task sim-faults --gate review: PASS (0 fail, 0 warn)`
 

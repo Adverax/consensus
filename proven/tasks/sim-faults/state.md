@@ -14,7 +14,7 @@ Base commit: 6707574356cb30e373993d677c6eb1cee517acaa (`main`; code outside `pro
 Candidate: 4fdff5525805720dbe30971c42f8886bdac43fd2 (code commit 5156e6c, review round 1 repairs; commits above it change only `proven/`)
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/`
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/sim-faults` (from `main` 6707574)
+Integration checkout/branch: `~/factory/consensus`, branch `factory/sim-faults` (from `main` 6707574)
 Machine record set: `proven-check set sim-faults --base 6707574 --contract 5 --approval "mandate r6"` (exit 0). `proven-check project` at session start: PASS (0 fail, 0 warn).
 Without CI (Q-038): govulncheck and the full e2e (demo-smoke, compose-smoke) last ran 2026-12-10 in the message-validation full regression (REG, `proven/tasks/message-validation/evidence.json`), less than one day ago; no extra run at start.
 Protected pre-existing changes: `docs/description.md` (owner file, ignored) — do not touch. Untracked driver records in `proven/factory/` (the driver commits them) — do not add.

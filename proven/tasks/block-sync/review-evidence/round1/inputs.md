@@ -1,6 +1,6 @@
 # Normative inputs (review round 1, task block-sync)
 
-Paths are relative to `/Users/romanmiakotin/factory/consensus`.
+Paths are relative to `~/factory/consensus`.
 
 | Input | Path | Revision (as the file states it) |
 |---|---|---|

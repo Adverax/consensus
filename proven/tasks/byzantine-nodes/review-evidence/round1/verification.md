@@ -56,7 +56,7 @@ Log: `proven/tasks/byzantine-nodes/evidence/CAND-evidence-table.log` (623 lines;
 
 ## Pre-review
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task byzantine-nodes --gate review` — the clerk was told to run this first. See the section "Gate result" at the end of this section.
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task byzantine-nodes --gate review` — the clerk was told to run this first. See the section "Gate result" at the end of this section.
 
 ### Map: AC to test names in the candidate (99c19e8)
 
@@ -85,7 +85,7 @@ ACs with "no test found": AC-15 and AC-16 (the contract method for each is a tim
 
 ### Gate result (word for word)
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task byzantine-nodes --gate review` (run in `/Users/romanmiakotin/factory/consensus` at HEAD bdd53b4 with the working tree as in identity.md). Raw output with the exit code: `gate-review.txt` in this directory.
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task byzantine-nodes --gate review` (run in `~/factory/consensus` at HEAD bdd53b4 with the working tree as in identity.md). Raw output with the exit code: `gate-review.txt` in this directory.
 
 ```
 proven-check task byzantine-nodes --gate review: FAIL (1 fail, 0 warn)

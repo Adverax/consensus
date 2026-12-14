@@ -116,7 +116,7 @@ Other facts: `evidence.json` has no item of kind `security` or `full-regression`
 
 ## 9. Gate output (`proven-check task consensus-core --gate review`), word for word
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task consensus-core --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task consensus-core --gate review`
 
 ```
 proven-check task consensus-core --gate review: FAIL (1 fail, 0 warn)

@@ -14,7 +14,7 @@ Base commit: 1d7e553 (`main`; code outside `proven/` = spec-map candidate 56599c
 Candidate: 3363afa (`README.md`, new `docs/readme_test.go`; repairs of code review round 1; records commit c4b6d6d changes only `proven/`)
 Machine record: `evidence.json` (base 1d7e553, contract 4, approval "mandate r10")
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/readme` (from `main` 10c7d21)
+Integration checkout/branch: `~/factory/consensus`, branch `factory/readme` (from `main` 10c7d21)
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task); untracked `proven/tasks/demo/evidence-notes/e2e_head.tmp` (OQ-76)
 Linked risks: RISK-42 (open; reduce: the README check), RISK-31 (open; R-05 (d)), RISK-16 (accepted residual; R-01, R-05 (e)), RISK-34 (open; R-05 (i))
 
@@ -36,7 +36,7 @@ No architect session: the contract fixes the sections, the check rules and the s
 One sequential writer (no parallel work: one document and one check that reads it).
 | Worker | Model | Checkout | Owned write paths | ACs |
 |---|---|---|---|---|
-| `proven:integrator` | Sonnet | `/Users/romanmiakotin/factory/consensus`, branch `factory/readme`, base 1d7e553 | `README.md`, new `docs/readme_test.go`, `proven/tasks/readme/evidence/`, `proven/tasks/readme/evidence-notes/`, `evidence.json` and `runs.jsonl` through `proven-check run` only | AC-01..AC-07, AC-09, AC-10 |
+| `proven:integrator` | Sonnet | `~/factory/consensus`, branch `factory/readme`, base 1d7e553 | `README.md`, new `docs/readme_test.go`, `proven/tasks/readme/evidence/`, `proven/tasks/readme/evidence-notes/`, `evidence.json` and `runs.jsonl` through `proven-check run` only | AC-01..AC-07, AC-09, AC-10 |
 
 Baseline evidence plan: the base code equals spec-map candidate 56599c9, whose full regression run (9/9 steps exit 0, 2026-12-13, including `make vuln`, `demo-smoke`, `compose-smoke`) is recorded in `proven/tasks/spec-map/evidence.json`; tools and plugin version did not change. The rule "Without CI" is satisfied by these runs (less than one day). The task still records its own baseline run `BASE` (`go test -race ./...` on the base).
 
@@ -80,4 +80,4 @@ Done gate: `proven-check task readme --gate done` PASS (exit 0) before the statu
 
 ## Blockers and next action
 No blocker. Owner items: OQ-81 (ratify RAT-185..RAT-192), OQ-82 (remove four mutant worktrees), OQ-83 (read the README before the first push). Next in the factory: the release session (all tasks of the plan are done).
-Resume: `/proven:deliver readme` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
+Resume: `/proven:deliver readme` from a new Opus session in `~/factory/consensus`.

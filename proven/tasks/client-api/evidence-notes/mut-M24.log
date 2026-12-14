@@ -4,55 +4,55 @@ panic: test timed out after 5m0s
 
 goroutine 13742 [running]:
 testing.(*M).startAlarm.func1()
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2961 +0x490
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2961 +0x490
 created by time.goFunc
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/time/sleep.go:182 +0x44
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/time/sleep.go:182 +0x44
 
 goroutine 1 [chan receive, 4 minutes]:
 testing.(*T).Run(0xc000164248, {0x10466b685, 0x2a}, 0x104b1e8a8)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2268 +0x7dc
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2268 +0x7dc
 testing.runTests.func1(0xc000164248)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2744 +0x78
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2744 +0x78
 testing.tRunner(0xc000164248, 0xc00003da28)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2195 +0x168
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2195 +0x168
 testing.runTests({0x1046615ec, 0x1c}, {0x10466d2b3, 0x2d}, 0xc00011c198, {0x104b83900, 0x1c, 0x1c}, {0x0?, 0xc000132560?, ...})
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2742 +0x7a4
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2742 +0x7a4
 testing.(*M).Run(0xc0001603c0)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2602 +0xb3c
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2602 +0xb3c
 main.main()
 	_testmain.go:104 +0x104
 
 goroutine 13712 [chan receive, 4 minutes]:
 github.com/adverax/consensus/internal/runtime.(*cluster).start.func3()
-	/Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime_test.go:202 +0x84
+	~/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime_test.go:202 +0x84
 testing.(*common).Cleanup.func1()
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1462 +0x128
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1462 +0x128
 testing.(*common).runCleanup(0xc0001bc008, 0x0)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1822 +0x170
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1822 +0x170
 testing.tRunner.func2()
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2189 +0x4c
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2189 +0x4c
 runtime.Goexit()
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/runtime/panic.go:694 +0x5c
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/runtime/panic.go:694 +0x5c
 testing.(*common).FailNow(0xc0001bc008)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1106 +0x70
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1106 +0x70
 testing.(*common).Fatalf(0xc0001bc008, {0x104672e34, 0x3a}, {0xc000b17d98, 0x2, 0x2})
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1373 +0x8c
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:1373 +0x8c
 github.com/adverax/consensus/internal/runtime.TestCA_AC18c_GoneCallerDoesNotBlockTheLoop(0xc0001bc008)
-	/Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/client_test.go:744 +0x7c4
+	~/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/client_test.go:744 +0x7c4
 testing.tRunner(0xc0001bc008, 0x104b1e8a8)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2195 +0x168
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2195 +0x168
 created by testing.(*T).Run in goroutine 1
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2260 +0x7c0
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2260 +0x7c0
 
 goroutine 13714 [chan send, 4 minutes]:
 github.com/adverax/consensus/internal/runtime.(*Runtime).serve(0xc00018c160, {{0x104b1d0a8, 0xc0005960a0}, 0x1, {0xc00082a79f, 0x1, 0x1}, 0xc000711c00})
-	/Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/client.go:80 +0x168
+	~/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/client.go:80 +0x168
 github.com/adverax/consensus/internal/runtime.(*Runtime).Run(0xc00018c160, {0x104b1d0a8, 0xc0003ac5f0})
-	/Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime.go:201 +0x4b0
+	~/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime.go:201 +0x4b0
 github.com/adverax/consensus/internal/runtime.(*cluster).start.func2()
-	/Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime_test.go:197 +0x48
+	~/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime_test.go:197 +0x48
 created by github.com/adverax/consensus/internal/runtime.(*cluster).start in goroutine 13712
-	/Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime_test.go:197 +0xa58
+	~/factory/consensus/.claude/worktrees/client-api-mut/internal/runtime/runtime_test.go:197 +0xa58
 FAIL	github.com/adverax/consensus/internal/runtime	300.344s
 FAIL
 exit status: 1 (fail)

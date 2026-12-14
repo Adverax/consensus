@@ -172,7 +172,7 @@ Commands as recorded: BASE `go test -race ./...`; AC-06 `go test -race -count=1 
 
 ## 6. AC-07 mutant results
 
-Source: `/Users/romanmiakotin/factory/consensus/bin/smtf-mutants.md`. Copy of the table (verbatim):
+Source: `~/factory/consensus/bin/smtf-mutants.md`. Copy of the table (verbatim):
 
 | Mutant | Message (excerpt) | Detected |
 |---|---|---|

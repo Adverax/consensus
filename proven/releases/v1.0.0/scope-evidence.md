@@ -64,7 +64,7 @@ Limit: the clerk did not open each later round to confirm each closure line by l
 
 ## 3. Done-gate (`proven-check task <id> --gate done`)
 
-Command (each task): `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task <task-id> --gate done && echo "EXIT 0" || echo "EXIT nonzero"`. The shell form with `$?` is not allowed, so the exact code is not printed: the output "FAIL" is the program's exit 1 by the policy (section 8: exit 1 = fail, exit 2 = could not run); the clerk did not see the number itself. Run at HEAD 448c367, no files written. First line of output is quoted.
+Command (each task): `~/go/src/github.com/adverax/proven/checks/bin/proven-check task <task-id> --gate done && echo "EXIT 0" || echo "EXIT nonzero"`. The shell form with `$?` is not allowed, so the exact code is not printed: the output "FAIL" is the program's exit 1 by the policy (section 8: exit 1 = fail, exit 2 = could not run); the clerk did not see the number itself. Run at HEAD 448c367, no files written. First line of output is quoted.
 
 | Task | Exit | First line |
 |---|---|---|

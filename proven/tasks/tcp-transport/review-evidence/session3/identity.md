@@ -6,7 +6,7 @@ Written by the clerk. Facts only. No verdict.
 
 | Item | Value |
 |---|---|
-| Checkout | `/Users/romanmiakotin/factory/consensus`, branch `factory/tcp-transport` |
+| Checkout | `~/factory/consensus`, branch `factory/tcp-transport` |
 | HEAD (when the package was made) | `95b2548923b6c02a0fdc0b3de8e72dbc235688bf` |
 | HEAD tree | `16cbb95c086a9a2e4da6cc66e04076d9e18314af` |
 | Candidate code commit | `f28541a16c10bf31e9c8de8f016d8f9ae7c194df` |
@@ -34,18 +34,18 @@ Commits that `evidence.json` names for the runs (`2e9d0e9`, `e4ae8a4`) have the 
 ## Worktrees (`git worktree list`)
 
 ```
-/Users/romanmiakotin/factory/consensus               95b2548 [factory/tcp-transport]
-/Users/romanmiakotin/factory/consensus/bin/tt-base   9983be4 (detached HEAD)
-/Users/romanmiakotin/factory/consensus/bin/tt-base2  8621673 (detached HEAD)
-/Users/romanmiakotin/factory/consensus/bin/tt-cand   f28541a (detached HEAD)
-/Users/romanmiakotin/factory/consensus/bin/tt-mut    f28541a (detached HEAD)
+~/factory/consensus               95b2548 [factory/tcp-transport]
+~/factory/consensus/bin/tt-base   9983be4 (detached HEAD)
+~/factory/consensus/bin/tt-base2  8621673 (detached HEAD)
+~/factory/consensus/bin/tt-cand   f28541a (detached HEAD)
+~/factory/consensus/bin/tt-mut    f28541a (detached HEAD)
 ```
 
 I did not examine the state of the files inside the four extra worktrees.
 
 ## Pre-review check
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task tcp-transport --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task tcp-transport --gate review`
 
 Result (word for word): `proven-check task tcp-transport --gate review: PASS (0 fail, 0 warn)`. Exit status 0.
 

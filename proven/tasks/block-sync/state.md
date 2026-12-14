@@ -5,7 +5,7 @@ Previous status: in-progress (delivery session 1)
 Previous status: ready (issue session, `/proven:elicit block-sync --factory`)
 Previous status: planned (plan; M5 after kv-app, retransmission, wal-signguard, tcp-transport)
 Last updated: 2026-12-12 (delivery session 1, `/proven:deliver block-sync --factory`)
-Branch: `factory/block-sync` from `main` 4395f43 (designated checkout: `/Users/romanmiakotin/factory/consensus`)
+Branch: `factory/block-sync` from `main` 4395f43 (designated checkout: `~/factory/consensus`)
 Plugin version: 3.15.0
 Mode: factory, mandate profile r10 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089)
 Model confirmation: delivery session 1: `pending (driver)`; coordinator claude-opus-5-5 (runtime). Issue session (driver record `proven/factory/sessions/feb3a0fc-a335-4b7a-bf44-f02b6e554699.json`): coordinatorOk true, four `proven:reviewer` agents on claude-opus-5-5, all ok.

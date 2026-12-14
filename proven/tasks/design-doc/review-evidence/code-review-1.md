@@ -4,7 +4,7 @@ Prepared by the clerk. Facts only. This file is not a review verdict. Sections 1
 
 ## 1. Candidate identity
 
-Checkout `/Users/romanmiakotin/factory/consensus`, branch `factory/design-doc`, HEAD c9eefc2044cbbbebb4e709fb4ef7602de169c111. Base b87e5fc5a59a98b251ca7de4772706872d872e2e.
+Checkout `~/factory/consensus`, branch `factory/design-doc`, HEAD c9eefc2044cbbbebb4e709fb4ef7602de169c111. Base b87e5fc5a59a98b251ca7de4772706872d872e2e.
 
 | Command | Output |
 |---|---|

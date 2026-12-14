@@ -4,7 +4,7 @@ Candidate 3363afaeecc23723b2256d8eb7887b0fa54133de. This is not a review verdict
 
 ## Gate command
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task readme --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task readme --gate review`
 
 Output (word for word): `proven-check task readme --gate review: PASS (0 fail, 0 warn)`
 

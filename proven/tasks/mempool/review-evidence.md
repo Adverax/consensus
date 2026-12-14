@@ -147,7 +147,7 @@ Result: every AC-01..AC-16 has a test function or a recorded check. No AC withou
 
 ## 8. Gate result
 
-`/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task mempool --gate review`, output word for word:
+`~/go/src/github.com/adverax/proven/checks/bin/proven-check task mempool --gate review`, output word for word:
 
 ```
 proven-check task mempool --gate review: PASS (0 fail, 0 warn)

@@ -12,7 +12,7 @@ Base commit: d6718e6 (`main` at the start of the issue session; the contract and
 Candidate: d034b0e7f359d5e76987acaf42270e041a1edda6
 Machine record: `evidence.json` (`proven-check set --base d6718e6 --contract 3 --approval "mandate r11"`)
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/readme-link` from `main` 1164004 (code equal to d6718e6; commits after d6718e6 change only `proven/`)
+Integration checkout/branch: `~/factory/consensus`, branch `factory/readme-link` from `main` 1164004 (code equal to d6718e6; commits after d6718e6 change only `proven/`)
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task)
 Linked risks: RISK-42 (open; reduce: the A-03 check fails when the design doc path or title no longer agrees)
 

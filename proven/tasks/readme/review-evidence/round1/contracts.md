@@ -1,6 +1,6 @@
 # Accepted interfaces for the reviewer (task readme, round 1)
 
-Draft by the clerk. Paths are relative to `/Users/romanmiakotin/factory/consensus`. Line numbers are at HEAD 3ca7554 (the same as at the candidate for `proven/` files that did not change after it; the code did not change).
+Draft by the clerk. Paths are relative to `~/factory/consensus`. Line numbers are at HEAD 3ca7554 (the same as at the candidate for `proven/` files that did not change after it; the code did not change).
 
 | Item | Path | Revision or identity | Line |
 |---|---|---|---|

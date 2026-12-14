@@ -6,6 +6,6 @@ d8d0735a472ee04ac97387ddf3b8f25795ad9689
 $ git diff --stat 6ca5207 HEAD -- . ':(exclude)proven'
 (empty)
 
-$ /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task lock-properties --gate review
+$ ~/go/src/github.com/adverax/proven/checks/bin/proven-check task lock-properties --gate review
 proven-check task lock-properties --gate review: PASS (0 fail, 0 warn)
 exit=0

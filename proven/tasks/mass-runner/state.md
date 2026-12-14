@@ -14,7 +14,7 @@ Base commit: b1f070717eab0ac99e166cee7aa9b2391f80aa4f (`main`; code outside `pro
 Candidate: fdae441 (code commit on `factory/mass-runner`, tree e4867c13; 14 paths from the base, all in C-02; earlier candidate 8880c37)
 Machine record: `evidence.json` (base, contract 3, approval "mandate r10", candidate fdae441)
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/mass-runner` from `main` b1f0707
+Integration checkout/branch: `~/factory/consensus`, branch `factory/mass-runner` from `main` b1f0707
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task)
 Linked risks: RISK-13 (open; response R-04, AC-04), RISK-37 (open, monitor), RISK-38 (open, reduce), RISK-27 (open; sim part answered by AC-05 (f)), RISK-01 (open; AC-02), RISK-08, RISK-12
 

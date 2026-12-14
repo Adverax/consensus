@@ -24,7 +24,7 @@ Candidate: 9983be4
 - Plan: baseline run `go test -race -count=1 ./...` on a detached worktree at f577141 (`proven-check run --kind baseline --checkout`). The vulnerability scan and the full end-to-end suite ran today on f577141 (wal-signguard regression run), so the "Without CI" rule needs no extra run.
 
 ## Work assignments
-- W1 `proven:integrator` (Sonnet), checkout `/Users/romanmiakotin/factory/consensus` on `factory/evidence`; owns the C-02 paths (`internal/evidence`, `internal/node`, `internal/runtime`, `internal/api`, `cmd/consensusctl`, tests in `internal/sim`, `e2e/`); AC-01..AC-16; worktrees `bin/ev-base` (f577141, detached) and `bin/ev-mut` (mutants). Sequential, one writer.
+- W1 `proven:integrator` (Sonnet), checkout `~/factory/consensus` on `factory/evidence`; owns the C-02 paths (`internal/evidence`, `internal/node`, `internal/runtime`, `internal/api`, `cmd/consensusctl`, tests in `internal/sim`, `e2e/`); AC-01..AC-16; worktrees `bin/ev-base` (f577141, detached) and `bin/ev-mut` (mutants). Sequential, one writer.
 
 - W2 `proven:integrator` (Sonnet), same checkout, evidence only (no product code): candidate checks, AC-05 (b) digests (worktrees `bin/ev-base` f577141, `bin/ev-cand` 9983be4), AC-12 mutants (worktree `bin/ev-mut` 9983be4).
 - W3 `proven:clerk` (Sonnet): regression run in steps, review gate, reviewer evidence package.

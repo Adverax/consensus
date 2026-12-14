@@ -16,7 +16,7 @@ Previous candidate: 452b7b0 (code dec73fd; review round 2 PASS; superseded by th
 Previous candidate: 36735d7 (code cfac8b8; review round 1 PASS/PASS; superseded by the round 1 test remedies)
 Machine record: `evidence.json` (BASE baseline run; REG.* full regression steps on the candidate; review PASS round 3); `proven-check task demo --gate done` exit 0
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/demo` from `main` 7e35dbb; merge into `main` by `proven:integrator` after this record
+Integration checkout/branch: `~/factory/consensus`, branch `factory/demo` from `main` 7e35dbb; merge into `main` by `proven:integrator` after this record
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not staged by this task); untracked scratch file `proven/tasks/demo/evidence-notes/e2e_head.tmp` (not a task record; agents cannot delete files; the owner removes it)
 
 ## Model confirmation
@@ -57,4 +57,4 @@ All records committed on `factory/demo`. Worktrees left for the owner to remove 
 
 ## Blockers and next action
 No blocker. Merged into `main` as 5b39d15 (`--no-ff`; code on `main` equals the candidate code 9728af8). Smoke set on `main` passed: build, vet, sim S-F1..S-F6 seed 42, determinism pair (seed 7, equal digests), `make demo-smoke` (`evidence-notes/smoke-main/summary.md`, commit a569313).
-Resume: `/proven:deliver demo` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
+Resume: `/proven:deliver demo` from a new Opus session in `~/factory/consensus`.

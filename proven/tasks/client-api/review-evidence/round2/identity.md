@@ -1,6 +1,6 @@
 # client-api review evidence, round 2: identity
 
-Checkout: `/Users/romanmiakotin/factory/consensus`. Read-only Git only. No tests were run.
+Checkout: `~/factory/consensus`. Read-only Git only. No tests were run.
 
 ## 1. Commit hashes (`git rev-parse 100c7bc 8f29322 36924ed HEAD`)
 

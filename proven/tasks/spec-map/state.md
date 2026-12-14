@@ -14,7 +14,7 @@ Base commit: 652f82d (`main`; code outside `proven/` = demo candidate e4e0789)
 Candidate: 56599c9dd348e430b75bff56ad7c6cafee3f5fb3 (tree 8097fc7969422560b92ea2433817763868ce8be8; code = f872b16; changed paths vs 652f82d: `docs/spec-map.md`, `docs/specmap_test.go`, `internal/consensus/specmap_facts_test.go`). Earlier candidates: 7f4bd34 (review round 1), f8be730 (review round 2).
 Machine record: `evidence.json` (base 652f82d, contract 3, approval "mandate r10")
 Candidate identity exclusions: none
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/spec-map` from `main` bc43bef (bc43bef = 652f82d outside `proven/`; `git diff --stat 652f82d bc43bef -- . ':!proven'` empty)
+Integration checkout/branch: `~/factory/consensus`, branch `factory/spec-map` from `main` bc43bef (bc43bef = 652f82d outside `proven/`; `git diff --stat 652f82d bc43bef -- . ':!proven'` empty)
 Without-CI rule (delivery policy §4): code at 652f82d = demo candidate e4e0789 (diff outside `proven/` empty); `make vuln` and the full e2e (demo-smoke, compose-smoke) passed on e4e0789 on 2026-12-13 08:46–09:04 UTC (`proven/tasks/demo/evidence.json` REG.*), less than one day before this session: no extra run.
 Workers: one `proven:integrator` (Sonnet) in the integration checkout; sequential (one document and one check file; no parallel slice of value). Write paths: `docs/spec-map.md`, the new A-04 check file, optional new `_test.go` in `internal/consensus`; temporary mutant worktree `bin/sm-mut` (never committed). Acceptance IDs: AC-01..AC-06 (AC-07 reviewer).
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task); untracked `proven/tasks/demo/evidence-notes/e2e_head.tmp` (OQ-76)
@@ -69,4 +69,4 @@ Done gate: `proven-check task spec-map --gate done` PASS (exit 0) on 24ea92b and
 Next: the driver selects the next task (readme).
 No blocker. Notes for the delivery: no network (C-04); a difference from Algorithm 1 that no accepted decision gives parks the task (§Stop), also for the two code facts of R-03; the delivery adds the owner queue row of AC-04 (d).
 Next: `/proven:deliver spec-map --factory` (the driver starts it).
-Resume: `/proven:deliver spec-map` from a new Opus session in `/Users/romanmiakotin/factory/consensus`.
+Resume: `/proven:deliver spec-map` from a new Opus session in `~/factory/consensus`.

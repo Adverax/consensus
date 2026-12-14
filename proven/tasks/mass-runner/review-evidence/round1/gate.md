@@ -2,7 +2,7 @@
 
 ## proven-check task mass-runner --gate review
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task mass-runner --gate review` (run in the checkout root). Raw copy: `gate-raw.txt`.
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task mass-runner --gate review` (run in the checkout root). Raw copy: `gate-raw.txt`.
 
 Full output:
 ```

@@ -4,28 +4,28 @@ panic: consensus: invalid snapshot: LockedRound and ValidRound must not be above
 
 goroutine 21 [running]:
 testing.tRunner.func1.2({0x1049c4608, 0xc000120a30})
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2125 +0x2b8
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2125 +0x2b8
 testing.tRunner.func1()
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2128 +0x438
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2128 +0x438
 panic({0x1049c4608?, 0xc000120a30?})
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/runtime/panic.go:859 +0x120
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/runtime/panic.go:859 +0x120
 github.com/adverax/consensus/internal/consensus.New({0x3b9aca00, 0x0, 0x3b9aca00, 0x0, 0x3b9aca00, 0x0}, {{0xc00023c880?, 0x0?, 0x0?}}, 0x1, ...)
-	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/consensus/consensus.go:203 +0x7e8
+	~/factory/consensus/bin/ws-mut/internal/consensus/consensus.go:203 +0x7e8
 github.com/adverax/consensus/internal/node.New.func1(0xc00011f680)
-	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/node.go:218 +0x8c
+	~/factory/consensus/bin/ws-mut/internal/node/node.go:218 +0x8c
 github.com/adverax/consensus/internal/node_test.newRig.func1(0xc00011f680, 0xc000160180)
-	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/ws_helpers_test.go:310 +0x108
+	~/factory/consensus/bin/ws-mut/internal/node/ws_helpers_test.go:310 +0x108
 github.com/adverax/consensus/internal/node.WrapCore.func1(0xc00011f680)
-	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/export_test.go:20 +0x48
+	~/factory/consensus/bin/ws-mut/internal/node/export_test.go:20 +0x48
 github.com/adverax/consensus/internal/node.(*Node).Start(0xc000158300)
-	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/restart.go:101 +0xfc0
+	~/factory/consensus/bin/ws-mut/internal/node/restart.go:101 +0xfc0
 github.com/adverax/consensus/internal/node_test.refusesStart(0xc00016e488, {0x1049f55a0, 0xc0001622a0}, 0x1)
-	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/ws_restart_test.go:462 +0xa8
+	~/factory/consensus/bin/ws-mut/internal/node/ws_restart_test.go:462 +0xa8
 github.com/adverax/consensus/internal/node_test.TestWS_AC07_d_SnapBreaksACoreRule.func8(0xc00016e488)
-	/Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node/ws_restart_test.go:567 +0xcc
+	~/factory/consensus/bin/ws-mut/internal/node/ws_restart_test.go:567 +0xcc
 testing.tRunner(0xc00016e488, 0xc00012e180)
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2195 +0x168
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2195 +0x168
 created by testing.(*T).Run in goroutine 19
-	/Users/romanmiakotin/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2260 +0x7c0
+	~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/testing/testing.go:2260 +0x7c0
 FAIL	github.com/adverax/consensus/internal/node	0.240s
 FAIL

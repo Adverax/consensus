@@ -13,7 +13,7 @@ Base commit: 7e2c3c5e92a95ce4e6d533ad2d4e9f31d409ab49 (`main`; the code is the s
 Candidate: 943ee54c70da96a15e14a51daab33ecf0f92577c
 Machine record: `evidence.json` (written only with `proven-check set` and `proven-check run`)
 Candidate identity exclusions: only `proven/`
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/message-validation` (from `main` 7e2c3c5)
+Integration checkout/branch: `~/factory/consensus`, branch `factory/message-validation` (from `main` 7e2c3c5)
 Protected pre-existing changes: `docs/description.md` (owner file, ignored) — do not touch. Untracked driver records in `proven/factory/` (the driver commits them) — do not add.
 Linked risks: RISK-01 open (AC-06, AC-08 compare action sequences)
 

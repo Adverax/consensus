@@ -1,6 +1,6 @@
 # Accepted interface contracts and related references
 
-Paths are relative to `/Users/romanmiakotin/factory/consensus`. Line numbers are those of HEAD bdd53b4.
+Paths are relative to `~/factory/consensus`. Line numbers are those of HEAD bdd53b4.
 
 ## Shared contracts
 

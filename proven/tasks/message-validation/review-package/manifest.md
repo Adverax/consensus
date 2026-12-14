@@ -71,7 +71,7 @@ Base `7e2c3c5`; candidate commit 943ee54; contract revision 4, approval "mandate
 Notes (facts): the REG.* items record commit 458e883 (HEAD, docs/proven-only commit above the candidate). `evidence/REG.fuzz-long.log` exists in the directory but `evidence.json` has no item `REG.fuzz-long` at the time of writing (regress in progress).
 
 ## Gate result
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task message-validation --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task message-validation --gate review`
 Output: `proven-check task message-validation --gate review: PASS (0 fail, 0 warn)`
 Exit status: 0
 

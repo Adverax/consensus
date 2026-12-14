@@ -15,7 +15,7 @@ Candidate: ddc37bd6d1d4ccce881245e767ba28312436dfc2 (branch `factory/consensus-c
 Previous candidate: 2a2ad21 (session 3, review round 2); cc9cb27 (session 2); eb4a13a (session 1, review round 1)
 Machine record: `evidence.json`, candidate ddc37bd, review round 3 PASS. Items dropped (their logs stay): of eb4a13a — C.test, C.check, C.demo (covered by the regression steps), C.seed1328081 (diagnostic, CR1-01), PRE.ac16-base-runtime (fail-before evidence, CR1-02); of 2a2ad21 — C.risk21 (diagnostic, CR2-01).
 Candidate identity exclusions: only `proven/`
-Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/consensus-core` (from `main` 906e990; `main` 1b81d29 merged in 257bdf4 and `main` d89f1f8 merged in ae4160c, `proven/` only)
+Integration checkout/branch: `~/factory/consensus`, branch `factory/consensus-core` (from `main` 906e990; `main` 1b81d29 merged in 257bdf4 and `main` d89f1f8 merged in ae4160c, `proven/` only)
 Protected pre-existing changes: `docs/description.md` (owner file, ignored) — do not touch. Driver records in `proven/factory/` — the driver commits them; do not add.
 Linked risks: RISK-09 open; RISK-21 open; RISK-22 closed (RAT-36 remedy, C.ac16); RISK-01 open
 

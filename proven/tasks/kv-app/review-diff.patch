@@ -1632,7 +1632,7 @@ index f416862..392d4ff 100644
  Candidate identity exclusions: none
 -Integration checkout/branch: none yet
 -Protected pre-existing changes: `proven/factory/` driver records (not task paths)
-+Integration checkout/branch: `/Users/romanmiakotin/factory/consensus`, branch `factory/kv-app` from `main` f6cdeec
++Integration checkout/branch: `~/factory/consensus`, branch `factory/kv-app` from `main` f6cdeec
 +Protected pre-existing changes: `proven/factory/` driver records (not task paths; untracked `proven/factory/sessions/8f5bf947-….json` belongs to the driver)
  Linked risks: RISK-26 (occurred; owner response Q-094 applied in contracts.md r16), RISK-23 (open; test time, A-05)
  
