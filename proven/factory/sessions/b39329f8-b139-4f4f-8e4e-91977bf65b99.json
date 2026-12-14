@@ -1,0 +1,39 @@
+{
+  "prompt": "/proven:elicit spec-map-tla-fix --factory",
+  "startedAt": 1797237907433,
+  "endedAt": 1797238678248,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a5f6ac51891fdfd70",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a6ad78433b78db800",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 4.412007999999999,
+  "denials": [
+    {
+      "at": "2026-12-14T08:52:48.520Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/usr/bin/sed -n 4p proven/ratification.md\",\"description\":\"Show ratification header line\"}",
+      "reason": "command not in the mandate: /usr/bin/sed -n 4p"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "b39329f8-b139-4f4f-8e4e-91977bf65b99"
+}

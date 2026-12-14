@@ -1,0 +1,158 @@
+{
+  "prompt": "/proven:deliver spec-map-tla-fix --factory",
+  "startedAt": 1797238678286,
+  "endedAt": 1797243329999,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a90e78260694fa4ac",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a4d29ea0ce9aa39ad",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a688f49e078c26281",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a620604d36ee83b7d",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "af43fe78902fdab4b",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aaaf0f1e70c6d54cd",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "adee0997033ee4ae5",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a0464164c4f4e01a8",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a44b271276b5f7177",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 7.9960267,
+  "denials": [
+    {
+      "at": "2026-12-14T08:58:02.792Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md; ls proven/tasks/spec-map-tla-fix proven/factory proven/factory/sessions | tail -30; git diff proven/factory/denials.md | head -40\",\"description\":\"Chec",
+      "reason": "variable or ~ in the arguments of wc"
+    },
+    {
+      "at": "2026-12-14T08:58:16.514Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project 2>&1 | grep -v -i \\\"^ *ok\\\\|warn\\\" | tail -30; echo \\\"exit=${PIPESTATUS[0]}\\\"\",\"description\":\"Run proven-check project\"}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-14T09:09:48.859Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/smtf-mut && go test ./docs/ 2>&1 | grep -E \\\"^(---|ok|FAIL)|specmap_test\\\" | head -12; git checkout -- docs/spec-map.md\",\"timeout\":600000}",
+      "reason": "git checkout: only switch or create a branch"
+    },
+    {
+      "at": "2026-12-14T09:39:52.304Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git worktree remove bin/smtf-mut2 && PC=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check && /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check set spec-map-tla-fix --candidate current 2>&1 | tail -5\",\"timeout\":600000}",
+      "reason": "git worktree remove is not permitted"
+    },
+    {
+      "at": "2026-12-14T09:39:56.395Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run spec-map-tla-fix --id AC-06 --kind check -- go test -race -count=1 ./docs/ 2>&1 | tail -3; $P run spec-map-tla-fix --id AC-06-vet --kind check -- go vet ./docs/ 2>&1 | tail -3; $P run spec-map-tla-fix",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-14T09:40:03.811Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress spec-map-tla-fix --step static 2>&1 | tail -4\",\"timeout\":600000}",
+      "reason": "command not in the mandate: time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress"
+    },
+    {
+      "at": "2026-12-14T10:04:59.410Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '53p' proven/risks.md; grep -n \\\"^| 2026-12-1[34] | RISK\\\" proven/risks.md | tail -2 | cut -c1-80; sed -n '39p;47p;83p;93p' proven/releases/v1.0.0.md; sed -n '19p;39p' proven/requirements.md; grep -n \\\"^| OQ-77 \\\\|^| OQ-105 \\\" proven/owner-queue.md; grep -c \\\"| pending |\\\" proven/",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-14T10:06:50.141Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"make demo-smoke 2>&1 | tail -8; echo demo=${pipestatus[1]}; git status --short\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-14T10:06:51.826Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"make demo-smoke > /tmp/demo-smoke-main.log 2>&1; echo exit=$?; tail -5 /tmp/demo-smoke-main.log\",\"timeout\":600000}",
+      "reason": "redirect outside the project: /tmp/demo-smoke-main.log"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "ff85f25d-e4c1-4e7c-91b6-b4b5b5abb0f2"
+}
