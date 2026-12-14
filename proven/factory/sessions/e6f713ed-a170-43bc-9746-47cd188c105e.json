@@ -71,49 +71,49 @@
       "at": "2026-12-14T14:36:01.094Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/rel3 && E=/Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3; for b in byznode consensusctl node sim; do go version -m out/$b > $E/sbom-$b.txt; done; grep -hE 'vcs\\\\.(revision|modified)' $E/sbom-*.txt | sort | uniq -c; ",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/rel3 && E=~/factory/consensus/proven/releases/v1.0.0/evidence/r3; for b in byznode consensusctl node sim; do go version -m out/$b > $E/sbom-$b.txt; done; grep -hE 'vcs\\\\.(revision|modified)' $E/sbom-*.txt | sort | uniq -c; ",
       "reason": "command not readable (variable in a redirect target)"
     },
     {
       "at": "2026-12-14T14:36:02.794Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/rel3 && for b in byznode consensusctl node sim; do go version -m out/$b > /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3/sbom-$b.txt; done; cd /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/rel3 && for b in byznode consensusctl node sim; do go version -m out/$b > ~/factory/consensus/proven/releases/v1.0.0/evidence/r3/sbom-$b.txt; done; cd ~/factory/consensus/proven/releases/v1.0.0/evidence/r",
       "reason": "command not readable (variable in a redirect target)"
     },
     {
       "at": "2026-12-14T14:36:07.657Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/rel3/wt && S=$(date +%s); make check > /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3/step1-check.log 2>&1; echo exit=$? time=$(( $(date +%s)-S ))s; tail -3 /Users/romanmiakotin/factory/consensus/proven/releases/v1.",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/rel3/wt && S=$(date +%s); make check > ~/factory/consensus/proven/releases/v1.0.0/evidence/r3/step1-check.log 2>&1; echo exit=$? time=$(( $(date +%s)-S ))s; tail -3 ~/factory/consensus/proven/releases/v1.",
       "reason": "command not readable (command substitution)"
     },
     {
       "at": "2026-12-14T14:36:08.618Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/rel3/wt && S=$(date +%s); make vuln > /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3/step2-vuln.log 2>&1; echo exit=$? time=$(( $(date +%s)-S ))s; tail -4 /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/rel3/wt && S=$(date +%s); make vuln > ~/factory/consensus/proven/releases/v1.0.0/evidence/r3/step2-vuln.log 2>&1; echo exit=$? time=$(( $(date +%s)-S ))s; tail -4 ~/factory/consensus/proven/releases/v1.0.",
       "reason": "command not readable (command substitution)"
     },
     {
       "at": "2026-12-14T14:36:09.584Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/rel3/wt && S=$(date +%s); make secrets > /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3/step3-secrets.log 2>&1; echo exit=$? time=$(( $(date +%s)-S ))s; tail -5 /Users/romanmiakotin/factory/consensus/proven/releases",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/rel3/wt && S=$(date +%s); make secrets > ~/factory/consensus/proven/releases/v1.0.0/evidence/r3/step3-secrets.log 2>&1; echo exit=$? time=$(( $(date +%s)-S ))s; tail -5 ~/factory/consensus/proven/releases",
       "reason": "command not readable (command substitution)"
     },
     {
       "at": "2026-12-14T14:36:11.060Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -c $P/delivery-policy.md $P/input-contract.md; ls proven/releases/v1.0.0/evidence/r2 proven/releases/v1.0.0/evidence/r3; head -c 3000 proven/releases/v1.0.0/evidence/r2/gate-",
+      "input": "{\"command\":\"cd ~/factory/consensus; P=~/go/src/github.com/adverax/proven/references; wc -c $P/delivery-policy.md $P/input-contract.md; ls proven/releases/v1.0.0/evidence/r2 proven/releases/v1.0.0/evidence/r3; head -c 3000 proven/releases/v1.0.0/evidence/r2/gate-",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
       "at": "2026-12-14T14:36:11.175Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/rel3/wt && time make check > /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3/step1-check.log 2>&1; echo exit=$?; tail -3 /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3/step1-check.log\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/rel3/wt && time make check > ~/factory/consensus/proven/releases/v1.0.0/evidence/r3/step1-check.log 2>&1; echo exit=$?; tail -3 ~/factory/consensus/proven/releases/v1.0.0/evidence/r3/step1-check.log\"}",
       "reason": "command not in the mandate: time make check"
     },
     {
@@ -127,63 +127,63 @@
       "at": "2026-12-14T14:36:17.318Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; for f in proven/tasks/*/state.md; do echo \\\"== $f\\\"; grep -E '^Status:' $f | head -2; grep -n -i -E '^(\\\\*\\\\*)?(Candidate|Candidate commit|Commit)[^:]*:' $f | cut -c1-160 | head -3; done\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus; for f in proven/tasks/*/state.md; do echo \\\"== $f\\\"; grep -E '^Status:' $f | head -2; grep -n -i -E '^(\\\\*\\\\*)?(Candidate|Candidate commit|Commit)[^:]*:' $f | cut -c1-160 | head -3; done\"}",
       "reason": "command not in the mandate: for f in"
     },
     {
       "at": "2026-12-14T14:36:53.090Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; F=proven/releases/v1.0.0/evidence/r3/gate-checks.txt; echo test; grep -E '^(a4fd09b|dc82786|051b84a|03e9a47|e4e0789|883df33|ddc37bd|c2dec26|d5f34fb|1af7cf3|9983be4|6ca5207|943ee54|a4e890f|f7f91f3|fdae441|97aaeb5|da81dd6|3363afa|d034b0e|4fdff55|f",
+      "input": "{\"command\":\"cd ~/factory/consensus; F=proven/releases/v1.0.0/evidence/r3/gate-checks.txt; echo test; grep -E '^(a4fd09b|dc82786|051b84a|03e9a47|e4e0789|883df33|ddc37bd|c2dec26|d5f34fb|1af7cf3|9983be4|6ca5207|943ee54|a4e890f|f7f91f3|fdae441|97aaeb5|da81dd6|3363afa|d034b0e|4fdff55|f",
       "reason": "command not in the mandate: awk {print $1\"^{tree}\"; print $2\"^{tree}\"} (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-14T14:37:03.718Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; F=proven/releases/v1.0.0/evidence/r3/gate-checks.txt\\n{\\necho \\\"# Gate checks, release session v1.0.0 (third run), clerk, 2026-12-14. Release code commit R = ec7bed577566ca1af9b0f86dd2da55ff9e12f4a5 (old 9a9c961). Run on main (HEAD) after the id",
+      "input": "{\"command\":\"cd ~/factory/consensus; F=proven/releases/v1.0.0/evidence/r3/gate-checks.txt\\n{\\necho \\\"# Gate checks, release session v1.0.0 (third run), clerk, 2026-12-14. Release code commit R = ec7bed577566ca1af9b0f86dd2da55ff9e12f4a5 (old 9a9c961). Run on main (HEAD) after the id",
       "reason": "command not readable (command substitution)"
     },
     {
       "at": "2026-12-14T14:37:07.941Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; {\\necho \\\"# Gate checks, release session v1.0.0 (third run), clerk, 2026-12-14. Release code commit R = ec7bed577566ca1af9b0f86dd2da55ff9e12f4a5 (old 9a9c961). Run on main (HEAD) after the identity rewrite (Q-179).\\\"\\necho \\\"## 1. git rev-parse ",
+      "input": "{\"command\":\"cd ~/factory/consensus; {\\necho \\\"# Gate checks, release session v1.0.0 (third run), clerk, 2026-12-14. Release code commit R = ec7bed577566ca1af9b0f86dd2da55ff9e12f4a5 (old 9a9c961). Run on main (HEAD) after the identity rewrite (Q-179).\\\"\\necho \\\"## 1. git rev-parse ",
       "reason": "command not in the mandate: {"
     },
     {
       "at": "2026-12-14T14:38:07.801Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; sed -i '' -e '137,395d' -e '136s/.*/## 5b. git diff --name-only f0a5406259b5 ec7bed5, without proven\\\\/ (the proven\\\\/ paths are not listed: records only; they are not product code)/' proven/releases/v1.0.0/evidence/r3/gate-checks.txt; sed -n '1",
+      "input": "{\"command\":\"cd ~/factory/consensus; sed -i '' -e '137,395d' -e '136s/.*/## 5b. git diff --name-only f0a5406259b5 ec7bed5, without proven\\\\/ (the proven\\\\/ paths are not listed: records only; they are not product code)/' proven/releases/v1.0.0/evidence/r3/gate-checks.txt; sed -n '1",
       "reason": "sed of the project root"
     },
     {
       "at": "2026-12-14T14:38:25.956Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; sed -n '1,135p' proven/releases/v1.0.0/evidence/r3/gate-checks.txt > proven/releases/v1.0.0/evidence/r3/clerk-gate.part; sed -n 'p' proven/releases/v1.0.0/evidence/r3/clerk-gate.part > proven/releases/v1.0.0/evidence/r3/gate-checks.txt; rm prove",
+      "input": "{\"command\":\"cd ~/factory/consensus; sed -n '1,135p' proven/releases/v1.0.0/evidence/r3/gate-checks.txt > proven/releases/v1.0.0/evidence/r3/clerk-gate.part; sed -n 'p' proven/releases/v1.0.0/evidence/r3/clerk-gate.part > proven/releases/v1.0.0/evidence/r3/gate-checks.txt; rm prove",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
       "at": "2026-12-14T14:39:32.048Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus\\necho \\\"## 6. proven-check (full output in r3/proven-check.txt; run on main HEAD; the checker is /Users/<home>/go/src/github.com/adverax/proven/checks/bin/proven-check)\\\" >> proven/releases/v1.0.0/evidence/r3/gate-checks.txt\\ngrep -E 'PASS|FAIL|W",
+      "input": "{\"command\":\"cd ~/factory/consensus\\necho \\\"## 6. proven-check (full output in r3/proven-check.txt; run on main HEAD; the checker is /Users/<home>/go/src/github.com/adverax/proven/checks/bin/proven-check)\\\" >> proven/releases/v1.0.0/evidence/r3/gate-checks.txt\\ngrep -E 'PASS|FAIL|W",
       "reason": "command not readable (command substitution)"
     },
     {
       "at": "2026-12-14T14:39:44.309Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus\\necho \\\"# Name checks, release session v1.0.0 (third run), clerk, 2026-12-14, on main HEAD (committed tree) and the working tree. The pattern file bin/ppm/user.pat (user name) and bin/relchk/short.pat (short form) are ignored and not published; n",
+      "input": "{\"command\":\"cd ~/factory/consensus\\necho \\\"# Name checks, release session v1.0.0 (third run), clerk, 2026-12-14, on main HEAD (committed tree) and the working tree. The pattern file bin/ppm/user.pat (user name) and bin/relchk/short.pat (short form) are ignored and not published; n",
       "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
     },
     {
       "at": "2026-12-14T14:41:38.811Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/relname && F=\\\"../../proven/factory/denials.md ../../proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json\\\"; go run . apply $F 2>&1 | tail -5; go run . check $F 2>&1 | tail -3; cd ../..; grep -c -i -f bin/ppm/user.pat proven/fact",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/relname && F=\\\"../../proven/factory/denials.md ../../proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json\\\"; go run . apply $F 2>&1 | tail -5; go run . check $F 2>&1 | tail -3; cd ../..; grep -c -i -f bin/ppm/user.pat proven/fact",
       "reason": "variable or ~ in the arguments of go"
     },
     {
@@ -197,14 +197,14 @@
       "at": "2026-12-14T14:42:05.188Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/jsoncheck && go run . ../../proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json; echo exit=$?; cd ../.. && git grep -l -i -f bin/ppm/user.pat | wc -l; git grep -l -i -f bin/relchk/short.pat -- proven/factory | wc -l; git grep -n",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/jsoncheck && go run . ../../proven/factory/sessions/0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8.json; echo exit=$?; cd ../.. && git grep -l -i -f bin/ppm/user.pat | wc -l; git grep -l -i -f bin/relchk/short.pat -- proven/factory | wc -l; git grep -n",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/[A-Za-z]"
     },
     {
       "at": "2026-12-14T14:59:25.330Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"docker ps -a | grep -i consensus; echo ps-done; docker volume ls | grep consensus; echo vol-done; cd /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/r3 && grep -a 'fuzz' step7-fuzz.log | grep -a -E 'FuzzS|^go|^=|fuzzing' | head -5; grep -ac 'Fuzz' step7-fuzz.log; g",
+      "input": "{\"command\":\"docker ps -a | grep -i consensus; echo ps-done; docker volume ls | grep consensus; echo vol-done; cd ~/factory/consensus/proven/releases/v1.0.0/evidence/r3 && grep -a 'fuzz' step7-fuzz.log | grep -a -E 'FuzzS|^go|^=|fuzzing' | head -5; grep -ac 'Fuzz' step7-fuzz.log; g",
       "reason": "command not in the mandate: docker ps -a"
     },
     {
@@ -267,8 +267,8 @@
       "at": "2026-12-14T15:08:11.760Z",
       "agent": "proven:reviewer",
       "tool": "Read",
-      "input": "{\"file_path\":\"/Users/romanmiakotin/go/src/github.com/adverax/consensus/.git/config\"}",
-      "reason": "read outside the project: /Users/romanmiakotin/go/src/github.com/adverax/consensus/.git/config"
+      "input": "{\"file_path\":\"~/go/src/github.com/adverax/consensus/.git/config\"}",
+      "reason": "read outside the project: ~/go/src/github.com/adverax/consensus/.git/config"
     }
   ],
   "coordinatorModel": "claude-opus-5-5",
