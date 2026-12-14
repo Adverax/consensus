@@ -1,0 +1,46 @@
+{
+  "prompt": "/proven:elicit pre-push-maint --factory",
+  "startedAt": 1797243417667,
+  "endedAt": 1797244420673,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "a9245c0e75d7451b1",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a55ac6c733a92b458",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 6.488575000000001,
+  "denials": [
+    {
+      "at": "2026-12-14T10:17:03.704Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls -la proven/tasks/pre-push-maint && for f in proven/tasks/pre-push-maint/*; do echo \\\"=== $f\\\"; cat \\\"$f\\\" | head -150; done; git show --stat HEAD\",\"description\":\"Show pre-push-maint task files\"}",
+      "reason": "command not in the mandate: for f in"
+    },
+    {
+      "at": "2026-12-14T10:17:50.754Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git grep -l -i -E '[/-]Users[/-]' HEAD -- 'proven/tasks/*/evidence/REG.test-linux.log' 'proven/tasks/*/evidence/LINUX.log' | cut -d/ -f3 | tr '\\\\n' ' '; echo; grep -n -o -E '\\\"log\\\"[^,]*test-linux[^,]*,[^}]{0,200}' proven/tasks/spec-map-tla-fix/evidence.json | cut -c1-300\",\"description\":",
+      "reason": "path outside the project and the plugin directory: /"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "ff284314-3595-46e3-a7a9-70df22897a3c"
+}
