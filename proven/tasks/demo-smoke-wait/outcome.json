@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.20.1",
+  "session": "elicit",
+  "task": "demo-smoke-wait",
+  "status": "ready",
+  "candidate": null,
+  "owner_queue": ["OQ-111"],
+  "ratification": ["RAT-223", "RAT-224", "RAT-225"],
+  "reason": "Contract revision 2 is ready under the mandate: the demo smoke test will wait up to 30 seconds for the start line of the Byzantine validator, with the same strict check, as the owner decided in Q-170."
+}
