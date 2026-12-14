@@ -322,6 +322,18 @@
       "duration_ms": 14,
       "recorder": "proven-check",
       "log_sha256": "681e2672820b2d6d5bc3cecb292bd1b584b52b899b723511eb2851c61ae72f6b"
+    },
+    {
+      "id": "AC13",
+      "kind": "check",
+      "command": "git grep -c -i -F -f bin/ppm/user.pat f34ca37",
+      "commit": "f34ca3724526aca161683162a3d68531cdcc0c27",
+      "exit": 0,
+      "log": "proven/tasks/pre-push-maint/evidence/AC13.log",
+      "at": "2026-12-14T12:06:45.193Z",
+      "duration_ms": 137,
+      "recorder": "proven-check",
+      "log_sha256": "e62974568d267105c4f7e769e557f51eccff3efa32cbc67dc0cd043ebed45ec5"
     }
   ],
   "base": {
