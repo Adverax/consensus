@@ -44,3 +44,15 @@ Verdict: PASS (0 blocker, 0 major). AC-01..AC-09 satisfied; the AC-07 table agre
 | SMT-D4 | note | `docs/spec-map.md:153` | "The rows below agree with that check." is a derived claim (the record's count "10 variables" against 11 rows, RAT-209). | "The rows below include the corrections of that check." | repair in round 2 (cheap; keeps the text inside the record, A-01) |
 | SMT-D5 | note | `evidence/ac07-mutants.md` | Mutant evidence is a summary without raw output. | None for this task. | accepted: reviewer confirmed each line against the test code; AC-08a shows a clean candidate |
 | SMT-D6 | note | identity | Checks ran on e85e727/ff88bb0, candidate 2e52cac; test-race cached. | Confirm code identity. | closed: diffs empty (above); test-linux ran fresh with `-count=1` |
+
+Round 1 dispositions after the repair: SMT-D1, SMT-D3, SMT-D4 fixed in f95c7a4 (confirmed in round 2).
+
+## Code review round 2 (candidate f95c7a4, tree 94d2298cb1c4)
+Reviewer: new `proven:reviewer` (Opus, agent adee0997033ee4ae5), 2026-12-14. Inputs: the round 2 diff 43e8567..f95c7a4 (2 map lines, 1 test line; checked by the reviewer against the round 1 package and the actual files), goal r3, the check record, `evidence.json`, the logs, `evidence/ac07-mutants-round2.md` (raw output). Coordinator before the review: `git diff --name-only f95c7a4 HEAD -- . ':!proven'` empty; review gate exit 0 on f95c7a4.
+Verdict: PASS (0 blocker, 0 major, 0 minor). SMT-D1, SMT-D3, SMT-D4 closed; no false positive of the lowercase rule on the current section; lines 609–702 of the test unchanged, so the round 1 mutant results stay valid; all checks and all 9 regression steps on f95c7a4 with exit 0; AC-01..AC-09 hold.
+
+| ID | Severity | Location | Finding | Remedy | Status |
+|---|---|---|---|---|---|
+| SMT-E1 | note | `state.md` | The state said "3 lines in `docs/spec-map.md`"; the repair changes 2 map lines and 1 test line. | Correct the state. | fixed in `state.md` |
+| SMT-E2 | note | `docs/specmap_test.go:702-705` | Markup or punctuation inside a phrase (`release **gate**`, `release-gate`) passes the text rule. | None required (R-06 (f) does not ask for it). | accepted: low impact; R-06 (f) satisfied |
+| SMT-E3 | note | records | The round 2 gate run and verdict were not yet recorded. | Record them. | fixed: gate exit 0 recorded above; `proven-check set --review PASS --round 2` |
