@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "plugin_version": "3.19.1",
-  "session": "elicit",
+  "plugin_version": "3.20.0",
+  "session": "deliver",
   "task": "pre-push-maint",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": ["OQ-108", "OQ-109"],
-  "ratification": ["RAT-215", "RAT-216", "RAT-217", "RAT-218", "RAT-219", "RAT-220"],
-  "reason": "Contract revision 2 is ready under the mandate after the owner answer Q-164; two new owner items (OQ-108, OQ-109) do not block the work and are due before the go decision."
+  "status": "done",
+  "candidate": "97aaeb5",
+  "owner_queue": ["OQ-83", "OQ-108", "OQ-109", "OQ-110"],
+  "ratification": ["RAT-215", "RAT-216", "RAT-217", "RAT-218", "RAT-219", "RAT-220", "RAT-221", "RAT-222"],
+  "reason": "The published files now agree with the accepted decisions and your release-gate answers; the review passed on the second round, all checks passed, and the task is merged into the local main."
 }
