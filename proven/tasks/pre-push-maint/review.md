@@ -87,3 +87,32 @@ Minimality assessment: necessary and minimal; two small README additions beyond 
 | PPM-R1-14 | note | `CLAUDE.md:22`; T-31, T-35 | "its other C2 ports only through ports" repeats; long sentences. | Reword. | accepted for `CLAUDE.md` (W3); the threat model sentences stay (STE applies at the next revision of an approved document; this is a record). |
 
 Residual risks and unverified checks: AC-13 runs at the end of the delivery; `REG.test-race` used cached Go results (no `.go` change; `REG.test-linux` ran with `-count=1`); carried to the release session: OQ-108, the T-35 update (PPM-R1-04), A-06, the NFR-08 check on r15, Q-158.
+
+## Code review round 2
+Type: integrated implementation
+Reviewer/profile and confirmed model: new `proven:reviewer` (Opus), not in round 1; factory delivery session, 2026-12-14; model confirmation pending (driver). Template of plugin 3.20.0.
+Contract revision and source identity: `goal.md` r2; profile r11; threat model r15 (candidate), r14 (base); C1 inv. 1, C2, C8; ADR-0002, ADR-0008.
+Baseline / candidate identity: base c7f3841; candidate 97aaeb5 (tree 343950b); previous candidate 464512f. Check items recorded at 4427cff (differs from 97aaeb5 only in `proven/`); BASE on c7f3841. The reviewer compared the working tree with the base worktree `bin/ppm/base` (c7f3841) line by line. Coordinator Git facts after the review (PPM-R2-03): `git diff --stat c7f3841 97aaeb5 -- . ':!proven'` = `CLAUDE.md` 4, `Makefile` 5, `README.md` 15 changed lines (3 files); `git diff --name-only 97aaeb5 HEAD -- . ':!proven'` is empty; `Makefile` is the same at 251c206 (the AC-04 run) and 97aaeb5.
+Scope and inspected evidence: round-1 dispositions; `CLAUDE.md`, `Makefile`, `README.md` against the base; code behind the README claims (`internal/transport/transport.go`, `internal/api/api.go`, `internal/app/tx.go`, `docker-compose.yml`, `cmd/node/main.go`, `cmd/consensusctl/main.go`); `docs/readme_test.go`; threat model header, T-26, T-29, T-31..T-35, r15 history; `plan.md` rows 79–81; owner queue; `project.md` row 23; RAT-215..RAT-222; `state.md`; `evidence.json` and all logs (AC-03 recalculated); notes AC-03, AC-04, AC-12-project (checked against the ignored raw outputs); own generic name scans.
+Verdict: PASS
+Long checks pending: none (all nine regression steps on 97aaeb5, exit 0). AC-13 runs at the final records commit before the done gate.
+Architecture changes conformance: section `none`; the diff agrees.
+Domain changes conformance: not applicable (the contract has no such section; plugin 3.20.0 permits it).
+Interface contract conformance: `make fuzz` and `make test-linux` conform (as round 1); `CLAUDE.md` lines 15, 22 agree with C8, C1 inv. 1, C2, ADR-0002; profile only lines 292 and 241; no `.go` file (AC10).
+Security and test adequacy: AC-05 (a)..(e) hold; AC08a 64 files, all exclusions; AC09 53/53; AC11 no match; static, vuln, secrets exit 0, no suppression; AC-03 (a), (b) shown (recalculated: progress 9/18/6/24/9/18 s; longest stall with the bound 6 s); AC-04 shown; ASVS not applicable (Q-022).
+Minimality assessment: necessary and minimal; only the four R-05 points changed in the README; the round-1 extras are gone.
+
+| ID | Severity | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|
+| PPM-R1-01 | major (round 1) | `evidence-notes/AC-12-project.md` | Note verified against the raw outputs: 0 fail at base and candidate; the C-07 reason holds. | — | resolved (verified round 2) |
+| PPM-R1-02, -03, -05, -06, -07, -08, -09, -14 | minor / note | README, threat model, records, `CLAUDE.md` | Remedies verified. | — | resolved (verified round 2) |
+| PPM-R1-04 | note | `plan.md:81` | Carried release row has the T-35 update and the name check. | — | carried (verified) |
+| PPM-R1-10, -12, -13 | note | `Makefile`, `AC-03.md` | No-change dispositions justified; R1-13 superseded by the third AC-03 set. | — | closed |
+| PPM-R1-11 | note | `AC-04.md` | No change justified; the round-1 reason "Go saves the input before minimization" is imprecise: Go writes the crash input after the minimization, which the bound stops; the input is still saved. | Correct the reason. | closed; the round-1 reason is corrected here: the input is saved after the minimization ends or its time bound ends. |
+| PPM-R2-01 | minor | `AC-12-project.md:5` | The raw outputs are only in the ignored `bin/ppm/`; "not possible" overstates, a masked recorded run is possible in principle. | Record masked runs, or say "not chosen". | accepted: the note now says that a masked run needs `sh -c` and `sed` substitution, which the factory driver denies in this session, and cites the round-2 comparison with the raw outputs; durable raw evidence can come from a later session without the driver if the owner wants it. |
+| PPM-R2-02 | note | `AC-12-project.md`; `state.md` | 58 → 61 under 3.19.1 is two `worktree.nested` and one `worktree.stale` (`bin/ppm/base`). | Correct the sentences. | fixed (coordinator) |
+| PPM-R2-03 | note | `review-evidence/` | No round-2 identity manifest or Git diff. | Add the facts. | fixed: coordinator Git facts in this round's identity line. |
+| PPM-R2-04 | note | `README.md:255` | "Any local process" — in the Docker form also the other containers on the compose network. Follows Q-152; not a candidate defect. | Owner read. | to the owner in OQ-83 (row text updated). |
+| PPM-R2-05 | note | `README.md:191` | S-F1..S-F6 not defined in the README; the table uses `sf1`..`sf6`. OQ-83 words. | Owner read. | to the owner in OQ-83 (row text updated). |
+
+Residual risks and unverified checks: AC-13 at the final records commit; model confirmation pending (driver); carried to the release session: OQ-108, A-06, the T-35 update, the NFR-08 check on r15, Q-158; `REG.test-race` used cached Go results (no `.go` change; `REG.test-linux` ran with `-count=1`); the nested worktrees `bin/ppm/base`, `bin/ppm/mut-f1` stay until the owner removes them. No new risk.

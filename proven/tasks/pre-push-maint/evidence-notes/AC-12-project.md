@@ -2,7 +2,7 @@
 
 Remedy of review finding PPM-R1-01. Written by the coordinator, 2026-12-14, factory delivery session.
 
-Why a note and not a `proven-check run` log: the output of `proven-check project` prints absolute worktree paths. These paths contain the OS user name. C-07 forbids the name in the task records. The raw outputs stay in the ignored folder `bin/ppm/` (`proj-base.txt`, `proj-cand.txt`); they are not committed. This note gives the result lines and the warning lists by check ID, with relative paths only.
+Why a note and not a `proven-check run` log: the output of `proven-check project` prints absolute worktree paths. These paths contain the OS user name. C-07 forbids the name in the task records. A masked recorded run needs a pipe in the recorded command (`sh -c '… | sed …'`); the factory driver denies `sh -c` and `sed` substitution, so this session cannot record one. The raw outputs stay in the ignored folder `bin/ppm/` (`proj-base.txt`, `proj-cand.txt`); they are not committed. Code review round 2 compared this note with the two raw outputs and found them in agreement (PPM-R2-01). A later session without the driver can record masked runs if the owner wants durable raw evidence. This note gives the result lines and the warning lists by check ID, with relative paths only.
 
 Plugin: the session started with 3.19.1; the plugin is 3.20.0 at the time of these runs. Version 3.20.0 added the check `domain.missing`. The change makes no evidence, review or approval stale (input contract version line).
 
@@ -28,7 +28,7 @@ Base A: none. Base B: none. Candidate: none. No `evidence.log` failure, so the 2
 | `worktree.stale` | 23 | 23 | none |
 | `worktree.nested` | 0 | 34 | the check reports worktrees inside the checkout that runs it; Base B runs in a worktree, so it has none. The candidate has 34: the 32 earlier worktrees under `.claude/worktrees/` and `bin/`, plus `bin/ppm/base` and `bin/ppm/mut-f1` of this task |
 
-Base A has 58 warnings under plugin 3.19.1: the same IDs without `domain.missing`, with the nested worktrees of the main checkout before this task.
+Base A has 58 warnings under plugin 3.19.1: the same IDs without `domain.missing`, with the nested worktrees of the main checkout before this task. Under 3.19.1, the candidate 464512f gave 61 warnings: 3 new ones, two `worktree.nested` (`bin/ppm/base`, `bin/ppm/mut-f1`) and one `worktree.stale` (`bin/ppm/base`) (review PPM-R2-02). The 23 stale warnings of the table above count the worktrees that each run sees.
 
 ## Result
 
