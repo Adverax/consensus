@@ -1,0 +1,79 @@
+{
+  "prompt": "/proven:elicit pre-push-maint --factory",
+  "startedAt": 1797237167908,
+  "endedAt": 1797237826702,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "ab2d0bde6ee753c82",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 5.350425199999999,
+  "denials": [
+    {
+      "at": "2026-12-14T08:33:34.833Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -c '/Users/romanmiakotin' | awk -F: '{split($1,a,\\\"/\\\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]}'; git grep -l ",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/romanmiakotin"
+    },
+    {
+      "at": "2026-12-14T08:33:37.638Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -c 'romanmiakotin' | awk -F: '{split($1,a,\\\"/\\\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]}'; echo ---; git grep ",
+      "reason": "command not in the mandate: awk -F: {split($1,a,\"/\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]} (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-14T08:33:40.296Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -l 'romanmiakotin' | wc -l; git grep -l 'romanmiakotin' -- ':!proven' ; echo ---; git grep -o 'romanmiakotin' | wc -l; git grep -ho '/[A-Za-",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /[A-Za-z]*/romanmiakotin[^ \")`|]*"
+    },
+    {
+      "at": "2026-12-14T08:33:48.228Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/; grep -rln 'sha256' /Users/romanmiakotin/go/src/github.com/adverax/proven/checks --include=*.go 2>/dev/null | head; git grep -l 'romanmiakotin' | sed 's#/[^/]*$##' | sort | uniq -c | sort -rn | head -30\",\"description\":\"Chec",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-14T08:33:50.324Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"ls /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/; grep -rln 'sha256' /Users/romanmiakotin/go/src/github.com/adverax/proven/checks --include=*.go | head; git grep -l 'romanmiakotin' | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -40\",\"description\":\"Check proven-check h",
+      "reason": "path outside the project and the plugin directory: /"
+    },
+    {
+      "at": "2026-12-14T08:34:10.760Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git grep -l 'romanmiakotin' > /tmp/pp-files.txt 2>/dev/null || true; git grep -h -o '\\\"log\\\": *\\\"[^\\\"]*\\\"' -- 'proven/tasks/*/evidence.json' 'proven/releases/*' | grep -o 'proven/[^\\\"]*' | sort -u > proven/factory/.pp-logs.tmp; wc -l < proven/factory/.pp-logs.tmp; git grep -l 'romanmiako",
+      "reason": "redirect outside the project: /tmp/pp-files.txt"
+    },
+    {
+      "at": "2026-12-14T08:35:09.905Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '57,66p' proven/architecture/contracts.md | cut -c1-600; sed -n '160,170p;186,190p;35,40p;244,252p' README.md\",\"description\":\"Read C2 intro and README target lines\"}",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-14T08:36:19.766Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git grep -c -e '/Users/' -e '-Users-' -e '/home/' -- ':!proven' | head; echo ---; git grep -c -e '/Users/' -e '-Users-' -- proven | wc -l; git grep -h -o -e '/Users/[A-Za-z0-9_.-]*' -e '-Users-[A-Za-z0-9_]*' -- proven | sort | uniq -c\",\"description\":\"Count home-path forms in tracked file",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "cf55ebf3-2693-41d4-866e-3c45fd38fd16"
+}
