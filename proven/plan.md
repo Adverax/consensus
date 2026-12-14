@@ -33,7 +33,7 @@ Parked by: `OQ-` IDs, or `-`.
 | readme | M7 | F-16; S-01 | demo, spec-map | done | - |
 | design-doc | M7 | F-17; S-01 | readme | done | - |
 | readme-link | M7 | F-16; F-17 | design-doc | done | - |
-| pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | parked | OQ-103 |
+| pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | planned | - |
 | spec-map-tla-fix | M7 | F-19; S-07 (OQ-77, Q-160) | spec-map | done | - |
 
 `design-doc` (F-17): the agents write it, the owner approves it (Q-138; approved Q-142). `readme-link` (F-16): a link from `README.md` to the design doc (Q-143).
@@ -80,6 +80,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | README text points for the owner read before the first push: the Liveness bullet of "Fault model" gets a pointer to the TCP connection-slot limit of "Limits" (RISK-34); "one named scenario for each failure of the fault model" becomes "for each failure scenario S-F1..S-F6"; replace "for a moment" with an exact phrase | readme (code review RM-R2-01 minor, RM-R2-06 note; open at done) | pre-push-maint (Q-157 (e); the owner reads the README after it, OQ-83) | C-05, R-01, R-05 (i); RISK-34 |
 
 ## Change history
+- 2026-12-14 — pre-push-maint `parked` → `planned` (OQ-103 answered Q-164: (1)+(a)); the issue session writes the contract again with this answer. Carried check for the release session: replace the home path in the driver records as the last step before the go decision (Q-164).
 - 2026-12-14 — spec-map-tla-fix `done`: candidate f95c7a4, code review round 2 PASS, all regression steps pass; merged into local `main` by the integrator; OQ-106 (worktree removal). No sequence or dependency change.
 - 2026-12-14 — spec-map-tla-fix `ready`: contract r3 under mandate r11 and the issue rule (contract review round 2 PASS); RAT-208..RAT-214, OQ-105. No sequence or dependency change.
 - 2026-12-14 — new task `spec-map-tla-fix` (Q-160): corrections F1..F4 of the TLA+ table of `docs/spec-map.md` from the coordinator check of OQ-77; it depends only on spec-map, so it can run while pre-push-maint waits for OQ-103.

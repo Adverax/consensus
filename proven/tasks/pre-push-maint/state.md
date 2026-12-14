@@ -1,8 +1,9 @@
 # Task state: pre-push-maint
 
-Status: parked
+Status: planned
+Previous status: parked (OQ-103; answered Q-164: (1)+(a))
 Previous status: planned (plan; no contract; task made by owner answer Q-157)
-Parked by: OQ-103 (the extent of the home-path replacement of Q-156: the 24 evidence logs recorded with `log_sha256`, and the files that later sessions write; RISK-45)
+Parked by (answered): OQ-103 (the extent of the home-path replacement of Q-156: the 24 evidence logs recorded with `log_sha256`, and the files that later sessions write; RISK-45)
 Last updated: 2026-12-14 (factory issue session, `/proven:elicit pre-push-maint --factory`)
 Plugin version: 3.15.0
 Mode: factory, mandate profile r11 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089; design doc Q-138; task Q-157)
