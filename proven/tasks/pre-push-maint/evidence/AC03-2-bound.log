@@ -1,15 +1,15 @@
 fuzz: elapsed: 0s, gathering baseline coverage: 0/5 completed
 fuzz: elapsed: 0s, gathering baseline coverage: 5/5 completed, now fuzzing with 18 workers
-fuzz: elapsed: 3s, execs: 11196 (3730/sec), new interesting: 3 (total: 8)
-fuzz: elapsed: 6s, execs: 23182 (3996/sec), new interesting: 5 (total: 10)
-fuzz: elapsed: 9s, execs: 23182 (0/sec), new interesting: 5 (total: 10)
-fuzz: elapsed: 12s, execs: 31604 (2806/sec), new interesting: 25 (total: 30)
-fuzz: elapsed: 15s, execs: 35331 (1243/sec), new interesting: 28 (total: 33)
-fuzz: elapsed: 18s, execs: 35331 (0/sec), new interesting: 28 (total: 33)
-fuzz: elapsed: 21s, execs: 37448 (706/sec), new interesting: 41 (total: 46)
-fuzz: elapsed: 24s, execs: 60210 (7587/sec), new interesting: 52 (total: 57)
-fuzz: elapsed: 27s, execs: 60259 (16/sec), new interesting: 55 (total: 60)
-fuzz: elapsed: 30s, execs: 60259 (0/sec), new interesting: 55 (total: 60)
-fuzz: elapsed: 31s, execs: 60259 (0/sec), new interesting: 55 (total: 60)
+fuzz: elapsed: 3s, execs: 18304 (6089/sec), new interesting: 5 (total: 10)
+fuzz: elapsed: 6s, execs: 18304 (0/sec), new interesting: 5 (total: 10)
+fuzz: elapsed: 9s, execs: 18304 (0/sec), new interesting: 5 (total: 10)
+fuzz: elapsed: 12s, execs: 32983 (4893/sec), new interesting: 30 (total: 35)
+fuzz: elapsed: 15s, execs: 32983 (0/sec), new interesting: 30 (total: 35)
+fuzz: elapsed: 18s, execs: 32983 (0/sec), new interesting: 30 (total: 35)
+fuzz: elapsed: 21s, execs: 50475 (5845/sec), new interesting: 48 (total: 53)
+fuzz: elapsed: 24s, execs: 61569 (3699/sec), new interesting: 56 (total: 61)
+fuzz: elapsed: 27s, execs: 62980 (470/sec), new interesting: 58 (total: 63)
+fuzz: elapsed: 30s, execs: 93144 (10060/sec), new interesting: 61 (total: 66)
+fuzz: elapsed: 31s, execs: 93144 (0/sec), new interesting: 61 (total: 66)
 PASS
-ok  	github.com/adverax/consensus/internal/consensus	31.125s
+ok  	github.com/adverax/consensus/internal/consensus	31.149s
