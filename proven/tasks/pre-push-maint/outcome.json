@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "plugin_version": "3.15.0",
+  "session": "elicit",
+  "task": "pre-push-maint",
+  "status": "parked",
+  "candidate": null,
+  "owner_queue": ["OQ-103", "OQ-104"],
+  "ratification": ["RAT-207"],
+  "reason": "The owner must decide how far the home-path replacement goes, because 24 recorded evidence logs and files written after each session conflict with replacing the path in all current files."
+}

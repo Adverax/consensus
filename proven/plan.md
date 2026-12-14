@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 11 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088; design doc Q-138)
-Last updated: 2026-12-14, owner answers at the release gate (Q-148..Q-158)
+Last updated: 2026-12-14, pre-push-maint issue session (parked: OQ-103)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -33,7 +33,7 @@ Parked by: `OQ-` IDs, or `-`.
 | readme | M7 | F-16; S-01 | demo, spec-map | done | - |
 | design-doc | M7 | F-17; S-01 | readme | done | - |
 | readme-link | M7 | F-16; F-17 | design-doc | done | - |
-| pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | planned | - |
+| pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | parked | OQ-103 |
 
 `design-doc` (F-17): the agents write it, the owner approves it (Q-138; approved Q-142). `readme-link` (F-16): a link from `README.md` to the design doc (Q-143).
 
@@ -79,6 +79,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | README text points for the owner read before the first push: the Liveness bullet of "Fault model" gets a pointer to the TCP connection-slot limit of "Limits" (RISK-34); "one named scenario for each failure of the fault model" becomes "for each failure scenario S-F1..S-F6"; replace "for a moment" with an exact phrase | readme (code review RM-R2-01 minor, RM-R2-06 note; open at done) | pre-push-maint (Q-157 (e); the owner reads the README after it, OQ-83) | C-05, R-01, R-05 (i); RISK-34 |
 
 ## Change history
+- 2026-12-14 — pre-push-maint `parked` (OQ-103): contract r1 draft; the home-path replacement of Q-156 conflicts with 24 evidence logs recorded with `log_sha256` and with files that later sessions write (RISK-45); it is a personal-data decision for the owner. Contract review round 1 on the draft (`proven/tasks/pre-push-maint/review.md`). RAT-207 (profile r11 edit of 36d949e), OQ-104. No carried check taken or added; no sequence or dependency change.
 - 2026-12-14 — owner answers at the release gate (Q-148..Q-158): new task `pre-push-maint` (OQ-100 items (a)..(f)); the two carried maintenance rows go to it; RISK-27, RISK-31, RISK-33, RISK-34 accepted for v1; RAT-202..RAT-206 ratified; long fuzz by the checkpoint run with the identity condition (Q-158). Open for the owner: OQ-23, OQ-77, OQ-83, OQ-102.
 - 2026-12-13 — release v1.0.0 factory session: all tasks `done`; the full regression run passed on `main` 448c367; release review round 1 CHANGES_REQUIRED (fixed in the records or listed as missing items); parked for the owner: OQ-92..OQ-101, then the go decision OQ-102 (`proven/releases/v1.0.0.md`). The carried row "Maintenance text repair of `CLAUDE.md`" goes to OQ-100. No task status change.
 - 2026-12-13 — readme-link `done`: candidate d034b0e (one README paragraph with the design doc link; `docs/readmelink_test.go`); AC-01..AC-07 pass; full regression run 9/9; code review round 1 PASS (RL-R1-01 minor open, recorded with RISK-42); merged into `main` with the smoke set. The baseline run needed `-timeout 30m` (the machine was 1.5–3 times slower than usual; the Go default 10 min limit hit `internal/sim`); no code defect. No carried check taken or added; no sequence or dependency change.
