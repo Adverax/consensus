@@ -1,7 +1,32 @@
 {
   "schema": 1,
   "task": "demo-smoke-wait",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE-check",
+      "kind": "baseline",
+      "command": "make check",
+      "commit": "8d6cbebb5ce98c17097927a0b18badfebbb6987c",
+      "exit": 0,
+      "log": "proven/tasks/demo-smoke-wait/evidence/BASE-check.log",
+      "at": "2026-12-14T12:42:51.110Z",
+      "duration_ms": 2828,
+      "recorder": "proven-check",
+      "log_sha256": "37665a48692954ce47ae1c5ff9f019a4a2715c76dafb60087e278a09c3f9324b"
+    },
+    {
+      "id": "BASE-demosmoke",
+      "kind": "baseline",
+      "command": "go test -tags e2e -count=1 -v -run '^TestDemoSmoke$' ./e2e",
+      "commit": "8d6cbebb5ce98c17097927a0b18badfebbb6987c",
+      "exit": 0,
+      "log": "proven/tasks/demo-smoke-wait/evidence/BASE-demosmoke.log",
+      "at": "2026-12-14T12:42:56.132Z",
+      "duration_ms": 83117,
+      "recorder": "proven-check",
+      "log_sha256": "6711dbaf28123ecd0ef432a52ced36ad905aadb923a434d682139bf2827af005"
+    }
+  ],
   "base": {
     "commit": "8d6cbebb5ce98c17097927a0b18badfebbb6987c"
   },

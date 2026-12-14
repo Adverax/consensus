@@ -1,0 +1,20 @@
+=== RUN   TestDemoSmoke
+    demo_test.go:190: start order seed 1797252176650425000
+    demo_test.go:190: start node 1 after 2.637s
+    demo_test.go:190: start node 3 after 651ms
+    demo_test.go:190: start node 2 after 731ms
+    demo_test.go:190: start node 0 after 2.352s
+    demo_test.go:245: AC-02 (a): first detection 1ms after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:290: evidence items on the 3 honest nodes: 12
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:364: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.80 tps=16.95 mean_commit_ms=1707
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- PASS: TestDemoSmoke (82.57s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.13s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.01s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.59s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.03s)
+PASS
+ok  	github.com/adverax/consensus/e2e	82.784s

@@ -1,0 +1,2 @@
+{"at":"2026-12-14T12:42:51.110Z","id":"BASE-check","kind":"baseline","command":"make check","exit":0,"duration_ms":2828,"commit":"8d6cbebb5ce98c17097927a0b18badfebbb6987c"}
+{"at":"2026-12-14T12:42:56.132Z","id":"BASE-demosmoke","kind":"baseline","command":"go test -tags e2e -count=1 -v -run '^TestDemoSmoke$' ./e2e","exit":0,"duration_ms":83117,"commit":"8d6cbebb5ce98c17097927a0b18badfebbb6987c"}
