@@ -1,7 +1,20 @@
 {
   "schema": 1,
   "task": "spec-map-tla-fix",
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "BASE",
+      "kind": "baseline",
+      "command": "go test -race ./...",
+      "commit": "5ce153d4fad94bbbb429a637e8dd3c26dcfaa6df",
+      "exit": 0,
+      "log": "proven/tasks/spec-map-tla-fix/evidence/BASE.log",
+      "at": "2026-12-14T09:00:05.341Z",
+      "duration_ms": 544995,
+      "recorder": "proven-check",
+      "log_sha256": "a7e064719f9e7417b5f70c34f87dba8b044487ed321e00d871aa724592901066"
+    }
+  ],
   "base": {
     "commit": "5ce153d4fad94bbbb429a637e8dd3c26dcfaa6df"
   },
