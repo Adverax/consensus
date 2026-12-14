@@ -150,8 +150,8 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
 
 - Maintainer: CometBFT (repository github.com/cometbft/cometbft). The specification comes from Informal Systems, the authors of the Tendermint specifications; the author names are those that the file gives.
 - This project has no own TLA+ model and runs no model check. An own TLA+ model is a change scenario of the project.
-- Check record: on 2026-12-14 the project checked the link, the names, the completeness of the name map and its line column against the file at tag v0.38.0, and the line numbers 1-67 of this map against Algorithm 1 of arXiv:1807.04938v3. The rows below agree with that check.
-- The map covers the variables and the actions of the file, and one operator, StartRound. It does not cover the constants, the other operators (the fault model) and the invariants.
+- Check record: on 2026-12-14 the project checked the link, the names, the completeness of the name map and its line column against the file at tag v0.38.0, and the line numbers 1-67 of this map against Algorithm 1 of arXiv:1807.04938v3. The rows below include the corrections of that check.
+- The map covers the variables and the actions of the file, and one operator, StartRound. It does not cover the constants, the other operators and the invariants.
 - StartRound is an operator that the actions use (it sets the round and the step). It is not an action of Next.
 - The file merges some handlers of Algorithm 1 into one action; the lines column shows the lines that each action covers. The file models the timeouts as non-deterministic, so the action OnTimeoutPropose covers the schedule of timeoutPropose (lines 20-21) and the handler (lines 57-60).
 - The file comment of UponProposalInPrevoteOrCommitAndPrevote gives lines 36-46, but the action does lines 36-43. Lines 44-46 are the action OnQuorumOfNilPrevotes. The row keeps 36-43.

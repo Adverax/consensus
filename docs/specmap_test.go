@@ -700,7 +700,7 @@ func TestSpecMap_TLA(t *testing.T) {
 		t.Errorf("TLA+ name map row \"OnTimeoutPropose\": want lines 20-21, 57-60 and the references %s and %s; have lines %q, cell %q", startRound, onTimeout, c[3], c[2])
 	}
 	for _, s := range []string{"Nothing here is verified", "MessageProcessing", "release gate"} {
-		if strings.Contains(text.String(), s) {
+		if strings.Contains(strings.ToLower(strings.Join(strings.Fields(text.String()), " ")), strings.ToLower(s)) {
 			t.Errorf("the TLA+ section has the text %q, which the check of 2026-12-14 removed", s)
 		}
 	}
