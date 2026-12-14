@@ -238,6 +238,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 20 | readme | README | done |
 | 21 | design-doc | Design doc CFT vs BFT (agents write, owner approves; Q-138) | done |
 | 22 | readme-link | README link to the design doc (Q-143) | done |
+| 23 | pre-push-maint | Maintenance before the first push (Q-157) | planned |
 
 ## Design baseline
 Status: not applicable (no user interface; owner Q-023) — stage 3 skipped
@@ -317,7 +318,7 @@ Scope and milestones:
 | M4 | F-01, F-22, F-09 (vote-conflicts, retransmission, wal-signguard) | continue |
 | M5 | F-05, F-11, F-20 (evidence, tcp-transport, block-sync) | continue |
 | M6 | F-13, F-12, F-14, F-21, F-15 (invariants, byzantine-nodes, mass-runner, client-api, demo) | continue |
-| M7 | F-19, F-16, F-17 (spec-map, readme, design-doc, readme-link) | continue |
+| M7 | F-19, F-16, F-17 (spec-map, readme, design-doc, readme-link, pre-push-maint) | continue |
 Stop after named tasks: none (after M2 the factory continues without milestone stops; owner Q-088)
 Issue rule: on
 Delegated technical authority: the default classes of input contract section 5.2 — ADRs that are easy to change back and change no requirement, budget or accepted decision; interface contracts that change no approved requirement; plus the standing delegation of the working boundaries (versions, pins and thresholds in the limits of the approved NFRs and the security baseline; SAAM weights and scenarios). Screens: not applicable (no user interface).
