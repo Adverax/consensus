@@ -35,9 +35,9 @@ What the system guarantees, with not more than f Byzantine validators:
 - These three safety properties hold under any delays, losses, reorders and
   partitions.
 - Liveness: after GST, if 2f+1 or more honest validators run, the height
-  increases. There is no liveness guarantee before GST. A node limits its
-  inbound connections, and a process that holds them open can stop the height
-  from increasing (see "Limits").
+  increases. There is no liveness guarantee before GST. In the TCP runtime, a
+  process that holds the inbound connections of a node open can stop the
+  height from increasing while it holds them (see "Limits").
 
 A validator writes its intent to a write-ahead log (WAL) before it signs, so
 that it does not sign a conflicting message after a restart. This crash safety
@@ -166,7 +166,8 @@ curl http://127.0.0.1:27000/evidence
 
 On the host, the client binary `bin/consensusctl` comes from the first form
 above. A transaction commits in a later block, so a `get` right after a `put`
-can answer 404 until a later block commits the transaction. The flags come before the arguments.
+can answer 404 until a later block commits the transaction. The flags come
+before the arguments.
 
 ```
 bin/consensusctl put hello world
@@ -188,9 +189,8 @@ It prints `valid: ...` or `invalid: ...`.
 ## Repeat a Byzantine scenario
 
 The simulation has one named scenario for each failure scenario S-F1..S-F6 of
-the fault model (the names are in the commands below). Each
-command runs one seed of one scenario, with the invariant check at the end.
-Run the commands from the repository root.
+the fault model. Each command runs one seed of one scenario, with the
+invariant check at the end. Run the commands from the repository root.
 
 | Scenario | Failure | Expected result |
 |---|---|---|
@@ -252,7 +252,7 @@ Exit codes: 0 pass, 1 invariant failure, 2 usage or internal error.
   a Byzantine validator, that holds these inbound connections open can stop the
   progress of the TCP cluster while it holds them. It has no effect on safety.
   The liveness guarantee is checked in the simulation.
-- Any local process can send valid transactions to the peer port without
+- Any local process can send valid transactions to the peer (P2P) port without
   authentication. The key-value state has no size limit.
 
 ## Out of scope
