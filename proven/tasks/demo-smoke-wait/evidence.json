@@ -226,6 +226,18 @@
       "duration_ms": 106823,
       "recorder": "proven-check",
       "log_sha256": "1d72b93f7b32f5e627ba87ce99fb3dda43959cd5764c96a834db660994a1a04c"
+    },
+    {
+      "id": "AC01b",
+      "kind": "check",
+      "command": "go run /Users/romanmiakotin/factory/consensus/bin/dsw/expect/main.go -dir /Users/romanmiakotin/factory/consensus/bin/dsw/ac01b -code 0 -req 'DSW start-line wait begins' -req 'start node 3 after 8s (late, async)' -req 'DSW start-line wait ends' -req '--- PASS: TestDemoSmoke' -forbid 'timeout (30s) waiting for the byzantine_start' -- go test -tags e2e -count=1 -v -run '^TestDemoSmoke$' ./e2e",
+      "commit": "519d388cc19991f94888459e01acf0092e4910c6",
+      "exit": 0,
+      "log": "proven/tasks/demo-smoke-wait/evidence/AC01b.log",
+      "at": "2026-12-14T13:26:49.155Z",
+      "duration_ms": 99921,
+      "recorder": "proven-check",
+      "log_sha256": "2b8b966a8177395b09a84d2e510f2f7285aa1f378c684da1e8b756544da93834"
     }
   ],
   "base": {

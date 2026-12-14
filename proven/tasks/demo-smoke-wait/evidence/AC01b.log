@@ -1,0 +1,30 @@
+=== RUN   TestDemoSmoke
+    demo_test.go:191: start order seed 1797254811152114000
+    demo_test.go:191: start node 0 after 0s
+    demo_test.go:191: start node 1 after 0s
+    demo_test.go:191: start node 2 after 0s
+    demo_test.go:227: DSW start-line wait begins
+    demo_test.go:182: start node 3 after 8s (late, async)
+    demo_test.go:234: DSW start-line wait ends
+    demo_test.go:252: AC-02 (a): first detection 22.536s after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:297: evidence items on the 3 honest nodes: 3
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:371: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.70 tps=17.09 mean_commit_ms=1699
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- PASS: TestDemoSmoke (97.89s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.05s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (12.94s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.02s)
+PASS
+ok  	github.com/adverax/consensus/e2e	98.119s
+
+--- expect: exit code 0 (want 0)
+--- expect: required substring found: "DSW start-line wait begins"
+--- expect: required substring found: "start node 3 after 8s (late, async)"
+--- expect: required substring found: "DSW start-line wait ends"
+--- expect: required substring found: "--- PASS: TestDemoSmoke"
+--- expect: forbidden substring absent: "timeout (30s) waiting for the byzantine_start"
+PASS: all expectations met

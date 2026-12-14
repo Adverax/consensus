@@ -1,0 +1,52 @@
+diff --git a/e2e/demo_test.go b/e2e/demo_test.go
+index 251e586..605e3f6 100644
+--- a/e2e/demo_test.go
++++ b/e2e/demo_test.go
+@@ -166,21 +166,22 @@ func startDemoCluster(t *testing.T) *demoCluster {
+ 	c.procs = make([]*proc, nodes)
+ 	t.Cleanup(func() { // also on failure: no process stays
+ 		for _, p := range c.procs {
+-			if p != nil {
++			if p != nil && p.cmd != nil {
+ 				p.stop()
+ 			}
+ 		}
+ 	})
+-	for _, i := range rng.Perm(nodes) {
+-		d := time.Duration(rng.Int64N(int64(3 * time.Second)))
+-		t.Logf("start node %d after %v", i, d.Round(time.Millisecond))
+-		time.Sleep(d) // the scenario: a random start delay
+-		bin := nodeBin
+-		if i == nodes-1 {
+-			bin = byzBin
+-		}
+-		c.procs[i] = startNode(t, bin, c.dir, i)
++	_ = rng
++	for i := 0; i < nodes-1; i++ {
++		t.Logf("start node %d after %v", i, time.Duration(0))
++		c.procs[i] = startNode(t, nodeBin, c.dir, i)
+ 	}
++	c.procs[nodes-1] = &proc{log: filepath.Join(c.dir, fmt.Sprintf("node%d.log", nodes-1)), done: make(chan struct{})}
++	go func() {
++		time.Sleep(8 * time.Second)
++		t.Logf("start node 3 after 8s (late, async)")
++		c.procs[nodes-1] = startNode(t, byzBin, c.dir, nodes-1)
++	}()
+ 	return c
+ }
+
+@@ -223,12 +224,14 @@ func TestDemoSmoke(t *testing.T) {
+ 		}
+ 	}
+ 	// Validator 3 can start after the 3 honest nodes decided height 1 (RISK-46): wait for its start line.
++	t.Logf("DSW start-line wait begins")
+ 	waitFor(t, 30*time.Second, "the byzantine_start line of validator 3", func() string {
+ 		if hasEvent(c.procs[nodes-1].log, "byzantine_start", "behavior", "double-vote") {
+ 			return ""
+ 		}
+ 		return "validator 3 log has no byzantine_start line with behavior double-vote\n" + logTail(c.procs[nodes-1].log)
+ 	})
++	t.Logf("DSW start-line wait ends")
+
+ 	// AC-02 (a): detection of validator 3.
+ 	// The window of 60 s starts at t0 (all honest heights >= 1), not here.
