@@ -289,7 +289,7 @@ The steps of the full regression run (`proven-check regress`). Proposed in r3.
 
 ## Deployment and operations
 Environments: local only (macOS; Linux through Docker). No CI (Q-038). No staging, no production (NG-07).
-Hosting ADR: ADR-0008 (proposed; owner acceptance OQ-28): local processes and docker-compose, no hosting. Infrastructure as code: not applicable; `Dockerfile` and `docker-compose.yml` are reviewed as code. Pipeline: `make` targets; no artifact promotion.
+Hosting ADR: ADR-0008 (accepted, owner Q-050): local processes and docker-compose, no hosting. Infrastructure as code: not applicable; `Dockerfile` and `docker-compose.yml` are reviewed as code. Pipeline: `make` targets; no artifact promotion.
 Rollout strategy and rollback: not applicable; demo rollback is `docker compose down -v`. Feature flags: none.
 Staging standing authorization for agents: not applicable (no staging). Production deployer: not applicable.
 SLOs, alerts, runbooks: not applicable (no operated service). Backups and restore drills: not applicable (demo data is disposable). Dependency updates: no module dependencies; Go version compared with the latest stable release at the start of each delivery; tool pins reviewed each month. Cost alerts: not applicable.
