@@ -48,7 +48,7 @@
       "at": "2026-12-11T14:57:55.536Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"grep -n '\\\"base\\\"\\\\|\\\"contract\\\"\\\\|\\\"approval\\\"\\\\|\\\"candidate\\\"\\\\|\\\"exclude' proven/tasks/lock-properties/evidence.json; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Check prior record fields and tool usage\"}",
+      "input": "{\"command\":\"grep -n '\\\"base\\\"\\\\|\\\"contract\\\"\\\\|\\\"approval\\\"\\\\|\\\"candidate\\\"\\\\|\\\"exclude' proven/tasks/lock-properties/evidence.json; ~/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Check prior record fields and tool usage\"}",
       "reason": "proven-check: unknown command --help"
     },
     {
@@ -62,21 +62,21 @@
       "at": "2026-12-11T15:13:39.534Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks/chain-commit/evidence && grep -h \\\"^PASS\\\" BASE.sim*.log C.sim*.log | sort | uniq -c | awk '{print $1}' | sort | uniq -c; grep -h \\\"^PASS\\\" BASE.sim*.log C.sim*.log | wc -l; grep -L \\\"^PASS\\\" BASE.sim*.log C.sim*.log\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven/tasks/chain-commit/evidence && grep -h \\\"^PASS\\\" BASE.sim*.log C.sim*.log | sort | uniq -c | awk '{print $1}' | sort | uniq -c; grep -h \\\"^PASS\\\" BASE.sim*.log C.sim*.log | wc -l; grep -L \\\"^PASS\\\" BASE.sim*.log C.sim*.log\"}",
       "reason": "command not in the mandate: awk {print $1} (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-11T15:35:21.706Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run chain-commit --id SMOKE.build --kind check -- go build ./... ; echo \\\"exit $?\\\"; $P run chain-commit --id SMOKE.vet --kind check -- go vet ./... ; echo \\\"exit $?\\\"\",\"timeout\":600000}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run chain-commit --id SMOKE.build --kind check -- go build ./... ; echo \\\"exit $?\\\"; $P run chain-commit --id SMOKE.vet --kind check -- go vet ./... ; echo \\\"exit $?\\\"\",\"timeout\":600000}",
       "reason": "command not readable (variable in a command position)"
     },
     {
       "at": "2026-12-11T15:35:46.815Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project | grep -v WARN | tail -5; echo \\\"exit ${?}\\\"\"}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check project | grep -v WARN | tail -5; echo \\\"exit ${?}\\\"\"}",
       "reason": "variable or ~ in the arguments of echo"
     }
   ],

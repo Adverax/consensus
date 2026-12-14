@@ -1,0 +1,38 @@
+command: make test-linux
+HEAD:
+9a9c961c89131bb80913e47abfdccf9592cdd179
+git status --porcelain (empty below = clean):
+ M proven/architecture/threat-model.md
+ M proven/ratification.md
+ M proven/releases/v1.0.0.md
+?? proven/releases/v1.0.0/evidence/r2/
+start:
+2026-12-14 15:44:29
+--- output ---
+docker volume create consensus-gocache >/dev/null
+docker volume create consensus-fscheck >/dev/null
+docker run --rm -v "$(pwd)":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
+		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -race -count=1 ./...
+?   	github.com/adverax/consensus/bin/dsw/expect	[no test files]
+ok  	github.com/adverax/consensus/cmd/byznode	1.067s
+ok  	github.com/adverax/consensus/cmd/consensusctl	14.271s
+ok  	github.com/adverax/consensus/cmd/node	1.050s
+ok  	github.com/adverax/consensus/cmd/sim	23.567s
+ok  	github.com/adverax/consensus/docs	1.708s
+ok  	github.com/adverax/consensus/internal/api	21.644s
+ok  	github.com/adverax/consensus/internal/app	6.287s
+ok  	github.com/adverax/consensus/internal/archtest	4.517s
+ok  	github.com/adverax/consensus/internal/byzantine	1.436s
+ok  	github.com/adverax/consensus/internal/chain	57.968s
+ok  	github.com/adverax/consensus/internal/consensus	47.882s
+ok  	github.com/adverax/consensus/internal/evidence	1.152s
+ok  	github.com/adverax/consensus/internal/mempool	1.151s
+ok  	github.com/adverax/consensus/internal/node	28.081s
+ok  	github.com/adverax/consensus/internal/runtime	44.638s
+ok  	github.com/adverax/consensus/internal/sim	270.697s
+ok  	github.com/adverax/consensus/internal/sim/runner	80.525s
+ok  	github.com/adverax/consensus/internal/transport	9.630s
+ok  	github.com/adverax/consensus/internal/types	2.587s
+ok  	github.com/adverax/consensus/internal/wal	1.095s
+--- end (tool exit status 0) ---
+2026-12-14 15:49:07

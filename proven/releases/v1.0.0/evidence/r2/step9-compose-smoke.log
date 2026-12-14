@@ -1,0 +1,22 @@
+command: make compose-smoke
+HEAD:
+9a9c961c89131bb80913e47abfdccf9592cdd179
+git status --porcelain (empty below = clean):
+ M proven/architecture/threat-model.md
+ M proven/ratification.md
+ M proven/releases/v1.0.0.md
+?? proven/releases/v1.0.0/evidence/r2/
+start:
+2026-12-14 16:02:01
+--- output ---
+go test -tags e2e -count=1 -timeout 30m -v -run '^TestComposeSmoke$' ./e2e
+=== RUN   TestComposeSmoke
+    compose_test.go:214: docker compose up -d --build took 3s
+    compose_test.go:326: (b) honest heights: first map[127.0.0.1:27000:1 127.0.0.1:27001:1 127.0.0.1:27002:1]
+    compose_test.go:427: (g) last key service line: keygen: every genesis.json and node.key exists in /vol: wrote nothing
+    compose_test.go:482: (j) new key service lines: ["keygen: an incomplete set of files, wrote nothing; missing: /vol/2/node.key"]
+--- PASS: TestComposeSmoke (75.10s)
+PASS
+ok  	github.com/adverax/consensus/e2e	75.240s
+--- end (tool exit status 0) ---
+2026-12-14 16:03:21

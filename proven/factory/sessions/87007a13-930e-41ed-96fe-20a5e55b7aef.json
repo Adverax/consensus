@@ -11,14 +11,14 @@
       "at": "2026-12-11T15:41:30.407Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; awk -F'|' '/^\\\\| RAT-/{print $2, $(NF-2), $(NF-1)}' proven/ratification.md | tail -30; echo ---; awk -F'|' '/^\\\\| OQ-4/{print $2,$3,$(NF-2),$(NF-1)}' proven/owner-queue.md; sed -n 1,39p proven/ratification.md | head -12; grep -n \\\"Q-088\\\" proven",
+      "input": "{\"command\":\"cd ~/factory/consensus; awk -F'|' '/^\\\\| RAT-/{print $2, $(NF-2), $(NF-1)}' proven/ratification.md | tail -30; echo ---; awk -F'|' '/^\\\\| OQ-4/{print $2,$3,$(NF-2),$(NF-1)}' proven/owner-queue.md; sed -n 1,39p proven/ratification.md | head -12; grep -n \\\"Q-088\\\" proven",
       "reason": "command not in the mandate: awk -F| /^\\| RAT-/{print $2, $(NF-2), $(NF-1)} (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-11T15:41:32.881Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; grep -c \\\"| pending |\\\" proven/ratification.md; grep -o \\\"^| RAT-[0-9]*\\\" proven/ratification.md | tail -3; grep -n \\\"| pending |\\\" proven/ratification.md | grep -o \\\"^[0-9]*:| RAT-[0-9]*\\\"; echo ---; grep -n \\\"^| OQ-4\\\" proven/owner-queue.md | ",
+      "input": "{\"command\":\"cd ~/factory/consensus; grep -c \\\"| pending |\\\" proven/ratification.md; grep -o \\\"^| RAT-[0-9]*\\\" proven/ratification.md | tail -3; grep -n \\\"| pending |\\\" proven/ratification.md | grep -o \\\"^[0-9]*:| RAT-[0-9]*\\\"; echo ---; grep -n \\\"^| OQ-4\\\" proven/owner-queue.md | ",
       "reason": "variable or ~ in the arguments of grep"
     }
   ],

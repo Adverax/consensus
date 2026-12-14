@@ -93,7 +93,7 @@
       "at": "2026-12-13T14:28:42.667Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Count lines in plugin reference files\"}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Count lines in plugin reference files\"}",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
@@ -114,50 +114,50 @@
       "at": "2026-12-13T15:18:02.672Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r2/D1.txt 2>&1; echo exit $?; git checkout -- docs/cft-vs-bft.md; head -c 400 /Users/romanmiakotin/f",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > ~/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r2/D1.txt 2>&1; echo exit $?; git checkout -- docs/cft-vs-bft.md; head -c 400 ~/f",
       "reason": "git checkout: only switch or create a branch"
     },
     {
       "at": "2026-12-13T15:18:46.913Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && grep -c GST docs/cft-vs-bft.md; awk 2>/dev/null; sed -n 22,50p docs/cft-vs-bft.md | grep -c GST\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/dd-mut && grep -c GST docs/cft-vs-bft.md; awk 2>/dev/null; sed -n 22,50p docs/cft-vs-bft.md | grep -c GST\"}",
       "reason": "command not in the mandate: awk (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-13T15:19:34.889Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r2/D23.txt 2>&1; echo exit $?; cp /Users/romanmiakotin/factory/consensus/docs/cft-vs-bft.md docs/cft",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > ~/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r2/D23.txt 2>&1; echo exit $?; cp ~/factory/consensus/docs/cft-vs-bft.md docs/cft",
       "reason": "command not in the mandate: rmdir .demo"
     },
     {
       "at": "2026-12-13T15:21:21.172Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run design-doc --id DOCS --kind check -- go test -race -count=1 ./docs/... 2>&1 | tail -8; echo \\\"exit ${PIPESTATUS[0]}\\\"\",\"timeout\":600000}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run design-doc --id DOCS --kind check -- go test -race -count=1 ./docs/... 2>&1 | tail -8; echo \\\"exit ${PIPESTATUS[0]}\\\"\",\"timeout\":600000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
       "at": "2026-12-13T15:49:58.016Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && N=/Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r3 && go test -count=1 -run TestDesignDoc ./docs/ > $N/D9.txt 2>&1; cat $N/D9.txt; cp ../../docs/cft-vs-bft.md docs/cft-vs-bft.md\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/dd-mut && N=~/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r3 && go test -count=1 -run TestDesignDoc ./docs/ > $N/D9.txt 2>&1; cat $N/D9.txt; cp ../../docs/cft-vs-bft.md docs/cft-vs-bft.md\"}",
       "reason": "command not readable (variable in a redirect target)"
     },
     {
       "at": "2026-12-13T15:50:08.989Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r3/D7.txt 2>&1; cat /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence-notes/mu",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/dd-mut && go test -count=1 -run TestDesignDoc ./docs/ > ~/factory/consensus/proven/tasks/design-doc/evidence-notes/mutants-r3/D7.txt 2>&1; cat ~/factory/consensus/proven/tasks/design-doc/evidence-notes/mu",
       "reason": "command not in the mandate: yes word"
     },
     {
       "at": "2026-12-13T16:07:45.236Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc/tasks/b41l09k3i.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc/tasks/b41l09k3i.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc/tasks/b41l09k3i.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/47dda2e0-d8bb-4f94-9ac7-d6929b7d0ecc/tasks/b41l09k3i.output"
     },
     {
       "at": "2026-12-13T16:07:48.350Z",
@@ -170,7 +170,7 @@
       "at": "2026-12-13T16:08:00.110Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/bin/sleep 120; tail -3 /Users/romanmiakotin/factory/consensus/proven/tasks/design-doc/evidence/REG.demo-smoke.log\",\"timeout\":200000}",
+      "input": "{\"command\":\"/bin/sleep 120; tail -3 ~/factory/consensus/proven/tasks/design-doc/evidence/REG.demo-smoke.log\",\"timeout\":200000}",
       "reason": "command not in the mandate: /bin/sleep 120"
     },
     {

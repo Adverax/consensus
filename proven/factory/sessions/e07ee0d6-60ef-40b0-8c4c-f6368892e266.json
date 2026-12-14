@@ -89,35 +89,35 @@
       "at": "2026-12-13T12:12:59.559Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees; for w in 1; do :; done 2>/dev/null; echo; \"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees; for w in 1; do :; done 2>/dev/null; echo; \"}",
       "reason": "command not in the mandate: for w in"
     },
     {
       "at": "2026-12-13T12:13:02.128Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees && F='^\\\\s*(--- FAIL|readme_test)'; (cd readme-mut && echo K6 && go test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E \\\"$F\\\" | cut -c1-200 | head -5); (cd readme-mut2 && echo K7 && go test -count=1 -run TestReadme ./docs/ 2>&",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees && F='^\\\\s*(--- FAIL|readme_test)'; (cd readme-mut && echo K6 && go test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E \\\"$F\\\" | cut -c1-200 | head -5); (cd readme-mut2 && echo K7 && go test -count=1 -run TestReadme ./docs/ 2>&",
       "reason": "command not readable (subshell)"
     },
     {
       "at": "2026-12-13T12:13:06.239Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees; echo K6; go -C readme-mut test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E '^\\\\s*(--- FAIL|readme_test)' | cut -c1-200 | head -5; echo K7; go -C readme-mut2 test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E '^\\\\s*(--- FA",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees; echo K6; go -C readme-mut test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E '^\\\\s*(--- FAIL|readme_test)' | cut -c1-200 | head -5; echo K7; go -C readme-mut2 test -count=1 -run TestReadme ./docs/ 2>&1 | grep -E '^\\\\s*(--- FA",
       "reason": "command not in the mandate: go -C readme-mut"
     },
     {
       "at": "2026-12-13T12:16:58.108Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run readme --kind check --id SIM-2 -- go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf2-double-vote 2>&1 | head -1; $P run readme --kind check --id SIM-3 -- go run -buildvcs=true ./cmd/sim -seed 42 -",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run readme --kind check --id SIM-2 -- go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf2-double-vote 2>&1 | head -1; $P run readme --kind check --id SIM-3 -- go run -buildvcs=true ./cmd/sim -seed 42 -",
       "reason": "command not readable (variable in a command position)"
     },
     {
       "at": "2026-12-13T12:38:56.034Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks/readme && grep -H \\\"^PASS seed\\\" evidence/SIM-*.log; grep -c \\\"ab41b4a\\\" evidence-notes/mutants.md; grep -E \\\"^\\\\| K16 \\\" evidence-notes/mutants.md | cut -c1-260; sed -n 1,30p /dev/null; tail -n 3 evidence-notes/mutants.md | cut -c1-",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven/tasks/readme && grep -H \\\"^PASS seed\\\" evidence/SIM-*.log; grep -c \\\"ab41b4a\\\" evidence-notes/mutants.md; grep -E \\\"^\\\\| K16 \\\" evidence-notes/mutants.md | cut -c1-260; sed -n 1,30p /dev/null; tail -n 3 evidence-notes/mutants.md | cut -c1-",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
     },
     {
@@ -138,7 +138,7 @@
       "at": "2026-12-13T12:54:48.877Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"PC=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $PC run readme --kind check --id SIM-1 -- go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer; echo \\\"exit=$?\\\"\",\"timeout\":600000}",
+      "input": "{\"command\":\"PC=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $PC run readme --kind check --id SIM-1 -- go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer; echo \\\"exit=$?\\\"\",\"timeout\":600000}",
       "reason": "command not readable (variable in a command position)"
     },
     {

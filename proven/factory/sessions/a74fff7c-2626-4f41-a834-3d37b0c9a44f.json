@@ -93,14 +93,14 @@
       "at": "2026-12-13T05:13:23.263Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"git status --short | head -20 && git branch --show-current && git log --oneline -5 && git worktree list && ls proven proven/tasks && wc -l /Users/romanmiakotin/go/src/github.com/adverax/proven/references/{input-contract,delivery-policy,communication}.md\",\"description\":\"Inspect repo state",
+      "input": "{\"command\":\"git status --short | head -20 && git branch --show-current && git log --oneline -5 && git worktree list && ls proven proven/tasks && wc -l ~/go/src/github.com/adverax/proven/references/{input-contract,delivery-policy,communication}.md\",\"description\":\"Inspect repo state",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
       "at": "2026-12-13T05:13:48.913Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check help 2>&1 | grep -i -A3 regress | head -30\",\"description\":\"Show proven-check regress usage\"}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check help 2>&1 | grep -i -A3 regress | head -30\",\"description\":\"Show proven-check regress usage\"}",
       "reason": "proven-check: unknown command help"
     },
     {
@@ -114,8 +114,8 @@
       "at": "2026-12-13T05:14:21.568Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress client-api --step fuzz --step demo-smoke --step compose-smoke 2>&1 | tail -40\",\"timeout\":3600000}",
-      "reason": "command not in the mandate: time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress"
+      "input": "{\"command\":\"time ~/go/src/github.com/adverax/proven/checks/bin/proven-check regress client-api --step fuzz --step demo-smoke --step compose-smoke 2>&1 | tail -40\",\"timeout\":3600000}",
+      "reason": "command not in the mandate: time ~/go/src/github.com/adverax/proven/checks/bin/proven-check regress"
     },
     {
       "at": "2026-12-13T05:25:32.667Z",
@@ -135,21 +135,21 @@
       "at": "2026-12-13T05:31:47.891Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; python3 -I - <<'E'\\np='cmd/consensusctl/main.go'\\ns=open(p).read()\\ns=s.replace(\\\"\\\"\\\"It has two commands:\\n//\\n//\\tconsensusctl keygen --n <n> --out <dir>\\n//\\tconsensusctl evidence verify --genesis <file> <evidence.json>\\n//\\tconsensusctl put|",
+      "input": "{\"command\":\"cd ~/factory/consensus; python3 -I - <<'E'\\np='cmd/consensusctl/main.go'\\ns=open(p).read()\\ns=s.replace(\\\"\\\"\\\"It has two commands:\\n//\\n//\\tconsensusctl keygen --n <n> --out <dir>\\n//\\tconsensusctl evidence verify --genesis <file> <evidence.json>\\n//\\tconsensusctl put|",
       "reason": "command not in the mandate: python3 -I -"
     },
     {
       "at": "2026-12-13T05:32:00.968Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; gofmt -l cmd internal; go vet ./... ; echo vet=$?; go test -race -count=1 ./internal/api/ ./cmd/consensusctl/ 2>&1 | tail; make check >/tmp/mc.log 2>&1; echo check=$?; tail -3 /tmp/mc.log\",\"timeout\":900000}",
+      "input": "{\"command\":\"cd ~/factory/consensus; gofmt -l cmd internal; go vet ./... ; echo vet=$?; go test -race -count=1 ./internal/api/ ./cmd/consensusctl/ 2>&1 | tail; make check >/tmp/mc.log 2>&1; echo check=$?; tail -3 /tmp/mc.log\",\"timeout\":900000}",
       "reason": "redirect outside the project: /tmp/mc.log"
     },
     {
       "at": "2026-12-13T05:32:02.803Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; gofmt -l cmd internal; go vet ./... ; echo vet=$?; go test -race -count=1 ./internal/api/ ./cmd/consensusctl/ 2>&1 | tail; echo test=${pipestatus[1]}; make check 2>&1 | tail -4; echo check=${pipestatus[1]}\",\"timeout\":900000}",
+      "input": "{\"command\":\"cd ~/factory/consensus; gofmt -l cmd internal; go vet ./... ; echo vet=$?; go test -race -count=1 ./internal/api/ ./cmd/consensusctl/ 2>&1 | tail; echo test=${pipestatus[1]}; make check 2>&1 | tail -4; echo check=${pipestatus[1]}\",\"timeout\":900000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
@@ -163,7 +163,7 @@
       "at": "2026-12-13T05:33:01.026Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"git -C .claude/worktrees/client-api-mut checkout -q --detach 1ae87e1 && git -C .claude/worktrees/client-api-mut apply /Users/romanmiakotin/factory/consensus/proven/tasks/client-api/evidence-notes/mut-M20.diff && git -C .claude/worktrees/client-api-mut diff --stat\"}",
+      "input": "{\"command\":\"git -C .claude/worktrees/client-api-mut checkout -q --detach 1ae87e1 && git -C .claude/worktrees/client-api-mut apply ~/factory/consensus/proven/tasks/client-api/evidence-notes/mut-M20.diff && git -C .claude/worktrees/client-api-mut diff --stat\"}",
       "reason": "git apply is not permitted"
     },
     {
@@ -198,7 +198,7 @@
       "at": "2026-12-13T05:35:28.561Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut && N=/Users/romanmiakotin/factory/consensus/proven/tasks/client-api/evidence-notes && git diff > $N/mut-M20-r2.diff; go test -race -count=1 -timeout 300s -run 'TestCA_AC17' -v ./internal/api/ > $N/mut-M20-r2.log 2",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-mut && N=~/factory/consensus/proven/tasks/client-api/evidence-notes && git diff > $N/mut-M20-r2.diff; go test -race -count=1 -timeout 300s -run 'TestCA_AC17' -v ./internal/api/ > $N/mut-M20-r2.log 2",
       "reason": "command not readable (variable in a redirect target)"
     },
     {
@@ -212,7 +212,7 @@
       "at": "2026-12-13T05:37:44.081Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut && L=/Users/romanmiakotin/factory/consensus/proven/tasks/client-api/evidence-notes/mut-M2-r3.log; go test -race -count=1 -timeout 300s -run 'TestCA_|FuzzTxRequest' ./internal/api/ > $L 2>&1; echo \\\"exit status: $?",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-mut && L=~/factory/consensus/proven/tasks/client-api/evidence-notes/mut-M2-r3.log; go test -race -count=1 -timeout 300s -run 'TestCA_|FuzzTxRequest' ./internal/api/ > $L 2>&1; echo \\\"exit status: $?",
       "reason": "command not readable (variable in a redirect target)"
     },
     {

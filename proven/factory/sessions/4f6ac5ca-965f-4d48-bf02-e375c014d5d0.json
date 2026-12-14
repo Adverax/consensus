@@ -30,7 +30,7 @@
       "at": "2026-12-13T17:15:16.062Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"F=/Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/4f6ac5ca-965f-4d48-bf02-e375c014d5d0/tool-results/bkopc3mqo.txt; grep -n \\\"^#\\\" $F | head -60; wc -l $F; git show --stat HEAD | head -30\",\"description\":\"Outline state file and last commit\"}",
+      "input": "{\"command\":\"F=~/.claude/projects/-HOME-factory-consensus/4f6ac5ca-965f-4d48-bf02-e375c014d5d0/tool-results/bkopc3mqo.txt; grep -n \\\"^#\\\" $F | head -60; wc -l $F; git show --stat HEAD | head -30\",\"description\":\"Outline state file and last commit\"}",
       "reason": "variable or ~ in the arguments of grep"
     },
     {

@@ -134,14 +134,14 @@
       "at": "2026-12-12T14:06:45.987Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"date +%s; cd /Users/romanmiakotin/factory/consensus && make demo-smoke 2>&1 | tail -15; echo EXIT ${pipestatus[1]}; date +%s\",\"timeout\":900000}",
+      "input": "{\"command\":\"date +%s; cd ~/factory/consensus && make demo-smoke 2>&1 | tail -15; echo EXIT ${pipestatus[1]}; date +%s\",\"timeout\":900000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
       "at": "2026-12-12T14:06:47.653Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"date +%s; cd /Users/romanmiakotin/factory/consensus && make demo-smoke > /tmp/demo-smoke.log 2>&1; echo EXIT $?; date +%s; tail -8 /tmp/demo-smoke.log\",\"timeout\":900000}",
+      "input": "{\"command\":\"date +%s; cd ~/factory/consensus && make demo-smoke > /tmp/demo-smoke.log 2>&1; echo EXIT $?; date +%s; tail -8 /tmp/demo-smoke.log\",\"timeout\":900000}",
       "reason": "redirect outside the project: /tmp/demo-smoke.log"
     }
   ],

@@ -161,28 +161,28 @@
       "at": "2026-12-11T11:58:59.344Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/consensus && go test -run 'TestLP_AC01' -cpuprofile lp.prof -o lp.test . 2>&1 | tail -3; go tool pprof -top -cum -nodecount=25 lp.test lp.prof 2>/dev/null | head -40; rm -f lp.prof lp.test\",\"timeout\":600000}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/consensus && go test -run 'TestLP_AC01' -cpuprofile lp.prof -o lp.test . 2>&1 | tail -3; go tool pprof -top -cum -nodecount=25 lp.test lp.prof 2>/dev/null | head -40; rm -f lp.prof lp.test\",\"timeout\":600000}",
       "reason": "command not in the mandate: go tool pprof"
     },
     {
       "at": "2026-12-11T11:59:26.979Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/consensus && python3 --version 2>&1 | head -1; sed -n 80,100p lockprops_seq_test.go\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/consensus && python3 --version 2>&1 | head -1; sed -n 80,100p lockprops_seq_test.go\"}",
       "reason": "command not in the mandate: python3 --version"
     },
     {
       "at": "2026-12-11T12:01:20.980Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/consensus && sed -i 's/runLPSequence(randChooser{rand.New(rand.NewPCG(s, 17))}, 150, &counts)/runLPSequence(randChooser{rand.New(rand.NewPCG(s, 17))}, 150, false, \\\\&counts)/; s/runLPSequence(&byteChooser{data}, 300, &counts)/runLPSequen",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/consensus && sed -i 's/runLPSequence(randChooser{rand.New(rand.NewPCG(s, 17))}, 150, &counts)/runLPSequence(randChooser{rand.New(rand.NewPCG(s, 17))}, 150, false, \\\\&counts)/; s/runLPSequence(&byteChooser{data}, 300, &counts)/runLPSequen",
       "reason": "sed that edits files or reads a script file: use the Edit tool"
     },
     {
       "at": "2026-12-11T12:12:08.241Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/consensus && cat > /tmp/newcd.go.txt <<'EOF'\\nEOF\\ngrep -n \\\"lpLockedOnV\\\\|^// AC-04 (e)\\\" lockprops_named_test.go\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/consensus && cat > /tmp/newcd.go.txt <<'EOF'\\nEOF\\ngrep -n \\\"lpLockedOnV\\\\|^// AC-04 (e)\\\" lockprops_named_test.go\"}",
       "reason": "redirect outside the project: /tmp/newcd.go.txt"
     },
     {

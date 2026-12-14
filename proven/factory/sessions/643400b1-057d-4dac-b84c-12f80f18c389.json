@@ -39,35 +39,35 @@
       "at": "2026-12-13T19:23:38.882Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven; grep -n '^| RISK' risks.md | awk -F'|' '{print $2\\\"|\\\"$(NF-2)\\\"|\\\"$(NF-3)}' | cut -c1-200\",\"description\":\"List risk IDs with status columns\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven; grep -n '^| RISK' risks.md | awk -F'|' '{print $2\\\"|\\\"$(NF-2)\\\"|\\\"$(NF-3)}' | cut -c1-200\",\"description\":\"List risk IDs with status columns\"}",
       "reason": "command not in the mandate: awk -F| {print $2\"|\"$(NF-2)\"|\"$(NF-3)} (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-13T19:23:51.378Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P --help 2>&1 | head -40; ls /Users/romanmiakotin/factory/consensus; grep -n 'image\\\\|build' /Users/romanmiakotin/factory/consensus/docker-compose.yml | head; grep -n '^[a-z-]*:' /Users/romanmiakotin/factor",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P --help 2>&1 | head -40; ls ~/factory/consensus; grep -n 'image\\\\|build' ~/factory/consensus/docker-compose.yml | head; grep -n '^[a-z-]*:' ~/factor",
       "reason": "command not readable (variable in a command position)"
     },
     {
       "at": "2026-12-13T19:23:53.533Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Show proven-check usage\"}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Show proven-check usage\"}",
       "reason": "proven-check: unknown command --help"
     },
     {
       "at": "2026-12-13T19:23:59.643Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"grep -rln 'const USAGE' /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/src/ | head -1 | xargs sed -n 29,70p\",\"description\":\"Print proven-check usage text\"}",
+      "input": "{\"command\":\"grep -rln 'const USAGE' ~/go/src/github.com/adverax/proven/checks/src/ | head -1 | xargs sed -n 29,70p\",\"description\":\"Print proven-check usage text\"}",
       "reason": "command not in the mandate: xargs sed -n"
     },
     {
       "at": "2026-12-13T19:24:13.977Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project > /tmp/pc-project.txt 2>&1; echo \\\"exit=$?\\\"; grep -c . /tmp/pc-project.txt; grep -iv '^ok\\\\|pass' /tmp/pc-project.txt | head -40\",\"description\":\"Run proven-ch",
+      "input": "{\"command\":\"cd ~/factory/consensus; ~/go/src/github.com/adverax/proven/checks/bin/proven-check project > /tmp/pc-project.txt 2>&1; echo \\\"exit=$?\\\"; grep -c . /tmp/pc-project.txt; grep -iv '^ok\\\\|pass' /tmp/pc-project.txt | head -40\",\"description\":\"Run proven-ch",
       "reason": "redirect outside the project: /tmp/pc-project.txt"
     },
     {
@@ -81,7 +81,7 @@
       "at": "2026-12-13T19:25:24.662Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/releases/v1.0.0/evidence/artifact && shasum -a 256 byznode consensusctl node sim > ../sha256.txt 2>&1; echo \\\"exit $?\\\"; cat ../sha256.txt; for b in byznode consensusctl node sim; do go version -m $b > ../sbom-$b.txt 2>&1; echo \\\"$b $?\\\"; ",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven/releases/v1.0.0/evidence/artifact && shasum -a 256 byznode consensusctl node sim > ../sha256.txt 2>&1; echo \\\"exit $?\\\"; cat ../sha256.txt; for b in byznode consensusctl node sim; do go version -m $b > ../sbom-$b.txt 2>&1; echo \\\"$b $?\\\"; ",
       "reason": "command not readable (variable in a redirect target)"
     },
     {
@@ -102,21 +102,21 @@
       "at": "2026-12-13T19:27:23.810Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven && grep -n -o -E \\\"^\\\\| *RAT-[0-9]+ *\\\\|.*\\\\| *pending *\\\\| *[^|]* *\\\\|$\\\" ratification.md | grep -o -E \\\"^[0-9]+:\\\\| *RAT-[0-9]+\\\"; grep -c -E \\\"\\\\| *pending *\\\\|\\\" ratification.md; grep -c -E \\\"^\\\\| *RAT-\\\" ratification.md; grep -n -E \\\"",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven && grep -n -o -E \\\"^\\\\| *RAT-[0-9]+ *\\\\|.*\\\\| *pending *\\\\| *[^|]* *\\\\|$\\\" ratification.md | grep -o -E \\\"^[0-9]+:\\\\| *RAT-[0-9]+\\\"; grep -c -E \\\"\\\\| *pending *\\\\|\\\" ratification.md; grep -c -E \\\"^\\\\| *RAT-\\\" ratification.md; grep -n -E \\\"",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
       "at": "2026-12-13T19:27:26.139Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven && grep -n -E \\\"\\\\| pending \\\\| - \\\\|$\\\" ratification.md\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven && grep -n -E \\\"\\\\| pending \\\\| - \\\\|$\\\" ratification.md\"}",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
       "at": "2026-12-13T19:29:18.977Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven; sed -n '33p;44p;45p' requirements.md | cut -c300-1500; grep -n '^| invariants/A-09\\\\|^| byzantine-nodes/A-07' requirements.md | cut -c1-700\",\"description\":\"Read full partial rows\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven; sed -n '33p;44p;45p' requirements.md | cut -c300-1500; grep -n '^| invariants/A-09\\\\|^| byzantine-nodes/A-07' requirements.md | cut -c1-700\",\"description\":\"Read full partial rows\"}",
       "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
     },
     {

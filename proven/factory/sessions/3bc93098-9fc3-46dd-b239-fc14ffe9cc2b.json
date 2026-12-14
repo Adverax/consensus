@@ -105,7 +105,7 @@
       "at": "2026-12-11T22:18:25.287Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run retransmission --id C.check --kind check -- make check 2>&1 | tail -6\",\"timeout\":600000}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run retransmission --id C.check --kind check -- make check 2>&1 | tail -6\",\"timeout\":600000}",
       "reason": "command not readable (variable in a command position)"
     },
     {
@@ -140,14 +140,14 @@
       "at": "2026-12-11T23:26:13.587Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run retransmission --id C.ac08x50 --kind check -- go test -race -count=50 -run TestRT_AC08_RuntimeRetransmitsOverTCP ./internal/runtime/; echo EXIT=$?\",\"timeout\":600000}",
-      "reason": "command not in the mandate: time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run"
+      "input": "{\"command\":\"time ~/go/src/github.com/adverax/proven/checks/bin/proven-check run retransmission --id C.ac08x50 --kind check -- go test -race -count=50 -run TestRT_AC08_RuntimeRetransmitsOverTCP ./internal/runtime/; echo EXIT=$?\",\"timeout\":600000}",
+      "reason": "command not in the mandate: time ~/go/src/github.com/adverax/proven/checks/bin/proven-check run"
     },
     {
       "at": "2026-12-11T23:29:32.253Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run retransmission --id M.build --kind check -- go build ./... | tail -3; $P run retransmission --id M.vet --kind check -- go vet ./... | tail -3\",\"timeout\":600000}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run retransmission --id M.build --kind check -- go build ./... | tail -3; $P run retransmission --id M.vet --kind check -- go vet ./... | tail -3\",\"timeout\":600000}",
       "reason": "command not readable (variable in a command position)"
     }
   ],

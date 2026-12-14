@@ -75,7 +75,7 @@
       "at": "2026-12-11T19:54:54.861Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"git status --short | head -30 && git branch --show-current && git rev-parse HEAD && git worktree list && ls proven/ proven/tasks/ && ls proven/factory/sessions/ 2>/dev/null | tail -5; wc -l /Users/romanmiakotin/go/src/github.com/adverax/proven/references/{input-contract,delivery-policy,c",
+      "input": "{\"command\":\"git status --short | head -30 && git branch --show-current && git rev-parse HEAD && git worktree list && ls proven/ proven/tasks/ && ls proven/factory/sessions/ 2>/dev/null | tail -5; wc -l ~/go/src/github.com/adverax/proven/references/{input-contract,delivery-policy,c",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
@@ -89,7 +89,7 @@
       "at": "2026-12-11T19:58:25.765Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/consensus && cat > /tmp/none 2>/dev/null; echo ok\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/consensus && cat > /tmp/none 2>/dev/null; echo ok\"}",
       "reason": "redirect outside the project: /tmp/none"
     },
     {
@@ -103,14 +103,14 @@
       "at": "2026-12-11T20:22:54.435Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run vote-conflicts --id C.check --kind check -- make check 2>&1 | tail -5; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run vote-conflicts --id C.ac12 --kind check -- go run ./.",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run vote-conflicts --id C.check --kind check -- make check 2>&1 | tail -5; ~/go/src/github.com/adverax/proven/checks/bin/proven-check run vote-conflicts --id C.ac12 --kind check -- go run ./.",
       "reason": "command not in the mandate: cmp bin/base-digests.txt bin/cand-digests.txt"
     },
     {
       "at": "2026-12-11T20:23:07.066Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"wc -l bin/base-digests.txt bin/cand-digests.txt; P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run vote-conflicts --id C.ac12.s42a --kind check -- go run -buildvcs=true ./cmd/sim -seed 42 2>&1 | tail -2\",\"timeout\":600000}",
+      "input": "{\"command\":\"wc -l bin/base-digests.txt bin/cand-digests.txt; P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run vote-conflicts --id C.ac12.s42a --kind check -- go run -buildvcs=true ./cmd/sim -seed 42 2>&1 | tail -2\",\"timeout\":600000}",
       "reason": "command not readable (variable in a command position)"
     },
     {
@@ -124,14 +124,14 @@
       "at": "2026-12-11T20:42:05.008Z",
       "agent": "proven:clerk",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/e02d2e2b-6dcc-43f2-abc7-cbcac2e780cc/tasks/bma31fudh.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/e02d2e2b-6dcc-43f2-abc7-cbcac2e780cc/tasks/bma31fudh.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/e02d2e2b-6dcc-43f2-abc7-cbcac2e780cc/tasks/bma31fudh.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/e02d2e2b-6dcc-43f2-abc7-cbcac2e780cc/tasks/bma31fudh.output"
     },
     {
       "at": "2026-12-11T20:42:09.818Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"date; ls -la /Users/romanmiakotin/factory/consensus/proven/tasks/vote-conflicts/evidence/ | grep REG; ps aux | grep -E \\\"proven-check|docker|demo|compose\\\" | grep -v grep | head\",\"description\":\"Check regression progress\"}",
+      "input": "{\"command\":\"date; ls -la ~/factory/consensus/proven/tasks/vote-conflicts/evidence/ | grep REG; ps aux | grep -E \\\"proven-check|docker|demo|compose\\\" | grep -v grep | head\",\"description\":\"Check regression progress\"}",
       "reason": "command not in the mandate: ps aux"
     },
     {
@@ -145,14 +145,14 @@
       "at": "2026-12-11T20:42:54.367Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks/vote-conflicts/evidence/review-package && { echo \\\"# git log --oneline -3 -- proven/architecture/contracts.md\\\"; cat contracts-log.tmp; echo \\\"# r17 introduced by 26eb563 (git log -S 'revision 17'); last commit before r17: f6cdeec (r",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven/tasks/vote-conflicts/evidence/review-package && { echo \\\"# git log --oneline -3 -- proven/architecture/contracts.md\\\"; cat contracts-log.tmp; echo \\\"# r17 introduced by 26eb563 (git log -S 'revision 17'); last commit before r17: f6cdeec (r",
       "reason": "command not in the mandate: { echo # git log --oneline -3 -- proven/architecture/contracts.md"
     },
     {
       "at": "2026-12-11T20:50:34.351Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/consensus && python3 --version >/dev/null 2>&1; cat > /dev/null <<'EOF'\\nEOF\\n\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/consensus && python3 --version >/dev/null 2>&1; cat > /dev/null <<'EOF'\\nEOF\\n\"}",
       "reason": "command not in the mandate: python3 --version"
     },
     {
@@ -180,7 +180,7 @@
       "at": "2026-12-11T21:05:59.208Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run vote-conflicts --id C.check --kind check -- make check 2>&1 | tail -6\",\"timeout\":600000}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run vote-conflicts --id C.check --kind check -- make check 2>&1 | tail -6\",\"timeout\":600000}",
       "reason": "command not readable (variable in a command position)"
     },
     {

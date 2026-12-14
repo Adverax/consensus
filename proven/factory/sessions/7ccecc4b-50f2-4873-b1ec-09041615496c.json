@@ -168,21 +168,21 @@
       "at": "2026-12-12T16:17:29.540Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; mkdir -p proven/tasks/block-sync/review-evidence/round1; git diff 4395f43 9ecfdaf -- internal/node > proven/tasks/block-sync/review-evidence/round1/diff-node.patch; git diff 4395f43 9ecfdaf -- internal/sim > proven/tasks/block-sync/review-eviden",
+      "input": "{\"command\":\"cd ~/factory/consensus; mkdir -p proven/tasks/block-sync/review-evidence/round1; git diff 4395f43 9ecfdaf -- internal/node > proven/tasks/block-sync/review-evidence/round1/diff-node.patch; git diff 4395f43 9ecfdaf -- internal/sim > proven/tasks/block-sync/review-eviden",
       "reason": "command not in the mandate: for f in"
     },
     {
       "at": "2026-12-12T16:17:40.483Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; D=proven/tasks/block-sync/review-evidence/round1; wc -l $D/diff-node.patch $D/diff-sim.patch $D/diff-runtime-transport-e2e.patch; grep -h '^diff --git' $D/diff-node.patch $D/diff-sim.patch $D/diff-runtime-transport-e2e.patch | wc -l; echo codeDi",
+      "input": "{\"command\":\"cd ~/factory/consensus; D=proven/tasks/block-sync/review-evidence/round1; wc -l $D/diff-node.patch $D/diff-sim.patch $D/diff-runtime-transport-e2e.patch; grep -h '^diff --git' $D/diff-node.patch $D/diff-sim.patch $D/diff-runtime-transport-e2e.patch | wc -l; echo codeDi",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
       "at": "2026-12-12T16:17:48.768Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; grep -n -i 'revision' proven/architecture/adr/ADR-0002-execution-model.md | head -3; echo; grep -n -i 'revision' proven/architecture/adr/ADR-0003-bounded-contexts.md | head -3; echo; grep -n -i 'revision' proven/architecture/adr/ADR-0007-retrans",
+      "input": "{\"command\":\"cd ~/factory/consensus; grep -n -i 'revision' proven/architecture/adr/ADR-0002-execution-model.md | head -3; echo; grep -n -i 'revision' proven/architecture/adr/ADR-0003-bounded-contexts.md | head -3; echo; grep -n -i 'revision' proven/architecture/adr/ADR-0007-retrans",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
     },
     {
@@ -203,7 +203,7 @@
       "at": "2026-12-12T16:59:41.193Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/runtime && python3 -I - <<'E'\\np='sync_test.go'\\ns=open(p).read()\\ns=s.replace('''\\tstopped := tn.rt.Diag().Height\\n\\ttn.cancel()\\n\\tif err := <-tn.done; err != nil {\\n\\t\\tt.Fatalf(\\\"node 3 stopped with an error: %v\\\", err)\\n\\t}\\n\\ttn.do",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/runtime && python3 -I - <<'E'\\np='sync_test.go'\\ns=open(p).read()\\ns=s.replace('''\\tstopped := tn.rt.Diag().Height\\n\\ttn.cancel()\\n\\tif err := <-tn.done; err != nil {\\n\\t\\tt.Fatalf(\\\"node 3 stopped with an error: %v\\\", err)\\n\\t}\\n\\ttn.do",
       "reason": "command not in the mandate: python3 -I -"
     },
     {
@@ -224,7 +224,7 @@
       "at": "2026-12-12T17:26:02.865Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run block-sync --id CAND-quick-mode --kind check -- go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner/ 2>&1 | head -3; $P run block-sync --id CAND-seed-1328081 --kind check -- go run -bui",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run block-sync --id CAND-quick-mode --kind check -- go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner/ 2>&1 | head -3; $P run block-sync --id CAND-seed-1328081 --kind check -- go run -bui",
       "reason": "command not readable (variable in a command position)"
     },
     {

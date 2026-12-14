@@ -115,7 +115,7 @@ Source: `proven/tasks/demo-smoke-wait/evidence.json`. Log paths are relative to 
 | REG.demo-smoke | full-regression | demo-smoke | `make demo-smoke` | 2d67f9f | 0 | 158776 | evidence/REG.demo-smoke.log |
 | REG.compose-smoke | full-regression | compose-smoke | `make compose-smoke` | 2d67f9f | 0 | 106823 | evidence/REG.compose-smoke.log |
 
-`.../bin/dsw/` stands for `/Users/romanmiakotin/factory/consensus/bin/dsw/` (scratch worktrees, git-ignored, not committed).
+`.../bin/dsw/` stands for `~/factory/consensus/bin/dsw/` (scratch worktrees, git-ignored, not committed).
 
 Other artifacts (all in `proven/tasks/demo-smoke-wait/evidence/`):
 
@@ -129,7 +129,7 @@ Observation for the reviewer: the log_sha256 of BASE-check and REG.static is the
 
 ## 6. Step 1: review gate
 
-Command: `/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task demo-smoke-wait --gate review`
+Command: `~/go/src/github.com/adverax/proven/checks/bin/proven-check task demo-smoke-wait --gate review`
 
 Output, exit 0:
 

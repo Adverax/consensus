@@ -147,15 +147,15 @@
       "at": "2026-12-13T03:25:30.234Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -c $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Check reference file sizes\"}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/references; wc -c $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Check reference file sizes\"}",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
       "at": "2026-12-13T03:28:16.175Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"git status --short | head -3; time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id BASE-test-race --kind baseline -- go test -race ./... 2>&1 | tail -40\",\"timeout\":1800000}",
-      "reason": "command not in the mandate: time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run"
+      "input": "{\"command\":\"git status --short | head -3; time ~/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id BASE-test-race --kind baseline -- go test -race ./... 2>&1 | tail -40\",\"timeout\":1800000}",
+      "reason": "command not in the mandate: time ~/go/src/github.com/adverax/proven/checks/bin/proven-check run"
     },
     {
       "at": "2026-12-13T03:28:55.162Z",
@@ -168,7 +168,7 @@
       "at": "2026-12-13T03:29:17.600Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w1/internal/transport && python3 -I - <<'EOF'\\np='transport.go'\\ns=open(p).read()\\ndef r(a,b):\\n    global s\\n    assert s.count(a)==1,a\\n    s=s.replace(a,b)\\nr(\\\"\\\"\\\"\\tsendQueue = 4096 // frames per peer; a full que",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-w1/internal/transport && python3 -I - <<'EOF'\\np='transport.go'\\ns=open(p).read()\\ndef r(a,b):\\n    global s\\n    assert s.count(a)==1,a\\n    s=s.replace(a,b)\\nr(\\\"\\\"\\\"\\tsendQueue = 4096 // frames per peer; a full que",
       "reason": "command not in the mandate: python3 -I -"
     },
     {
@@ -182,21 +182,21 @@
       "at": "2026-12-13T03:29:56.664Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w1 && gofmt -w internal/transport/transport.go && sed -i '' 's/ttVote(t, i)/ttVote(t, i+1)/' internal/transport/txqueue_test.go && gofmt -l internal/transport; git diff --stat; go vet ./internal/transport/ && go test ",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-w1 && gofmt -w internal/transport/transport.go && sed -i '' 's/ttVote(t, i)/ttVote(t, i+1)/' internal/transport/txqueue_test.go && gofmt -l internal/transport; git diff --stat; go vet ./internal/transport/ && go test ",
       "reason": "sed of the worktrees"
     },
     {
       "at": "2026-12-13T03:30:07.325Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w1 && go test -race -count=30 -run 'TxQueue_AC12' ./internal/transport/ 2>&1 | tail -5\\nf=internal/transport/transport.go; cp $f /tmp/transport.go.orig\\necho M13; perl -0pi -e 's/case t\\\\.txOut\\\\[to\\\\] <- frame:/case ",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-w1 && go test -race -count=30 -run 'TxQueue_AC12' ./internal/transport/ 2>&1 | tail -5\\nf=internal/transport/transport.go; cp $f /tmp/transport.go.orig\\necho M13; perl -0pi -e 's/case t\\\\.txOut\\\\[to\\\\] <- frame:/case ",
       "reason": "variable or ~ in the arguments of cp"
     },
     {
       "at": "2026-12-13T03:30:13.632Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w2/cmd/consensusctl && python3 -I - <<'EOF'\\np='main.go'\\ns=open(p).read()\\ns=s.replace('''const usage = \\\"usage: consensusctl keygen --n <n> --out <dir>\\\\\\\\n\\\" +\\n\\t\\\"       consensusctl evidence verify --genesis <fi",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-w2/cmd/consensusctl && python3 -I - <<'EOF'\\np='main.go'\\ns=open(p).read()\\ns=s.replace('''const usage = \\\"usage: consensusctl keygen --n <n> --out <dir>\\\\\\\\n\\\" +\\n\\t\\\"       consensusctl evidence verify --genesis <fi",
       "reason": "command not in the mandate: python3 -I -"
     },
     {
@@ -210,7 +210,7 @@
       "at": "2026-12-13T03:32:46.202Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-w2 && go test -race ./cmd/consensusctl/ 2>&1 | grep -E \\\"^(--- FAIL|ok|FAIL)\\\"; git checkout -- cmd/consensusctl/load.go; git status --short\",\"timeout\":200000}",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-w2 && go test -race ./cmd/consensusctl/ 2>&1 | grep -E \\\"^(--- FAIL|ok|FAIL)\\\"; git checkout -- cmd/consensusctl/load.go; git status --short\",\"timeout\":200000}",
       "reason": "git checkout: only switch or create a branch"
     },
     {
@@ -231,14 +231,14 @@
       "at": "2026-12-13T03:41:30.123Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"gofmt -w internal/runtime/client_test.go && git add internal/runtime/client_test.go && git commit -q -m \\\"tests: gofmt (client-api)\\n\\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\\\" && gofmt -l . ; echo ok; P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/p",
+      "input": "{\"command\":\"gofmt -w internal/runtime/client_test.go && git add internal/runtime/client_test.go && git commit -q -m \\\"tests: gofmt (client-api)\\n\\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\\\" && gofmt -l . ; echo ok; P=~/go/src/github.com/adverax/proven/checks/bin/p",
       "reason": "command not readable (variable in a command position)"
     },
     {
       "at": "2026-12-13T03:42:06.785Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run client-api --id W3-make-check --kind check -- make check 2>&1 | head -2; $P run client-api --id W3-fuzz-30s --kind check -- go test -run XXX -fuzz FuzzTxRequest -fuzztime 30s ./internal/api/ 2>&1 | ta",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run client-api --id W3-make-check --kind check -- make check 2>&1 | head -2; $P run client-api --id W3-fuzz-30s --kind check -- go test -run XXX -fuzz FuzzTxRequest -fuzztime 30s ./internal/api/ 2>&1 | ta",
       "reason": "command not readable (variable in a command position)"
     },
     {
@@ -259,28 +259,28 @@
       "at": "2026-12-13T03:50:52.815Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id I1-test-race --kind check -- go test -race ./... 2>&1 | tail -40; echo exit=${PIPESTATUS[0]}\",\"timeout\":1800000}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id I1-test-race --kind check -- go test -race ./... 2>&1 | tail -40; echo exit=${PIPESTATUS[0]}\",\"timeout\":1800000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
       "at": "2026-12-13T03:50:54.839Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id I1-test-race --kind check -- go test -race ./... > /tmp/i1.out 2>&1; echo exit=$?; tail -40 /tmp/i1.out\",\"timeout\":1800000}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id I1-test-race --kind check -- go test -race ./... > /tmp/i1.out 2>&1; echo exit=$?; tail -40 /tmp/i1.out\",\"timeout\":1800000}",
       "reason": "redirect outside the project: /tmp/i1.out"
     },
     {
       "at": "2026-12-13T03:56:35.167Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks/client-api/review-evidence && git diff 100c7bc 8f29322 -- internal/api cmd/node > diff-api.patch && git diff 100c7bc 8f29322 -- internal/runtime internal/node > diff-runtime-node.patch && git diff 100c7bc 8f29322 -- internal/transpor",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven/tasks/client-api/review-evidence && git diff 100c7bc 8f29322 -- internal/api cmd/node > diff-api.patch && git diff 100c7bc 8f29322 -- internal/runtime internal/node > diff-runtime-node.patch && git diff 100c7bc 8f29322 -- internal/transpor",
       "reason": "redirect outside the project: /tmp/full-code.patch"
     },
     {
       "at": "2026-12-13T03:56:41.061Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; go clean -testcache && /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress client-api --fresh --step test-race 2>&1 | tail -20; grep -v \\\"^ok\\\" proven/tasks/client-api/evidence/REG.test-race.log | head\",\"timeout",
+      "input": "{\"command\":\"cd ~/factory/consensus; go clean -testcache && ~/go/src/github.com/adverax/proven/checks/bin/proven-check regress client-api --fresh --step test-race 2>&1 | tail -20; grep -v \\\"^ok\\\" proven/tasks/client-api/evidence/REG.test-race.log | head\",\"timeout",
       "reason": "command not in the mandate: go clean -testcache"
     },
     {
@@ -301,14 +301,14 @@
       "at": "2026-12-13T04:12:34.830Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id CAND-ac15-digests --kind check -- cmp proven/tasks/client-api/evidence-notes/digests-base.txt proven/tasks/client-api/evidence-notes/digests-cand.t",
+      "input": "{\"command\":\"cd ~/factory/consensus; ~/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id CAND-ac15-digests --kind check -- cmp proven/tasks/client-api/evidence-notes/digests-base.txt proven/tasks/client-api/evidence-notes/digests-cand.t",
       "reason": "command not in the mandate: cmp proven/tasks/client-api/evidence-notes/digests-base.txt proven/tasks/client-api/evidence-notes/digests-cand.txt"
     },
     {
       "at": "2026-12-13T04:28:23.987Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/.claude/worktrees/client-api-mut; echo \\\"diff:\\\"; git diff | wc -l; git status --short; N=../../../proven/tasks/client-api/evidence-notes; go test -race -count=1 -timeout 300s -run 'TestCA_|FuzzTxRequest' ./internal/api/ > $N/unmutated-api.log 2>",
+      "input": "{\"command\":\"cd ~/factory/consensus/.claude/worktrees/client-api-mut; echo \\\"diff:\\\"; git diff | wc -l; git status --short; N=../../../proven/tasks/client-api/evidence-notes; go test -race -count=1 -timeout 300s -run 'TestCA_|FuzzTxRequest' ./internal/api/ > $N/unmutated-api.log 2>",
       "reason": "command not readable (variable in a redirect target)"
     },
     {
@@ -336,7 +336,7 @@
       "at": "2026-12-13T04:47:56.070Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id R1-fuzz-txrequest --kind security -- go test -run ^$ -fuzz ^FuzzTxRequest$ -fuzztime 60s -fuzzminimizetime 0 ./internal/api/ 2>&1 | tail -25\",\"timeout\":600000}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run client-api --id R1-fuzz-txrequest --kind security -- go test -run ^$ -fuzz ^FuzzTxRequest$ -fuzztime 60s -fuzzminimizetime 0 ./internal/api/ 2>&1 | tail -25\",\"timeout\":600000}",
       "reason": "variable or ~ in the arguments of go"
     },
     {
@@ -364,8 +364,8 @@
       "at": "2026-12-13T05:04:33.006Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/013ee974-2883-4d0a-b7d3-087bc2520fe0/tasks/bkm3gbiwx.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/013ee974-2883-4d0a-b7d3-087bc2520fe0/tasks/bkm3gbiwx.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/013ee974-2883-4d0a-b7d3-087bc2520fe0/tasks/bkm3gbiwx.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/013ee974-2883-4d0a-b7d3-087bc2520fe0/tasks/bkm3gbiwx.output"
     }
   ],
   "coordinatorModel": "claude-opus-5-5",

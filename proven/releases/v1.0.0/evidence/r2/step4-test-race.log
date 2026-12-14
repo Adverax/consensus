@@ -1,0 +1,31 @@
+command: go test -race -count=1 ./...
+HEAD:
+9a9c961c89131bb80913e47abfdccf9592cdd179
+git status --porcelain (empty below = clean):
+?? proven/releases/v1.0.0/evidence/r2/
+start:
+2026-12-14 15:40:05
+--- output ---
+?   	github.com/adverax/consensus/bin/dsw/expect	[no test files]
+ok  	github.com/adverax/consensus/cmd/byznode	1.365s
+ok  	github.com/adverax/consensus/cmd/consensusctl	14.987s
+ok  	github.com/adverax/consensus/cmd/node	1.341s
+ok  	github.com/adverax/consensus/cmd/sim	21.728s
+ok  	github.com/adverax/consensus/docs	1.529s
+ok  	github.com/adverax/consensus/internal/api	22.119s
+ok  	github.com/adverax/consensus/internal/app	5.192s
+ok  	github.com/adverax/consensus/internal/archtest	2.225s
+ok  	github.com/adverax/consensus/internal/byzantine	1.619s
+ok  	github.com/adverax/consensus/internal/chain	56.209s
+ok  	github.com/adverax/consensus/internal/consensus	41.035s
+ok  	github.com/adverax/consensus/internal/evidence	1.545s
+ok  	github.com/adverax/consensus/internal/mempool	1.266s
+ok  	github.com/adverax/consensus/internal/node	27.324s
+ok  	github.com/adverax/consensus/internal/runtime	44.973s
+ok  	github.com/adverax/consensus/internal/sim	257.632s
+ok  	github.com/adverax/consensus/internal/sim/runner	80.709s
+ok  	github.com/adverax/consensus/internal/transport	9.874s
+ok  	github.com/adverax/consensus/internal/types	2.687s
+ok  	github.com/adverax/consensus/internal/wal	1.393s
+--- end (tool exit status 0) ---
+2026-12-14 15:44:29

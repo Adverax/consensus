@@ -39,8 +39,8 @@
       "at": "2026-12-13T11:27:36.675Z",
       "agent": "coordinator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/ea13c853-700e-4172-b072-2f8f0d2a9967/tool-results/b6s9ud06d.txt\"}",
-      "reason": "read outside the project: /Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/ea13c853-700e-4172-b072-2f8f0d2a9967/tool-results/b6s9ud06d.txt"
+      "input": "{\"file_path\":\"~/.claude/projects/-HOME-factory-consensus/ea13c853-700e-4172-b072-2f8f0d2a9967/tool-results/b6s9ud06d.txt\"}",
+      "reason": "read outside the project: ~/.claude/projects/-HOME-factory-consensus/ea13c853-700e-4172-b072-2f8f0d2a9967/tool-results/b6s9ud06d.txt"
     },
     {
       "at": "2026-12-13T11:27:46.992Z",

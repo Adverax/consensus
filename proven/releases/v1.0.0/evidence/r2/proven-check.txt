@@ -1,0 +1,22 @@
+# proven-check outputs, release session v1.0.0 (second run), 2026-12-14
+## proven-check project
+proven-check project: PASS (0 fail, 8 warn)
+  WARN worktree.nested: the worktree bin/dsw/ac01 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/dsw/ac01]
+  WARN worktree.nested: the worktree bin/dsw/ac01b is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/dsw/ac01b]
+  WARN worktree.nested: the worktree bin/dsw/ac03 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/dsw/ac03]
+  WARN worktree.nested: the worktree bin/dsw/ac04 is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/dsw/ac04]
+  WARN worktree.nested: the worktree bin/dsw/base is inside the checkout; tools that scan the tree (tests, linters, scanners) also scan this copy [bin/dsw/base]
+  WARN task message-validation: done before the check baseline; its records are not checked again [proven/tasks/message-validation/state.md]
+  WARN task sim-faults: done before the check baseline; its records are not checked again [proven/tasks/sim-faults/state.md]
+  WARN task walking-skeleton: done before the check baseline; its records are not checked again [proven/tasks/walking-skeleton/state.md]
+## proven-check task demo-smoke-wait --gate done
+proven-check task demo-smoke-wait --gate done: PASS (0 fail, 0 warn)
+## proven-check task pre-push-maint --gate done
+proven-check task pre-push-maint --gate done: FAIL (1 fail, 1 warn)
+  FAIL candidate.current: HEAD differs from the candidate 97aaeb55d2 outside proven/: e2e/demo_test.go
+  WARN done.domain: the contract has no section "Domain changes" (a contract before 3.20.0); write it in the next contract revision [proven/tasks/pre-push-maint/goal.md]
+## proven-check task spec-map-tla-fix --gate done
+proven-check task spec-map-tla-fix --gate done: FAIL (1 fail, 2 warn)
+  FAIL candidate.current: HEAD differs from the candidate f95c7a47d4 outside proven/: CLAUDE.md, Makefile, README.md, e2e/demo_test.go
+  WARN done.architecture: the contract has no section "Architecture changes" (a contract before 3.19.0); write it in the next contract revision [proven/tasks/spec-map-tla-fix/goal.md]
+  WARN done.domain: the contract has no section "Domain changes" (a contract before 3.20.0); write it in the next contract revision [proven/tasks/spec-map-tla-fix/goal.md]

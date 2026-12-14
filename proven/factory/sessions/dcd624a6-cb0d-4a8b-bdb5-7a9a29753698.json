@@ -75,15 +75,15 @@
       "at": "2026-12-13T18:01:24.831Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project > /tmp/pc-project.txt 2>&1; echo exit=$?; grep -v \\\"WARN worktree\\\" /tmp/pc-project.txt | head -40\",\"description\":\"Run proven-check project\"}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check project > /tmp/pc-project.txt 2>&1; echo exit=$?; grep -v \\\"WARN worktree\\\" /tmp/pc-project.txt | head -40\",\"description\":\"Run proven-check project\"}",
       "reason": "redirect outside the project: /tmp/pc-project.txt"
     },
     {
       "at": "2026-12-13T18:13:24.149Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cat /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/bsrblbei6.output | tail -8; grep -A8 '\\\"BASE\\\"' proven/tasks/readme-link/evidence.json | head -14\"}",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/bsrblbei6.output"
+      "input": "{\"command\":\"cat /private/tmp/claude-501/-HOME-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/bsrblbei6.output | tail -8; grep -A8 '\\\"BASE\\\"' proven/tasks/readme-link/evidence.json | head -14\"}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-HOME-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/bsrblbei6.output"
     },
     {
       "at": "2026-12-13T18:13:45.553Z",
@@ -96,15 +96,15 @@
       "at": "2026-12-13T18:14:25.672Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"date +%s && /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run readme-link --id BASE --kind baseline --checkout bin/rl-base -- go test -race ./... 2>&1 | tail -15; echo \\\"exit ${PIPESTATUS[0]}\\\"; date +%s\",\"timeout\":600000}",
+      "input": "{\"command\":\"date +%s && ~/go/src/github.com/adverax/proven/checks/bin/proven-check run readme-link --id BASE --kind baseline --checkout bin/rl-base -- go test -race ./... 2>&1 | tail -15; echo \\\"exit ${PIPESTATUS[0]}\\\"; date +%s\",\"timeout\":600000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
       "at": "2026-12-13T18:24:29.984Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/brb953upb.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/brb953upb.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/brb953upb.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/dcd624a6-cb0d-4a8b-bdb5-7a9a29753698/tasks/brb953upb.output"
     },
     {
       "at": "2026-12-13T18:26:07.419Z",
@@ -117,7 +117,7 @@
       "at": "2026-12-13T19:13:41.743Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"sed -i '' 's/^ Both folders start 4 validators/ Both forms start 4 validators/' /Users/romanmiakotin/factory/consensus/proven/tasks/readme-link/evidence-notes/review-package.md && grep -n \\\"Both f\\\" /Users/romanmiakotin/factory/consensus/proven/tasks/readme-link/evidence-notes/review-pac",
+      "input": "{\"command\":\"sed -i '' 's/^ Both folders start 4 validators/ Both forms start 4 validators/' ~/factory/consensus/proven/tasks/readme-link/evidence-notes/review-package.md && grep -n \\\"Both f\\\" ~/factory/consensus/proven/tasks/readme-link/evidence-notes/review-pac",
       "reason": "sed of the project root"
     },
     {

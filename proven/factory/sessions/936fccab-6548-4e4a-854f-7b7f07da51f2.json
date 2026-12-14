@@ -64,7 +64,7 @@
       "at": "2026-12-12T21:10:36.532Z",
       "agent": "coordinator",
       "tool": "Agent",
-      "input": "{\"description\":\"Code baseline for byzantine-nodes\",\"prompt\":\"Read-only code survey of the Go repo at /Users/romanmiakotin/factory/consensus (BFT consensus, stdlib only). I am writing a task contract for \\\"byzantine-nodes\\\" (Byzantine test actors for the six failure scenarios S-F1..S-F6: S-F1 propose",
+      "input": "{\"description\":\"Code baseline for byzantine-nodes\",\"prompt\":\"Read-only code survey of the Go repo at ~/factory/consensus (BFT consensus, stdlib only). I am writing a task contract for \\\"byzantine-nodes\\\" (Byzantine test actors for the six failure scenarios S-F1..S-F6: S-F1 propose",
       "reason": "agent that is not a proven agent: Explore"
     },
     {

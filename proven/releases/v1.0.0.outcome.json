@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "plugin_version": "3.15.0",
+  "plugin_version": "3.22.0",
   "session": "release",
   "task": "v1.0.0",
   "status": "parked",
-  "candidate": "448c3672edf3d83c6cca288cfa04bfa833937e6c",
-  "owner_queue": ["OQ-92", "OQ-93", "OQ-94", "OQ-95", "OQ-96", "OQ-97", "OQ-98", "OQ-99", "OQ-100", "OQ-101", "OQ-23", "OQ-77", "OQ-83"],
-  "ratification": ["RAT-202", "RAT-203", "RAT-204", "RAT-205", "RAT-206"],
-  "reason": "All 23 tasks are done and the full regression run passed on the release commit, but the first release needs owner items (penetration test, legal check, risk acceptance, personal paths, ratification, long fuzzing, redacted TZ, TLA+ and README checks) before the go decision OQ-102; nothing was deployed or pushed."
+  "candidate": "9a9c961c89131bb80913e47abfdccf9592cdd179",
+  "owner_queue": ["OQ-102", "OQ-113", "OQ-114", "OQ-112"],
+  "ratification": ["RAT-223", "RAT-224", "RAT-225", "RAT-226"],
+  "reason": "All 26 tasks are done and the full regression run passed on 9a9c961; the release review passed in round 4; the owner must ratify RAT-223..RAT-226, decide on the home path in the demo-smoke-wait records, and give the go or no-go decision; nothing was deployed, tagged or pushed."
 }

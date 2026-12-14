@@ -206,7 +206,7 @@
       "at": "2026-12-12T06:37:14.024Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/wal && sed -i.bak 's/simOpOpenDir/sim.OpOpenDir/; s/simOpDirSync/sim.OpDirSync/' segment_test.go; rm -f segment_test.go.bak; grep -n \\\"sim.Op\\\" segment_test.go\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/wal && sed -i.bak 's/simOpOpenDir/sim.OpOpenDir/; s/simOpDirSync/sim.OpDirSync/' segment_test.go; rm -f segment_test.go.bak; grep -n \\\"sim.Op\\\" segment_test.go\"}",
       "reason": "sed that edits files or reads a script file: use the Edit tool"
     },
     {
@@ -234,8 +234,8 @@
       "at": "2026-12-12T07:16:01.890Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/ws-base && go test -count=1 -v -run TestWSPrint ./internal/sim/ 2>&1 | grep DIGEST > /Users/romanmiakotin/factory/consensus/bin/base_digests.txt; wc -l /Users/romanmiakotin/factory/consensus/bin/base_digests.txt; awk '{print $2,$5}' /Users/ro",
-      "reason": "command not in the mandate: awk {print $2,$5} /Users/romanmiakotin/factory/consensus/bin/base_digests.txt (use grep, sed -n or the Read tool)"
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/ws-base && go test -count=1 -v -run TestWSPrint ./internal/sim/ 2>&1 | grep DIGEST > ~/factory/consensus/bin/base_digests.txt; wc -l ~/factory/consensus/bin/base_digests.txt; awk '{print $2,$5}' ~",
+      "reason": "command not in the mandate: awk {print $2,$5} ~/factory/consensus/bin/base_digests.txt (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-12T07:28:24.073Z",
@@ -262,15 +262,15 @@
       "at": "2026-12-12T07:44:30.680Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"head -c 3000 /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output\"}",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output"
+      "input": "{\"command\":\"head -c 3000 /private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output\"}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output"
     },
     {
       "at": "2026-12-12T07:44:32.618Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b1uafb32q.output"
     },
     {
       "at": "2026-12-12T07:52:23.400Z",
@@ -290,28 +290,28 @@
       "at": "2026-12-12T07:57:32.373Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/ws-mut && git status --short; echo ---; cd /Users/romanmiakotin/factory/consensus/proven/tasks/wal-signguard/evidence/mutants && ls; git -C /Users/romanmiakotin/factory/consensus/bin/ws-mut rev-parse HEAD; for f in 1; do :; done\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/ws-mut && git status --short; echo ---; cd ~/factory/consensus/proven/tasks/wal-signguard/evidence/mutants && ls; git -C ~/factory/consensus/bin/ws-mut rev-parse HEAD; for f in 1; do :; done\"}",
       "reason": "command not in the mandate: for f in"
     },
     {
       "at": "2026-12-12T08:00:12.026Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/ws-mut/internal/node && cat >> retransmit_test.go <<'EOF'\\n\\n// AC-01 (R-01, C-04): the tick sends the own proposals in ascending round order\\n// whatever the order in which they entered the retransmission set. The set gets\\n// rounds 2, 0, 1",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/ws-mut/internal/node && cat >> retransmit_test.go <<'EOF'\\n\\n// AC-01 (R-01, C-04): the tick sends the own proposals in ascending round order\\n// whatever the order in which they entered the retransmission set. The set gets\\n// rounds 2, 0, 1",
       "reason": "command not in the mandate: # sort removal:"
     },
     {
       "at": "2026-12-12T08:01:31.973Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/ws-mut && go vet ./internal/wal/ 2>&1 | head; go test -count=1 -run 'TestWS_AC01_' ./internal/wal/ 2>&1 | tee /tmp/x >/dev/null; go test -count=1 -run 'TestWS_AC01_' ./internal/wal/ 2>&1 | head -40\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/ws-mut && go vet ./internal/wal/ 2>&1 | head; go test -count=1 -run 'TestWS_AC01_' ./internal/wal/ 2>&1 | tee /tmp/x >/dev/null; go test -count=1 -run 'TestWS_AC01_' ./internal/wal/ 2>&1 | head -40\"}",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /tmp/x"
     },
     {
       "at": "2026-12-12T08:10:52.773Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress wal-signguard --step static --step vuln --step secrets 2>&1 | tail -40; echo EXIT=${PIPESTATUS[0]}\",\"timeout\":600000}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check regress wal-signguard --step static --step vuln --step secrets 2>&1 | tail -40; echo EXIT=${PIPESTATUS[0]}\",\"timeout\":600000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
@@ -325,29 +325,29 @@
       "at": "2026-12-12T08:32:01.609Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/ws-mut && go test -race -cpu 1 -count=20 -run TestWS_AC12 ./internal/runtime/ 2>&1 | grep -v \\\"^node\\\\|^\\\\s*$\\\" | tail -30\",\"timeout\":600000}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/ws-mut && go test -race -cpu 1 -count=20 -run TestWS_AC12 ./internal/runtime/ 2>&1 | grep -v \\\"^node\\\\|^\\\\s*$\\\" | tail -30\",\"timeout\":600000}",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
       "at": "2026-12-12T08:32:37.567Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/ws-mut && docker run --rm -v /Users/romanmiakotin/factory/consensus/bin/ws-mut:/src:ro -v consensus-gocache:/gocache -e GOCACHE=/gocache -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -ra",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/ws-mut && docker run --rm -v ~/factory/consensus/bin/ws-mut:/src:ro -v consensus-gocache:/gocache -e GOCACHE=/gocache -w /src golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 go test -ra",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /src"
     },
     {
       "at": "2026-12-12T08:43:40.258Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"sleep 1; ls -la /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/ | head\"}",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/"
+      "input": "{\"command\":\"sleep 1; ls -la /private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/ | head\"}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/"
     },
     {
       "at": "2026-12-12T08:43:42.186Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b3o724x0u.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b3o724x0u.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b3o724x0u.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/b21b5126-7a01-46ef-9c4f-53c9d00b582a/tasks/b3o724x0u.output"
     },
     {
       "at": "2026-12-12T08:48:01.397Z",
@@ -360,14 +360,14 @@
       "at": "2026-12-12T08:51:00.943Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks/wal-signguard/evidence/mutants/; for f in W1 W2 W3 W4 W5 W6 W7 W7b B1 B2 G1 G2; do echo \\\"=== $f\\\"; grep -v '^diff\\\\|^index\\\\|^---\\\\|^+++' $f.diff; done 2>&1 | head -400\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven/tasks/wal-signguard/evidence/mutants/; for f in W1 W2 W3 W4 W5 W6 W7 W7b B1 B2 G1 G2; do echo \\\"=== $f\\\"; grep -v '^diff\\\\|^index\\\\|^---\\\\|^+++' $f.diff; done 2>&1 | head -400\"}",
       "reason": "command not in the mandate: for f in"
     },
     {
       "at": "2026-12-12T08:53:14.431Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/ws-mut; git diff --stat | tail -3; M=/Users/romanmiakotin/factory/consensus/proven/tasks/wal-signguard/evidence/mutants; go test -race -count=1 -run 'TestWS_AC07_a_' ./internal/node/... > $M/G9.r2.log 2>&1; echo exit $?; grep -c \\\"build faile",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/ws-mut; git diff --stat | tail -3; M=~/factory/consensus/proven/tasks/wal-signguard/evidence/mutants; go test -race -count=1 -run 'TestWS_AC07_a_' ./internal/node/... > $M/G9.r2.log 2>&1; echo exit $?; grep -c \\\"build faile",
       "reason": "command not readable (variable in a redirect target)"
     },
     {

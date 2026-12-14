@@ -150,8 +150,8 @@
       "at": "2026-12-13T09:58:53.596Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"ls -la proven/tasks/spec-map/evidence/ | tail; cat /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output; pgrep -fl proven-check\"}",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output"
+      "input": "{\"command\":\"ls -la proven/tasks/spec-map/evidence/ | tail; cat /private/tmp/claude-501/-HOME-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output; pgrep -fl proven-check\"}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /private/tmp/claude-501/-HOME-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output"
     },
     {
       "at": "2026-12-13T09:58:54.979Z",
@@ -164,8 +164,8 @@
       "at": "2026-12-13T09:58:58.713Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tasks/bs6blqd2z.output"
     },
     {
       "at": "2026-12-13T09:59:07.977Z",
@@ -192,35 +192,35 @@
       "at": "2026-12-13T10:09:01.940Z",
       "agent": "proven:clerk",
       "tool": "Read",
-      "input": "{\"file_path\":\"/Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tool-results/bwx1d53tf.txt\",\"allow_large\":true}",
-      "reason": "read outside the project: /Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tool-results/bwx1d53tf.txt"
+      "input": "{\"file_path\":\"~/.claude/projects/-HOME-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tool-results/bwx1d53tf.txt\",\"allow_large\":true}",
+      "reason": "read outside the project: ~/.claude/projects/-HOME-factory-consensus/dd1ddb19-9ecb-48d1-ae5d-65de7fc25525/tool-results/bwx1d53tf.txt"
     },
     {
       "at": "2026-12-13T10:20:10.556Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; awk 'NR>=295 && NR<=345 && /^func Test/ {print NR\\\": \\\"$0}' internal/node/ingress_test.go; grep -n \\\"^func Test\\\" internal/node/ingress_test.go | awk -F: '$1<345' | tail -2; find . -path ./bin -prune -o -name \\\"*_linux*_test.go\\\" -print -o -name",
+      "input": "{\"command\":\"cd ~/factory/consensus; awk 'NR>=295 && NR<=345 && /^func Test/ {print NR\\\": \\\"$0}' internal/node/ingress_test.go; grep -n \\\"^func Test\\\" internal/node/ingress_test.go | awk -F: '$1<345' | tail -2; find . -path ./bin -prune -o -name \\\"*_linux*_test.go\\\" -print -o -name",
       "reason": "command not in the mandate: awk NR>=295 && NR<=345 && /^func Test/ {print NR\": \"$0} internal/node/ingress_test.go (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-13T10:21:12.087Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; cat > /tmp/x 2>/dev/null; true\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus; cat > /tmp/x 2>/dev/null; true\"}",
       "reason": "redirect outside the project: /tmp/x"
     },
     {
       "at": "2026-12-13T10:23:44.674Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; go -C bin/sm-mut test -count=1 ./docs/ 2>&1 | grep -E \\\"^(--- FAIL|FAIL|ok)|specmap_test\\\" | cut -c1-200 | head -6; git -C bin/sm-mut checkout -- docs/spec-map.md; git -C bin/sm-mut status -s | head -3\",\"timeout\":600000}",
+      "input": "{\"command\":\"cd ~/factory/consensus; go -C bin/sm-mut test -count=1 ./docs/ 2>&1 | grep -E \\\"^(--- FAIL|FAIL|ok)|specmap_test\\\" | cut -c1-200 | head -6; git -C bin/sm-mut checkout -- docs/spec-map.md; git -C bin/sm-mut status -s | head -3\",\"timeout\":600000}",
       "reason": "command not in the mandate: go -C bin/sm-mut"
     },
     {
       "at": "2026-12-13T10:23:49.108Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/sm-mut && git checkout -- docs/spec-map.md && git status -s | head -3; echo done\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/sm-mut && git checkout -- docs/spec-map.md && git status -s | head -3; echo done\"}",
       "reason": "git checkout: only switch or create a branch"
     },
     {

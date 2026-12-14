@@ -1,0 +1,14 @@
+bin/rel/sim: go1.27.5
+	path	github.com/adverax/consensus/cmd/sim
+	mod	github.com/adverax/consensus	v0.0.0-20261214133516-9a9c961c8913	
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=1
+	build	GOARCH=arm64
+	build	GOOS=darwin
+	build	GOARM64=v8.0
+	build	vcs=git
+	build	vcs.revision=9a9c961c89131bb80913e47abfdccf9592cdd179
+	build	vcs.time=2026-12-14T13:35:16Z
+	build	vcs.modified=false

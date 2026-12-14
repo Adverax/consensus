@@ -1,0 +1,12 @@
+command: make vuln
+HEAD:
+9a9c961c89131bb80913e47abfdccf9592cdd179
+git status --porcelain (empty below = clean):
+?? proven/releases/v1.0.0/evidence/r2/
+start:
+2026-12-14 15:39:49
+--- output ---
+govulncheck ./...
+No vulnerabilities found.
+--- end (tool exit status 0) ---
+2026-12-14 15:39:56

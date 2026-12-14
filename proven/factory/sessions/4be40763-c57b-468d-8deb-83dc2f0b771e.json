@@ -75,7 +75,7 @@
       "at": "2026-12-13T00:29:43.120Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Count lines in the plugin reference files\"}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Count lines in the plugin reference files\"}",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
@@ -96,7 +96,7 @@
       "at": "2026-12-13T00:52:26.638Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"getconf _NPROCESSORS_ONLN; cd /Users/romanmiakotin/factory/consensus && go run ./bin/mr-base/cmd/sim -seed 1 2>&1 | head -2\"}",
+      "input": "{\"command\":\"getconf _NPROCESSORS_ONLN; cd ~/factory/consensus && go run ./bin/mr-base/cmd/sim -seed 1 2>&1 | head -2\"}",
       "reason": "command not in the mandate: getconf _NPROCESSORS_ONLN"
     },
     {
@@ -110,7 +110,7 @@
       "at": "2026-12-13T01:24:28.221Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run mass-runner --id CAND-ac-tests --kind check -- go test -race -count=1 -v -run 'TestMR_|TestWS_AC10_CrashFreeDigestsEqualBase' ./internal/sim/... ./cmd/sim/... 2>&1 | head -2; grep -n '\\\"id\\\"\\\\|\\\"exit\\\\|dura",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run mass-runner --id CAND-ac-tests --kind check -- go test -race -count=1 -v -run 'TestMR_|TestWS_AC10_CrashFreeDigestsEqualBase' ./internal/sim/... ./cmd/sim/... 2>&1 | head -2; grep -n '\\\"id\\\"\\\\|\\\"exit\\\\|dura",
       "reason": "command not in the mandate: paste - -"
     },
     {
@@ -131,21 +131,21 @@
       "at": "2026-12-13T01:49:40.772Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; git -C bin/mr-mut diff --stat; git status --short | grep -v ' proven/'; grep -n \\\"line\\\\|Line\\\" /dev/null; grep -n \\\"if !ok {\\\" bin/mr-mut/internal/sim/workload.go | head -2; grep -n \\\"switch seed\\\\|rand.NewPCG(seed\\\\|scenarioSeed = \\\\|Scenarios",
+      "input": "{\"command\":\"cd ~/factory/consensus; git -C bin/mr-mut diff --stat; git status --short | grep -v ' proven/'; grep -n \\\"line\\\\|Line\\\" /dev/null; grep -n \\\"if !ok {\\\" bin/mr-mut/internal/sim/workload.go | head -2; grep -n \\\"switch seed\\\\|rand.NewPCG(seed\\\\|scenarioSeed = \\\\|Scenarios",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
     },
     {
       "at": "2026-12-13T01:49:43.612Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; git -C bin/mr-mut diff --stat; git status --short | grep -v ' proven/'; grep -n \\\"if !ok {\\\" bin/mr-mut/internal/sim/workload.go | head -2; grep -n \\\"switch seed\\\\|rand.NewPCG(seed\\\\|Scenarios\\\\[j\\\" bin/mr-mut/internal/sim/mix.go; grep -n \\\"Scen",
+      "input": "{\"command\":\"cd ~/factory/consensus; git -C bin/mr-mut diff --stat; git status --short | grep -v ' proven/'; grep -n \\\"if !ok {\\\" bin/mr-mut/internal/sim/workload.go | head -2; grep -n \\\"switch seed\\\\|rand.NewPCG(seed\\\\|Scenarios\\\\[j\\\" bin/mr-mut/internal/sim/mix.go; grep -n \\\"Scen",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
       "at": "2026-12-13T02:16:29.310Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run mass-runner --id CAND-quick-1 --kind check -- go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner 2>&1 | tail -3\",\"timeout\":600000}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run mass-runner --id CAND-quick-1 --kind check -- go test -race -count=1 -run TestQuickMode -v ./internal/sim/runner 2>&1 | tail -3\",\"timeout\":600000}",
       "reason": "command not readable (variable in a command position)"
     },
     {

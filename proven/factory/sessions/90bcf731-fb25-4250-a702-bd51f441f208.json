@@ -84,28 +84,28 @@
       "at": "2026-12-12T18:26:33.662Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven; wc -l $P/references/input-contract.md $P/references/delivery-policy.md $P/references/communication.md; cd /Users/romanmiakotin/factory/consensus; ls proven/tasks/invariants proven/factory proven/factory/sessions | head -50; git dif",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven; wc -l $P/references/input-contract.md $P/references/delivery-policy.md $P/references/communication.md; cd ~/factory/consensus; ls proven/tasks/invariants proven/factory proven/factory/sessions | head -50; git dif",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
       "at": "2026-12-12T18:45:36.163Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"go test -race -count=1 -run TestQuickMode ./internal/sim/runner/ 2>&1 | tail -3; go test -count=1 -run TestQuickMode -cpuprofile /Users/romanmiakotin/factory/consensus/bin/cpu.out ./internal/sim/runner/ 2>&1 | tail -3; go tool pprof -top -cum -nodecount=25 bin/cpu.out 2>/dev/null | head ",
+      "input": "{\"command\":\"go test -race -count=1 -run TestQuickMode ./internal/sim/runner/ 2>&1 | tail -3; go test -count=1 -run TestQuickMode -cpuprofile ~/factory/consensus/bin/cpu.out ./internal/sim/runner/ 2>&1 | tail -3; go tool pprof -top -cum -nodecount=25 bin/cpu.out 2>/dev/null | head ",
       "reason": "command not in the mandate: go tool pprof"
     },
     {
       "at": "2026-12-12T18:45:45.789Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/sim && grep -n \\\"s.col.frame(e.node\\\" sim.go; grep -n \\\"reply bool$\\\" sim.go; grep -n \\\"return s.schedule\\\\|func (s \\\\*sim) inject\\\" -A3 sim.go | head\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/sim && grep -n \\\"s.col.frame(e.node\\\" sim.go; grep -n \\\"reply bool$\\\" sim.go; grep -n \\\"return s.schedule\\\\|func (s \\\\*sim) inject\\\" -A3 sim.go | head\"}",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
       "at": "2026-12-12T18:46:05.566Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/sim && sed -i 's/!chain.VerifyCommit(in.vs, in.chainID, /!in.verifyCommit(/' oracle.go && grep -n \\\"verifyCommit\\\" oracle.go\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/sim && sed -i 's/!chain.VerifyCommit(in.vs, in.chainID, /!in.verifyCommit(/' oracle.go && grep -n \\\"verifyCommit\\\" oracle.go\"}",
       "reason": "sed that edits files or reads a script file: use the Edit tool"
     },
     {
@@ -126,7 +126,7 @@
       "at": "2026-12-12T19:19:48.435Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"C=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $C run invariants --id CAND-sim-full --kind check -- make sim-full 2>&1 | tail -3\",\"timeout\":900000}",
+      "input": "{\"command\":\"C=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $C run invariants --id CAND-sim-full --kind check -- make sim-full 2>&1 | tail -3\",\"timeout\":900000}",
       "reason": "command not readable (variable in a command position)"
     },
     {
@@ -147,14 +147,14 @@
       "at": "2026-12-12T19:23:05.895Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/sim && for f in retransmit_test.go safety_test.go chaincommit_test.go mempool_test.go evidence_test.go; do echo $f; sed -n 3,8p $f; done\"}",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/sim && for f in retransmit_test.go safety_test.go chaincommit_test.go mempool_test.go evidence_test.go; do echo $f; sed -n 3,8p $f; done\"}",
       "reason": "command not in the mandate: for f in"
     },
     {
       "at": "2026-12-12T19:30:38.085Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run invariants --id CAND-test-race --kind check -- go test -race ./... 2>&1 | tail -15; echo \\\"exit=${PIPESTATUS[0]}\\\"\",\"timeout\":600000}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run invariants --id CAND-test-race --kind check -- go test -race ./... 2>&1 | tail -15; echo \\\"exit=${PIPESTATUS[0]}\\\"\",\"timeout\":600000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
@@ -182,14 +182,14 @@
       "at": "2026-12-12T21:06:14.991Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"date -u +%H:%M; cd /Users/romanmiakotin/factory/consensus; git log -1 --format=%cd --date=iso c061952; sed -n '1,3p;60,105p' proven/tasks/invariants/evidence-notes/ac-evidence.md\",\"description\":\"Check elapsed time and read evidence notes\"}",
+      "input": "{\"command\":\"date -u +%H:%M; cd ~/factory/consensus; git log -1 --format=%cd --date=iso c061952; sed -n '1,3p;60,105p' proven/tasks/invariants/evidence-notes/ac-evidence.md\",\"description\":\"Check elapsed time and read evidence notes\"}",
       "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
     },
     {
       "at": "2026-12-12T21:06:46.186Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus; grep -n \\\"^| block-sync/R-\\\\|^| block-sync/A-01 \\\\|^| NFR-02 \\\\|^| F-13 \\\" proven/requirements.md | cut -c1-60; grep -n \\\"^| block-sync/R-01..\\\\|^| block-sync/R\\\" proven/requirements.md | head -2 | grep -o \\\"| [^|]*| [^|]*|$\\\"; grep -o \\\"| [^|]*",
+      "input": "{\"command\":\"cd ~/factory/consensus; grep -n \\\"^| block-sync/R-\\\\|^| block-sync/A-01 \\\\|^| NFR-02 \\\\|^| F-13 \\\" proven/requirements.md | cut -c1-60; grep -n \\\"^| block-sync/R-01..\\\\|^| block-sync/R\\\" proven/requirements.md | head -2 | grep -o \\\"| [^|]*| [^|]*|$\\\"; grep -o \\\"| [^|]*",
       "reason": "variable or ~ in the arguments of grep"
     }
   ],

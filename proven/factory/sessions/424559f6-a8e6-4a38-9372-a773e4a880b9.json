@@ -21,21 +21,21 @@
       "at": "2026-12-12T13:17:25.829Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"wc -l /Users/romanmiakotin/go/src/github.com/adverax/proven/references/{input-contract,delivery-policy,communication}.md\",\"description\":\"Check size of plugin reference files\"}",
+      "input": "{\"command\":\"wc -l ~/go/src/github.com/adverax/proven/references/{input-contract,delivery-policy,communication}.md\",\"description\":\"Check size of plugin reference files\"}",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
       "at": "2026-12-12T13:18:42.501Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check task tcp-transport --gate review 2>&1 | tail -30; grep -o '\\\"id\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"exit\\\": *[0-9]*\\\\|\\\"candidate\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"base\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"kind\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"commit\\\": *\\\"[^\\\"]*\\\"' proven/",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check task tcp-transport --gate review 2>&1 | tail -30; grep -o '\\\"id\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"exit\\\": *[0-9]*\\\\|\\\"candidate\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"base\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"kind\\\": *\\\"[^\\\"]*\\\"\\\\|\\\"commit\\\": *\\\"[^\\\"]*\\\"' proven/",
       "reason": "command not in the mandate: paste - -"
     },
     {
       "at": "2026-12-12T13:20:23.106Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run tcp-transport --id BASE-test-race --kind baseline --checkout bin/tt-base2 -- go test -race -count=1 ./... 2>&1 | tail -30; echo EXIT ${PIPESTATUS[0]}\",\"timeout\":600000}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run tcp-transport --id BASE-test-race --kind baseline --checkout bin/tt-base2 -- go test -race -count=1 ./... 2>&1 | tail -30; echo EXIT ${PIPESTATUS[0]}\",\"timeout\":600000}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
@@ -49,7 +49,7 @@
       "at": "2026-12-12T13:31:38.583Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check help 2>&1 | grep -n -i \\\"regress\\\\|fresh\\\\|step\\\"; grep -n -i -A12 \\\"Regression steps\\\" proven/project.md\"}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check help 2>&1 | grep -n -i \\\"regress\\\\|fresh\\\\|step\\\"; grep -n -i -A12 \\\"Regression steps\\\" proven/project.md\"}",
       "reason": "proven-check: unknown command help"
     },
     {

@@ -39,28 +39,28 @@
       "at": "2026-12-14T12:32:56.554Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven/tasks; for t in walking-skeleton message-validation sim-faults consensus-core lock-properties chain-commit kv-app mempool vote-conflicts retransmission wal-signguard evidence tcp-transport block-sync invariants byzantine-nodes mass-runner ",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven/tasks; for t in walking-skeleton message-validation sim-faults consensus-core lock-properties chain-commit kv-app mempool vote-conflicts retransmission wal-signguard evidence tcp-transport block-sync invariants byzantine-nodes mass-runner ",
       "reason": "command not in the mandate: for t in"
     },
     {
       "at": "2026-12-14T12:33:14.531Z",
       "agent": "proven:architect",
       "tool": "Read",
-      "input": "{\"file_path\":\"/Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/d183c019-cb2b-4103-88a2-777b64ea7081/tool-results/toolu_014ick9HvVJTwZ6msjnd2Nqj.txt\",\"offset\":28,\"limit\":70}",
-      "reason": "read outside the project: /Users/romanmiakotin/.claude/projects/-Users-romanmiakotin-factory-consensus/d183c019-cb2b-4103-88a2-777b64ea7081/tool-results/toolu_014ick9HvVJTwZ6msjnd2Nqj.txt"
+      "input": "{\"file_path\":\"~/.claude/projects/-HOME-factory-consensus/d183c019-cb2b-4103-88a2-777b64ea7081/tool-results/toolu_014ick9HvVJTwZ6msjnd2Nqj.txt\",\"offset\":28,\"limit\":70}",
+      "reason": "read outside the project: ~/.claude/projects/-HOME-factory-consensus/d183c019-cb2b-4103-88a2-777b64ea7081/tool-results/toolu_014ick9HvVJTwZ6msjnd2Nqj.txt"
     },
     {
       "at": "2026-12-14T12:33:36.457Z",
       "agent": "proven:clerk",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/proven; grep -o -E '\\\\bTest[A-Za-z0-9_]+' tasks/{sim-faults,consensus-core,chain-commit,mempool,block-sync,kv-app,client-api,demo,walking-skeleton,byzantine-nodes,mass-runner}/goal.md tasks/{sim-faults,consensus-core,chain-commit,mempool,block-sy",
+      "input": "{\"command\":\"cd ~/factory/consensus/proven; grep -o -E '\\\\bTest[A-Za-z0-9_]+' tasks/{sim-faults,consensus-core,chain-commit,mempool,block-sync,kv-app,client-api,demo,walking-skeleton,byzantine-nodes,mass-runner}/goal.md tasks/{sim-faults,consensus-core,chain-commit,mempool,block-sy",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
       "at": "2026-12-14T12:38:33.179Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P project 2>&1 | tail -6; $P task demo-smoke-wait --gate ready 2>&1 | tail -15\",\"description\":\"Run project and task readiness checks\"}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P project 2>&1 | tail -6; $P task demo-smoke-wait --gate ready 2>&1 | tail -15\",\"description\":\"Run project and task readiness checks\"}",
       "reason": "command not readable (variable in a command position)"
     }
   ],

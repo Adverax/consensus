@@ -21,3 +21,46 @@ Candidate: code `main` 448c3672edf3d83c6cca288cfa04bfa833937e6c.
 | REL-R1-11 | note | RISK-06 residual acceptance is for the owner, but only OQ-23 refers to it; profile line 290 still says ADR-0008 "proposed (OQ-28)". | RISK-06 residual added to the owner row OQ-99. The profile line is a text repair for the next profile revision (maintenance task OQ-100). |
 
 No second round: the findings are fixed in the records, or they are missing items that the release record lists. The go decision is not possible before the missing items close.
+
+## Second release session (2026-12-14), release code commit `main` 9a9c961
+
+Scope: the second release record, the evidence folder `evidence/r2/`, the rollback plan, `Dockerfile` and `docker-compose.yml`, threat model r16 (NFR-08 check), the risk register, the owner queue, the ratification list, the plan, the name step of the driver records. Reviewers: new `proven:reviewer` agents (Opus profile; model confirmation: pending (driver)), read-only. They could not run Git; they checked the saved raw outputs.
+
+### Round 2 — verdict CHANGES_REQUIRED (0 blocker, 4 major, 4 minor, 2 notes)
+
+| ID | Severity | Finding (short) | Disposition (coordinator) |
+|---|---|---|---|
+| REL-R2-01 | major | The record and OQ-102 let the owner tag 9a9c961, whose `proven/factory/` files still have the user name. | Fixed: the record (§Production) and OQ-102 say: do not tag 9a9c961; tag the last `main` commit after the name checks, with an empty code diff to 9a9c961. |
+| REL-R2-02 | major | Shortened forms (`/Users/` + first letters) left in the driver records; the full-name check does not find them. | Fixed: 6 forms replaced with `~`; generic check saved (`name-checks.txt` §2, §3); the owner check of OQ-102 names the generic form. Follow-up REL-R3-01. |
+| REL-R2-03 | major | No evidence that the owner-approved README, public TZ and design doc are unchanged at the release commit. | Fixed: `gate-checks.txt` §4, the three blobs equal Q-167, Q-168, Q-142. |
+| REL-R2-04 | major | Gate claims without saved raw output. | Fixed: `gate-checks.txt` §1–§7 and `proven-check.txt`. |
+| REL-R2-05 | minor | No proof that the name edit changed only name forms, nor JSON validity. | Fixed: `name-checks.txt` §4 (65/65 valid) and §5 (word-diff counts). |
+| REL-R2-06 | minor | Threat model: T-30 lacks the RISK-33 residual; header "draft"; all statuses open; T-25 evidence; T-24 names CI. | T-30 fixed in r16 (RAT-226); T-25 check `gate-checks.txt` §5; the other items are known items for the next revision (r16 change history). |
+| REL-R2-07 | minor | Stale records (plan row, risks date, profile threat-model line, outcome file, summary status). | Fixed, except the profile line: a known item for the next profile revision (release record §Gate). The outcome file is written at the end of the session. |
+| REL-R2-08 | minor | Push steps and author identities. | Fixed: record §Production steps 1–4 and OQ-102. |
+| REL-R2-09 | note | Retraction limits. | Fixed: record rollback step 4. |
+| REL-R2-10 | note | Runs also read the nested worktrees `bin/dsw/`. | Known item; removal is OQ-112. |
+
+### Round 3 (repairs of round 2; NFR-08 threat model check on revision 16) — verdict CHANGES_REQUIRED (0 blocker, 2 major, 4 minor, 1 note)
+
+| ID | Severity | Finding (short) | Disposition (coordinator) |
+|---|---|---|---|
+| REL-R3-01 | major | A name cut to its first 10 letters, without `/Users/`, stays in `denials.md` and one session file. | Fixed: both replaced with `<user>`; check with the first 5 letters saved (`name-checks.txt` §3b); JSON check repeated. |
+| REL-R3-02 | major | The owner check before the push cannot find such a form. | Fixed: OQ-102, record §Production step 2 and T-35 check text name the 5-letter search (RAT-226 text). |
+| REL-R3-03 | minor | `review.md` had only round 1. | Fixed: this section. |
+| REL-R3-04 | minor | Profile threat-model line stale, not listed. | Listed as a known item in the record §Gate. |
+| REL-R3-05 | minor | No raw word-diff output. | Fixed: `name-checks.txt` §5. |
+| REL-R3-06 | minor | Production step 4 could tag the commit before a correction. | Fixed: step 4 tags the last commit after step 2. |
+| REL-R3-07 | note | Evidence headings did not match the commands. | Fixed: `gate-checks.txt` §2b, §4, §7 and `summary.md` §Rollback. |
+
+NFR-08 threat model check (round 3 on r16): T-31, T-34 agree with Q-152, Q-153 and the README limits; RISK-34 is in T-08, T-13, T-32 and the README; T-30 has the RISK-33 residual (Q-154); T-35 has the Q-171 residuals and the open item OQ-113. The reviewer found the left known items acceptable for the gate; OQ-113 and OQ-114 are owner items before the go decision.
+The round-3 repairs went to a narrow round 4 (below).
+
+### Round 4 (narrow: personal-data repairs) — verdict PASS (0 blocker, 0 major, 1 minor, 3 notes)
+
+| ID | Severity | Finding (short) | Disposition (coordinator) |
+|---|---|---|---|
+| REL-R4-01 | minor | The owner checks do not find a name cut from the start or the second part alone (no such form found now). | Fixed: OQ-102, record §Production step 2 and T-35 add the search with the last 5 letters. |
+| REL-R4-02 | note | The 5-letter search also matches the records that quote the test name `TestAC10_ProposalFromANonProposer…`. | Stated in OQ-102. |
+| REL-R4-03 | note | `name-checks.txt` covers tracked files; the new untracked records were checked by the reviewer by hand. | The owner check before the push runs on the committed tree (OQ-102). |
+| REL-R4-04 | note | Commit messages are not searched. | Coordinator check: `git log --format=%B main` gives 0 matches for the full name, the first 5 and the last 5 letters; OQ-102 adds this search. |

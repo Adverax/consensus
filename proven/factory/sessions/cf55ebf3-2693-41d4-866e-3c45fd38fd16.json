@@ -21,42 +21,42 @@
       "at": "2026-12-14T08:33:34.833Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -c '/Users/romanmiakotin' | awk -F: '{split($1,a,\\\"/\\\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]}'; git grep -l ",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/romanmiakotin"
+      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -c '~' | awk -F: '{split($1,a,\\\"/\\\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]}'; git grep -l ",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): ~"
     },
     {
       "at": "2026-12-14T08:33:37.638Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -c 'romanmiakotin' | awk -F: '{split($1,a,\\\"/\\\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]}'; echo ---; git grep ",
+      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -c '<user>' | awk -F: '{split($1,a,\\\"/\\\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]}'; echo ---; git grep ",
       "reason": "command not in the mandate: awk -F: {split($1,a,\"/\"); top=a[1]; c[top]+=$2; f[top]++} END{for(k in c) print k, f[k], c[k]} (use grep, sed -n or the Read tool)"
     },
     {
       "at": "2026-12-14T08:33:40.296Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -l 'romanmiakotin' | wc -l; git grep -l 'romanmiakotin' -- ':!proven' ; echo ---; git grep -o 'romanmiakotin' | wc -l; git grep -ho '/[A-Za-",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /[A-Za-z]*/romanmiakotin[^ \")`|]*"
+      "input": "{\"command\":\"grep -n 'Liveness\\\\|one named scenario\\\\|for a moment\\\\|connection' README.md | cut -c1-600; echo ---; grep -n '^## ' README.md; echo ---; git grep -l '<user>' | wc -l; git grep -l '<user>' -- ':!proven' ; echo ---; git grep -o '<user>' | wc -l; git grep -ho '/[A-Za-",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /[A-Za-z]*/<user>[^ \")`|]*"
     },
     {
       "at": "2026-12-14T08:33:48.228Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"ls /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/; grep -rln 'sha256' /Users/romanmiakotin/go/src/github.com/adverax/proven/checks --include=*.go 2>/dev/null | head; git grep -l 'romanmiakotin' | sed 's#/[^/]*$##' | sort | uniq -c | sort -rn | head -30\",\"description\":\"Chec",
+      "input": "{\"command\":\"ls ~/go/src/github.com/adverax/proven/checks/; grep -rln 'sha256' ~/go/src/github.com/adverax/proven/checks --include=*.go 2>/dev/null | head; git grep -l '<user>' | sed 's#/[^/]*$##' | sort | uniq -c | sort -rn | head -30\",\"description\":\"Chec",
       "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
     },
     {
       "at": "2026-12-14T08:33:50.324Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"ls /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/; grep -rln 'sha256' /Users/romanmiakotin/go/src/github.com/adverax/proven/checks --include=*.go | head; git grep -l 'romanmiakotin' | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -40\",\"description\":\"Check proven-check h",
+      "input": "{\"command\":\"ls ~/go/src/github.com/adverax/proven/checks/; grep -rln 'sha256' ~/go/src/github.com/adverax/proven/checks --include=*.go | head; git grep -l '<user>' | cut -d/ -f1-3 | sort | uniq -c | sort -rn | head -40\",\"description\":\"Check proven-check h",
       "reason": "path outside the project and the plugin directory: /"
     },
     {
       "at": "2026-12-14T08:34:10.760Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"git grep -l 'romanmiakotin' > /tmp/pp-files.txt 2>/dev/null || true; git grep -h -o '\\\"log\\\": *\\\"[^\\\"]*\\\"' -- 'proven/tasks/*/evidence.json' 'proven/releases/*' | grep -o 'proven/[^\\\"]*' | sort -u > proven/factory/.pp-logs.tmp; wc -l < proven/factory/.pp-logs.tmp; git grep -l 'romanmiako",
+      "input": "{\"command\":\"git grep -l '<user>' > /tmp/pp-files.txt 2>/dev/null || true; git grep -h -o '\\\"log\\\": *\\\"[^\\\"]*\\\"' -- 'proven/tasks/*/evidence.json' 'proven/releases/*' | grep -o 'proven/[^\\\"]*' | sort -u > proven/factory/.pp-logs.tmp; wc -l < proven/factory/.pp-logs.tmp; git grep -l '<user>",
       "reason": "redirect outside the project: /tmp/pp-files.txt"
     },
     {

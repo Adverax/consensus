@@ -93,43 +93,43 @@
       "at": "2026-12-14T08:58:02.792Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md; ls proven/tasks/spec-map-tla-fix proven/factory proven/factory/sessions | tail -30; git diff proven/factory/denials.md | head -40\",\"description\":\"Chec",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md; ls proven/tasks/spec-map-tla-fix proven/factory proven/factory/sessions | tail -30; git diff proven/factory/denials.md | head -40\",\"description\":\"Chec",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
       "at": "2026-12-14T08:58:16.514Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check project 2>&1 | grep -v -i \\\"^ *ok\\\\|warn\\\" | tail -30; echo \\\"exit=${PIPESTATUS[0]}\\\"\",\"description\":\"Run proven-check project\"}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check project 2>&1 | grep -v -i \\\"^ *ok\\\\|warn\\\" | tail -30; echo \\\"exit=${PIPESTATUS[0]}\\\"\",\"description\":\"Run proven-check project\"}",
       "reason": "variable or ~ in the arguments of echo"
     },
     {
       "at": "2026-12-14T09:09:48.859Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/smtf-mut && go test ./docs/ 2>&1 | grep -E \\\"^(---|ok|FAIL)|specmap_test\\\" | head -12; git checkout -- docs/spec-map.md\",\"timeout\":600000}",
+      "input": "{\"command\":\"cd ~/factory/consensus/bin/smtf-mut && go test ./docs/ 2>&1 | grep -E \\\"^(---|ok|FAIL)|specmap_test\\\" | head -12; git checkout -- docs/spec-map.md\",\"timeout\":600000}",
       "reason": "git checkout: only switch or create a branch"
     },
     {
       "at": "2026-12-14T09:39:52.304Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"git worktree remove bin/smtf-mut2 && PC=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check && /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check set spec-map-tla-fix --candidate current 2>&1 | tail -5\",\"timeout\":600000}",
+      "input": "{\"command\":\"git worktree remove bin/smtf-mut2 && PC=~/go/src/github.com/adverax/proven/checks/bin/proven-check && ~/go/src/github.com/adverax/proven/checks/bin/proven-check set spec-map-tla-fix --candidate current 2>&1 | tail -5\",\"timeout\":600000}",
       "reason": "git worktree remove is not permitted"
     },
     {
       "at": "2026-12-14T09:39:56.395Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run spec-map-tla-fix --id AC-06 --kind check -- go test -race -count=1 ./docs/ 2>&1 | tail -3; $P run spec-map-tla-fix --id AC-06-vet --kind check -- go vet ./docs/ 2>&1 | tail -3; $P run spec-map-tla-fix",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run spec-map-tla-fix --id AC-06 --kind check -- go test -race -count=1 ./docs/ 2>&1 | tail -3; $P run spec-map-tla-fix --id AC-06-vet --kind check -- go vet ./docs/ 2>&1 | tail -3; $P run spec-map-tla-fix",
       "reason": "command not readable (variable in a command position)"
     },
     {
       "at": "2026-12-14T09:40:03.811Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress spec-map-tla-fix --step static 2>&1 | tail -4\",\"timeout\":600000}",
-      "reason": "command not in the mandate: time /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check regress"
+      "input": "{\"command\":\"time ~/go/src/github.com/adverax/proven/checks/bin/proven-check regress spec-map-tla-fix --step static 2>&1 | tail -4\",\"timeout\":600000}",
+      "reason": "command not in the mandate: time ~/go/src/github.com/adverax/proven/checks/bin/proven-check regress"
     },
     {
       "at": "2026-12-14T10:04:59.410Z",

@@ -1,0 +1,58 @@
+# Gate checks, release session v1.0.0 (second run), coordinator, 2026-12-14. Release code commit R = 9a9c961.
+## 1. git diff --stat 448c367 9a9c961 -- . ':!proven'
+ CLAUDE.md            |  4 ++--
+ Makefile             |  5 +++--
+ README.md            | 15 ++++++++++-----
+ docs/spec-map.md     | 17 ++++++++++-------
+ docs/specmap_test.go | 48 ++++++++++++++++++++++++++++++++++++++++++++++--
+ e2e/demo_test.go     | 10 +++++++---
+ 6 files changed, 78 insertions(+), 21 deletions(-)
+## 2. Q-158: git diff --stat 62a410d 9a9c961 -- . ':!proven'
+ CLAUDE.md               |   4 +-
+ Makefile                |   5 +-
+ README.md               |  19 +-
+ docs/cft-vs-bft.md      | 267 +++++++++++++++++++++++++
+ docs/designdoc_test.go  | 506 ++++++++++++++++++++++++++++++++++++++++++++++++
+ docs/readmelink_test.go |  92 +++++++++
+ docs/spec-map.md        |  17 +-
+ docs/specmap_test.go    |  48 ++++-
+ e2e/demo_test.go        |  10 +-
+ 9 files changed, 947 insertions(+), 21 deletions(-)
+## 2b. Q-158: changed Go files (git diff --name-only 62a410d 9a9c961 -- '*.go'), then the files that declare a fuzz target at each commit (git grep -c '^func Fuzz' <commit> -- internal cmd)
+docs/designdoc_test.go
+docs/readmelink_test.go
+docs/specmap_test.go
+e2e/demo_test.go
+fuzz targets at 62a410d:
+62a410d:cmd/consensusctl/evidence_test.go:1
+62a410d:internal/api/client_test.go:1
+62a410d:internal/app/tx_test.go:1
+62a410d:internal/consensus/lockprops_seq_test.go:1
+62a410d:internal/runtime/config_test.go:2
+62a410d:internal/types/fuzz_test.go:11
+62a410d:internal/wal/fuzz_test.go:2
+fuzz targets at 9a9c961:
+9a9c961:cmd/consensusctl/evidence_test.go:1
+9a9c961:internal/api/client_test.go:1
+9a9c961:internal/app/tx_test.go:1
+9a9c961:internal/consensus/lockprops_seq_test.go:1
+9a9c961:internal/runtime/config_test.go:2
+9a9c961:internal/types/fuzz_test.go:11
+9a9c961:internal/wal/fuzz_test.go:2
+## 3. Infrastructure: git diff --stat 448c367 9a9c961 -- Dockerfile docker-compose.yml (empty = no change); blobs
+0642961619896295fee829c724ea5f0efbb01618
+2523333e2c6b170d1231552c4904f0c9170eca0f
+## 4. Owner-approved public files at 9a9c961: git rev-parse 9a9c961:README.md 9a9c961:docs/source/tz-bft-consensus.public.md 9a9c961:docs/cft-vs-bft.md (expected: README c62ee3a2 Q-167; public TZ 79c570a0 Q-168; design doc e98089c5 Q-142)
+c62ee3a250db231988743aefe9355efcf62f20fa
+79c570a0bdd01c3c12f66f1103ccc4168b2091e1
+e98089c550236e3c3a24421f3934e0176fd923fb
+## 5. T-25: the verbatim TZ and the private owner file were never committed (git log --all --oneline -- docs/source/tz-bft-consensus.md docs/description.md; empty = pass)
+## 6. Task candidates are ancestors of 9a9c961 (git merge-base --is-ancestor)
+pre-push-maint 97aaeb5: ancestor
+spec-map-tla-fix f95c7a4: ancestor
+demo-smoke-wait 883df33: ancestor
+first-run commit 448c367 (23 earlier candidates, scope-evidence.md): ancestor
+## 7. Rollback rehearsal: docker compose ps -a; docker volume ls --filter name=consensus_data (only headers = no container, no volume)
+NAME      IMAGE     COMMAND   SERVICE   CREATED   STATUS    PORTS
+DRIVER    VOLUME NAME
+Note 2b (coordinator): none of the 4 changed Go files declares a fuzz target; they are in packages docs/ and e2e/ (test-only packages), which no fuzz target in internal/ or cmd/ imports. The target count is 19 at both commits. The Q-158 condition holds.

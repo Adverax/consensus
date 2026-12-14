@@ -39,7 +39,7 @@
       "at": "2026-12-10T16:53:01.671Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md; cd /Users/romanmiakotin/factory/consensus; ls -la proven/tasks/message-validation proven/factory/sessions; cat proven/factory/run.json proven/factory/",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md; cd ~/factory/consensus; ls -la proven/tasks/message-validation proven/factory/sessions; cat proven/factory/run.json proven/factory/",
       "reason": "variable or ~ in the arguments of wc"
     },
     {
@@ -74,28 +74,28 @@
       "at": "2026-12-10T17:02:58.976Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run message-validation --id TEST --kind check -- go test -race ./... 2>&1 | grep -E \\\"recorded|FAIL\\\"; $P run message-validation --id CHECK --kind check -- make check 2>&1 | grep -E \\\"recorded|FAIL\\\"\"}",
+      "input": "{\"command\":\"P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; $P run message-validation --id TEST --kind check -- go test -race ./... 2>&1 | grep -E \\\"recorded|FAIL\\\"; $P run message-validation --id CHECK --kind check -- make check 2>&1 | grep -E \\\"recorded|FAIL\\\"\"}",
       "reason": "command not readable (variable in a command position)"
     },
     {
       "at": "2026-12-10T17:10:45.059Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"git status --short && git log --oneline -4 && P=x; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check set message-validation --candidate current; grep -o '\\\"id\\\": \\\"[^\\\"]*\\\"\\\\|\\\"exit\\\": [0-9]*\\\\|\\\"kind\\\": \\\"[^\\\"]*\\\"' proven/tasks/message-validation/evidence.jso",
+      "input": "{\"command\":\"git status --short && git log --oneline -4 && P=x; ~/go/src/github.com/adverax/proven/checks/bin/proven-check set message-validation --candidate current; grep -o '\\\"id\\\": \\\"[^\\\"]*\\\"\\\\|\\\"exit\\\": [0-9]*\\\\|\\\"kind\\\": \\\"[^\\\"]*\\\"' proven/tasks/message-validation/evidence.jso",
       "reason": "command not in the mandate: paste - -"
     },
     {
       "at": "2026-12-10T17:11:21.235Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0edf1609-4818-44d1-9168-d68e7f3b951f/tasks/bk5ce139b.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/0edf1609-4818-44d1-9168-d68e7f3b951f/tasks/bk5ce139b.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/0edf1609-4818-44d1-9168-d68e7f3b951f/tasks/bk5ce139b.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/0edf1609-4818-44d1-9168-d68e7f3b951f/tasks/bk5ce139b.output"
     },
     {
       "at": "2026-12-10T17:11:40.862Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"until [ -s /Users/romanmiakotin/factory/consensus/proven/tasks/message-validation/evidence/REG.demo-smoke.log ]; do sleep 5; done; date\",\"timeout\":3600000}",
+      "input": "{\"command\":\"until [ -s ~/factory/consensus/proven/tasks/message-validation/evidence/REG.demo-smoke.log ]; do sleep 5; done; date\",\"timeout\":3600000}",
       "reason": "command not in the mandate: until [ -s"
     }
   ],

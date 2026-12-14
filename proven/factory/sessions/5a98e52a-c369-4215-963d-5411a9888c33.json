@@ -73,21 +73,21 @@
       "at": "2026-12-11T17:01:21.463Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"mkdir -p /tmp/kvapp-c04 /tmp/kvapp-mut && cd /Users/romanmiakotin/factory/consensus && cat > internal/sim/runner/tmpdigest_test.go <<'EOF'\\npackage runner\\n\\nimport (\\n\\t\\\"flag\\\"\\n\\t\\\"fmt\\\"\\n\\t\\\"os\\\"\\n\\t\\\"testing\\\"\\n\\t\\\"time\\\"\\n\\n\\t\\\"github.com/adverax/consensus/internal/sim\\\"\\n)\\n\\nvar ",
+      "input": "{\"command\":\"mkdir -p /tmp/kvapp-c04 /tmp/kvapp-mut && cd ~/factory/consensus && cat > internal/sim/runner/tmpdigest_test.go <<'EOF'\\npackage runner\\n\\nimport (\\n\\t\\\"flag\\\"\\n\\t\\\"fmt\\\"\\n\\t\\\"os\\\"\\n\\t\\\"testing\\\"\\n\\t\\\"time\\\"\\n\\n\\t\\\"github.com/adverax/consensus/internal/sim\\\"\\n)\\n\\nvar ",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /tmp/kvapp-c04"
     },
     {
       "at": "2026-12-11T17:01:34.351Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"go test -count=1 -run TestTmpDigests ./internal/sim/runner/ -args -digestout=/Users/romanmiakotin/factory/consensus/bin/kvapp-c04/base.txt && wc -l bin/kvapp-c04/base.txt && head -3 bin/kvapp-c04/base.txt && grep -c \\\" [a-z]*$\\\" bin/kvapp-c04/base.txt; grep -v \\\"[0-9a-f]\\\\{64\\\\} *$\\\" bin",
+      "input": "{\"command\":\"go test -count=1 -run TestTmpDigests ./internal/sim/runner/ -args -digestout=~/factory/consensus/bin/kvapp-c04/base.txt && wc -l bin/kvapp-c04/base.txt && head -3 bin/kvapp-c04/base.txt && grep -c \\\" [a-z]*$\\\" bin/kvapp-c04/base.txt; grep -v \\\"[0-9a-f]\\\\{64\\\\} *$\\\" bin",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
       "at": "2026-12-11T17:01:36.773Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"go test -count=1 -run TestTmpDigests ./internal/sim/runner/ -args -digestout=/Users/romanmiakotin/factory/consensus/bin/kvapp-c04/base.txt && wc -l bin/kvapp-c04/base.txt && head -3 bin/kvapp-c04/base.txt && grep -vc \\\"^[a-z0-9]* [0-9]* *[0-9a-f]\\\\{64\\\\} *$\\\\|^seed42 [0-9a-f]\\\\{64\\\\} *$\\",
+      "input": "{\"command\":\"go test -count=1 -run TestTmpDigests ./internal/sim/runner/ -args -digestout=~/factory/consensus/bin/kvapp-c04/base.txt && wc -l bin/kvapp-c04/base.txt && head -3 bin/kvapp-c04/base.txt && grep -vc \\\"^[a-z0-9]* [0-9]* *[0-9a-f]\\\\{64\\\\} *$\\\\|^seed42 [0-9a-f]\\\\{64\\\\} *$\\",
       "reason": "variable or ~ in the arguments of grep"
     },
     {
@@ -101,14 +101,14 @@
       "at": "2026-12-11T17:10:49.946Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"go test -count=1 -run TestTmpDigests ./internal/sim/runner/ -args -digestout=/Users/romanmiakotin/factory/consensus/bin/kvapp-c04/cand.txt && rm internal/sim/runner/tmpdigest_test.go && git status --short | head -3 && cmp bin/kvapp-c04/base.txt bin/kvapp-c04/cand.txt && echo EQUAL && sha",
+      "input": "{\"command\":\"go test -count=1 -run TestTmpDigests ./internal/sim/runner/ -args -digestout=~/factory/consensus/bin/kvapp-c04/cand.txt && rm internal/sim/runner/tmpdigest_test.go && git status --short | head -3 && cmp bin/kvapp-c04/base.txt bin/kvapp-c04/cand.txt && echo EQUAL && sha",
       "reason": "command not in the mandate: cmp bin/kvapp-c04/base.txt bin/kvapp-c04/cand.txt"
     },
     {
       "at": "2026-12-11T17:15:11.236Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check 2>&1 | head -30\"}",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check 2>&1 | head -30\"}",
       "reason": "proven-check: unknown command "
     },
     {
@@ -122,7 +122,7 @@
       "at": "2026-12-11T17:34:42.990Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"head -5 bin/kvapp-c04/base.txt; wc -l bin/kvapp-c04/*.txt; git log --all --oneline -S\\\"kvapp-c04\\\" | head; grep -rn \\\"c04\\\\|digest\\\" internal/sim/*_test.go | head; cat internal/app/stub.go; grep -n \\\"func Run\\\\|Digest\\\" internal/sim/sim.go | head; /Users/romanmiakotin/go/src/github.com/a",
+      "input": "{\"command\":\"head -5 bin/kvapp-c04/base.txt; wc -l bin/kvapp-c04/*.txt; git log --all --oneline -S\\\"kvapp-c04\\\" | head; grep -rn \\\"c04\\\\|digest\\\" internal/sim/*_test.go | head; cat internal/app/stub.go; grep -n \\\"func Run\\\\|Digest\\\" internal/sim/sim.go | head; ~/go/src/github.com/a",
       "reason": "proven-check: unknown command "
     },
     {
@@ -136,7 +136,7 @@
       "at": "2026-12-11T17:36:07.862Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"git -C bin/c04-base add -N internal/sim/zz_c04gen_test.go && P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; wc -l bin/kvapp-c04/base2.txt bin/kvapp-c04/cand2.txt; $P run kv-app --id C.c04-base-patch --kind check -- git -C bin/c04-base diff 2>&1 | head -3",
+      "input": "{\"command\":\"git -C bin/c04-base add -N internal/sim/zz_c04gen_test.go && P=~/go/src/github.com/adverax/proven/checks/bin/proven-check; wc -l bin/kvapp-c04/base2.txt bin/kvapp-c04/cand2.txt; $P run kv-app --id C.c04-base-patch --kind check -- git -C bin/c04-base diff 2>&1 | head -3",
       "reason": "command not readable (variable in a command position)"
     },
     {

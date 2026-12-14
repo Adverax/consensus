@@ -109,14 +109,14 @@
       "at": "2026-12-10T19:10:58.362Z",
       "agent": "coordinator",
       "tool": "Bash",
-      "input": "{\"command\":\"head -c 900 proven/tasks/message-validation/evidence.json; echo; git diff --stat 943ee54 6707574 -- . ':!proven' | tail -3; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Inspect previous evidence record and check tool",
+      "input": "{\"command\":\"head -c 900 proven/tasks/message-validation/evidence.json; echo; git diff --stat 943ee54 6707574 -- . ':!proven' | tail -3; ~/go/src/github.com/adverax/proven/checks/bin/proven-check --help 2>&1 | head -40\",\"description\":\"Inspect previous evidence record and check tool",
       "reason": "proven-check: unknown command --help"
     },
     {
       "at": "2026-12-10T19:12:24.994Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run sim-faults --id BASE.check --kind baseline -- make check > /tmp/basecheck.out 2>&1; echo EXIT=$?; tail -5 /tmp/basecheck.out; grep -n '\\\"BASE' -A8 proven/tasks/sim-faults/evidence.json | grep -E 'id|exit' \"",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run sim-faults --id BASE.check --kind baseline -- make check > /tmp/basecheck.out 2>&1; echo EXIT=$?; tail -5 /tmp/basecheck.out; grep -n '\\\"BASE' -A8 proven/tasks/sim-faults/evidence.json | grep -E 'id|exit' \"",
       "reason": "redirect outside the project: /tmp/basecheck.out"
     },
     {
@@ -137,8 +137,8 @@
       "at": "2026-12-10T19:15:14.848Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"git worktree add --detach /Users/romanmiakotin/factory/consensus-base6707574 6707574 >/dev/null 2>&1; cd /Users/romanmiakotin/factory/consensus-base6707574 && go run ./cmd/sim -seed 42 && go run ./cmd/sim -seed 7 && cd ../consensus && go run ./cmd/sim -seed 7\",\"timeout\":300000}",
-      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/romanmiakotin/factory/consensus-base6707574"
+      "input": "{\"command\":\"git worktree add --detach ~/factory/consensus-base6707574 6707574 >/dev/null 2>&1; cd ~/factory/consensus-base6707574 && go run ./cmd/sim -seed 42 && go run ./cmd/sim -seed 7 && cd ../consensus && go run ./cmd/sim -seed 7\",\"timeout\":300000}",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): ~/factory/consensus-base6707574"
     },
     {
       "at": "2026-12-10T19:18:22.821Z",
@@ -172,22 +172,22 @@
       "at": "2026-12-10T19:27:06.829Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"until test -f /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/REG.sim-full.log; do sleep 5; done; echo ok\",\"timeout\":3000000}",
+      "input": "{\"command\":\"until test -f ~/factory/consensus/proven/tasks/sim-faults/evidence/REG.sim-full.log; do sleep 5; done; echo ok\",\"timeout\":3000000}",
       "reason": "command not in the mandate: until test -f"
     },
     {
       "at": "2026-12-10T19:27:15.548Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"timeout 540 tail -f /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bkov9poc0.output\",\"timeout\":600000}",
+      "input": "{\"command\":\"timeout 540 tail -f /private/tmp/claude-501/-HOME-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bkov9poc0.output\",\"timeout\":600000}",
       "reason": "command not in the mandate: timeout 540 tail"
     },
     {
       "at": "2026-12-10T19:27:19.894Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bkov9poc0.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bkov9poc0.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bkov9poc0.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bkov9poc0.output"
     },
     {
       "at": "2026-12-10T20:33:13.879Z",
@@ -200,7 +200,7 @@
       "at": "2026-12-10T20:43:23.142Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/internal/sim && cat >> disk_test.go <<'EOF'\\n\\n// dskOpenAt opens a file for writing with no truncation; the position is 0.\\nfunc dskOpenAt(t *testing.T, d *Disk, dir, name string) interface {\\n\\tWrite([]byte) (int, error)\\n\\tSync() error\\n\\tClos",
+      "input": "{\"command\":\"cd ~/factory/consensus/internal/sim && cat >> disk_test.go <<'EOF'\\n\\n// dskOpenAt opens a file for writing with no truncation; the position is 0.\\nfunc dskOpenAt(t *testing.T, d *Disk, dir, name string) interface {\\n\\tWrite([]byte) (int, error)\\n\\tSync() error\\n\\tClos",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
     },
     {
@@ -214,36 +214,36 @@
       "at": "2026-12-10T20:46:20.238Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run sim-faults --id C.deps --kind check -- go list -deps ./cmd/node 2>&1 | head -2; grep -c 'internal/sim' proven/tasks/sim-faults/evidence/C.deps.log; ls proven/tasks/sim-faults/evidence | grep \\\"C\\\\.test\\\"; g",
+      "input": "{\"command\":\"~/go/src/github.com/adverax/proven/checks/bin/proven-check run sim-faults --id C.deps --kind check -- go list -deps ./cmd/node 2>&1 | head -2; grep -c 'internal/sim' proven/tasks/sim-faults/evidence/C.deps.log; ls proven/tasks/sim-faults/evidence | grep \\\"C\\\\.test\\\"; g",
       "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
     },
     {
       "at": "2026-12-10T20:47:30.043Z",
       "agent": "proven:integrator",
       "tool": "Read",
-      "input": "{\"file_path\":\"/private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bfbzbm6gz.output\"}",
-      "reason": "read outside the project: /private/tmp/claude-501/-Users-romanmiakotin-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bfbzbm6gz.output"
+      "input": "{\"file_path\":\"/private/tmp/claude-501/-HOME-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bfbzbm6gz.output\"}",
+      "reason": "read outside the project: /private/tmp/claude-501/-HOME-factory-consensus/4aba58f2-807b-4e39-812a-0d02aa266c3a/tasks/bfbzbm6gz.output"
     },
     {
       "at": "2026-12-10T20:47:31.744Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"ls -l --time-style=+%H:%M /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/ | grep REG; date +%H:%M; pgrep -fl proven-check\"}",
+      "input": "{\"command\":\"ls -l --time-style=+%H:%M ~/factory/consensus/proven/tasks/sim-faults/evidence/ | grep REG; date +%H:%M; pgrep -fl proven-check\"}",
       "reason": "command not in the mandate: pgrep -fl proven-check"
     },
     {
       "at": "2026-12-10T20:47:57.752Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"until grep -q \\\"compose\\\" /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/REG.compose-smoke.log && [ $(date +%s) -gt 0 ] && [ -s /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/REG.demo-smoke.log ] && [ /Users/romanmiakotin/factory/consensu",
+      "input": "{\"command\":\"until grep -q \\\"compose\\\" ~/factory/consensus/proven/tasks/sim-faults/evidence/REG.compose-smoke.log && [ $(date +%s) -gt 0 ] && [ -s ~/factory/consensus/proven/tasks/sim-faults/evidence/REG.demo-smoke.log ] && [ ~/factory/consensu",
       "reason": "command not readable (command substitution)"
     },
     {
       "at": "2026-12-10T20:47:59.530Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"until [ /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/REG.compose-smoke.log -nt /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/REG.static.log ]; do sleep 20; done; date\",\"timeout\":3500000,\"run_in_background\":true}",
-      "reason": "command not in the mandate: until [ /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/REG.compose-smoke.log"
+      "input": "{\"command\":\"until [ ~/factory/consensus/proven/tasks/sim-faults/evidence/REG.compose-smoke.log -nt ~/factory/consensus/proven/tasks/sim-faults/evidence/REG.static.log ]; do sleep 20; done; date\",\"timeout\":3500000,\"run_in_background\":true}",
+      "reason": "command not in the mandate: until [ ~/factory/consensus/proven/tasks/sim-faults/evidence/REG.compose-smoke.log"
     },
     {
       "at": "2026-12-10T20:48:09.147Z",
@@ -256,7 +256,7 @@
       "at": "2026-12-10T20:48:15.328Z",
       "agent": "proven:integrator",
       "tool": "Bash",
-      "input": "{\"command\":\"timeout 500 tail -f /Users/romanmiakotin/factory/consensus/proven/tasks/sim-faults/evidence/REG.fuzz-long.log\",\"timeout\":600000}",
+      "input": "{\"command\":\"timeout 500 tail -f ~/factory/consensus/proven/tasks/sim-faults/evidence/REG.fuzz-long.log\",\"timeout\":600000}",
       "reason": "command not in the mandate: timeout 500 tail"
     },
     {

@@ -1,0 +1,317 @@
+command: make fuzz FUZZTIME=30s
+HEAD:
+9a9c961c89131bb80913e47abfdccf9592cdd179
+git status --porcelain (empty below = clean):
+ M proven/architecture/threat-model.md
+ M proven/ratification.md
+ M proven/releases/v1.0.0.md
+?? proven/releases/v1.0.0/evidence/r2/
+start:
+2026-12-14 15:49:24
+--- output ---
+== fuzz cmd/consensusctl FuzzEvidenceFile (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/618 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 618/618 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 449195 (149678/sec), new interesting: 0 (total: 618)
+fuzz: elapsed: 6s, execs: 776458 (109123/sec), new interesting: 0 (total: 618)
+fuzz: elapsed: 9s, execs: 952563 (58683/sec), new interesting: 0 (total: 618)
+fuzz: elapsed: 12s, execs: 1642933 (230147/sec), new interesting: 3 (total: 621)
+fuzz: elapsed: 15s, execs: 2037621 (131589/sec), new interesting: 5 (total: 623)
+fuzz: elapsed: 18s, execs: 2367621 (109967/sec), new interesting: 6 (total: 624)
+fuzz: elapsed: 21s, execs: 2624959 (85800/sec), new interesting: 6 (total: 624)
+fuzz: elapsed: 24s, execs: 3053877 (142984/sec), new interesting: 6 (total: 624)
+fuzz: elapsed: 27s, execs: 3476233 (140744/sec), new interesting: 9 (total: 627)
+fuzz: elapsed: 30s, execs: 3731344 (85064/sec), new interesting: 10 (total: 628)
+fuzz: elapsed: 31s, execs: 3731344 (0/sec), new interesting: 10 (total: 628)
+PASS
+ok  	github.com/adverax/consensus/cmd/consensusctl	31.410s
+== fuzz internal/api FuzzTxRequest (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/706 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 706/706 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 660324 (220096/sec), new interesting: 0 (total: 706)
+fuzz: elapsed: 6s, execs: 1420226 (253308/sec), new interesting: 0 (total: 706)
+fuzz: elapsed: 9s, execs: 2157172 (245644/sec), new interesting: 0 (total: 706)
+fuzz: elapsed: 12s, execs: 2857791 (233549/sec), new interesting: 1 (total: 707)
+fuzz: elapsed: 15s, execs: 3549050 (230334/sec), new interesting: 2 (total: 708)
+fuzz: elapsed: 18s, execs: 4233366 (228114/sec), new interesting: 3 (total: 709)
+fuzz: elapsed: 21s, execs: 4897251 (221366/sec), new interesting: 3 (total: 709)
+fuzz: elapsed: 24s, execs: 5605699 (236143/sec), new interesting: 3 (total: 709)
+fuzz: elapsed: 27s, execs: 6330720 (241662/sec), new interesting: 3 (total: 709)
+fuzz: elapsed: 30s, execs: 7053230 (240850/sec), new interesting: 3 (total: 709)
+fuzz: elapsed: 30s, execs: 7053230 (0/sec), new interesting: 3 (total: 709)
+PASS
+ok  	github.com/adverax/consensus/internal/api	30.479s
+== fuzz internal/app FuzzDecodeTx (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/113 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 113/113 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 3424090 (1141322/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 6s, execs: 6771297 (1115714/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 9s, execs: 10065808 (1098196/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 12s, execs: 13285212 (1072850/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 15s, execs: 16455902 (1057095/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 18s, execs: 19730164 (1091164/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 21s, execs: 22942897 (1071173/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 24s, execs: 26181570 (1079613/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 27s, execs: 29389533 (1069282/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 30s, execs: 32632079 (1080882/sec), new interesting: 0 (total: 113)
+fuzz: elapsed: 30s, execs: 32632079 (0/sec), new interesting: 0 (total: 113)
+PASS
+ok  	github.com/adverax/consensus/internal/app	30.327s
+== fuzz internal/consensus FuzzCoreSequence (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/599 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 599/599 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 103819 (34602/sec), new interesting: 0 (total: 599)
+fuzz: elapsed: 6s, execs: 202676 (32955/sec), new interesting: 0 (total: 599)
+fuzz: elapsed: 9s, execs: 333378 (43567/sec), new interesting: 1 (total: 600)
+fuzz: elapsed: 12s, execs: 432734 (33108/sec), new interesting: 2 (total: 601)
+fuzz: elapsed: 15s, execs: 513828 (27035/sec), new interesting: 3 (total: 602)
+fuzz: elapsed: 18s, execs: 624923 (37034/sec), new interesting: 5 (total: 604)
+fuzz: elapsed: 21s, execs: 733077 (36052/sec), new interesting: 5 (total: 604)
+fuzz: elapsed: 24s, execs: 832284 (33072/sec), new interesting: 8 (total: 607)
+fuzz: elapsed: 27s, execs: 928920 (32212/sec), new interesting: 8 (total: 607)
+fuzz: elapsed: 30s, execs: 1013515 (28197/sec), new interesting: 10 (total: 609)
+fuzz: elapsed: 31s, execs: 1013515 (0/sec), new interesting: 10 (total: 609)
+PASS
+ok  	github.com/adverax/consensus/internal/consensus	31.386s
+== fuzz internal/runtime FuzzParseGenesis (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/907 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 907/907 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 648966 (216316/sec), new interesting: 0 (total: 907)
+fuzz: elapsed: 6s, execs: 1415466 (255472/sec), new interesting: 0 (total: 907)
+fuzz: elapsed: 9s, execs: 2016964 (200457/sec), new interesting: 0 (total: 907)
+fuzz: elapsed: 12s, execs: 2564242 (182480/sec), new interesting: 0 (total: 907)
+fuzz: elapsed: 15s, execs: 3053006 (162926/sec), new interesting: 0 (total: 907)
+fuzz: elapsed: 18s, execs: 3899128 (282031/sec), new interesting: 1 (total: 908)
+fuzz: elapsed: 21s, execs: 4484242 (194983/sec), new interesting: 1 (total: 908)
+fuzz: elapsed: 24s, execs: 5218104 (244689/sec), new interesting: 1 (total: 908)
+fuzz: elapsed: 27s, execs: 5875452 (219113/sec), new interesting: 1 (total: 908)
+fuzz: elapsed: 30s, execs: 6507342 (210639/sec), new interesting: 1 (total: 908)
+fuzz: elapsed: 31s, execs: 6507342 (0/sec), new interesting: 1 (total: 908)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	31.425s
+== fuzz internal/runtime FuzzParseKey (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/134 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 134/134 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 760169 (253318/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 6s, execs: 1514906 (251632/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 9s, execs: 2210966 (231956/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 12s, execs: 2901200 (230077/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 15s, execs: 3600709 (233243/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 18s, execs: 4298519 (232594/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 21s, execs: 5003571 (235028/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 24s, execs: 5703531 (233295/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 27s, execs: 6395494 (230606/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 30s, execs: 7091663 (232134/sec), new interesting: 0 (total: 134)
+fuzz: elapsed: 30s, execs: 7091663 (0/sec), new interesting: 0 (total: 134)
+PASS
+ok  	github.com/adverax/consensus/internal/runtime	30.296s
+== fuzz internal/types FuzzDecodeBlock (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/55 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 55/55 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2673531 (891143/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 6s, execs: 5267316 (864437/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 9s, execs: 7854014 (862398/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 12s, execs: 10402634 (849552/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 15s, execs: 12989271 (862161/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 18s, execs: 15574266 (861432/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 21s, execs: 18149041 (858541/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 24s, execs: 20707228 (852701/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 27s, execs: 23275783 (856203/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 30s, execs: 25781298 (835164/sec), new interesting: 0 (total: 55)
+fuzz: elapsed: 30s, execs: 25781298 (0/sec), new interesting: 0 (total: 55)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.460s
+== fuzz internal/types FuzzDecodeBlockRequest (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/4 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 4/4 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2927859 (975749/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 6s, execs: 5876304 (982811/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 9s, execs: 8840653 (988256/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 12s, execs: 11703769 (954109/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 15s, execs: 14526427 (941166/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 18s, execs: 17414945 (962631/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 21s, execs: 20264519 (950071/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 24s, execs: 23113889 (949749/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 27s, execs: 25994108 (959998/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 30s, execs: 28812924 (939731/sec), new interesting: 0 (total: 4)
+fuzz: elapsed: 30s, execs: 28812924 (0/sec), new interesting: 0 (total: 4)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.229s
+== fuzz internal/types FuzzDecodeBlockResponse (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/54 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 54/54 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2666548 (888814/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 6s, execs: 5295248 (876223/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 9s, execs: 7828949 (844593/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 12s, execs: 10404189 (858354/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 15s, execs: 12955593 (850486/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 18s, execs: 15508093 (850872/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 21s, execs: 18005071 (832146/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 24s, execs: 20583513 (859601/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 27s, execs: 23129357 (848638/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 30s, execs: 25710782 (860534/sec), new interesting: 0 (total: 54)
+fuzz: elapsed: 30s, execs: 25710782 (0/sec), new interesting: 0 (total: 54)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.252s
+== fuzz internal/types FuzzDecodeCommit (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/22 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 22/22 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2708827 (902872/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 6s, execs: 5319099 (870054/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 9s, execs: 7958626 (879921/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 12s, execs: 10523438 (854890/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 15s, execs: 13156018 (877556/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 18s, execs: 15754581 (865935/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 21s, execs: 18395008 (880420/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 24s, execs: 20986816 (863916/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 27s, execs: 23548574 (853856/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 30s, execs: 26140652 (864109/sec), new interesting: 0 (total: 22)
+fuzz: elapsed: 30s, execs: 26140652 (0/sec), new interesting: 0 (total: 22)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.230s
+== fuzz internal/types FuzzDecodeFrame (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/9 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 9/9 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2952546 (984155/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 6s, execs: 5815695 (954396/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 9s, execs: 8729401 (971117/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 12s, execs: 11587880 (952624/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 15s, execs: 14439246 (950693/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 18s, execs: 17286764 (949244/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 21s, execs: 20153162 (955327/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 24s, execs: 22988831 (945333/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 27s, execs: 25834586 (948582/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 30s, execs: 28678529 (948003/sec), new interesting: 0 (total: 9)
+fuzz: elapsed: 30s, execs: 28678529 (0/sec), new interesting: 0 (total: 9)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.225s
+== fuzz internal/types FuzzDecodeHello (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/18 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 18/18 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2652128 (884000/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 6s, execs: 5172207 (839898/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 9s, execs: 7812631 (880279/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 12s, execs: 10332106 (839616/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 15s, execs: 12781406 (816567/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 18s, execs: 15353080 (857073/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 21s, execs: 17891397 (846245/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 24s, execs: 20447229 (851953/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 27s, execs: 23028072 (860348/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 30s, execs: 25546304 (839433/sec), new interesting: 0 (total: 18)
+fuzz: elapsed: 30s, execs: 25546304 (0/sec), new interesting: 0 (total: 18)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.220s
+== fuzz internal/types FuzzDecodeProposal (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/75 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 75/75 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2665208 (888324/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 6s, execs: 5231644 (855485/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 9s, execs: 7799828 (856093/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 12s, execs: 10365075 (855065/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 15s, execs: 12908293 (847580/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 18s, execs: 15458902 (850397/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 21s, execs: 18014497 (851855/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 24s, execs: 20610332 (865261/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 27s, execs: 23179346 (856353/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 30s, execs: 25734054 (851576/sec), new interesting: 0 (total: 75)
+fuzz: elapsed: 30s, execs: 25734054 (0/sec), new interesting: 0 (total: 75)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.228s
+== fuzz internal/types FuzzDecodeSignBytes (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/36 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 36/36 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2888993 (962945/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 6s, execs: 5679369 (930161/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 9s, execs: 8444190 (921603/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 12s, execs: 11248811 (934564/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 15s, execs: 14036237 (929232/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 18s, execs: 16785711 (916592/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 21s, execs: 19579437 (931057/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 24s, execs: 22400858 (940759/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 27s, execs: 25205675 (934949/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 30s, execs: 27976751 (923574/sec), new interesting: 0 (total: 36)
+fuzz: elapsed: 30s, execs: 27976751 (0/sec), new interesting: 0 (total: 36)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.244s
+== fuzz internal/types FuzzDecodeTx (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/5 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 5/5 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 3020774 (1006899/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 6s, execs: 5993108 (990764/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 9s, execs: 8881512 (962819/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 12s, execs: 11771528 (963336/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 15s, execs: 14655101 (961171/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 18s, execs: 17555466 (966759/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 21s, execs: 20382355 (942042/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 24s, execs: 23296969 (971847/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 27s, execs: 26192618 (965065/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 30s, execs: 29083555 (963804/sec), new interesting: 0 (total: 5)
+fuzz: elapsed: 30s, execs: 29083555 (0/sec), new interesting: 0 (total: 5)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.224s
+== fuzz internal/types FuzzDecodeVote (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/35 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 35/35 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2600234 (866669/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 6s, execs: 5158611 (852761/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 9s, execs: 7707828 (849700/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 12s, execs: 10247028 (846444/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 15s, execs: 12843899 (865560/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 18s, execs: 15431841 (862746/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 21s, execs: 17960528 (842870/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 24s, execs: 20490472 (843372/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 27s, execs: 23113393 (874329/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 30s, execs: 25642547 (842975/sec), new interesting: 0 (total: 35)
+fuzz: elapsed: 30s, execs: 25642547 (0/sec), new interesting: 0 (total: 35)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.236s
+== fuzz internal/types FuzzReadFrame (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/11 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 11/11 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 2729377 (909589/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 6s, execs: 5392039 (887638/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 9s, execs: 8060460 (889457/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 12s, execs: 10649114 (862867/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 15s, execs: 13227165 (859443/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 18s, execs: 15809069 (860631/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 21s, execs: 18412380 (867733/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 24s, execs: 21025896 (871253/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 27s, execs: 23675037 (882773/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 30s, execs: 26303324 (876366/sec), new interesting: 0 (total: 11)
+fuzz: elapsed: 30s, execs: 26303324 (0/sec), new interesting: 0 (total: 11)
+PASS
+ok  	github.com/adverax/consensus/internal/types	30.356s
+== fuzz internal/wal FuzzBlockFileDecode (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/52 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 52/52 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 1665285 (555037/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 6s, execs: 3348141 (560816/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 9s, execs: 4983773 (545277/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 12s, execs: 6594489 (536983/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 15s, execs: 8185388 (530209/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 18s, execs: 9836514 (550322/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 21s, execs: 11481062 (548351/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 24s, execs: 13112344 (543753/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 27s, execs: 14767112 (551428/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 30s, execs: 16379835 (537757/sec), new interesting: 0 (total: 52)
+fuzz: elapsed: 30s, execs: 16379835 (0/sec), new interesting: 0 (total: 52)
+PASS
+ok  	github.com/adverax/consensus/internal/wal	30.422s
+== fuzz internal/wal FuzzSegmentDecode (30s)
+fuzz: elapsed: 0s, gathering baseline coverage: 0/69 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 69/69 completed, now fuzzing with 18 workers
+fuzz: elapsed: 3s, execs: 1589856 (529925/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 6s, execs: 3198771 (536280/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 9s, execs: 4782654 (527881/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 12s, execs: 6309772 (509121/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 15s, execs: 7825139 (505108/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 18s, execs: 9344730 (506548/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 21s, execs: 10899244 (518185/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 24s, execs: 12471566 (524130/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 27s, execs: 14030759 (519558/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 30s, execs: 15618941 (529578/sec), new interesting: 0 (total: 69)
+fuzz: elapsed: 30s, execs: 15618941 (0/sec), new interesting: 0 (total: 69)
+PASS
+ok  	github.com/adverax/consensus/internal/wal	30.240s
+--- end (tool exit status 0) ---
+2026-12-14 15:59:18
