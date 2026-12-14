@@ -34,7 +34,7 @@ Parked by: `OQ-` IDs, or `-`.
 | design-doc | M7 | F-17; S-01 | readme | done | - |
 | readme-link | M7 | F-16; F-17 | design-doc | done | - |
 | pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | parked | OQ-103 |
-| spec-map-tla-fix | M7 | F-19; S-07 (OQ-77, Q-160) | spec-map | ready | - |
+| spec-map-tla-fix | M7 | F-19; S-07 (OQ-77, Q-160) | spec-map | in-progress | - |
 
 `design-doc` (F-17): the agents write it, the owner approves it (Q-138; approved Q-142). `readme-link` (F-16): a link from `README.md` to the design doc (Q-143).
 

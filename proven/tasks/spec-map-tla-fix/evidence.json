@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "spec-map-tla-fix",
+  "evidence": [],
+  "base": {
+    "commit": "5ce153d4fad94bbbb429a637e8dd3c26dcfaa6df"
+  },
+  "contract": {
+    "revision": 3,
+    "approval": "Q-161"
+  }
+}
