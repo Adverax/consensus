@@ -25,7 +25,7 @@ Baseline evidence: the recorded full regression run of spec-map-tla-fix on f95c7
 Name scan at the base (pattern file `bin/ppm/user.pat`, ignored, never committed): 117 tracked files have the user name; 53 of them are outside the R-06 exclusions, all under `proven/`; each of their 919 matches is the slash form of the home path (no dash form, no name alone).
 Protected pre-existing changes: `proven/factory/denials.md` and `proven/factory/sessions/*` (driver records; not task files; not staged by this task)
 Linked risks: RISK-25 (open; R-02 is its response), RISK-45 (response agreed Q-164; OQ-108 open, decide-by the go decision), RISK-27, RISK-31 (accepted, Q-152, Q-153; R-03, R-05 state the residuals), RISK-06 (TZ residual stays with OQ-23)
-Open owner items that do not block the task: OQ-108 (25th recorded log; user name alone in driver records; decide-by the go decision), OQ-109 (ratification RAT-215..RAT-220)
+Open owner items that do not block the task: OQ-108 (25th recorded log; user name alone in driver records; decide-by the go decision), OQ-109 (ratification RAT-215..RAT-222)
 
 ## Model confirmation
 | Role | Expected | Actual/confirmed | Verification source |

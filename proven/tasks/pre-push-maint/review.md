@@ -55,3 +55,35 @@ Verdict: PASS (no blocker, no major). Trace: each R and AC cites an approved pro
 | PPM-C3-04 | minor | Carried checks; R-03 (c) | No step updates T-35 after OQ-108. | Add it to the carried release step. | done in r2 |
 | PPM-C3-05 | note | OQ-108 | Driver records of the last session come after the release step. | Tell the owner. | done (OQ-108 text) |
 | PPM-C3-06 | note | R-06 | "In any form" unclear. | Define as the login name, case-insensitive. | done in r2 |
+
+## Code review round 1
+Type: integrated implementation
+Reviewer/profile and confirmed model: new `proven:reviewer` (Opus), factory delivery session, 2026-12-14; model confirmation pending (driver).
+Contract revision and source identity: `goal.md` r2 (mandate r11, issue rule); profile r11; threat model r14 (base) and r15 (candidate); contracts C1 inv. 1, C2, C8; ADR-0002, ADR-0008 (accepted, Q-050).
+Baseline / candidate identity: base c7f3841; candidate 464512f (tree 60c656e); HEAD 851a191 (later commits change only `proven/`). The reviewer read the files in place and the clerk package `review-evidence/round1/`; it did not run Git (read-only tools); it accepted the coordinator Git facts (db32424 = 53 files; no recorded log changed; 3 paths outside `proven/`).
+Scope and inspected evidence: `CLAUDE.md`, `Makefile`, `README.md`; threat model header, T-31, T-34, T-35 and neighbour rows; profile lines 241, 292 (`AC06.log`); RAT-215..RAT-222; OQ-83, OQ-108, OQ-109; Q-152..Q-166; RISK-25, -27, -31, -34, -45; ADR-0002, ADR-0008; `docs/readme_test.go`; code checked against the README claims (`internal/transport/transport.go` 339–409, `internal/api/api.go`, `docker-compose.yml`); logs AC01, AC06, AC07, AC08a, AC08c, AC09, AC03-1..6 (each run calculated again), REG.fuzz, REG.test-linux; notes AC-03, AC-04; helper `bin/ppm/r06/main.go`; own name scans (counts only).
+Verdict: INSUFFICIENT_EVIDENCE (PPM-R1-01 major: no stored `proven-check project` comparison for AC-12).
+Long checks pending: none (all nine regression steps on 464512f).
+Architecture changes conformance: section `none`; the diff agrees (documents, one `make fuzz` option, the printed `test-linux` form); no boundary or asset added in r15.
+Interface contract conformance: `make fuzz` conforms (same name, `FUZZTIME`, 19 targets, fail rule; one option `-fuzzminimizetime=$(FUZZMINIMIZETIME)`, default 10s). `make test-linux` conforms (only the `-v` source string). C1..C11, CLI, HTTP API, logs unchanged (AC10). `CLAUDE.md` lines 15, 22 agree with C8, C1 inv. 1, C2, ADR-0002. Profile: only the ADR-0008 line and the coordinator status line.
+Security and test adequacy: AC-05 (a)..(e) hold; T-34 agrees with A-02, T-35 with A-03. Static, vuln, secrets exit 0; no suppression. R-06 helper method sound (53/53 equal; 117 = 53 + 64). AC-03 (a), (b) shown (recalculated). AC-04 agrees. ASVS not applicable (Q-022).
+Minimality assessment: necessary and minimal; two small README additions beyond the literal request (PPM-R1-02, PPM-R1-08).
+
+| ID | Severity | Location | Finding | Remedy | Disposition |
+|---|---|---|---|---|---|
+| PPM-R1-01 | major | AC-12, C-05; `state.md` | Only an author line gives the `proven-check project` result; no stored base and candidate output to compare. | Store both outputs and compare. | accepted; a raw `proven-check run` log is not possible: the output prints absolute paths with the user name (C-07). Remedy: the coordinator writes `evidence-notes/AC-12-project.md` with the summary lines and the warning lists by check ID and relative path, at the base and at the final candidate. Verify in round 2. |
+| PPM-R1-02 | minor | `README.md:38-40` | "A node limits its inbound connections …" drops "TCP runtime" and "while it holds them"; the simulated node has no such limit. | Qualify the sentence. | accepted; fix in the candidate (W3). |
+| PPM-R1-03 | minor | threat model T-31 | "The README "Limits" states this residual" overstates: the README states a part. | Say "a part of this residual". | accepted; coordinator fixed T-31. |
+| PPM-R1-04 | note | T-35 check column | The Q-164 owner check uses the generic form, which does not find the name alone. | Carried T-35 update after OQ-108. | carried to the release session (plan §Carried checks, with OQ-108). |
+| PPM-R1-05 | note | T-34 check | `TestReadme_Limits` checks only the words "data directory"; the rule words are not protected. C-03 freezes the test files. | Record as a residual. | accepted; T-34 states the limit of its check. No test change (C-03). |
+| PPM-R1-06 | note | `README.md:255-256` | "peer port" is not defined in the README. | "peer (P2P) port" or similar. | accepted; fix (W3). |
+| PPM-R1-07 | note | `README.md:169` | Line of about 95 characters. | Rewrap (C-03 permits). | accepted; fix (W3). |
+| PPM-R1-08 | note | `README.md:190-191` | Parenthetical "(the names are in the commands below)" is an added claim; the table comes first. | Delete the parenthetical. | accepted; fix (W3). |
+| PPM-R1-09 | note | `owner-queue.md:3`, `state.md`, `project.md:241` | Stale record lines (queue header, OQ-109 range in state, task sequence status). | Update. | accepted; coordinator fixed. |
+| PPM-R1-10 | note | `Makefile:89` | The echo line does not print the minimize bound. | Optional print. | no change: AC-02 (b) is met by the `Makefile` text; a change of the printed line is outside R-02; recorded. |
+| PPM-R1-11 | note | AC-04 | The run does not show a crash minimization that the bound stops. | Optional slow-failure mutant. | no change: AC-04 as the contract states it passed; Go saves the input before minimization; recorded as low residual. |
+| PPM-R1-12 | note | `Makefile:164` | `$(pwd)` is the logical path; `$(CURDIR)` was the physical path. | Optional `pwd -P`. | no change: same directory; `REG.test-linux` passed; recorded. |
+| PPM-R1-13 | note | `AC-03.md` | The first set of six runs has only a summary. | Keep or locate the logs. | no change: the first-set records were replaced by the re-runs with the same IDs (the note states it); the second set meets AC-03. |
+| PPM-R1-14 | note | `CLAUDE.md:22`; T-31, T-35 | "its other C2 ports only through ports" repeats; long sentences. | Reword. | accepted for `CLAUDE.md` (W3); the threat model sentences stay (STE applies at the next revision of an approved document; this is a record). |
+
+Residual risks and unverified checks: AC-13 runs at the end of the delivery; `REG.test-race` used cached Go results (no `.go` change; `REG.test-linux` ran with `-count=1`); carried to the release session: OQ-108, the T-35 update (PPM-R1-04), A-06, the NFR-08 check on r15, Q-158.

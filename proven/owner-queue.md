@@ -1,7 +1,7 @@
 # Owner queue
 
 This queue is an index of the items that wait for the owner: questions, approvals, decisions and data. It is not a source of approval. The source item stays in its usual location: the profile, the requirements register, a task, a risk or a POC. The owner answers go into the answers log of the requirements register.
-Last updated: 2026-12-14, pre-push-maint issue session (contract r2; OQ-108: the 25th recorded log and the user name alone in driver records)
+Last updated: 2026-12-14, pre-push-maint delivery session (OQ-109 extended to RAT-221, RAT-222)
 
 ## Queue
 Type: question | approval | decision | data | ratification
