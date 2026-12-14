@@ -1,0 +1,10 @@
+diff --git a/proven/project.md b/proven/project.md
+index 8546808..ac734d7 100644
+--- a/proven/project.md
++++ b/proven/project.md
+@@ -241 +241 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
+-| 23 | pre-push-maint | Maintenance before the first push (Q-157; extent Q-164) | planned |
++| 23 | pre-push-maint | Maintenance before the first push (Q-157; extent Q-164) | ready |
+@@ -292 +292 @@ Environments: local only (macOS; Linux through Docker). No CI (Q-038). No stagin
+-Hosting ADR: ADR-0008 (proposed; owner acceptance OQ-28): local processes and docker-compose, no hosting. Infrastructure as code: not applicable; `Dockerfile` and `docker-compose.yml` are reviewed as code. Pipeline: `make` targets; no artifact promotion.
++Hosting ADR: ADR-0008 (accepted, owner Q-050): local processes and docker-compose, no hosting. Infrastructure as code: not applicable; `Dockerfile` and `docker-compose.yml` are reviewed as code. Pipeline: `make` targets; no artifact promotion.
