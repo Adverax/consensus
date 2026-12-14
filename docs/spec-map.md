@@ -150,9 +150,11 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
 
 - Maintainer: CometBFT (repository github.com/cometbft/cometbft). The specification comes from Informal Systems, the authors of the Tendermint specifications; the author names are those that the file gives.
 - This project has no own TLA+ model and runs no model check. An own TLA+ model is a change scenario of the project.
-- The link and the names below were written without network access. Nothing here is verified against the file. The owner checks them at the release gate: the link opens, each name exists in the file, each variable and each action of the file has a row, and the line numbers of this map agree with arXiv:1807.04938v3.
-- The map covers the variables and the actions of the file. It does not cover the constants, the operators of the fault model and the invariants.
-- The file merges some handlers of Algorithm 1 into one action; the lines column shows the lines that each action covers. The line lists of the composite actions (`MessageProcessing`, `Next`) are approximate: `MessageProcessing` also includes InsertProposal and the timeout and round actions. The owner checks the "Algorithm 1 lines" column, with the names, at the release gate.
+- Check record: on 2026-12-14 the project checked the link, the names, the completeness of the name map and its line column against the file at tag v0.38.0, and the line numbers 1-67 of this map against Algorithm 1 of arXiv:1807.04938v3. The rows below agree with that check.
+- The map covers the variables and the actions of the file, and one operator, StartRound. It does not cover the constants, the other operators (the fault model) and the invariants.
+- StartRound is an operator that the actions use (it sets the round and the step). It is not an action of Next.
+- The file merges some handlers of Algorithm 1 into one action; the lines column shows the lines that each action covers. The file models the timeouts as non-deterministic, so the action OnTimeoutPropose covers the schedule of timeoutPropose (lines 20-21) and the handler (lines 57-60).
+- The file comment of UponProposalInPrevoteOrCommitAndPrevote gives lines 36-46, but the action does lines 36-43. Lines 44-46 are the action OnQuorumOfNilPrevotes. The row keeps 36-43.
 
 | TLA+ name | Kind | Go identifier | Algorithm 1 lines |
 |---|---|---|---|
@@ -166,10 +168,12 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
 | msgsPropose | variable | `internal/consensus/consensus.go:Machine.proposals` | 19, 22, 28, 36, 49, 55 |
 | msgsPrevote | variable | `internal/consensus/consensus.go:Machine.votes` | 24, 26, 28, 30, 32, 34, 36, 44, 55, 59 |
 | msgsPrecommit | variable | `internal/consensus/consensus.go:Machine.votes` | 40, 45, 47, 49, 55, 63 |
-| evidence | variable | no counterpart: in the TLA+ file this is the set of messages that correct processes used for their transitions (for accountability); the core keeps no such set, and the detector of conflicting messages is in the package internal/evidence and runs in the node before the core (C2). | none |
+| evidencePropose | variable | no counterpart: the core keeps no such set, and the detector of conflicting messages is in the package internal/evidence and runs in the node before the core (C2). | none |
+| evidencePrevote | variable | no counterpart: the core keeps no such set, and the detector of conflicting messages is in the package internal/evidence and runs in the node before the core (C2). | none |
+| evidencePrecommit | variable | no counterpart: the core keeps no such set, and the detector of conflicting messages is in the package internal/evidence and runs in the node before the core (C2). | none |
 | action | variable | no counterpart: a variable of the model that names the last step of the model; the core returns the actions of each Handle call and keeps no such field. | none |
 | Init | action | `internal/consensus/consensus.go:New` | 2-10 |
-| StartRound | action | `internal/consensus/rules.go:Machine.startRound` | 11-21 |
+| StartRound | operator | `internal/consensus/rules.go:Machine.startRound` | 11-13 |
 | InsertProposal | action | `internal/consensus/rules.go:Machine.startRound` | 14-19 |
 | UponProposalInPropose | action | `internal/consensus/rules.go:Machine.prevoteRule` | 22-27 |
 | UponProposalInProposeAndPrevote | action | `internal/consensus/rules.go:Machine.prevoteRule` | 28-33 |
@@ -179,6 +183,5 @@ https://github.com/cometbft/cometbft/blob/v0.38.0/spec/light-client/accountabili
 | UponQuorumOfPrecommitsAny | action | `internal/consensus/rules.go:Machine.precommitTimeoutRule`, `internal/consensus/rules.go:Machine.onTimeoutPrecommit` | 47-48, 65-67 |
 | UponProposalInPrecommitNoDecision | action | `internal/consensus/rules.go:Machine.decideRule` | 49-54 |
 | OnRoundCatchup | action | `internal/consensus/rules.go:Machine.skipRule` | 55-56 |
-| OnTimeoutPropose | action | `internal/consensus/rules.go:Machine.onTimeoutPropose` | 57-60 |
-| MessageProcessing | action | `internal/consensus/consensus.go:Machine.Handle` | 14-19, 22-67 |
+| OnTimeoutPropose | action | `internal/consensus/rules.go:Machine.startRound`, `internal/consensus/rules.go:Machine.onTimeoutPropose` | 20-21, 57-60 |
 | Next | action | `internal/consensus/consensus.go:Machine.Handle` | 10-67 |

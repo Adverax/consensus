@@ -629,6 +629,7 @@ func TestSpecMap_TLA(t *testing.T) {
 		t.Error("the TLA+ name map has no rows")
 	}
 	seen := map[string]bool{}
+	byName := map[string][]string{}
 	for _, r := range tab.rows {
 		if len(r.cells) != 4 {
 			t.Errorf("map line %d: the row of the name map has %d cells, want 4", r.no, len(r.cells))
@@ -640,8 +641,15 @@ func TestSpecMap_TLA(t *testing.T) {
 			t.Errorf("%s: the name is empty or appears two times", label)
 		}
 		seen[name] = true
-		if r.cells[1] != "variable" && r.cells[1] != "action" {
-			t.Errorf("%s: kind %q (want variable or action)", label, r.cells[1])
+		byName[name] = r.cells
+		switch r.cells[1] {
+		case "variable", "action":
+		case "operator":
+			if name != "StartRound" {
+				t.Errorf("%s: kind operator is only for StartRound", label)
+			}
+		default:
+			t.Errorf("%s: kind %q (want variable, action or operator)", label, r.cells[1])
 		}
 		cell := r.cells[2]
 		if len(spansOf(cell)) > 0 {
@@ -658,6 +666,42 @@ func TestSpecMap_TLA(t *testing.T) {
 		}
 		if err := checkLineList(r.cells[3]); err != nil {
 			t.Errorf("%s: Algorithm 1 lines: %v", label, err)
+		}
+	}
+
+	// Corrections of the check of 2026-12-14 (F1 to F4). A later edit must not
+	// bring the errors back.
+	for _, name := range []string{"evidence", "MessageProcessing"} {
+		if _, ok := byName[name]; ok {
+			t.Errorf("TLA+ name map row %q: the TLA+ file has no such name, remove the row", name)
+		}
+	}
+	for _, name := range []string{"evidencePropose", "evidencePrevote", "evidencePrecommit"} {
+		c, ok := byName[name]
+		switch {
+		case !ok:
+			t.Errorf("TLA+ name map row %q is missing", name)
+		case c[1] != "variable" || !strings.HasPrefix(c[2], "no counterpart") || c[3] != "none":
+			t.Errorf("TLA+ name map row %q: want a variable row with \"no counterpart\" and the lines none, have kind %q, lines %q", name, c[1], c[3])
+		}
+	}
+	const (
+		startRound = "`internal/consensus/rules.go:Machine.startRound`"
+		onTimeout  = "`internal/consensus/rules.go:Machine.onTimeoutPropose`"
+	)
+	if c, ok := byName["StartRound"]; !ok {
+		t.Error("TLA+ name map row \"StartRound\" is missing")
+	} else if c[1] != "operator" || c[3] != "11-13" || c[2] != startRound {
+		t.Errorf("TLA+ name map row \"StartRound\": want kind operator, lines 11-13 and the one reference %s; have kind %q, lines %q, cell %q", startRound, c[1], c[3], c[2])
+	}
+	if c, ok := byName["OnTimeoutPropose"]; !ok {
+		t.Error("TLA+ name map row \"OnTimeoutPropose\" is missing")
+	} else if c[3] != "20-21, 57-60" || !strings.Contains(c[2], startRound) || !strings.Contains(c[2], onTimeout) {
+		t.Errorf("TLA+ name map row \"OnTimeoutPropose\": want lines 20-21, 57-60 and the references %s and %s; have lines %q, cell %q", startRound, onTimeout, c[3], c[2])
+	}
+	for _, s := range []string{"Nothing here is verified", "MessageProcessing", "release gate"} {
+		if strings.Contains(text.String(), s) {
+			t.Errorf("the TLA+ section has the text %q, which the check of 2026-12-14 removed", s)
 		}
 	}
 }
