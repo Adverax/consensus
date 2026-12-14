@@ -69,8 +69,14 @@ Environment: owner macOS host (factory clone), Go toolchain of the project, Dock
 - Time guard (demo C-08, `evidence/time-guard.md`): the worst-case bounds of the six tests of `make demo-smoke` sum to about 1572 s (26.2 min) with the new 30 s wait (TestDemoSmoke 472 → 502 s), against the 35 min (2100 s) guard. Two terms are estimates (`TestWS_AC13a_NoDataFlag` about 10 s; ctl calls). The guard holds.
 - Scratch worktrees (stay; the driver denies `git worktree remove`): `bin/dsw/base` (8d6cbeb), `bin/dsw/ac01`, `bin/dsw/ac03`, `bin/dsw/ac04` (883df33, scratch edits only). Removal goes to the owner queue.
 
+- Review gate: `proven-check task demo-smoke-wait --gate review` PASS (0 fail, 0 warn) on HEAD 519d388; clerk pre-review check: no missing item; package `evidence/review-package.md`.
+- Code review round 1 (`review.md`): PASS, 0 blocker, 0 major, 1 minor (DSW-R1-01), 3 notes. Identity checked before and after: `git diff --stat 883df33 HEAD -- . ':!proven'` empty.
+- DSW-R1-01 repair (evidence only, no code change): W1c added AC01b. `proven-check run demo-smoke-wait --id AC01b --kind check -- go run …/bin/dsw/expect/main.go -dir …/bin/dsw/ac01b -code 0 …` exit 0 (99.9 s; recorded on 519d388 = 883df33 plus `proven/`): validators 0..2 start at once, validator 3 starts in a goroutine 8 s later; `AC01b.log` lines 6–8: wait begins, `start node 3 after 8s (late, async)`, wait ends; detection 22.5 s after `t0`; `--- PASS: TestDemoSmoke (97.89s)`. Scratch diff `evidence/ac01b-scratch.diff`; records commit 7115acc. Review gate again PASS. The candidate code did not change, so the round 1 verdict stays valid. The wording error of `goal.md` r2 (lines 32, 87, 114) stays a known item (Q-174).
+- Registers: requirements rows `demo-smoke-wait/*` verified on 883df33; answers log Q-174; RISK-46 response done, stays open for the residual of `TestDemo_AC01_MakeDemo`; owner queue OQ-112 (removal of the `bin/dsw/` worktrees). Architecture overview and domain register: no change (sections `none`). No ADR. No new `RAT-` row; the pending rows RAT-223..RAT-225 are in OQ-111.
+- Code that was not added: no new helper, no crash check in the new wait (delegated choice, DSW-R1-02), no change of `TestDemo_AC01_MakeDemo` (out of scope).
+
 ## Next step
-Clerk: review gate and review package. Then the code review (`proven:reviewer`).
+Done gate; then the integrator merges `factory/demo-smoke-wait` into `main` and runs the smoke set; run outcome; checkout back to `main`.
 
 ## History
 - 2026-12-14 — factory issue session: contract r1 draft; contract review round 1 PASS (5 minor, 3 notes); r2 with the remedies, `ready` under the issue rule; RAT-223, RAT-224 (assumptions), RAT-225 (profile edit of 8d6cbeb); OQ-111. Same session (migration to plugin 3.20.1, no approval necessary): `proven/architecture/overview.md`, `proven/domain.md` (12 rows, all `implemented`) and `proven/questions.md` made.

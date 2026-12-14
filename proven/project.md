@@ -240,7 +240,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 22 | readme-link | README link to the design doc (Q-143) | done |
 | 23 | pre-push-maint | Maintenance before the first push (Q-157; extent Q-164) | done |
 | 24 | spec-map-tla-fix | TLA+ table corrections of the specification map (Q-160) | done |
-| 25 | demo-smoke-wait | Demo smoke test waits for the Byzantine start line (Q-170) | in-progress |
+| 25 | demo-smoke-wait | Demo smoke test waits for the Byzantine start line (Q-170) | done |
 
 ## Design baseline
 Status: not applicable (no user interface; owner Q-023) — stage 3 skipped
