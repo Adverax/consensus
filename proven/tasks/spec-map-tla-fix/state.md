@@ -9,7 +9,7 @@ Contract: `goal.md` revision 3; approval: mandate r11, issue rule, contract revi
 Project profile revision / architecture baseline: r11 at commit 2f0021e (in-place edits RAT-201, RAT-206, RAT-207, RAT-208) / accepted (Q-050..Q-053)
 Normative input identities: owner answer Q-160; check record `proven/releases/v1.0.0/evidence/oq77-tla-check.md` (commit 2f0021e); spec-map goal r3; contracts revision 22 (no change)
 Base commit: 2f0021e (contract base, `main` at the start of the issue session). Delivery base for `evidence.json`: 5ce153d (`main` at the start of the delivery session); `git diff --name-only 2f0021e 5ce153d -- . ':!proven'` is empty, so the two bases have the same code.
-Candidate: none
+Candidate: 2e52cac (tree d5a4ff7b8bd9; code commit 43e8567, then only `proven/` records)
 Integration checkout/branch: `~/factory/consensus`, branch `factory/spec-map-tla-fix` from `main` 5ce153d. One writer: `proven:integrator` (Sonnet), sequential; no parallel workers (two files, one concern).
 Interface contract: the name-map table of `docs/spec-map.md` §"TLA+ specification" as `goal.md` r3 §Interface contracts gives it (kind set `variable`, `action`, `operator`). Accepted with the contract under mandate r11 (RAT-210, RAT-213); no other boundary changes.
 ADR: none necessary. The task corrects one document table and its test; no architecture decision changes (ADR-0001, ADR-0003 stay limits, C-04).
@@ -26,6 +26,12 @@ Linked risks: RISK-41 (open; this task is its correction; residual A-01, RAT-209
 
 ## Next step
 `/proven:deliver spec-map-tla-fix --factory`: one worker changes `docs/spec-map.md` (TLA+ section only) and `docs/specmap_test.go`; mutants T1..T17; code review; full regression run; then the coordinator updates RISK-41 and the records that still say that the TLA+ part waits for OQ-77 (review SMT-C-07).
+
+## Work and evidence
+- Baseline: `proven-check run spec-map-tla-fix --id BASE --kind baseline --checkout bin/smtf-base -- go test -race ./...` on 5ce153d: exit 0, 20 packages ok, 545 s (`evidence/BASE.log`). "Without CI" rule: the last govulncheck and full end-to-end runs are in the readme-link full regression run of 2026-12-13 19:11Z (less than one day); the regression run of this task runs them again.
+- Integrator (`proven:integrator`, agent a90e78260694fa4ac, sequential, in the main checkout): commit 43e8567 changes only `docs/spec-map.md` (TLA+ section) and `docs/specmap_test.go` (`TestSpecMap_TLA`: kind `operator` only for `StartRound`, R-06 (a)–(f)). gofmt, vet, `go test -race ./docs/` clean.
+- AC-07 mutants T1..T17 in the temporary worktree `bin/smtf-mut` (not committed): all 17 detected by `TestSpecMap_TLA`; T11 also by `TestSpecMap_References`; control passes. Table: `bin/smtf-mutants.md` (git-ignored); copy to `evidence/` by the clerk before review.
+- Coordinator check of the map diff against R-01..R-05 and C-03: rows and text agree with the check record; no hash; link line and other rows unchanged.
 
 ## History
 - 2026-12-14 — factory issue session: contract r1 draft; contract review round 1 CHANGES_REQUIRED (SMT-C-01 major); r2; round 2 PASS; r3 `ready`; RAT-208..RAT-214, OQ-105, Q-161.
