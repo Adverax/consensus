@@ -13,6 +13,7 @@ GITLEAKS_PKG := github.com/gitleaks/gitleaks/v8
 GITLEAKS_VERSION := v8.30.1
 
 FUZZTIME ?= 30s
+FUZZMINIMIZETIME ?= 10s
 
 # The e2e build tag adds the process tests of e2e/ to vet, staticcheck and the stdlib guard.
 TAGS := -tags e2e
@@ -86,7 +87,7 @@ fuzz:
 	@set -e; grep -rHo '^func Fuzz[A-Za-z0-9_]*' --include='*_test.go' internal cmd | sort | while IFS=: read -r file decl; do \
 		dir=$$(dirname "$$file"); name=$${decl#func }; \
 		echo "== fuzz $$dir $$name ($(FUZZTIME))"; \
-		$(GO) test "./$$dir" -run='^$$' -fuzz="^$$name\$$" -fuzztime=$(FUZZTIME) || exit 1; \
+		$(GO) test "./$$dir" -run='^$$' -fuzz="^$$name\$$" -fuzztime=$(FUZZTIME) -fuzzminimizetime=$(FUZZMINIMIZETIME) || exit 1; \
 	done
 
 # Full mode (NFR-04): 1000 seeds of the scenario mix (each seed selects a fault
@@ -160,7 +161,7 @@ compose-smoke:
 test-linux:
 	docker volume create consensus-gocache >/dev/null
 	docker volume create consensus-fscheck >/dev/null
-	docker run --rm -v "$(CURDIR)":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
+	docker run --rm -v "$$(pwd)":/src:ro -v consensus-gocache:/gocache -v consensus-fscheck:/fscheck \
 		-e GOCACHE=/gocache -e FSCHECK_DIR=/fscheck -w /src $(GOLANG_IMAGE) go test -race -count=1 ./...
 
 # The file system check of ADR-0005 on a Docker named volume (AC-14). It prints
