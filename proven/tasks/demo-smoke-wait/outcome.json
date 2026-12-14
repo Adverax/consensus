@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.20.1",
-  "session": "elicit",
+  "session": "deliver",
   "task": "demo-smoke-wait",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": ["OQ-111"],
+  "status": "done",
+  "candidate": "883df331f8820436fd03394795f6375011cb1027",
+  "owner_queue": ["OQ-111", "OQ-112"],
   "ratification": ["RAT-223", "RAT-224", "RAT-225"],
-  "reason": "Contract revision 2 is ready under the mandate: the demo smoke test will wait up to 30 seconds for the start line of the Byzantine validator, with the same strict check, as the owner decided in Q-170."
+  "reason": "The demo smoke test now waits up to 30 seconds for the start line of the attacker node; all checks, the review and the trunk smoke set passed, and the branch is merged into main."
 }

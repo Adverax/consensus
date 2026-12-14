@@ -76,8 +76,11 @@ Environment: owner macOS host (factory clone), Go toolchain of the project, Dock
 - Registers: requirements rows `demo-smoke-wait/*` verified on 883df33; answers log Q-174; RISK-46 response done, stays open for the residual of `TestDemo_AC01_MakeDemo`; owner queue OQ-112 (removal of the `bin/dsw/` worktrees). Architecture overview and domain register: no change (sections `none`). No ADR. No new `RAT-` row; the pending rows RAT-223..RAT-225 are in OQ-111.
 - Code that was not added: no new helper, no crash check in the new wait (delegated choice, DSW-R1-02), no change of `TestDemo_AC01_MakeDemo` (out of scope).
 
+- Done gate: `proven-check task demo-smoke-wait --gate done` PASS (0 fail, 0 warn) on 87194e3's parent; status `done` committed in 87194e3.
+- Merge (integrator): `main` fast-forward 0ed2a56 → 87194e3 (no push); `git diff --stat 883df33 main -- . ':!proven'` empty. Trunk smoke set on 87194e3: `go build ./...` exit 0; `go vet ./...` exit 0; S-F1..S-F6 seed 42 (`sf1-equivocating-proposer`, `sf2-double-vote`, `sf3-silent`, `sf4-bad-signatures`, `sf5-partition`, `sf6-crash-restart`) each PASS; determinism pair `-seed 42` two runs identical (digest bb372b41…, the same as the pre-push-maint record); `make demo-smoke` exit 0 on the first run (162.3 s; all six tests pass, `TestDemoSmoke` 83.8 s). The merge changed no code of the candidate; the task stays `done`.
+
 ## Next step
-Done gate; then the integrator merges `factory/demo-smoke-wait` into `main` and runs the smoke set; run outcome; checkout back to `main`.
+None for this task. Next factory step: the v1.0.0 release session repeats on the final `main` (Q-170). Owner items: OQ-111 (ratification), OQ-112 (worktree removal).
 
 ## History
 - 2026-12-14 — factory issue session: contract r1 draft; contract review round 1 PASS (5 minor, 3 notes); r2 with the remedies, `ready` under the issue rule; RAT-223, RAT-224 (assumptions), RAT-225 (profile edit of 8d6cbeb); OQ-111. Same session (migration to plugin 3.20.1, no approval necessary): `proven/architecture/overview.md`, `proven/domain.md` (12 rows, all `implemented`) and `proven/questions.md` made.
