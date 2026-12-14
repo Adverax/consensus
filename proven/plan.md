@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 11 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088; design doc Q-138)
-Last updated: 2026-12-14, spec-map-tla-fix issue session (ready)
+Last updated: 2026-12-14, spec-map-tla-fix delivery session (done)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -34,7 +34,7 @@ Parked by: `OQ-` IDs, or `-`.
 | design-doc | M7 | F-17; S-01 | readme | done | - |
 | readme-link | M7 | F-16; F-17 | design-doc | done | - |
 | pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | parked | OQ-103 |
-| spec-map-tla-fix | M7 | F-19; S-07 (OQ-77, Q-160) | spec-map | in-progress | - |
+| spec-map-tla-fix | M7 | F-19; S-07 (OQ-77, Q-160) | spec-map | done | - |
 
 `design-doc` (F-17): the agents write it, the owner approves it (Q-138; approved Q-142). `readme-link` (F-16): a link from `README.md` to the design doc (Q-143).
 
@@ -80,6 +80,7 @@ Checks that a task contract gives to a later task (mandate decisions; the later 
 | README text points for the owner read before the first push: the Liveness bullet of "Fault model" gets a pointer to the TCP connection-slot limit of "Limits" (RISK-34); "one named scenario for each failure of the fault model" becomes "for each failure scenario S-F1..S-F6"; replace "for a moment" with an exact phrase | readme (code review RM-R2-01 minor, RM-R2-06 note; open at done) | pre-push-maint (Q-157 (e); the owner reads the README after it, OQ-83) | C-05, R-01, R-05 (i); RISK-34 |
 
 ## Change history
+- 2026-12-14 — spec-map-tla-fix `done`: candidate f95c7a4, code review round 2 PASS, all regression steps pass; merged into local `main` by the integrator; OQ-106 (worktree removal). No sequence or dependency change.
 - 2026-12-14 — spec-map-tla-fix `ready`: contract r3 under mandate r11 and the issue rule (contract review round 2 PASS); RAT-208..RAT-214, OQ-105. No sequence or dependency change.
 - 2026-12-14 — new task `spec-map-tla-fix` (Q-160): corrections F1..F4 of the TLA+ table of `docs/spec-map.md` from the coordinator check of OQ-77; it depends only on spec-map, so it can run while pre-push-maint waits for OQ-103.
 - 2026-12-14 — pre-push-maint `parked` (OQ-103): contract r1 draft; the home-path replacement of Q-156 conflicts with 24 evidence logs recorded with `log_sha256` and with files that later sessions write (RISK-45); it is a personal-data decision for the owner. Contract review round 1 on the draft (`proven/tasks/pre-push-maint/review.md`). RAT-207 (profile r11 edit of 36d949e), OQ-104. No carried check taken or added; no sequence or dependency change.

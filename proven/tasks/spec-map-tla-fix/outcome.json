@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "plugin_version": "3.15.0",
-  "session": "elicit",
+  "session": "deliver",
   "task": "spec-map-tla-fix",
-  "status": "ready",
-  "candidate": null,
-  "owner_queue": ["OQ-105"],
+  "status": "done",
+  "candidate": "f95c7a47d43557924f2716103c8cc19010cf12c4",
+  "owner_queue": ["OQ-105", "OQ-106"],
   "ratification": ["RAT-208", "RAT-209", "RAT-210", "RAT-211", "RAT-212", "RAT-213", "RAT-214"],
-  "reason": "The contract r3 for the TLA+ table corrections is ready under the mandate and the issue rule after contract review round 2 passed."
+  "reason": "The TLA+ table of the specification map has the four corrections of the online check and a record of the check, its test catches each correction if it is undone, and the review and all regression steps passed."
 }

@@ -1,7 +1,7 @@
 # Task state: spec-map-tla-fix
 
-Status: in-progress
-Previous status: ready (factory issue session); planned (plan; no contract; task made by owner answer Q-160)
+Status: done
+Previous status: in-progress (factory delivery session); ready (factory issue session); planned (plan; no contract; task made by owner answer Q-160)
 Last updated: 2026-12-14 (factory delivery session, `/proven:deliver spec-map-tla-fix --factory`)
 Plugin version: 3.15.0
 Mode: factory, mandate profile r11 (mandate Q-068, Q-069, Q-073; budget Q-081; fuzz times Q-083; checkpoints Q-088; Q-089; design doc Q-138; task Q-160)
@@ -25,7 +25,7 @@ Linked risks: RISK-41 (open; this task is its correction; residual A-01, RAT-209
 | Coordinator (delivery session) | Opus | pending (driver) | driver record of this session |
 
 ## Next step
-`/proven:deliver spec-map-tla-fix --factory`: one worker changes `docs/spec-map.md` (TLA+ section only) and `docs/specmap_test.go`; mutants T1..T17; code review; full regression run; then the coordinator updates RISK-41 and the records that still say that the TLA+ part waits for OQ-77 (review SMT-C-07).
+Done gate `proven-check task spec-map-tla-fix --gate done`: PASS (0 fail; 1 warn `done.architecture`: the r3 contract predates the section "Architecture changes"; no architecture change). Then: the `proven:integrator` merges `factory/spec-map-tla-fix` into local `main` and runs the smoke set; if the smoke set fails, the task becomes `reopened`. Owner items: OQ-105 (ratification RAT-208..RAT-214), OQ-106 (worktree removal). The v1.0.0 release run repeats on the new trunk commit before OQ-102 opens.
 
 ## Work and evidence
 - Baseline: `proven-check run spec-map-tla-fix --id BASE --kind baseline --checkout bin/smtf-base -- go test -race ./...` on 5ce153d: exit 0, 20 packages ok, 545 s (`evidence/BASE.log`). "Without CI" rule: the last govulncheck and full end-to-end runs are in the readme-link full regression run of 2026-12-13 19:11Z (less than one day); the regression run of this task runs them again.
