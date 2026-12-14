@@ -1,0 +1,120 @@
+{
+  "prompt": "/proven:release v1.0.0 --factory",
+  "startedAt": 1797255477919,
+  "endedAt": 1797258356439,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "ae78f2c62e2e4427e",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aa722d75f58019571",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad6cb774dc3d65ab9",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a32133df4ce6b8de1",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 13.596160600000006,
+  "denials": [
+    {
+      "at": "2026-12-14T13:38:21.387Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -E '^\\\\| OQ-(9[2-9]|10[0-9]|110|23|77|83) ' proven/owner-queue.md | cut -c1-260; echo ----; grep -E '^\\\\|' proven/plan.md | awk -F'|' '{print $2\\\"|\\\"$3\\\"|\\\"$7\\\"|\\\"$8}' | head -40\",\"description\":\"Show answered queue items and plan statuses\"}",
+      "reason": "command not in the mandate: awk -F| {print $2\"|\"$3\"|\"$7\"|\"$8} (use grep, sed -n or the Read tool)"
+    },
+    {
+      "at": "2026-12-14T13:39:33.416Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"{ echo \\\"command: make check\\\"; echo \\\"HEAD: $(git rev-parse HEAD)\\\"; echo \\\"git status --porcelain: [$(git status --porcelain)]\\\"; echo \\\"start: $(date '+%Y-%m-%d %H:%M:%S')\\\"; make check; echo \\\"exit=$?\\\"; echo \\\"end: $(date '+%Y-%m-%d %H:%M:%S')\\\"; } > proven/releases/v1.0.0/evidence/",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-14T13:39:38.907Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"echo \\\"command: make check\\\" > proven/releases/v1.0.0/evidence/r2/step1-check.log && git rev-parse HEAD >> proven/releases/v1.0.0/evidence/r2/step1-check.log && echo \\\"git status --porcelain follows (empty = clean):\\\" >> proven/releases/v1.0.0/evidence/r2/step1-check.log && git status --",
+      "reason": "command not readable (subshell)"
+    },
+    {
+      "at": "2026-12-14T13:40:39.610Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"for t in pre-push-maint spec-map-tla-fix demo-smoke-wait; do echo \\\"== $t\\\"; grep -m1 '^Status' proven/tasks/$t/state.md | cut -c1-200; grep -m3 -iE 'verdict|\\\"review\\\"' proven/tasks/$t/evidence.json | cut -c1-150; git merge-base --is-ancestor $(grep -o '\\\"candidate\\\"[^,]*' proven/tasks/",
+      "reason": "command not readable (command substitution)"
+    },
+    {
+      "at": "2026-12-14T13:40:46.530Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check; $P task demo-smoke-wait --gate done 2>&1 | grep -E 'PASS|FAIL' | head -5; $P task pre-push-maint --gate done 2>&1 | grep -E 'PASS|FAIL' | head -5; $P task spec-map-tla-fix --gate done 2>&1 | grep -E 'PASS|FA",
+      "reason": "command not readable (variable in a command position)"
+    },
+    {
+      "at": "2026-12-14T14:04:26.497Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"cd /Users/romanmiakotin/factory/consensus/bin/relname && go run . apply ../../proven/factory/denials.md ../../proven/factory/sessions/*.json ../../proven/tasks/demo-smoke-wait/evidence/review-package.md; cd /Users/romanmiakotin/factory/consensus && git grep -l -i -f bin/ppm/user.pat; ech",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /dev/null"
+    },
+    {
+      "at": "2026-12-14T14:04:37.069Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '1,8p' proven/risks.md | cut -c1-250; for n in 18 37 57 58; do sed -n \\\"${n}p\\\" proven/risks.md | rev | cut -d'|' -f2-5 | rev | cut -c1-400; done\",\"description\":\"Show risk table header and status columns\"}",
+      "reason": "command not in the mandate: for n in"
+    },
+    {
+      "at": "2026-12-14T14:04:38.722Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '9,12p' proven/risks.md | cut -c1-300; sed -n '18p;37p;57p;58p' proven/risks.md | rev | cut -d'|' -f2-4 | rev | cut -c1-500\",\"description\":\"Show risk table header and last columns\"}",
+      "reason": "sed: only print scripts such as 10,20p or /^## 4/,/^## 5/p"
+    },
+    {
+      "at": "2026-12-14T14:04:40.572Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -n '5,12p' proven/risks.md | cut -c1-300; grep -E '^\\\\| RISK-(06|25|45|46) ' proven/risks.md | rev | cut -d'|' -f2-4 | rev | cut -c1-600\",\"description\":\"Show risk table header and last columns\"}",
+      "reason": "command not in the mandate: rev"
+    },
+    {
+      "at": "2026-12-14T14:19:42.129Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"F=x; echo \\\"# Name checks, release session v1.0.0 (second run), coordinator, 2026-12-14, working tree of the clone before the records commit (tracked files)\\\" > proven/releases/v1.0.0/evidence/r2/name-checks.txt && echo \\\"## 1. git grep -l -i -f bin/ppm/user.pat (the full user name; the ",
+      "reason": "path outside the project and the plugin directory (an argument that starts with / is read as a path): /Users/ro"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "0b261ca2-13fd-4f51-9ed5-4a1bd979c5a8"
+}
