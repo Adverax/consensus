@@ -1,6 +1,7 @@
 # Task state: pre-push-maint
 
-Status: in-progress
+Status: done
+Previous status: in-progress
 Previous status: ready
 Previous status: planned (OQ-103 answered Q-164: (1)+(a))
 Previous status: parked (OQ-103)
@@ -57,7 +58,7 @@ Open owner items that do not block the task: OQ-108 (25th recorded log; user nam
 | AC-10 | pass | `AC10` (only `M CLAUDE.md`, `M Makefile`, `M README.md`) |
 | AC-11 | pass | `REG.test-linux` exit 0; `AC11-name`, `AC11-users` exit 0 (no match); printed `-v "$(pwd)":/src:ro` |
 | AC-12 | pass | `REG.*` nine steps exit 0; `evidence-notes/AC-12-project.md` (0 fail at base and candidate) |
-| AC-13 | at the final records commit | `AC13` record |
+| AC-13 | pass | `AC13` at f34ca37 (64 files, all R-06 exclusions; no task record of this task), committed in 78b0aae |
 Failed or not run: none. Failures from the baseline: none. Not available in the factory: the GitHub view of the README (owner read OQ-83).
 Security: ASVS not applicable (Q-022); STRIDE threats of this change: T-35 (A7 information disclosure) with AC-08, AC-11, AC-13; T-31, T-34 text only; static, vuln, secrets steps exit 0. Trust boundaries and untrusted inputs: no change.
 Reviews: code review round 1 INSUFFICIENT_EVIDENCE (PPM-R1-01 major, resolved); round 2 PASS (0 blocker, 0 major); `review.md`.
@@ -71,3 +72,4 @@ AC-13 record, done gate, merge into `main` and the smoke set (factory). After th
 - 2026-12-14 — factory issue session: contract r1 draft; contract review round 1 on the draft; parked on OQ-103; RAT-207, OQ-104.
 - 2026-12-14 — owner answer Q-164 (OQ-103: "(1)+(a)"); status `planned`.
 - 2026-12-14 — factory issue session: contract r2; contract review round 2 CHANGES_REQUIRED (PPM-C2-01 major), round 3 PASS; `ready` under the issue rule; RAT-215..RAT-220; OQ-108, OQ-109.
+- 2026-12-14 — factory delivery session: branch `factory/pre-push-maint`; W1 (R-01, R-02, R-05..R-07, AC-03, AC-04), coordinator R-03, R-04 (RAT-221, RAT-222, Q-166); candidate 464512f, code review round 1 INSUFFICIENT_EVIDENCE (PPM-R1-01); text fixes, candidate 97aaeb5; all records and the full regression again; round 2 PASS; AC-13; RISK-25 closed; OQ-83 text updated, OQ-110; done gate PASS (warning `done.domain`: contract before plugin 3.20.0). Next: merge into `main` and the smoke set.

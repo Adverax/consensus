@@ -238,7 +238,7 @@ Check result and acceptance source: design reviews 1–7, final PASS (`proven/ar
 | 20 | readme | README | done |
 | 21 | design-doc | Design doc CFT vs BFT (agents write, owner approves; Q-138) | done |
 | 22 | readme-link | README link to the design doc (Q-143) | done |
-| 23 | pre-push-maint | Maintenance before the first push (Q-157; extent Q-164) | in-progress |
+| 23 | pre-push-maint | Maintenance before the first push (Q-157; extent Q-164) | done |
 | 24 | spec-map-tla-fix | TLA+ table corrections of the specification map (Q-160) | done |
 
 ## Design baseline
