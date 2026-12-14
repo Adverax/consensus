@@ -1,0 +1,126 @@
+{
+  "prompt": "/proven:deliver demo-smoke-wait --factory",
+  "startedAt": 1797251987993,
+  "endedAt": 1797255315355,
+  "coordinatorOk": true,
+  "subagents": [
+    {
+      "id": "aba780f79bebb257c",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "aeec902341e58cc1d",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ad57e4f67dfc766bd",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a18ca052e0dd116ac",
+      "type": "proven:clerk",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "ac13e776ba04a03e5",
+      "type": "proven:reviewer",
+      "expected": "opus",
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "accc7d157ada3e946",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    },
+    {
+      "id": "a511c6175b1dd080e",
+      "type": "proven:integrator",
+      "expected": "sonnet",
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "ok": true
+    }
+  ],
+  "modelsOk": true,
+  "costUsd": 8.181409699999998,
+  "denials": [
+    {
+      "at": "2026-12-14T12:39:51.698Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"P=/Users/romanmiakotin/go/src/github.com/adverax/proven/references; wc -l $P/input-contract.md $P/delivery-policy.md $P/communication.md\",\"description\":\"Check sizes of reference files\"}",
+      "reason": "variable or ~ in the arguments of wc"
+    },
+    {
+      "at": "2026-12-14T12:41:56.516Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"sed -i '' -e '299,302s/| not started | demo-smoke-wait |$/| in progress | demo-smoke-wait |/' proven/requirements.md && sed -i '' -e '243s/| ready |$/| in-progress |/' proven/project.md && sed -i '' -e '38s/| demo | ready | - |$/| demo | in-progress | - |/' proven/plan.md && git diff --s",
+      "reason": "sed of the project root"
+    },
+    {
+      "at": "2026-12-14T12:42:48.935Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"/Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run demo-smoke-wait --id BASE-check --kind baseline --checkout /Users/romanmiakotin/factory/consensus/bin/dsw/base -- make check 2>&1 | tail -30; echo EXIT ${PIPESTATUS[0]}\",\"timeout\":600000}",
+      "reason": "variable or ~ in the arguments of echo"
+    },
+    {
+      "at": "2026-12-14T12:45:34.597Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git rev-parse HEAD 883df33 && git -C bin/dsw/base status --short | head; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check help 2>&1 | head -60\"}",
+      "reason": "proven-check: unknown command help"
+    },
+    {
+      "at": "2026-12-14T12:46:11.766Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"git -C bin/dsw/ac01 diff > proven/tasks/demo-smoke-wait/evidence/ac01-scratch.diff; cat proven/tasks/demo-smoke-wait/evidence/ac01-scratch.diff; /Users/romanmiakotin/go/src/github.com/adverax/proven/checks/bin/proven-check run demo-smoke-wait --id AC01 --kind check -- go -C /Users/romanm",
+      "reason": "command not in the mandate: go -C /Users/romanmiakotin/factory/consensus/bin/dsw/ac01"
+    },
+    {
+      "at": "2026-12-14T13:29:24.487Z",
+      "agent": "coordinator",
+      "tool": "Bash",
+      "input": "{\"command\":\"grep -n \\\"^| pre-push-maint/R-01\\\" proven/requirements.md | cut -c1-600; grep -n \\\"^| RISK-25 \\\" proven/risks.md | grep -o \\\"| [^|]* | [^|]* |$\\\"; sed -n 1,12p proven/owner-queue.md\",\"description\":\"Check formats of done rows and queue header\"}",
+      "reason": "variable or ~ in the arguments of grep"
+    },
+    {
+      "at": "2026-12-14T13:31:06.664Z",
+      "agent": "proven:integrator",
+      "tool": "Bash",
+      "input": "{\"command\":\"go run -buildvcs=true ./cmd/sim -seed 42 -scenario sf1-equivocating-proposer 2>&1 | tail -3; echo \\\"exit=${PIPESTATUS[0]}\\\"\\ngo run -buildvcs=true ./cmd/sim -seed 42 -scenario sf2-double-vote 2>&1 | tail -3\\ngo run -buildvcs=true ./cmd/sim -seed 42 -scenario sf3-silent 2>&1 | tail -3\",\"t",
+      "reason": "variable or ~ in the arguments of echo"
+    }
+  ],
+  "coordinatorModel": "claude-opus-5-5",
+  "sessionId": "d1a829cc-2e81-41e0-8922-bffb9d30d880"
+}
