@@ -31,3 +31,16 @@ Verdict: PASS. All round 1 remedies confirmed. Each R and AC traces to F-19, S-0
 | SMT-C2-06 | minor | Baseline line 17 | The baseline diff claim was not checked with Git by the reviewer. | Attach the command output. | fixed: the coordinator ran `git diff --name-only 652f82d 2f0021e -- . ':!proven'` in this session; output: `README.md`, `docs/cft-vs-bft.md`, `docs/designdoc_test.go`, `docs/readme_test.go`, `docs/readmelink_test.go`, `docs/spec-map.md`, `docs/specmap_test.go`, `internal/consensus/specmap_facts_test.go` (no non-test `.go` file) |
 
 Contract status: r3 = r2 plus these minor remedies and notes only; `ready` under mandate r11, issue rule, contract review round 2.
+
+## Code review round 1 (candidate 2e52cac, tree d5a4ff7b8bd9, code commit 43e8567)
+Reviewer: new `proven:reviewer` (Opus, agent af43fe78902fdab4b), factory delivery session, 2026-12-14. Inputs: goal r3, the check record of Q-160, `evidence/review-package.md` (full `docs/` diff from 2f0021e, changed paths, identity, check items, AC-07 table), the actual files `docs/spec-map.md`, `docs/specmap_test.go`, `internal/consensus/rules.go`, the logs. Limit: read-only tools, no Git. No author rationale given.
+Verdict: PASS (0 blocker, 0 major). AC-01..AC-09 satisfied; the AC-07 table agrees with the test code; minimal (about 40 test lines in `TestSpecMap_TLA`, no helper, file or dependency). Identity condition of SMT-D6: the coordinator ran `git diff --name-only 43e8567 df38910 -- . ':!proven'` and `git diff --name-only 2e52cac df38910 -- . ':!proven'`: both empty; review gate exit 0 before the review.
+
+| ID | Severity | Location | Finding | Remedy | Status |
+|---|---|---|---|---|---|
+| SMT-D1 | minor | `docs/specmap_test.go:702-706` | Text rule R-06 (f) is case- and line-break-sensitive: "Release gate", "nothing here is verified" or a wrapped "release\ngate" pass. | Lowercase and join white space before the comparison; one more mutant. | repair in round 2 |
+| SMT-D2 | note | `docs/specmap_test.go:674-678`, `findTable` | Name checks need an exact match; a backticked `` `evidence` `` row or a second table with the same header is not seen. | Optional. | accepted: no name cell uses backticks; one name map; not required by R-06 |
+| SMT-D3 | minor | `docs/spec-map.md:154` | "the other operators (the fault model)" can read as "all other operators are of the fault model" — beyond the record. | Remove the parenthesis or say "also those of the fault model". | repair in round 2 |
+| SMT-D4 | note | `docs/spec-map.md:153` | "The rows below agree with that check." is a derived claim (the record's count "10 variables" against 11 rows, RAT-209). | "The rows below include the corrections of that check." | repair in round 2 (cheap; keeps the text inside the record, A-01) |
+| SMT-D5 | note | `evidence/ac07-mutants.md` | Mutant evidence is a summary without raw output. | None for this task. | accepted: reviewer confirmed each line against the test code; AC-08a shows a clean candidate |
+| SMT-D6 | note | identity | Checks ran on e85e727/ff88bb0, candidate 2e52cac; test-race cached. | Confirm code identity. | closed: diffs empty (above); test-linux ran fresh with `-count=1` |
