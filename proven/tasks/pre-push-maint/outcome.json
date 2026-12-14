@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "plugin_version": "3.15.0",
+  "plugin_version": "3.19.1",
   "session": "elicit",
   "task": "pre-push-maint",
-  "status": "parked",
+  "status": "ready",
   "candidate": null,
-  "owner_queue": ["OQ-103", "OQ-104"],
-  "ratification": ["RAT-207"],
-  "reason": "The owner must decide how far the home-path replacement goes, because 24 recorded evidence logs and files written after each session conflict with replacing the path in all current files."
+  "owner_queue": ["OQ-108", "OQ-109"],
+  "ratification": ["RAT-215", "RAT-216", "RAT-217", "RAT-218", "RAT-219", "RAT-220"],
+  "reason": "Contract revision 2 is ready under the mandate after the owner answer Q-164; two new owner items (OQ-108, OQ-109) do not block the work and are due before the go decision."
 }
