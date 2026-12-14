@@ -1,0 +1,25 @@
+=== RUN   TestDemoSmoke
+    demo_test.go:194: start order seed 1797252456708573000
+    demo_test.go:194: start node 0 after 0s
+    demo_test.go:194: start node 1 after 0s
+    demo_test.go:194: start node 2 after 0s
+    demo_test.go:194: start node 3 after 18s
+    demo_test.go:253: AC-02 (a): first detection 30.592s after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:298: evidence items on the 3 honest nodes: 3
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:372: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.60 tps=17.24 mean_commit_ms=1679
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- PASS: TestDemoSmoke (126.02s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.09s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (12.93s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.02s)
+PASS
+ok  	github.com/adverax/consensus/e2e	126.249s
+
+--- expect: exit code 0 (want 0)
+--- expect: required substring found: "start node 3 after 18s"
+--- expect: required substring found: "--- PASS: TestDemoSmoke"
+PASS: all expectations met

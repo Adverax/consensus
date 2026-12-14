@@ -1,0 +1,50 @@
+go test -tags e2e -count=1 -timeout 35m -v -run '^(TestDemo_AC01_MakeDemo|TestDemoSmoke|TestDemoAC06_KillRestartCatchUp|TestWS_AC13a_NoDataFlag|TestWS_AC13b_KillRestart|TestAC12b_ThreeOfFourProcessesProgress)$' ./e2e
+=== RUN   TestDemoSmoke
+    demo_test.go:190: start order seed 1797254124896666000
+    demo_test.go:190: start node 1 after 1.553s
+    demo_test.go:190: start node 3 after 2.321s
+    demo_test.go:190: start node 2 after 925ms
+    demo_test.go:190: start node 0 after 371ms
+    demo_test.go:249: AC-02 (a): first detection 0s after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:294: evidence items on the 3 honest nodes: 9
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:368: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.80 tps=16.95 mean_commit_ms=1724
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- PASS: TestDemoSmoke (81.97s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.07s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.23s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.03s)
+=== RUN   TestDemo_AC01_MakeDemo
+    demomake_test.go:128: (c) height >= 1 on each honest node 104ms after the first log line
+    demomake_test.go:192: (e) detection 51ms after (c)
+    demomake_test.go:233: make output load line: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=12.00 tps=16.67 mean_commit_ms=1695
+    demomake_test.go:288: RISK-33: node 0 Evidence items 21
+    demomake_test.go:288: RISK-33: node 1 Evidence items 20
+    demomake_test.go:288: RISK-33: node 2 Evidence items 20
+    demomake_test.go:293: RISK-33: log node0.log size 23177 bytes, equivocation_detected lines 21
+    demomake_test.go:293: RISK-33: log node1.log size 22273 bytes, equivocation_detected lines 20
+    demomake_test.go:293: RISK-33: log node2.log size 22273 bytes, equivocation_detected lines 20
+    demomake_test.go:293: RISK-33: log node3.log size 4405 bytes, equivocation_detected lines 0
+--- PASS: TestDemo_AC01_MakeDemo (16.80s)
+=== RUN   TestWS_AC13a_NoDataFlag
+--- PASS: TestWS_AC13a_NoDataFlag (0.85s)
+=== RUN   TestWS_AC13b_KillRestart
+    restart_test.go:151: attempt 1: height before the kill 3, restart_done B=3 intents=2
+--- PASS: TestWS_AC13b_KillRestart (6.88s)
+=== RUN   TestDemoAC06_KillRestartCatchUp
+    restartsync_test.go:71: seed 1797254231404131000: chosen validator 2, D = 15s
+    restartsync_test.go:97: H_k = 3, H_r = 14, D = 15.002s
+    restartsync_test.go:175: H_k = 3, H_r = 14, D = 15s, (c) after 10.239s, (d) 12.32s after (c), decided in (H_k, H_r]: source=sync 10, source=decide 1
+--- PASS: TestDemoAC06_KillRestartCatchUp (41.74s)
+=== RUN   TestAC12b_ThreeOfFourProcessesProgress
+    threeofour_test.go:21: start order seed 1797254273143559000, order [2 0 1] (node 3 never starts)
+    threeofour_test.go:45: start node 2 after 1.954s
+    threeofour_test.go:45: start node 0 after 1.467s
+    threeofour_test.go:45: start node 1 after 785ms
+    threeofour_test.go:59: height 3 on the three processes 4.762s after the last start
+--- PASS: TestAC12b_ThreeOfFourProcessesProgress (9.75s)
+PASS
+ok  	github.com/adverax/consensus/e2e	158.297s

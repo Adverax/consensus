@@ -1,0 +1,124 @@
+// Throwaway checker (not committed). It runs a command, prints its full output and exits 0 only if
+// the exit code, the required substrings, the forbidden substrings and (with -json) the timing agree.
+//
+//	expect [-dir D] -code N [-req S]... [-forbid S]... [-json -minsec 30] -- command args...
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+type list []string
+
+func (l *list) String() string     { return strings.Join(*l, "|") }
+func (l *list) Set(s string) error { *l = append(*l, s); return nil }
+
+type event struct {
+	Time   time.Time
+	Action string
+	Test   string
+	Output string
+}
+
+func main() {
+	var req, forbid list
+	code := flag.Int("code", 0, "expected exit code")
+	js := flag.Bool("json", false, "the command prints go test -json events; check the timing")
+	minsec := flag.Float64("minsec", 30, "minimum seconds from the last 'start node' line to the failure (with -json)")
+	dir := flag.String("dir", "", "working directory of the command")
+	flag.Var(&req, "req", "required substring (repeatable)")
+	flag.Var(&forbid, "forbid", "forbidden substring (repeatable)")
+	flag.Parse()
+	args := flag.Args()
+	if len(args) == 0 {
+		fmt.Println("FAIL: no command")
+		os.Exit(2)
+	}
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Dir = *dir
+	var buf bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &buf, &buf
+	got := 0
+	if err := cmd.Run(); err != nil {
+		ee, ok := err.(*exec.ExitError)
+		if !ok {
+			fmt.Println("FAIL: cannot run:", err)
+			os.Exit(2)
+		}
+		got = ee.ExitCode()
+	}
+	text := buf.String()
+	var evs []event
+	if *js {
+		var sb strings.Builder
+		for _, ln := range strings.Split(buf.String(), "\n") {
+			var e event
+			if json.Unmarshal([]byte(ln), &e) != nil {
+				sb.WriteString(ln + "\n")
+				continue
+			}
+			evs = append(evs, e)
+			sb.WriteString(e.Output)
+		}
+		text = sb.String()
+	}
+	fmt.Print(text)
+	fmt.Printf("\n--- expect: exit code %d (want %d)\n", got, *code)
+
+	var why []string
+	if got != *code {
+		why = append(why, fmt.Sprintf("exit code %d, want %d", got, *code))
+	}
+	for _, s := range req {
+		if strings.Contains(text, s) {
+			fmt.Printf("--- expect: required substring found: %q\n", s)
+		} else {
+			why = append(why, fmt.Sprintf("required substring missing: %q", s))
+		}
+	}
+	for _, s := range forbid {
+		if strings.Contains(text, s) {
+			why = append(why, fmt.Sprintf("forbidden substring present: %q", s))
+		} else {
+			fmt.Printf("--- expect: forbidden substring absent: %q\n", s)
+		}
+	}
+	if *js {
+		var last, fail time.Time
+		for _, e := range evs {
+			if e.Action == "output" && strings.Contains(e.Output, "start node") {
+				last = e.Time
+			}
+		}
+		for _, e := range evs {
+			if e.Action == "fail" && e.Test == "TestDemoSmoke" {
+				fail = e.Time
+				break
+			}
+		}
+		switch {
+		case last.IsZero():
+			why = append(why, "no 'start node' event")
+		case fail.IsZero():
+			why = append(why, "no fail event of TestDemoSmoke")
+		default:
+			d := fail.Sub(last).Seconds()
+			fmt.Printf("--- expect: measured time from the last 'start node' event to the fail event: %.3f s (min %.0f s)\n", d, *minsec)
+			if d < *minsec {
+				why = append(why, fmt.Sprintf("measured %.3f s < %.0f s", d, *minsec))
+			}
+		}
+	}
+	if len(why) > 0 {
+		fmt.Println("FAIL:", strings.Join(why, "; "))
+		os.Exit(1)
+	}
+	fmt.Println("PASS: all expectations met")
+}

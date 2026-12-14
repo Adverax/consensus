@@ -1,0 +1,13 @@
+diff --git a/e2e/demo_test.go b/e2e/demo_test.go
+index 251e586..e13256f 100644
+--- a/e2e/demo_test.go
++++ b/e2e/demo_test.go
+@@ -224,7 +224,7 @@ func TestDemoSmoke(t *testing.T) {
+ 	}
+ 	// Validator 3 can start after the 3 honest nodes decided height 1 (RISK-46): wait for its start line.
+ 	waitFor(t, 30*time.Second, "the byzantine_start line of validator 3", func() string {
+-		if hasEvent(c.procs[nodes-1].log, "byzantine_start", "behavior", "double-vote") {
++		if hasEvent(c.procs[0].log, "byzantine_start", "behavior", "double-vote") {
+ 			return ""
+ 		}
+ 		return "validator 3 log has no byzantine_start line with behavior double-vote\n" + logTail(c.procs[nodes-1].log)

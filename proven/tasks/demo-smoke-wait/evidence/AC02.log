@@ -1,0 +1,27 @@
+=== RUN   TestDemoSmoke
+    demo_test.go:194: start order seed 1797252599376439000
+    demo_test.go:194: start node 0 after 0s
+    demo_test.go:194: start node 1 after 0s
+    demo_test.go:194: start node 2 after 0s
+    demo_test.go:194: start node 3 after 18s
+    demo_test.go:230: validator 3 log has no byzantine_start line with behavior double-vote
+    demo_test.go:249: AC-02 (a): first detection 36.2s after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:294: evidence items on the 3 honest nodes: 3
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:368: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.70 tps=17.09 mean_commit_ms=1698
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- FAIL: TestDemoSmoke (130.12s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.10s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.63s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.03s)
+FAIL
+FAIL	github.com/adverax/consensus/e2e	130.413s
+FAIL
+
+--- expect: exit code 1 (want 1)
+--- expect: required substring found: "validator 3 log has no byzantine_start line with behavior double-vote"
+--- expect: required substring found: "start node 3 after 18s"
+PASS: all expectations met

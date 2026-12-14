@@ -1,0 +1,56 @@
+=== RUN   TestDemoSmoke
+    demo_test.go:190: start order seed 1797252898584714000
+    demo_test.go:190: start node 2 after 2.444s
+    demo_test.go:190: start node 1 after 1.777s
+    demo_test.go:190: start node 3 after 1.766s
+    demo_test.go:190: start node 0 after 448ms
+    demo_test.go:249: AC-02 (a): first detection 1ms after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:294: evidence items on the 3 honest nodes: 9
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:368: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.80 tps=16.95 mean_commit_ms=1704
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- PASS: TestDemoSmoke (84.19s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.09s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.62s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.04s)
+=== RUN   TestDemoSmoke
+    demo_test.go:190: start order seed 1797252982770976000
+    demo_test.go:190: start node 0 after 1.141s
+    demo_test.go:190: start node 1 after 1.535s
+    demo_test.go:190: start node 2 after 1.159s
+    demo_test.go:190: start node 3 after 2.517s
+    demo_test.go:249: AC-02 (a): first detection 2.528s after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:294: evidence items on the 3 honest nodes: 3
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:368: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.60 tps=17.24 mean_commit_ms=1671
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- PASS: TestDemoSmoke (84.39s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.05s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.43s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.03s)
+=== RUN   TestDemoSmoke
+    demo_test.go:190: start order seed 1797253067159713000
+    demo_test.go:190: start node 3 after 2.505s
+    demo_test.go:190: start node 0 after 2.421s
+    demo_test.go:190: start node 2 after 849ms
+    demo_test.go:190: start node 1 after 2.664s
+    demo_test.go:249: AC-02 (a): first detection 1ms after the honest height >= 1
+=== RUN   TestDemoSmoke/AC-02_evidence
+    demo_test.go:294: evidence items on the 3 honest nodes: 16
+=== RUN   TestDemoSmoke/AC-03_progress
+=== RUN   TestDemoSmoke/AC-04_put_get_load
+    demo_test.go:368: load: load: submitted=200 accepted=200 rejected=0 committed=200 duration_s=11.70 tps=17.09 mean_commit_ms=1683
+=== RUN   TestDemoSmoke/AC-05_agreement
+--- PASS: TestDemoSmoke (88.27s)
+    --- PASS: TestDemoSmoke/AC-02_evidence (0.13s)
+    --- PASS: TestDemoSmoke/AC-03_progress (60.00s)
+    --- PASS: TestDemoSmoke/AC-04_put_get_load (13.28s)
+    --- PASS: TestDemoSmoke/AC-05_agreement (0.03s)
+PASS
+ok  	github.com/adverax/consensus/e2e	257.053s

@@ -1,0 +1,19 @@
+diff --git a/e2e/demo_test.go b/e2e/demo_test.go
+index aa5140c..c70c7ba 100644
+--- a/e2e/demo_test.go
++++ b/e2e/demo_test.go
+@@ -171,8 +171,12 @@ func startDemoCluster(t *testing.T) *demoCluster {
+ 			}
+ 		}
+ 	})
+-	for _, i := range rng.Perm(nodes) {
+-		d := time.Duration(rng.Int64N(int64(3 * time.Second)))
++	_ = rng
++	for _, i := range []int{0, 1, 2, 3} {
++		d := time.Duration(0)
++		if i == 3 {
++			d = 18 * time.Second
++		}
+ 		t.Logf("start node %d after %v", i, d.Round(time.Millisecond))
+ 		time.Sleep(d) // the scenario: a random start delay
+ 		bin := nodeBin

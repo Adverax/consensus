@@ -1,0 +1,21 @@
+diff --git a/e2e/demo_test.go b/e2e/demo_test.go
+index aa5140c..251e586 100644
+--- a/e2e/demo_test.go
++++ b/e2e/demo_test.go
+@@ -222,9 +222,13 @@ func TestDemoSmoke(t *testing.T) {
+ 			t.Errorf("AC-02 (e) node %d: state_hash %s, want the empty-state hash %s", i, st.StateHash, emptyStateHash())
+ 		}
+ 	}
+-	if !hasEvent(c.procs[nodes-1].log, "byzantine_start", "behavior", "double-vote") {
+-		t.Errorf("validator 3 log has no byzantine_start line with behavior double-vote\n%s", logTail(c.procs[nodes-1].log))
+-	}
++	// Validator 3 can start after the 3 honest nodes decided height 1 (RISK-46): wait for its start line.
++	waitFor(t, 30*time.Second, "the byzantine_start line of validator 3", func() string {
++		if hasEvent(c.procs[nodes-1].log, "byzantine_start", "behavior", "double-vote") {
++			return ""
++		}
++		return "validator 3 log has no byzantine_start line with behavior double-vote\n" + logTail(c.procs[nodes-1].log)
++	})
+ 
+ 	// AC-02 (a): detection of validator 3.
+ 	// The window of 60 s starts at t0 (all honest heights >= 1), not here.

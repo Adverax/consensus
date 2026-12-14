@@ -1,0 +1,29 @@
+=== RUN   TestDemoSmoke
+    demo_test.go:190: start order seed 1797252799043590000
+    demo_test.go:190: start node 1 after 256ms
+    demo_test.go:190: start node 0 after 2.576s
+    demo_test.go:190: start node 2 after 1.806s
+    demo_test.go:190: start node 3 after 465ms
+    demo_test.go:226: timeout (30s) waiting for the byzantine_start line of validator 3: validator 3 log has no byzantine_start line with behavior double-vote
+        d":0,"block_hash":"3034b13eaf5c39cfb7e27a2764b9ffa2399e2124751a2f8a8786faa12b3b3eea","clock":"2026-12-14T14:53:48.42722+02:00","source":"decide"}
+        {"time":"2026-12-14T14:53:49.499706+02:00","level":"INFO","msg":"decided","event":"decided","node":3,"height":22,"round":0,"block_hash":"4a40aad201402467ba030406943e67543d6ba1f607ae5233833699fe4a18c43d","clock":"2026-12-14T14:53:49.499701+02:00","source":"decide"}
+        {"time":"2026-12-14T14:53:50.580793+02:00","level":"INFO","msg":"decided","event":"decided","node":3,"height":23,"round":0,"block_hash":"45d94a0bc722abcbc76957ebe7d9b57806a5be2ddb1edd18e8f1817351bc9b51","clock":"2026-12-14T14:53:50.580788+02:00","source":"decide"}
+        {"time":"2026-12-14T14:53:51.647197+02:00","level":"INFO","msg":"decided","event":"decided","node":3,"height":24,"round":0,"block_hash":"929383ae2b5138e2ebe70e00c54290df0d9b480c63e871ac39f446dc28eece63","clock":"2026-12-14T14:53:51.647188+02:00","source":"decide"}
+        {"time":"2026-12-14T14:53:52.732363+02:00","level":"INFO","msg":"decided","event":"decided","node":3,"height":25,"round":0,"block_hash":"0dac63fe160bb6ee3b2439baed65b5c444a3219c5d9d57d15b6ddfbeb5a3ccdf","clock":"2026-12-14T14:53:52.732359+02:00","source":"decide"}
+        {"time":"2026-12-14T14:53:53.795034+02:00","level":"INFO","msg":"decided","event":"decided","node":3,"height":26,"round":0,"block_hash":"c32cf44b1fdccadf48bf55bfc6cbf1ff181a95a77e68e0c60fb5dda013a62dea","clock":"2026-12-14T14:53:53.79503+02:00","source":"decide"}
+        {"time":"2026-12-14T14:53:54.874083+02:00","level":"INFO","msg":"decided","event":"decided","node":3,"height":27,"round":0,"block_hash":"b4926bc3c2221a71de46a9698b0afffa3dbc22b775f2878af91169020fc36b75","clock":"2026-12-14T14:53:54.874076+02:00","source":"decide"}
+        {"time":"2026-12-14T14:53:55.932195+02:00","level":"INFO","msg":"decided","event":"decided","node":3,"height":28,"round":0,"block_hash":"1a3c3f775b7aa173c85f61c264b2597d67c79948cb0a79466fd702086f7adc43","clock":"2026-12-14T14:53:55.932191+02:00","source":"decide"}
+--- FAIL: TestDemoSmoke (37.96s)
+FAIL
+FAIL	github.com/adverax/consensus/e2e	38.070s
+
+
+--- expect: exit code 1 (want 1)
+--- expect: required substring found: "timeout (30s)"
+--- expect: required substring found: "validator 3"
+--- expect: required substring found: "byzantine_start"
+--- expect: required substring found: "double-vote"
+--- expect: required substring found: "\"event\":\"decided\",\"node\":3"
+--- expect: forbidden substring absent: "equivocation_detected line for validator 3"
+--- expect: measured time from the last 'start node' event to the fail event: 31.672 s (min 30 s)
+PASS: all expectations met
