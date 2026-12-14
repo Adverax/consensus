@@ -1,6 +1,7 @@
 # Task state: demo-smoke-wait
 
-Status: in-progress
+Status: done
+Previous status: in-progress (factory delivery session)
 Previous status: ready (factory issue session, contract r2)
 Previous status: planned (plan; no contract; task made by owner answer Q-170)
 Last updated: 2026-12-14 (factory delivery session, `/proven:deliver demo-smoke-wait --factory`)
