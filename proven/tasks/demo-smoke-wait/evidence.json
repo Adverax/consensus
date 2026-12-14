@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "task": "demo-smoke-wait",
+  "evidence": [],
+  "base": {
+    "commit": "8d6cbebb5ce98c17097927a0b18badfebbb6987c"
+  },
+  "contract": {
+    "revision": 2,
+    "approval": "mandate r11"
+  }
+}

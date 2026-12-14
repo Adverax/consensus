@@ -2,7 +2,7 @@
 
 This plan is only for factory mode (input contract, section 5.6). The driver reads it. Milestone IDs, task IDs and status values stay in English. `M0` is the walking skeleton task. The coordinator is the only writer. The owner approves the first plan with the mandate. If this plan and the `state.md` of a task do not agree, `state.md` is correct.
 Mandate: `proven/project.md` revision 11 (mandate approved Q-068; run environment Q-069; permitted actions Q-073; checkpoints Q-088; design doc Q-138)
-Last updated: 2026-12-14, demo-smoke-wait factory issue session (ready)
+Last updated: 2026-12-14, demo-smoke-wait factory delivery session (in-progress)
 
 Status: planned | ready | in-progress | done | parked | blocked | reopened | withdrawn
 Depends on: task IDs, or `-`.
@@ -35,7 +35,7 @@ Parked by: `OQ-` IDs, or `-`.
 | readme-link | M7 | F-16; F-17 | design-doc | done | - |
 | pre-push-maint | M7 | maintenance before the first push (OQ-100; no requirement change) | readme-link | done | - |
 | spec-map-tla-fix | M7 | F-19; S-07 (OQ-77, Q-160) | spec-map | done | - |
-| demo-smoke-wait | M7 | F-15; NFR-07 (OQ-107, Q-170; test only) | demo | ready | - |
+| demo-smoke-wait | M7 | F-15; NFR-07 (OQ-107, Q-170; test only) | demo | in-progress | - |
 
 `design-doc` (F-17): the agents write it, the owner approves it (Q-138; approved Q-142). `readme-link` (F-16): a link from `README.md` to the design doc (Q-143).
 
